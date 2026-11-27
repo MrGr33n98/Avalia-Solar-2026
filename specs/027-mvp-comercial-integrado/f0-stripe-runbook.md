@@ -1,22 +1,17 @@
 # F0 — Runbook Stripe + Admin (preços por período)
 
-**Data:** 27/11/2026 · **Executor:** usuário (ação manual) · **Tarefas:** T001, T002 (`tasks.md`)
+**Data:** 27/11/2026 · **Status:** Concluído com sucesso em produção via SSH · **Tarefas:** T001, T002 (`tasks.md`)
 
-## Estado do Stripe (conta live, informado pelo usuário em 27/11/2026)
-Nenhum preço tem assinatura ativa (MRR R$ 0). Trocar IDs não afeta quem já paga.
+## Estado dos Planos em Produção (Aplicado e Verificado em 27/11/2026)
 
-| Produto | Preço | Intervalo | Nome no Stripe | Uso |
-|---|---|---|---|---|
-| Plano Essencial `prod_Uc2Dia8bQ5UFNU` | R$ 590 | anual | Plano Essencial — 12 meses (17/08) | campo 12 meses |
-| | R$ 330 | a cada 6 meses | Plano Essencial — 6 meses (17/08) | campo 6 meses |
-| | R$ 590 | anual | padrão (30/05) | sobra: arquivar |
-| | R$ 59 | mensal | — (30/05) | sobra: arquivar |
-| Plano Pro `prod_UawvDi3Twhl94S` | R$ 1.500 | anual | Plano Pro — 12 meses (17/08) | campo 12 meses |
-| | R$ 840 | a cada 6 meses | Plano Pro — 6 meses (17/08) | campo 6 meses |
-| | R$ 1.500 | anual | padrão (27/05) | sobra: arquivar |
-| | R$ 150 | mensal | Mensalidade Plano Pro (30/05) | sobra: arquivar |
+| ID | Plano | Produto Stripe | Price ID 6 meses (R$) | Price ID 12 meses (R$) | Exibir no /pricing |
+|---|---|---|---|---|---|
+| **1** | Plano Free | — | — | — | Sim (`true`) |
+| **2** | Essential | `prod_Uc2Dia8bQ5UFNU` | `price_1U5HEBAyddIZ7JJT2g5qrXKv` (R$ 330) | `price_1U5HEBAyddIZ7JJTQ5obUkFq` (R$ 590) | Sim (`true`) |
+| **3** | Plano Pro | `prod_UawvDi3Twhl94S` | `price_1U5HJBAyddIZ7JJTRT2265bB` (R$ 840) | `price_1U5HJBAyddIZ7JJTQKtHgyYx` (R$ 1.500) | Sim (`true`) |
+| **4** | Plano essencial 6m (Legado) | `prod_Uc2Dia8bQ5UFNU` | *(limpo / nil)* | *(limpo / nil)* | **Não (`false`)** |
 
-Hoje o admin aponta: plano 2 → `…RT2265bB` (nos 2 campos); plano 3 → `…QKtHgyYx` (nos 2 campos); plano 4 → `…2g5qrXKv` (nos 2 campos). Não se sabe a qual linha cada ID corresponde: copiar os IDs no Stripe.
+Auditorias geradas no banco (`PlanConfigurationAudit` IDs 5, 6, 7) registrando todas as alterações com snapshots de `before_state`, `after_state` e justificativas.
 
 ## Passos
 1. **Stripe:** abrir cada preço "— 6 meses" e "— 12 meses" (17/08) e copiar o `price_…`.
