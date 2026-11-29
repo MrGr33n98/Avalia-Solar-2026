@@ -1,6 +1,6 @@
 # Spec 028 — Avalia Solar Agentic Operating System (`cli-anything-avalia`)
 
-**Status:** Em implementação (Wave 1 — Founder MVP Quick Wins)  
+**Status:** Implementado (Waves 1 a 5 — `v0.5.0`, 66 Comandos Operacionais em 19 Grupos)  
 **Branch:** `feat/spec-028-avalia-cli-anything`  
 **Metodologia:** [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) (7-Phase Agent-Native CLI Pipeline)
 
@@ -12,45 +12,23 @@ Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domí
 
 ---
 
-## 2. Metas e OKRs da Fase 1 (MVP Founder)
+## 2. Metas e OKRs (Waves 1 a 5 — `v0.5.0`)
 
-| ID | Indicador | Baseline | Meta | Critério de Aceite |
+| ID | Indicador | Baseline | Meta | Resultado Alcançado |
 |---|---|---|---|---|
-| **M1** | Tempo do Ritual Diário do Founder | ~45 min em telas do ActiveAdmin | **< 5 min** | Execução completa do briefing, healthcheck, filas e auditoria comercial via CLI |
-| **M2** | Latência de Leitura (Zero-Boot SQL/HTTP) | 9.000–12.000 ms (`rails runner`) | **< 350 ms** | Consultas `R0`/`R1` via conector rápido Postgres/HTTP sem boot completo do Rails |
-| **M3** | Blindagem Comercial (Zero Drift) | Auditoria manual de `price_id` | **100% automatizada** | `avalia billing drift-audit --json` validando unicidade de Stripe Price IDs e planos públicos |
-| **M4** | Governança Plan/Apply | Alterações diretas sem preview | **100% com `--dry-run` e `--reason`** | Comandos `R2`/`R3` exigem `--reason` e exibem `before`/`after` em `--dry-run` |
-| **M5** | Cobertura de Testes do Harness | 0 testes | **100% verde (`pytest`)** | Suíte unitária + E2E de subprocesso documentada em `TEST.md` |
+| **M1** | Tempo do Ritual Diário do Founder | ~45 min em telas do ActiveAdmin | **< 5 min** | Execução completa via `avalia founder briefing`, `launch-readiness` e `autopilot-hygiene` |
+| **M2** | Latência de Leitura (Zero-Boot SQL/HTTP) | 9.000–12.000 ms (`rails runner`) | **< 350 ms** | Consultas `R0`/`R1` via conector rápido Postgres/HTTP (~220 ms local / ~3,5 s SSH prod) |
+| **M3** | Blindagem Comercial (Zero Drift) | Auditoria manual de `price_id` | **100% automatizada** | `avalia billing drift-audit --json` + `check-entitlements` + `company sync-pro-flags` |
+| **M4** | Governança Plan/Apply | Alterações diretas sem preview | **100% com `--dry-run` e `--reason`** | Todos os comandos `R2`/`R3` exigem `--reason` e exibem `before`/`after` em `--dry-run` |
+| **M5** | Cobertura de Testes do Harness | 0 testes | **100% verde (`pytest`)** | **35/35 testes** unitários + E2E de subprocesso passando (`v0.5.0`) |
 
 ---
 
-## 3. Catálogo de Comandos Essenciais Implementados (`cli-anything-avalia` / `avalia`)
+## 3. Catálogo Completo de 66 Comandos (`cli-anything-avalia` v0.5.0)
 
-| Grupo | Comando | Risco | Descrição |
-|---|---|:---:|---|
-| **`founder`** | `avalia founder briefing` | `R0` | Resumo executivo matinal: contadores reais de filas pendentes (`CompanyAccessRequest`, `Review`, `PendingChange`, `CompanyHeroSlide`, `Lead`) e distribuição de planos. |
-| **`system`** | `avalia system doctor` | `R0` | Diagnóstico de saúde da stack (PostgreSQL, Redis, API HTTP/MCP, tabelas críticas e filas). |
-| **`billing`** | `avalia billing drift-audit` | `R0` | Audita catálogo de planos, unicidade de `stripe_price_id_monthly` / `yearly`, ocultamento de planos legados e empresas em planos pagos sem assinatura Stripe ativa. |
-| **`billing`** | `avalia billing plans-list` | `R0` | Lista os planos comerciais cadastrados, preços, visibilidade (`/pricing`) e IDs do Stripe. |
-| **`billing`** | `avalia billing grant-plan` | `R3` | Atribui/atualiza plano de uma empresa com suporte a `--dry-run` e registro em `plan_configuration_audits` / auditoria. |
-| **`company`** | `avalia company health <id>` | `R0` | Calcula o Profile Completion & Health Score (0–100 em 5 dimensões) e recomendações priorizadas (`NextBestAction`). |
-| **`company`** | `avalia company claims-list` | `R0` | Lista solicitações pendentes de reivindicação de perfil (`company_access_requests`). |
-| **`company`** | `avalia company approve-claim <id>` | `R2` | Aprova reivindicação de empresa com suporte a `--verify-badge`, `--reason` obrigatório e `--dry-run`. |
-| **`reputation`** | `avalia reputation queue` | `R0` | Lista avaliações pendentes de moderação (`reviews`) com nota, comentário e status. |
-| **`reputation`** | `avalia reputation moderate <id>` | `R2` | Aprova ou rejeita uma avaliação (`--action approve\|reject`) com `--reason` e `--dry-run`. |
-| **`revenue`** | `avalia revenue upgrade-candidates` | `R1` | Identifica empresas no tier `Free` ou sem plano com maior pontuação de intenção (`intent_scores`), leads ou avaliações para abordagem comercial. |
-| **`leads`** | `avalia leads stuck` | `R0` | Lista leads recentes do marketplace aguardando atendimento além da janela configurada (`--older-than`). |
-| **`curation`** | `avalia curation audit` | `R1` | Audita qualidade cadastral por UF e detecta possíveis duplicidades de nome ou domínio entre empresas. |
-| **`aeo`** | `avalia aeo validate-storefront` | `R0` | Valida a saúde e o tempo de resposta da API pública e Storefront para descoberta por agentes de IA. |
-
----
-
-## 4. Tasklist de Execução (7 Fases CLI-Anything)
-
-- [x] **T01** Isolar worktree `.worktrees/spec-028-cli-anything` na branch `feat/spec-028-avalia-cli-anything` e instalar metodologia em `.agents/skills/cli-anything/`.
-- [x] **T02** Documentar `HARNESS_DESIGN.md` (Fases 1 e 2: Análise e Arquitetura Zero-Boot + Plan/Apply).
-- [x] **T03** Implementar pacote `tools/avalia-cli/` (`cli_anything.avalia`) com `ReplSkin`, conector híbrido (`local` Postgres/HTTP + `prod` SSH/Docker seguro) e os 9 grupos de comandos.
-- [x] **T04** Planejar (`TEST.md`) e implementar suíte de testes automatizados (`pytest`) cobrindo contratos JSON, modo REPL, `--dry-run` e validação de erros (14/14 passing).
-- [x] **T05** Gerar `.agents/skills/cli-anything-avalia/SKILL.md` e `tools/avalia-cli/cli_anything/avalia/skills/SKILL.md`.
-- [x] **T06** Instalar pacote (`pip install -e tools/avalia-cli`) e executar smoke tests reais contra o ambiente local/produção (`R0`).
-
+### Waves Implementadas
+- **Wave 1 (`#1 a #22` — v0.1.0):** Core Founder Quick Wins (`founder briefing`, `system doctor`, `billing drift-audit/plans-list/grant-plan`, `company health/claims-list/approve-claim`, `reputation queue/moderate`, `revenue upgrade-candidates`, `leads stuck`, `curation audit/pending-changes/resolve-change/deactivate-duplicate`, `category list/sync-counters/uncategorized-companies/assign`, `aeo validate-storefront`).
+- **Wave 2 (`#23 a #32` — v0.2.0):** Saneamento em Lote & SEO (`curation merge-duplicates`, `curation clean-stale-changes`, `category auto-classify`, `billing backfill-free-plan`, `billing check-entitlements`, `storefront pending-assets`, `storefront approve-asset`, `system sync-all-counters`, `seo audit-metadata`, `seo autofill-metadata`).
+- **Wave 3 (`#33 a #46` — v0.3.0):** Expansão para os 11 Domínios (`company sync-pro-flags`, `company geo-audit`, `leads unassigned`, `leads assign`, `market supply-demand-gaps`, `catalog overview`, `catalog sync-review-brands`, `ads inventory`, `ads moderate-banner`, `badge list`, `badge grant`, `financing audit-rates`, `financing simulate`, `ai inbox-summary`).
+- **Wave 4 (`#47 a #56` — v0.4.0):** Autopilot Hygiene, RBAC B2B & Trust Engine (`curation normalize-locations`, `catalog seed-solar-brands`, `ads auto-clean-expired`, `financing sanitize-options`, `company members-list`, `company grant-member`, `reputation trust-leaderboard`, `reputation recalculate-trust`, `system audit-trail`, `founder autopilot-hygiene`).
+- **Wave 5 (`#57 a #66` — v0.5.0):** Go-Live Readiness, Geocodificação, Roteamento Inteligente de Leads & Landing Pages (`company autofill-coords`, `curation resolve-invalid-ufs`, `curation normalize-whatsapp-links`, `leads auto-route`, `seo generate-landing-pages`, `content inventory`, `crm pipeline-summary`, `ops telemetry-health`, `founder snapshot`, `founder launch-readiness`).

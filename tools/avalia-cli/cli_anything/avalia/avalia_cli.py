@@ -1819,6 +1819,275 @@ def founder_autopilot_hygiene_cmd(ctx: CliContext, reason: str, dry_run: bool) -
     )
 
 
+# =============================================================================
+# 13. WAVE 5 COMMANDS (#57 to #66) — GEO, WHATSAPP, ROUTING, SEO PAGES & READINESS
+# =============================================================================
+@company_group.command("autofill-coords")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def company_autofill_coords_cmd(ctx: CliContext, state: Optional[str], reason: str, dry_run: bool) -> None:
+    """Preenche latitude/longitude ausentes usando centroides municipais/estaduais [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Autofill GPS Coordinates ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas Sem GPS Avaliadas", str(data.get("missing_coords_evaluated", 0)))
+        skin.status("Empresas Geocodificáveis Agora", str(data.get("resolvable_companies_count", 0)))
+
+    execute_command(
+        ctx,
+        "company.autofill-coords",
+        "R2",
+        lambda: ctx.backend.company_autofill_coords(reason=reason, state=state, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@curation_group.command("resolve-invalid-ufs")
+@click.option("--quarantine-foreign/--keep-foreign", default=True, show_default=True, help="Inativa registros com siglas estrangeiras (HO, EU, CH, etc.).")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_resolve_invalid_ufs_cmd(ctx: CliContext, quarantine_foreign: bool, reason: str, dry_run: bool) -> None:
+    """Isola ou corrige empresas ativas com UFs vazias ou siglas estrangeiras [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Resolve Invalid UFs ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Total de Empresas com UF Inválida", str(data.get("total_invalid_active", 0)))
+        skin.status("Com Sigla Estrangeira (HO/EU/CH/IT...)", str(data.get("foreign_code_active_count", 0)))
+        skin.status("Sem UF Preenchida (SEM_UF)", str(data.get("empty_uf_active_count", 0)))
+
+    execute_command(
+        ctx,
+        "curation.resolve-invalid-ufs",
+        "R2",
+        lambda: ctx.backend.curation_resolve_invalid_ufs(
+            reason=reason,
+            quarantine_foreign=quarantine_foreign,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@curation_group.command("normalize-whatsapp-links")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--limit", type=int, default=200, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_normalize_whatsapp_links_cmd(
+    ctx: CliContext,
+    state: Optional[str],
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Gera links https://wa.me/55... para empresas ativas com telefone/WhatsApp [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Normalize WhatsApp Links ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas a Atualizar com Link wa.me", str(data.get("companies_to_update_count", 0)))
+
+    execute_command(
+        ctx,
+        "curation.normalize-whatsapp-links",
+        "R2",
+        lambda: ctx.backend.curation_normalize_whatsapp_links(
+            reason=reason,
+            state=state,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@leads_group.command("auto-route")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--limit", type=int, default=50, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def leads_auto_route_cmd(ctx: CliContext, state: Optional[str], limit: int, reason: str, dry_run: bool) -> None:
+    """Roteia automaticamente leads órfãos para a melhor integradora da cidade/UF [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Auto-Route Unassigned Leads ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Leads Roteáveis Encontrados", str(data.get("routable_leads_count", 0)))
+        rows = [
+            [
+                str(p["lead_id"]),
+                f"{p.get('lead_city') or '-'}/{p.get('lead_state') or '-'}",
+                f"{p['matched_company_name']} (ID {p['matched_company_id']})",
+                str(p.get("match_scope")),
+            ]
+            for p in data.get("pairings", [])
+        ]
+        if rows:
+            skin.table(["Lead ID", "Origem Lead", "Integradora Destino", "Escopo Match"], rows)
+
+    execute_command(
+        ctx,
+        "leads.auto-route",
+        "R2",
+        lambda: ctx.backend.leads_auto_route(reason=reason, state=state, limit=limit, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@seo_group.command("generate-landing-pages")
+@click.option("--category", "category_id", type=int, default=70, show_default=True, help="ID da categoria principal (70=Energia Solar).")
+@click.option("--limit", type=int, default=30, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def seo_generate_landing_pages_cmd(ctx: CliContext, category_id: int, limit: int, reason: str, dry_run: bool) -> None:
+    """Gera seo_landing_pages programáticas para os principais polos solares [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Generate SEO Landing Pages ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Novas Landing Pages Locais a Criar", str(data.get("pages_to_generate_count", 0)))
+
+    execute_command(
+        ctx,
+        "seo.generate-landing-pages",
+        "R2",
+        lambda: ctx.backend.seo_generate_landing_pages(
+            reason=reason,
+            category_id=category_id,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@cli.group("content")
+def content_group() -> None:
+    """Inventário editorial de artigos, FAQs, fórum e comunidades [R0]."""
+
+
+@content_group.command("inventory")
+@pass_ctx
+def content_inventory_cmd(ctx: CliContext) -> None:
+    """Resumo editorial de artigos (Blog), FAQs, fórum e grupos [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Content & Community Inventory")
+        skin.status("Artigos (Publicados / Total)", f"{data.get('articles_published', 0)} / {data.get('articles_total', 0)}")
+        skin.status("FAQs (Globais / Empresas)", f"{data.get('faqs_global', 0)} / {data.get('faqs_companies', 0)}")
+        skin.status("Perguntas no Fórum / Grupos", f"{data.get('forum_questions', 0)} / {data.get('community_groups', 0)}")
+        skin.status("SEO Landing Pages Locais", str(data.get("seo_landing_pages", 0)))
+
+    execute_command(ctx, "content.inventory", "R0", ctx.backend.content_inventory, render)
+
+
+@cli.group("crm")
+def crm_group() -> None:
+    """Funil comercial B2B interno (Sales Accounts, Opportunities & Tasks) [R0]."""
+
+
+@crm_group.command("pipeline-summary")
+@pass_ctx
+def crm_pipeline_summary_cmd(ctx: CliContext) -> None:
+    """Resumo de contas B2B, oportunidades e tarefas comerciais [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("B2B Sales CRM Pipeline Summary")
+        skin.status("Contas B2B (Sales::Account)", str(data.get("sales_accounts_total", 0)))
+        skin.status("Oportunidades (Sales::Opportunity)", str(data.get("sales_opportunities_total", 0)))
+        skin.status("Valor em Pipeline", f"R$ {data.get('sales_opportunities_pipeline_brl', 0.0):.2f}")
+        skin.status("Tarefas Pendentes / Total", f"{data.get('sales_tasks_pending', 0)} / {data.get('sales_tasks_total', 0)}")
+
+    execute_command(ctx, "crm.pipeline-summary", "R0", ctx.backend.crm_pipeline_summary, render)
+
+
+@cli.group("ops")
+def ops_group() -> None:
+    """Saúde de telemetria, coletores de eventos, Buyer Intent e webhooks [R0]."""
+
+
+@ops_group.command("telemetry-health")
+@click.option("--days", type=int, default=7, show_default=True, help="Janela em dias.")
+@pass_ctx
+def ops_telemetry_health_cmd(ctx: CliContext, days: int) -> None:
+    """Audita ingestão de analytics_events, buyer_intent_activities e webhooks Stripe [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Telemetry & Event Collectors Health ({days}d)")
+        ae = data.get("analytics_events", {})
+        bi = data.get("buyer_intent_activities", {})
+        st = data.get("billing_stripe_events", {})
+        skin.status("Analytics Events (Janela / Total)", f"{ae.get('in_window', 0)} / {ae.get('total', 0)} (último: {ae.get('latest_at')})")
+        skin.status("Buyer Intent Signals (Janela / Total)", f"{bi.get('in_window', 0)} / {bi.get('total', 0)} (último: {bi.get('latest_at')})")
+        skin.status("Stripe Events (Janela / Total)", f"{st.get('in_window', 0)} / {st.get('total', 0)} (último: {st.get('latest_at')})")
+
+    execute_command(
+        ctx,
+        "ops.telemetry-health",
+        "R0",
+        lambda: ctx.backend.ops_telemetry_health(days=days),
+        render,
+    )
+
+
+@founder_group.command("snapshot")
+@click.option("--output", "output_path", type=str, default=None, help="Caminho opcional de arquivo JSON para salvar o backup.")
+@pass_ctx
+def founder_snapshot_cmd(ctx: CliContext, output_path: Optional[str]) -> None:
+    """Exporta snapshot JSON do estado de planos, empresas Pro e contadores [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Founder Operational Snapshot ({ctx.env.upper()})")
+        skin.status("Timestamp", str(data.get("snapshot_created_at")))
+        if data.get("saved_to_file"):
+            skin.success(f"Snapshot salvo em: {data['saved_to_file']}")
+
+    execute_command(
+        ctx,
+        "founder.snapshot",
+        "R0",
+        lambda: ctx.backend.founder_snapshot(output_path=output_path),
+        render,
+    )
+
+
+@founder_group.command("launch-readiness")
+@pass_ctx
+def founder_launch_readiness_cmd(ctx: CliContext) -> None:
+    """Scorecard de 10 Pilares de Prontidão Comercial e Operacional (0-100%) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(
+            f"Launch Readiness Scorecard: {data['readiness_score_pct']}% ({data['passed_pillars_count']}/{data['total_pillars_count']} Pilares PASS)"
+        )
+        rows = [
+            [
+                "PASS" if p["passed"] else "WARN/FIX",
+                p["title"],
+                p["metric"],
+                "-" if p["passed"] else p["fix_command"],
+            ]
+            for p in data.get("pillars", [])
+        ]
+        skin.table(["Status", "Pilar de Produção", "Métrica Atual", "Comando de Correção"], rows)
+
+    execute_command(
+        ctx,
+        "founder.launch-readiness",
+        "R0",
+        ctx.backend.founder_launch_readiness,
+        render,
+    )
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")

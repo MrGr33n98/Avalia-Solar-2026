@@ -163,7 +163,52 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.4.0" in res_ver.output
+    assert "0.5.0" in res_ver.output
+
+
+def test_company_autofill_coords_uses_city_centroid_and_dict() -> None:
+    mock_rows = [
+        {"id": 1137, "name": "Kaju Energia Solar", "city": "Florianópolis", "state": "SC", "resolved_lat": None, "resolved_lng": None, "resolution_source": None},
+        {"id": 1190, "name": "Trends Solar", "city": "São José", "state": "SC", "resolved_lat": -27.61, "resolved_lng": -48.63, "resolution_source": "city_centroid"},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_rows))
+    res = backend.company_autofill_coords(reason="Geocodificar SC", state="SC", dry_run=True)
+    assert res["applied"] is False
+    assert res["resolvable_companies_count"] == 2
+
+
+def test_curation_normalize_whatsapp_links_generates_wa_me() -> None:
+    mock_candidates = [
+        {"id": 372, "name": "WEG", "city": "Jaraguá do Sul", "state": "SC", "whatsapp": "(47) 99999-8888", "phone": None, "whatsapp_url": None, "cta_whatsapp_enabled": True, "digits": "47999998888"}
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_candidates))
+    res = backend.curation_normalize_whatsapp_links(reason="Gerar links wa.me", dry_run=True)
+    assert res["applied"] is False
+    assert res["companies_to_update_count"] == 1
+    assert res["sample_updates"][0]["generated_whatsapp_url"] == "https://wa.me/5547999998888"
+
+
+def test_founder_launch_readiness_calculates_10_pillars() -> None:
+    mock_metrics = {
+        "public_plans_count": 3,
+        "paid_plans_valid_stripe": 2,
+        "pro_companies_missing_flags": 0,
+        "drifted_category_counters": 0,
+        "active_companies_total": 100,
+        "active_with_trust_score": 90,
+        "active_with_coords": 95,
+        "active_invalid_ufs": 0,
+        "active_brands_count": 14,
+        "placeholder_brands_count": 0,
+        "active_with_seo_title": 95,
+        "seo_landing_pages_count": 20,
+        "expired_active_banners": 0,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_metrics))
+    res = backend.founder_launch_readiness()
+    assert res["readiness_score_pct"] == 100
+    assert res["passed_pillars_count"] == 10
+    assert res["status"] == "ready"
 
 
 def test_catalog_seed_solar_brands_identifies_placeholders_and_missing() -> None:
