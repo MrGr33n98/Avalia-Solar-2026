@@ -1837,33 +1837,31 @@ class AvaliaBackend:
 
     def market_supply_demand_gaps(self, min_leads: int = 1, limit: int = 25) -> Dict[str, Any]:
         sql = f"""
+        WITH grouped_leads AS (
+          SELECT COALESCE(NULLIF(UPPER(TRIM(state)), ''), 'SEM_UF') AS norm_state,
+                 COALESCE(NULLIF(INITCAP(TRIM(city)), ''), 'Sem Cidade') AS norm_city,
+                 COUNT(id) AS leads_demand_count
+          FROM leads
+          GROUP BY 1, 2
+          HAVING COUNT(id) >= {int(min_leads)}
+        )
         SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
-          SELECT COALESCE(NULLIF(UPPER(TRIM(l.state)), ''), 'SEM_UF') AS state,
-                 COALESCE(NULLIF(INITCAP(TRIM(l.city)), ''), 'Sem Cidade') AS city,
-                 COUNT(l.id) AS leads_demand_count,
+          SELECT gl.norm_state AS state,
+                 gl.norm_city AS city,
+                 gl.leads_demand_count,
                  (
                    SELECT COUNT(*) FROM companies c
                    WHERE c.status = 'active'
-                     AND UPPER(TRIM(COALESCE(c.state, ''))) = UPPER(TRIM(COALESCE(l.state, '')))
-                     AND LOWER(TRIM(COALESCE(c.city, ''))) = LOWER(TRIM(COALESCE(l.city, '')))
+                     AND UPPER(TRIM(COALESCE(c.state, ''))) = gl.norm_state
+                     AND INITCAP(TRIM(COALESCE(c.city, ''))) = gl.norm_city
                  ) AS active_companies_in_city,
                  (
                    SELECT COUNT(*) FROM companies c
                    WHERE c.status = 'active'
-                     AND UPPER(TRIM(COALESCE(c.state, ''))) = UPPER(TRIM(COALESCE(l.state, '')))
+                     AND UPPER(TRIM(COALESCE(c.state, ''))) = gl.norm_state
                  ) AS active_companies_in_state
-          FROM leads l
-          GROUP BY COALESCE(NULLIF(UPPER(TRIM(l.state)), ''), 'SEM_UF'),
-                   COALESCE(NULLIF(INITCAP(TRIM(l.city)), ''), 'Sem Cidade'),
-                   UPPER(TRIM(COALESCE(l.state, ''))),
-                   LOWER(TRIM(COALESCE(l.city, '')))
-          HAVING COUNT(l.id) >= {int(min_leads)}
-          ORDER BY (
-            SELECT COUNT(*) FROM companies c
-            WHERE c.status = 'active'
-              AND UPPER(TRIM(COALESCE(c.state, ''))) = UPPER(TRIM(COALESCE(l.state, '')))
-              AND LOWER(TRIM(COALESCE(c.city, ''))) = LOWER(TRIM(COALESCE(l.city, '')))
-          ) ASC, COUNT(l.id) DESC
+          FROM grouped_leads gl
+          ORDER BY active_companies_in_city ASC, gl.leads_demand_count DESC
           LIMIT {int(limit)}
         ) t;
         """
