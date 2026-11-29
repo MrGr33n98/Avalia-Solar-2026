@@ -469,7 +469,7 @@ class AvaliaBackend:
                    c.cta_whatsapp_enabled, c.financing_enabled, c.p2p_chat_enabled,
                    c.plan_id,
                    p.name AS plan_name, COALESCE(p.price, 0)::float AS plan_price,
-                   p.features AS plan_features_raw, p.features_json AS plan_features_json,
+                   p.features AS plan_features_raw,
                    (SELECT COUNT(*) FROM company_projects cp WHERE cp.company_id = c.id AND cp.status = 'published') AS published_projects_count,
                    (SELECT COUNT(*) FROM reviews r WHERE r.company_id = c.id AND r.status = 1) AS approved_reviews_count,
                    (SELECT COUNT(*) FROM billing_company_subscriptions bcs WHERE bcs.company_id = c.id AND bcs.status IN ('active', 'trialing')) AS active_stripe_subs_count
