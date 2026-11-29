@@ -373,7 +373,7 @@ class AvaliaBackend:
         cleaned_reason = validate_reason(reason)
         check_sql = f"""
         SELECT json_build_object(
-          'company', (SELECT row_to_json(c) FROM (SELECT id, name, plan_id, plan_status FROM companies WHERE id = {int(company_id)}) c),
+          'company', (SELECT row_to_json(c) FROM (SELECT id, name, plan_id, status FROM companies WHERE id = {int(company_id)}) c),
           'target_plan', (SELECT row_to_json(p) FROM (SELECT id, name, price::float AS price FROM plans WHERE id = {int(plan_id)}) p)
         )::text;
         """
@@ -389,8 +389,8 @@ class AvaliaBackend:
             "action": "billing.grant-plan",
             "company_id": comp["id"],
             "company_name": comp["name"],
-            "before": {"plan_id": comp.get("plan_id"), "plan_status": comp.get("plan_status")},
-            "after": {"plan_id": tplan["id"], "plan_name": tplan["name"], "plan_status": "active"},
+            "before": {"plan_id": comp.get("plan_id"), "status": comp.get("status")},
+            "after": {"plan_id": tplan["id"], "plan_name": tplan["name"], "status": comp.get("status") or "active"},
             "reason": cleaned_reason,
             "applied": not dry_run,
         }
@@ -401,7 +401,6 @@ class AvaliaBackend:
         BEGIN;
         UPDATE companies
         SET plan_id = {int(plan_id)},
-            plan_status = 'active',
             updated_at = NOW()
         WHERE id = {int(company_id)};
         COMMIT;
@@ -452,7 +451,6 @@ class AvaliaBackend:
         BEGIN;
         UPDATE companies
         SET plan_id = {int(free_plan['id'])},
-            plan_status = COALESCE(plan_status, 'active'),
             updated_at = NOW()
         WHERE id IN (
           SELECT id FROM companies WHERE plan_id IS NULL ORDER BY id ASC LIMIT {int(batch_size)}
@@ -469,7 +467,7 @@ class AvaliaBackend:
           SELECT row_to_json(t) FROM (
             SELECT c.id, c.name, c.status, c.verified, c.social_proof_enabled,
                    c.cta_whatsapp_enabled, c.financing_enabled, c.p2p_chat_enabled,
-                   c.plan_id, c.plan_status,
+                   c.plan_id,
                    p.name AS plan_name, COALESCE(p.price, 0)::float AS plan_price,
                    p.features AS plan_features_raw, p.features_json AS plan_features_json,
                    (SELECT COUNT(*) FROM company_projects cp WHERE cp.company_id = c.id AND cp.status = 'published') AS published_projects_count,

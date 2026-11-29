@@ -132,7 +132,7 @@ def test_billing_grant_plan_dry_run_does_not_mutate() -> None:
     def fake_runner(_env: str, sql: str) -> str:
         calls.append(sql)
         return json.dumps({
-            "company": {"id": 1137, "name": "Kaju Solar", "plan_id": 1, "plan_status": "active"},
+            "company": {"id": 1137, "name": "Kaju Solar", "plan_id": 1, "status": "active"},
             "target_plan": {"id": 3, "name": "Plano Pro", "price": 1500.0},
         })
 
