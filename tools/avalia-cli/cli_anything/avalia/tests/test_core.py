@@ -163,7 +163,50 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.2.0" in res_ver.output
+    assert "0.3.0" in res_ver.output
+
+
+def test_company_sync_pro_flags_dry_run() -> None:
+    mock_paid = [
+        {"id": 372, "name": "WEG", "plan_id": 3, "plan_name": "Plano Pro", "plan_price": 1500.0, "verified": False, "social_proof_enabled": False, "cta_whatsapp_enabled": False, "p2p_chat_enabled": True}
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_paid))
+    res = backend.company_sync_pro_flags(reason="Sincronizar flags T004 Spec 027", verify_companies=True, dry_run=True)
+    assert res["applied"] is False
+    assert res["companies_needing_sync_count"] == 1
+    assert res["companies"][0]["after"]["social_proof_enabled"] is True
+    assert res["companies"][0]["after"]["verified"] is True
+
+
+def test_financing_simulate_calculates_kwp_and_payback() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: "{}")
+    sim = backend.financing_simulate(monthly_consumption_kwh=500, tariff_brl_per_kwh=1.0, peak_sun_hours=5.0)
+    assert sim["engineering_estimate"]["system_kwp"] > 0
+    assert sim["financial_estimate"]["monthly_savings_brl"] == 500.0
+    assert "60m" in sim["financial_estimate"]["financing_simulations"]
+
+
+def test_badge_grant_dry_run() -> None:
+    mock_info = {
+        "company": {"id": 944, "name": "GoodWe Brasil"},
+        "badge": {"id": 1, "name": "Empresa Verificada 2026", "public_slug": "verificada-2026"},
+        "already_granted": False,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_info))
+    res = backend.badge_grant(944, 1, reason="Concessão Founder", dry_run=True)
+    assert res["applied"] is False
+    assert res["after"]["granted"] is True
+
+
+def test_leads_assign_dry_run() -> None:
+    mock_info = {
+        "lead": {"id": 50, "name": "João Silva", "city": "Florianópolis", "state": "SC", "company_id": None, "wizard_status": "verified"},
+        "company": {"id": 944, "name": "GoodWe Brasil", "city": "Florianópolis", "state": "SC", "status": "active"},
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_info))
+    res = backend.leads_assign(50, 944, reason="Match regional SC", dry_run=True)
+    assert res["applied"] is False
+    assert res["after"]["company_id"] == 944
 
 
 def test_curation_merge_duplicates_dry_run_transfers_relations() -> None:

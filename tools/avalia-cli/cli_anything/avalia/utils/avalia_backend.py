@@ -18,7 +18,8 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
+CANONICAL_SOLAR_BRANDS = ("WEG", "GoodWe", "Growatt", "Deye", "Fronius", "Sungrow", "Canadian", "Jinko", "Trina", "BYD", "Intelbras", "Solis", "Huawei", "Enphase")
 DEFAULT_PROD_SSH_TARGET = os.environ.get("AVALIA_PROD_SSH", "root@64.225.59.107")
 DEFAULT_LOCAL_API_URL = os.environ.get("AVALIA_LOCAL_API_URL", "http://127.0.0.1:3001")
 DEFAULT_PROD_API_URL = os.environ.get("AVALIA_PROD_API_URL", "https://api.avaliasolar.com.br")
@@ -1637,6 +1638,555 @@ class AvaliaBackend:
         """
         self.run_sql_json(mutate_sql)
         return preview
+
+
+    # -------------------------------------------------------------------------
+    # 11. WAVE 3 COMMANDS (#33 to #46) — 100% DOMAIN COVERAGE
+    # -------------------------------------------------------------------------
+    def company_sync_pro_flags(
+        self,
+        reason: str,
+        company_id: Optional[int] = None,
+        verify_companies: bool = False,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        comp_filter = f"AND c.id = {int(company_id)}" if company_id else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.plan_id, p.name AS plan_name, p.price::float AS plan_price,
+                 COALESCE(c.verified, FALSE) AS verified,
+                 COALESCE(c.social_proof_enabled, FALSE) AS social_proof_enabled,
+                 COALESCE(c.cta_whatsapp_enabled, FALSE) AS cta_whatsapp_enabled,
+                 COALESCE(c.p2p_chat_enabled, FALSE) AS p2p_chat_enabled
+          FROM companies c
+          JOIN plans p ON p.id = c.plan_id
+          WHERE COALESCE(p.price, 0) > 0
+            {comp_filter}
+          ORDER BY c.id ASC
+        ) t;
+        """
+        paid_companies = self.run_sql_json(sql)
+        to_update = [
+            c
+            for c in paid_companies
+            if not c.get("social_proof_enabled")
+            or not c.get("p2p_chat_enabled")
+            or (verify_companies and not c.get("verified"))
+        ]
+        target_ids = [int(c["id"]) for c in to_update]
+        preview = {
+            "action": "company.sync-pro-flags",
+            "paid_companies_evaluated": len(paid_companies),
+            "companies_needing_sync_count": len(target_ids),
+            "verify_flag_included": verify_companies,
+            "companies": [
+                {
+                    "id": c["id"],
+                    "name": c["name"],
+                    "plan_name": c["plan_name"],
+                    "before": {
+                        "verified": c["verified"],
+                        "social_proof_enabled": c["social_proof_enabled"],
+                        "p2p_chat_enabled": c["p2p_chat_enabled"],
+                    },
+                    "after": {
+                        "verified": True if verify_companies else c["verified"],
+                        "social_proof_enabled": True,
+                        "p2p_chat_enabled": True,
+                    },
+                }
+                for c in to_update
+            ],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not target_ids:
+            return preview
+
+        id_list = ", ".join(str(i) for i in target_ids)
+        verify_set = ", verified = TRUE" if verify_companies else ""
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE companies
+        SET social_proof_enabled = TRUE,
+            p2p_chat_enabled = TRUE
+            {verify_set},
+            updated_at = NOW()
+        WHERE id IN ({id_list});
+        COMMIT;
+        SELECT json_build_object('synced_pro_companies', {len(target_ids)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def company_geo_audit(self, state: Optional[str] = None, limit: int = 20) -> Dict[str, Any]:
+        state_filter = f"AND state = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
+        SELECT json_build_object(
+          'summary', (
+            SELECT row_to_json(s) FROM (
+              SELECT COUNT(*) AS total_active,
+                     COUNT(*) FILTER (WHERE latitude IS NOT NULL AND longitude IS NOT NULL) AS with_coordinates,
+                     COUNT(*) FILTER (WHERE latitude IS NULL OR longitude IS NULL) AS missing_coordinates,
+                     COUNT(*) FILTER (WHERE city IS NULL OR TRIM(city) = '' OR state IS NULL OR TRIM(state) = '') AS missing_city_or_state
+              FROM companies
+              WHERE status = 'active' {state_filter}
+            ) s
+          ),
+          'by_state', COALESCE((
+            SELECT json_agg(row_to_json(st)) FROM (
+              SELECT COALESCE(NULLIF(TRIM(state), ''), 'SEM_UF') AS state,
+                     COUNT(*) AS active_companies,
+                     COUNT(*) FILTER (WHERE latitude IS NOT NULL AND longitude IS NOT NULL) AS geocoded_companies
+              FROM companies
+              WHERE status = 'active' {state_filter}
+              GROUP BY COALESCE(NULLIF(TRIM(state), ''), 'SEM_UF')
+              ORDER BY active_companies DESC
+            ) st
+          ), '[]'::json),
+          'sample_missing_coordinates', COALESCE((
+            SELECT json_agg(row_to_json(m)) FROM (
+              SELECT id, name, city, state, address
+              FROM companies
+              WHERE status = 'active' AND (latitude IS NULL OR longitude IS NULL) {state_filter}
+              ORDER BY verified DESC, id ASC
+              LIMIT {int(limit)}
+            ) m
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def leads_unassigned(self, state: Optional[str] = None, limit: int = 25) -> Dict[str, Any]:
+        state_filter = f"AND l.state = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
+        SELECT json_build_object(
+          'total_unassigned', (SELECT COUNT(*) FROM leads l WHERE l.company_id IS NULL {state_filter}),
+          'leads', COALESCE((
+            SELECT json_agg(row_to_json(t)) FROM (
+              SELECT l.id, l.name, l.city, l.state, l.monthly_kwh, l.bill_value,
+                     l.product_vertical, l.wizard_status, l.created_at,
+                     (
+                       SELECT COUNT(*) FROM companies c
+                       WHERE c.status = 'active' AND UPPER(TRIM(c.state)) = UPPER(TRIM(l.state))
+                     ) AS active_companies_in_state
+              FROM leads l
+              WHERE l.company_id IS NULL {state_filter}
+              ORDER BY l.created_at DESC
+              LIMIT {int(limit)}
+            ) t
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def leads_assign(
+        self,
+        lead_id: int,
+        company_id: int,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = f"""
+        SELECT json_build_object(
+          'lead', (SELECT row_to_json(l) FROM (SELECT id, name, city, state, company_id, wizard_status FROM leads WHERE id = {int(lead_id)}) l),
+          'company', (SELECT row_to_json(c) FROM (SELECT id, name, city, state, status FROM companies WHERE id = {int(company_id)}) c)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        lead = info.get("lead")
+        comp = info.get("company")
+        if not lead:
+            raise AvaliaValidationError(f"Lead ID {lead_id} não encontrado.")
+        if not comp:
+            raise AvaliaValidationError(f"Empresa ID {company_id} não encontrada.")
+
+        preview = {
+            "action": "leads.assign",
+            "lead_id": lead["id"],
+            "lead_name": lead.get("name"),
+            "lead_location": f"{lead.get('city') or '-'}/{lead.get('state') or '-'}",
+            "target_company_id": comp["id"],
+            "target_company_name": comp["name"],
+            "before": {"company_id": lead.get("company_id")},
+            "after": {"company_id": comp["id"]},
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE leads
+        SET company_id = {int(company_id)},
+            updated_at = NOW()
+        WHERE id = {int(lead_id)};
+
+        UPDATE companies
+        SET leads_count = (SELECT COUNT(*) FROM leads WHERE company_id = {int(company_id)}),
+            updated_at = NOW()
+        WHERE id = {int(company_id)};
+        COMMIT;
+        SELECT json_build_object('assigned_lead_id', {int(lead_id)}, 'company_id', {int(company_id)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def market_supply_demand_gaps(self, min_leads: int = 1, limit: int = 25) -> Dict[str, Any]:
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT COALESCE(NULLIF(UPPER(TRIM(l.state)), ''), 'SEM_UF') AS state,
+                 COALESCE(NULLIF(INITCAP(TRIM(l.city)), ''), 'Sem Cidade') AS city,
+                 COUNT(l.id) AS leads_demand_count,
+                 (
+                   SELECT COUNT(*) FROM companies c
+                   WHERE c.status = 'active'
+                     AND UPPER(TRIM(COALESCE(c.state, ''))) = UPPER(TRIM(COALESCE(l.state, '')))
+                     AND LOWER(TRIM(COALESCE(c.city, ''))) = LOWER(TRIM(COALESCE(l.city, '')))
+                 ) AS active_companies_in_city,
+                 (
+                   SELECT COUNT(*) FROM companies c
+                   WHERE c.status = 'active'
+                     AND UPPER(TRIM(COALESCE(c.state, ''))) = UPPER(TRIM(COALESCE(l.state, '')))
+                 ) AS active_companies_in_state
+          FROM leads l
+          GROUP BY COALESCE(NULLIF(UPPER(TRIM(l.state)), ''), 'SEM_UF'),
+                   COALESCE(NULLIF(INITCAP(TRIM(l.city)), ''), 'Sem Cidade'),
+                   UPPER(TRIM(COALESCE(l.state, ''))),
+                   LOWER(TRIM(COALESCE(l.city, '')))
+          HAVING COUNT(l.id) >= {int(min_leads)}
+          ORDER BY (
+            SELECT COUNT(*) FROM companies c
+            WHERE c.status = 'active'
+              AND UPPER(TRIM(COALESCE(c.state, ''))) = UPPER(TRIM(COALESCE(l.state, '')))
+              AND LOWER(TRIM(COALESCE(c.city, ''))) = LOWER(TRIM(COALESCE(l.city, '')))
+          ) ASC, COUNT(l.id) DESC
+          LIMIT {int(limit)}
+        ) t;
+        """
+        gaps = self.run_sql_json(sql)
+        zero_supply = [g for g in gaps if int(g.get("active_companies_in_city") or 0) == 0]
+        return {
+            "evaluated_locations_count": len(gaps),
+            "zero_city_supply_locations_count": len(zero_supply),
+            "locations": gaps,
+        }
+
+    def catalog_overview(self) -> Dict[str, Any]:
+        sql = """
+        SELECT json_build_object(
+          'brands_total', (SELECT COUNT(*) FROM brands),
+          'brands_active', (SELECT COUNT(*) FROM brands WHERE status = 'active'),
+          'products_total', (SELECT COUNT(*) FROM products),
+          'products_active', (SELECT COUNT(*) FROM products WHERE status = 'active'),
+          'products_missing_brand', (SELECT COUNT(*) FROM products WHERE brand_id IS NULL),
+          'products_missing_price', (SELECT COUNT(*) FROM products WHERE COALESCE(price, 0) <= 0),
+          'company_products_links', (SELECT COUNT(*) FROM company_products),
+          'top_brands', COALESCE((
+            SELECT json_agg(row_to_json(b)) FROM (
+              SELECT br.id, br.name, br.slug, br.status,
+                     (SELECT COUNT(*) FROM products p WHERE p.brand_id = br.id) AS products_count
+              FROM brands br
+              ORDER BY products_count DESC, br.id ASC
+              LIMIT 15
+            ) b
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def catalog_sync_review_brands(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        brand_patterns = "|".join(CANONICAL_SOLAR_BRANDS)
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT c.id AS company_id, c.name AS company_name,
+                 r.id AS review_id, LEFT(COALESCE(r.comment, ''), 160) AS review_excerpt
+          FROM reviews r
+          JOIN companies c ON c.id = r.company_id
+          WHERE r.status = 1
+            AND COALESCE(r.comment, '') ~* '({brand_patterns})'
+          ORDER BY r.id DESC
+          LIMIT 50
+        ) t;
+        """
+        matches = self.run_sql_json(sql)
+        detected_by_company: Dict[int, Dict[str, Any]] = {}
+        for row in matches:
+            cid = int(row["company_id"])
+            excerpt = str(row.get("review_excerpt") or "")
+            found = [
+                b for b in CANONICAL_SOLAR_BRANDS if b.lower() in excerpt.lower()
+            ]
+            if not found:
+                continue
+            entry = detected_by_company.setdefault(
+                cid,
+                {"company_id": cid, "company_name": row["company_name"], "detected_brands": set()},
+            )
+            entry["detected_brands"].update(found)
+
+        summary_list = [
+            {
+                "company_id": item["company_id"],
+                "company_name": item["company_name"],
+                "detected_brands": sorted(list(item["detected_brands"])),
+            }
+            for item in detected_by_company.values()
+        ]
+        return {
+            "action": "catalog.sync-review-brands",
+            "companies_with_brand_mentions_count": len(summary_list),
+            "companies": summary_list,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+
+    def ads_inventory(self) -> Dict[str, Any]:
+        sql = """
+        SELECT json_build_object(
+          'banners_summary', (
+            SELECT row_to_json(bs) FROM (
+              SELECT COUNT(*) AS total,
+                     COUNT(*) FILTER (WHERE active = TRUE) AS active,
+                     COUNT(*) FILTER (WHERE moderation_status = 'pending') AS pending_moderation,
+                     COUNT(*) FILTER (WHERE active = TRUE AND end_date IS NOT NULL AND end_date < NOW()) AS expired_still_active,
+                     COUNT(*) FILTER (WHERE active = TRUE AND (link IS NULL OR TRIM(link) = '')) AS active_missing_link
+              FROM banners
+            ) bs
+          ),
+          'campaigns_count', (SELECT COUNT(*) FROM campaigns),
+          'banners', COALESCE((
+            SELECT json_agg(row_to_json(b)) FROM (
+              SELECT b.id, b.title, b.banner_type, b.position, b.slot_key,
+                     b.active, b.moderation_status, b.company_id, c.name AS company_name,
+                     b.start_date, b.end_date
+              FROM banners b
+              LEFT JOIN companies c ON c.id = b.company_id
+              ORDER BY b.active DESC, b.id DESC
+              LIMIT 25
+            ) b
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def ads_moderate_banner(
+        self,
+        banner_id: int,
+        action: str,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        if action not in ("approve", "reject", "pause"):
+            raise AvaliaValidationError("Ação inválida: use 'approve', 'reject' ou 'pause'.")
+        cleaned_reason = validate_reason(reason)
+
+        sql = f"""
+        SELECT COALESCE((
+          SELECT row_to_json(b) FROM (
+            SELECT id, title, active, moderation_status, company_id
+            FROM banners WHERE id = {int(banner_id)}
+          ) b
+        ), '{{}}'::json)::text;
+        """
+        banner = self.run_sql_json(sql)
+        if not banner or not banner.get("id"):
+            raise AvaliaValidationError(f"Banner ID {banner_id} não encontrado.")
+
+        new_active = True if action == "approve" else False
+        new_mod = "approved" if action == "approve" else ("rejected" if action == "reject" else banner.get("moderation_status"))
+        preview = {
+            "action": f"ads.moderate-banner.{action}",
+            "banner_id": banner["id"],
+            "title": banner.get("title"),
+            "before": {"active": banner.get("active"), "moderation_status": banner.get("moderation_status")},
+            "after": {"active": new_active, "moderation_status": new_mod},
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE banners
+        SET active = {sql_literal(new_active)},
+            moderation_status = {sql_literal(new_mod)},
+            rejected_reason = {sql_literal(cleaned_reason if action == 'reject' else None)},
+            updated_at = NOW()
+        WHERE id = {int(banner_id)};
+        COMMIT;
+        SELECT json_build_object('updated_banner_id', {int(banner_id)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def badge_list(self) -> Dict[str, Any]:
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT b.id, b.name, b.public_slug, b.category_label, b.year, b.edition, b.active,
+                 (SELECT COUNT(*) FROM company_badges cb WHERE cb.badge_id = b.id) AS awarded_companies_count
+          FROM badges b
+          ORDER BY b.id ASC
+        ) t;
+        """
+        badges = self.run_sql_json(sql)
+        return {"count": len(badges), "badges": badges}
+
+    def badge_grant(
+        self,
+        company_id: int,
+        badge_id: int,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = f"""
+        SELECT json_build_object(
+          'company', (SELECT row_to_json(c) FROM (SELECT id, name FROM companies WHERE id = {int(company_id)}) c),
+          'badge', (SELECT row_to_json(b) FROM (SELECT id, name, public_slug FROM badges WHERE id = {int(badge_id)}) b),
+          'already_granted', EXISTS(SELECT 1 FROM company_badges WHERE company_id = {int(company_id)} AND badge_id = {int(badge_id)})
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        comp = info.get("company")
+        badge = info.get("badge")
+        if not comp:
+            raise AvaliaValidationError(f"Empresa ID {company_id} não encontrada.")
+        if not badge:
+            raise AvaliaValidationError(f"Badge ID {badge_id} não encontrado.")
+
+        already = bool(info.get("already_granted"))
+        preview = {
+            "action": "badge.grant",
+            "company_id": comp["id"],
+            "company_name": comp["name"],
+            "badge_id": badge["id"],
+            "badge_name": badge["name"],
+            "before": {"already_granted": already},
+            "after": {"granted": True},
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or already:
+            return preview
+
+        mutate_sql = f"""
+        BEGIN;
+        INSERT INTO company_badges (company_id, badge_id, created_at, updated_at)
+        VALUES ({int(company_id)}, {int(badge_id)}, NOW(), NOW());
+        COMMIT;
+        SELECT json_build_object('granted', TRUE)::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def financing_audit_rates(self) -> Dict[str, Any]:
+        sql = """
+        SELECT json_build_object(
+          'institutions_count', (SELECT COUNT(*) FROM financial_institutions),
+          'institutions_active', (SELECT COUNT(*) FROM financial_institutions WHERE active = TRUE),
+          'options_count', (SELECT COUNT(*) FROM financing_options),
+          'options_active', (SELECT COUNT(*) FROM financing_options WHERE active = TRUE),
+          'avg_interest_rate_pf', (SELECT ROUND(AVG(interest_rate_percent)::numeric, 2)::float FROM financing_options WHERE active = TRUE AND target_audience = 'PF'),
+          'avg_interest_rate_pj', (SELECT ROUND(AVG(interest_rate_percent)::numeric, 2)::float FROM financing_options WHERE active = TRUE AND target_audience = 'PJ'),
+          'options', COALESCE((
+            SELECT json_agg(row_to_json(o)) FROM (
+              SELECT id, institution_name, credit_line, target_audience,
+                     interest_rate_percent::float AS interest_rate_percent,
+                     max_term_months, grace_period_months, active
+              FROM financing_options
+              ORDER BY active DESC, interest_rate_percent ASC NULLS LAST
+              LIMIT 25
+            ) o
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def financing_simulate(
+        self,
+        monthly_consumption_kwh: float,
+        tariff_brl_per_kwh: float = 0.95,
+        peak_sun_hours: float = 4.8,
+        performance_ratio: float = 0.80,
+        system_cost_brl_per_kwp: float = 4200.0,
+        monthly_interest_rate_pct: float = 1.49,
+    ) -> Dict[str, Any]:
+        if monthly_consumption_kwh <= 0 or peak_sun_hours <= 0 or tariff_brl_per_kwh <= 0:
+            raise AvaliaValidationError("Consumo (kWh), horas de sol e tarifa devem ser maiores que zero.")
+        if not (0 < performance_ratio <= 1.0):
+            raise AvaliaValidationError("performance_ratio deve estar entre 0 e 1.")
+
+        system_kwp = round(monthly_consumption_kwh / (peak_sun_hours * 30.0 * performance_ratio), 3)
+        estimated_generation_kwh = round(system_kwp * peak_sun_hours * 30.0 * performance_ratio, 2)
+        monthly_savings_brl = round(monthly_consumption_kwh * tariff_brl_per_kwh, 2)
+        estimated_cost_brl = round(system_kwp * system_cost_brl_per_kwp, 2)
+        payback_months = round(estimated_cost_brl / monthly_savings_brl, 1) if monthly_savings_brl > 0 else 0.0
+
+        r = monthly_interest_rate_pct / 100.0
+        installments: Dict[str, Any] = {}
+        for months in (36, 48, 60, 72):
+            if r > 0:
+                pmt = estimated_cost_brl * (r * ((1 + r) ** months)) / (((1 + r) ** months) - 1)
+            else:
+                pmt = estimated_cost_brl / months
+            pmt_rounded = round(pmt, 2)
+            installments[f"{months}m"] = {
+                "installment_brl": pmt_rounded,
+                "cash_flow_positive_day_1": pmt_rounded <= monthly_savings_brl,
+                "monthly_net_delta_brl": round(monthly_savings_brl - pmt_rounded, 2),
+            }
+
+        return {
+            "inputs": {
+                "monthly_consumption_kwh": monthly_consumption_kwh,
+                "tariff_brl_per_kwh": tariff_brl_per_kwh,
+                "peak_sun_hours": peak_sun_hours,
+                "performance_ratio": performance_ratio,
+                "system_cost_brl_per_kwp": system_cost_brl_per_kwp,
+                "monthly_interest_rate_pct": monthly_interest_rate_pct,
+            },
+            "engineering_estimate": {
+                "system_kwp": system_kwp,
+                "estimated_generation_kwh": estimated_generation_kwh,
+                "estimated_panels_550w": max(1, round((system_kwp * 1000) / 550)),
+            },
+            "financial_estimate": {
+                "estimated_cost_brl": estimated_cost_brl,
+                "monthly_savings_brl": monthly_savings_brl,
+                "annual_savings_brl": round(monthly_savings_brl * 12, 2),
+                "simple_payback_months": payback_months,
+                "simple_payback_years": round(payback_months / 12.0, 1),
+                "financing_simulations": installments,
+            },
+        }
+
+    def ai_inbox_summary(self, days: int = 30) -> Dict[str, Any]:
+        sql = f"""
+        SELECT json_build_object(
+          'window_days', {int(days)},
+          'sessions_total', (SELECT COUNT(*) FROM chat_sessions),
+          'sessions_in_window', (SELECT COUNT(*) FROM chat_sessions WHERE created_at >= NOW() - INTERVAL '{int(days)} days'),
+          'human_takeover_requested', (SELECT COUNT(*) FROM chat_sessions WHERE human_requested_at IS NOT NULL),
+          'chat_leads_total', (SELECT COUNT(*) FROM chat_leads),
+          'chat_insights_total', (SELECT COUNT(*) FROM chat_insights),
+          'recent_chat_leads', COALESCE((
+            SELECT json_agg(row_to_json(cl)) FROM (
+              SELECT id, name, city, state, vertical, intent, lead_temperature, sales_status, created_at
+              FROM chat_leads
+              ORDER BY created_at DESC
+              LIMIT 10
+            ) cl
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
 
 
 def build_envelope(

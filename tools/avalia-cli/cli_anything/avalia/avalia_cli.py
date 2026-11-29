@@ -1178,6 +1178,385 @@ def aeo_validate_storefront_cmd(ctx: CliContext, company_id: Optional[int]) -> N
     )
 
 
+# =============================================================================
+# 11. WAVE 3 COMMANDS (#33 to #46) — 100% DOMAIN COVERAGE
+# =============================================================================
+@company_group.command("sync-pro-flags")
+@click.option("--company", "company_id", type=int, default=None, help="ID opcional da empresa.")
+@click.option("--verify/--no-verify", default=False, show_default=True, help="Ativa também verified=TRUE.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def company_sync_pro_flags_cmd(
+    ctx: CliContext,
+    company_id: Optional[int],
+    verify: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Sincroniza social_proof_enabled e p2p_chat_enabled nos clientes de planos pagos [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Sync Pro Flags ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas Pagas Avaliadas", str(data.get("paid_companies_evaluated", 0)))
+        skin.status("Empresas a Sincronizar", str(data.get("companies_needing_sync_count", 0)))
+        for c in data.get("companies", []):
+            skin.info(f"ID {c['id']} ({c['name']} - {c['plan_name']}): {c['before']} -> {c['after']}")
+
+    execute_command(
+        ctx,
+        "company.sync-pro-flags",
+        "R2",
+        lambda: ctx.backend.company_sync_pro_flags(
+            reason=reason,
+            company_id=company_id,
+            verify_companies=verify,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@company_group.command("geo-audit")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--limit", type=int, default=20, show_default=True)
+@pass_ctx
+def company_geo_audit_cmd(ctx: CliContext, state: Optional[str], limit: int) -> None:
+    """Audita empresas ativas sem coordenadas GPS (latitude/longitude) para o mapa [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        s = data.get("summary", {})
+        skin.section(f"Company Geo Audit ({state or 'BRASIL'})")
+        skin.status("Empresas Ativas", str(s.get("total_active", 0)))
+        skin.status("Com Coordenadas GPS", str(s.get("with_coordinates", 0)))
+        skin.status("Sem Coordenadas GPS", str(s.get("missing_coordinates", 0)))
+        skin.status("Sem Cidade ou UF", str(s.get("missing_city_or_state", 0)))
+
+    execute_command(
+        ctx,
+        "company.geo-audit",
+        "R0",
+        lambda: ctx.backend.company_geo_audit(state=state, limit=limit),
+        render,
+    )
+
+
+@leads_group.command("unassigned")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--limit", type=int, default=25, show_default=True)
+@pass_ctx
+def leads_unassigned_cmd(ctx: CliContext, state: Optional[str], limit: int) -> None:
+    """Lista leads sem empresa atribuída (company_id NULL) e oferta estadual [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Unassigned Marketplace Leads (Total: {data.get('total_unassigned', 0)})")
+        rows = [
+            [
+                str(l["id"]),
+                str(l.get("name") or "-")[:25],
+                f"{l.get('city') or '-'}/{l.get('state') or '-'}",
+                str(l.get("monthly_kwh") or "-"),
+                str(l.get("active_companies_in_state", 0)),
+            ]
+            for l in data.get("leads", [])
+        ]
+        skin.table(["Lead ID", "Cliente", "Cidade/UF", "kWh/mês", "Integradoras na UF"], rows)
+
+    execute_command(
+        ctx,
+        "leads.unassigned",
+        "R0",
+        lambda: ctx.backend.leads_unassigned(state=state, limit=limit),
+        render,
+    )
+
+
+@leads_group.command("assign")
+@click.option("--lead", "lead_id", type=int, required=True, help="ID do lead.")
+@click.option("--company", "company_id", type=int, required=True, help="ID da empresa destino.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def leads_assign_cmd(ctx: CliContext, lead_id: int, company_id: int, reason: str, dry_run: bool) -> None:
+    """Atribui ou redireciona um lead para uma integradora com Plan/Apply [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Assign Lead ID {lead_id} -> Company ID {company_id} ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Lead", f"{data.get('lead_name')} ({data.get('lead_location')})")
+        skin.status("Empresa Destino", f"{data.get('target_company_name')} (ID {data.get('target_company_id')})")
+        skin.status("Antes -> Depois", f"{data['before']['company_id']} -> {data['after']['company_id']}")
+
+    execute_command(
+        ctx,
+        "leads.assign",
+        "R2",
+        lambda: ctx.backend.leads_assign(lead_id=lead_id, company_id=company_id, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@cli.group("market")
+def market_group() -> None:
+    """Inteligência de mercado, liquidez regional e lacunas oferta vs demanda [R1]."""
+
+
+@market_group.command("supply-demand-gaps")
+@click.option("--min-leads", type=int, default=1, show_default=True, help="Mínimo de leads na cidade.")
+@click.option("--limit", type=int, default=25, show_default=True)
+@pass_ctx
+def market_supply_demand_gaps_cmd(ctx: CliContext, min_leads: int, limit: int) -> None:
+    """Cruza demanda de leads por cidade/UF contra oferta de integradoras ativas [R1]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Supply vs Demand Gaps (Cidades com 0 Oferta Local: {data.get('zero_city_supply_locations_count', 0)})")
+        rows = [
+            [
+                f"{g['city']}/{g['state']}",
+                str(g["leads_demand_count"]),
+                str(g["active_companies_in_city"]),
+                str(g["active_companies_in_state"]),
+            ]
+            for g in data.get("locations", [])
+        ]
+        skin.table(["Cidade/UF", "Leads (Demanda)", "Empresas na Cidade", "Empresas na UF"], rows)
+
+    execute_command(
+        ctx,
+        "market.supply-demand-gaps",
+        "R1",
+        lambda: ctx.backend.market_supply_demand_gaps(min_leads=min_leads, limit=limit),
+        render,
+    )
+
+
+@cli.group("catalog")
+def catalog_group() -> None:
+    """Catálogo técnico de produtos, marcas e prova de instalação [R0/R2]."""
+
+
+@catalog_group.command("overview")
+@pass_ctx
+def catalog_overview_cmd(ctx: CliContext) -> None:
+    """Resumo técnico de marcas (Brands), produtos (Products) e vínculos [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Catalog & Brands Overview")
+        skin.status("Marcas (Ativas / Total)", f"{data.get('brands_active', 0)} / {data.get('brands_total', 0)}")
+        skin.status("Produtos (Ativos / Total)", f"{data.get('products_active', 0)} / {data.get('products_total', 0)}")
+        skin.status("Produtos sem Marca / sem Preço", f"{data.get('products_missing_brand', 0)} / {data.get('products_missing_price', 0)}")
+
+    execute_command(ctx, "catalog.overview", "R0", ctx.backend.catalog_overview, render)
+
+
+@catalog_group.command("sync-review-brands")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def catalog_sync_review_brands_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Detecta marcas solares citadas em avaliações aprovadas (Proof-of-Installation) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Proof-of-Installation Brand Mentions")
+        skin.status("Empresas com Marcas Citadas em Reviews", str(data.get("companies_with_brand_mentions_count", 0)))
+        for item in data.get("companies", []):
+            skin.info(f"ID {item['company_id']} ({item['company_name']}): {', '.join(item['detected_brands'])}")
+
+    execute_command(
+        ctx,
+        "catalog.sync-review-brands",
+        "R2",
+        lambda: ctx.backend.catalog_sync_review_brands(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@cli.group("ads")
+def ads_group() -> None:
+    """Inventário de publicidade, banners patrocinados e campanhas [R0/R2]."""
+
+
+@ads_group.command("inventory")
+@pass_ctx
+def ads_inventory_cmd(ctx: CliContext) -> None:
+    """Lista banners ativos, pendentes, expirados e total de campanhas [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        bs = data.get("banners_summary", {})
+        skin.section("Advertising & Banners Inventory")
+        skin.status("Banners (Ativos / Total)", f"{bs.get('active', 0)} / {bs.get('total', 0)}")
+        skin.status("Aguardando Moderação", str(bs.get("pending_moderation", 0)))
+        skin.status("Expirados Ainda Ativos", str(bs.get("expired_still_active", 0)))
+        skin.status("Campanhas Totais", str(data.get("campaigns_count", 0)))
+
+    execute_command(ctx, "ads.inventory", "R0", ctx.backend.ads_inventory, render)
+
+
+@ads_group.command("moderate-banner")
+@click.argument("banner_id", type=int)
+@click.option("--action", type=click.Choice(["approve", "reject", "pause"]), required=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def ads_moderate_banner_cmd(ctx: CliContext, banner_id: int, action: str, reason: str, dry_run: bool) -> None:
+    """Aprova, rejeita ou pausa um banner publicitário com Plan/Apply [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Banner ID {banner_id} [{action.upper()}] ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Título", str(data.get("title")))
+        skin.status("Antes -> Depois", f"{data['before']} -> {data['after']}")
+
+    execute_command(
+        ctx,
+        "ads.moderate-banner",
+        "R2",
+        lambda: ctx.backend.ads_moderate_banner(banner_id=banner_id, action=action, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@cli.group("badge")
+def badge_group() -> None:
+    """Catálogo de selos oficiais (Badges) e concessão auditada [R0/R2]."""
+
+
+@badge_group.command("list")
+@pass_ctx
+def badge_list_cmd(ctx: CliContext) -> None:
+    """Lista selos oficiais cadastrados e empresas premiadas [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        rows = [
+            [
+                str(b["id"]),
+                str(b.get("name") or "-"),
+                str(b.get("public_slug") or "-"),
+                "SIM" if b.get("active") else "NÃO",
+                str(b.get("awarded_companies_count", 0)),
+            ]
+            for b in data.get("badges", [])
+        ]
+        skin.table(["Badge ID", "Nome", "Slug", "Ativo", "Empresas"], rows)
+
+    execute_command(ctx, "badge.list", "R0", ctx.backend.badge_list, render)
+
+
+@badge_group.command("grant")
+@click.option("--company", "company_id", type=int, required=True, help="ID da empresa.")
+@click.option("--badge", "badge_id", type=int, required=True, help="ID do selo.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def badge_grant_cmd(ctx: CliContext, company_id: int, badge_id: int, reason: str, dry_run: bool) -> None:
+    """Concede um selo oficial (Badge) a uma empresa com Plan/Apply [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Grant Badge ID {badge_id} -> Company ID {company_id} ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresa", str(data.get("company_name")))
+        skin.status("Selo", str(data.get("badge_name")))
+        skin.status("Antes -> Depois", f"{data['before']} -> {data['after']}")
+
+    execute_command(
+        ctx,
+        "badge.grant",
+        "R2",
+        lambda: ctx.backend.badge_grant(company_id=company_id, badge_id=badge_id, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@cli.group("financing")
+def financing_group() -> None:
+    """Auditoria de taxas de financiamento e simulador solar determinístico [R0]."""
+
+
+@financing_group.command("audit-rates")
+@pass_ctx
+def financing_audit_rates_cmd(ctx: CliContext) -> None:
+    """Lista instituições financeiras, linhas de crédito e taxas médias PF/PJ [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Financing Institutions & Credit Lines Audit")
+        skin.status("Instituições (Ativas / Total)", f"{data.get('institutions_active', 0)} / {data.get('institutions_count', 0)}")
+        skin.status("Opções de Crédito (Ativas / Total)", f"{data.get('options_active', 0)} / {data.get('options_count', 0)}")
+        skin.status("Taxa Média Mensal (PF / PJ)", f"{data.get('avg_interest_rate_pf') or '-'}% / {data.get('avg_interest_rate_pj') or '-'}%")
+
+    execute_command(ctx, "financing.audit-rates", "R0", ctx.backend.financing_audit_rates, render)
+
+
+@financing_group.command("simulate")
+@click.option("--kwh", "monthly_consumption_kwh", type=float, required=True, help="Consumo mensal em kWh.")
+@click.option("--tariff", "tariff_brl_per_kwh", type=float, default=0.95, show_default=True, help="Tarifa em R$/kWh.")
+@click.option("--sun-hours", "peak_sun_hours", type=float, default=4.8, show_default=True, help="Horas de sol pico/dia.")
+@click.option("--cost-per-kwp", "system_cost_brl_per_kwp", type=float, default=4200.0, show_default=True)
+@click.option("--rate", "monthly_interest_rate_pct", type=float, default=1.49, show_default=True, help="Taxa de juros mensal (%).")
+@pass_ctx
+def financing_simulate_cmd(
+    ctx: CliContext,
+    monthly_consumption_kwh: float,
+    tariff_brl_per_kwh: float,
+    peak_sun_hours: float,
+    system_cost_brl_per_kwp: float,
+    monthly_interest_rate_pct: float,
+) -> None:
+    """Simula dimensionamento solar (kWp), payback e parcelas de financiamento [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        eng = data["engineering_estimate"]
+        fin = data["financial_estimate"]
+        skin.section("Simulação Técnica & Financeira Solar")
+        skin.status("Potência Recomendada", f"{eng['system_kwp']} kWp (~{eng['estimated_panels_550w']} módulos 550W)")
+        skin.status("Geração Estimada", f"{eng['estimated_generation_kwh']} kWh/mês")
+        skin.status("Investimento Estimado", f"R$ {fin['estimated_cost_brl']:.2f}")
+        skin.status("Economia Mensal / Anual", f"R$ {fin['monthly_savings_brl']:.2f} / R$ {fin['annual_savings_brl']:.2f}")
+        skin.status("Payback Simples", f"{fin['simple_payback_months']} meses ({fin['simple_payback_years']} anos)")
+
+    execute_command(
+        ctx,
+        "financing.simulate",
+        "R0",
+        lambda: ctx.backend.financing_simulate(
+            monthly_consumption_kwh=monthly_consumption_kwh,
+            tariff_brl_per_kwh=tariff_brl_per_kwh,
+            peak_sun_hours=peak_sun_hours,
+            system_cost_brl_per_kwp=system_cost_brl_per_kwp,
+            monthly_interest_rate_pct=monthly_interest_rate_pct,
+        ),
+        render,
+    )
+
+
+@cli.group("ai")
+def ai_group() -> None:
+    """Monitoramento de sessões de chat de IA, leads conversacionais e insights [R0]."""
+
+
+@ai_group.command("inbox-summary")
+@click.option("--days", type=int, default=30, show_default=True, help="Janela em dias.")
+@pass_ctx
+def ai_inbox_summary_cmd(ctx: CliContext, days: int) -> None:
+    """Resume sessões de chat de IA, pedidos de atendente humano e leads extraídos [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"AI & Conversational Inbox Summary ({days}d)")
+        skin.status("Sessões de Chat (Janela / Total)", f"{data.get('sessions_in_window', 0)} / {data.get('sessions_total', 0)}")
+        skin.status("Pedidos de Transbordo Humano", str(data.get("human_takeover_requested", 0)))
+        skin.status("Leads Capturados pela IA", str(data.get("chat_leads_total", 0)))
+        skin.status("Insights Conversacionais", str(data.get("chat_insights_total", 0)))
+
+    execute_command(
+        ctx,
+        "ai.inbox-summary",
+        "R0",
+        lambda: ctx.backend.ai_inbox_summary(days=days),
+        render,
+    )
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")
