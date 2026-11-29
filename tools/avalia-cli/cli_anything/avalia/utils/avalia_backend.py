@@ -18,7 +18,24 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
+VALID_IBGE_UFS = (
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
+    "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+)
+CITY_ACCENT_FIXES = {
+    "cuiaba": "Cuiabá",
+    "sao paulo": "São Paulo",
+    "florianopolis": "Florianópolis",
+    "goiania": "Goiânia",
+    "belem": "Belém",
+    "brasilia": "Brasília",
+    "sao jose": "São José",
+    "sao carlos": "São Carlos",
+    "sao goncalo": "São Gonçalo",
+    "teofilo otoni": "Teófilo Otoni",
+    "jaragua do sul": "Jaraguá do Sul",
+}
 CANONICAL_SOLAR_BRANDS = ("WEG", "GoodWe", "Growatt", "Deye", "Fronius", "Sungrow", "Canadian", "Jinko", "Trina", "BYD", "Intelbras", "Solis", "Huawei", "Enphase")
 DEFAULT_PROD_SSH_TARGET = os.environ.get("AVALIA_PROD_SSH", "root@64.225.59.107")
 DEFAULT_LOCAL_API_URL = os.environ.get("AVALIA_LOCAL_API_URL", "http://127.0.0.1:3001")
@@ -2185,6 +2202,465 @@ class AvaliaBackend:
         """
         return self.run_sql_json(sql)
 
+
+
+    # -------------------------------------------------------------------------
+    # 12. WAVE 4 COMMANDS (#47 to #56) — AUTOPILOT HYGIENE & DATA SANITIZATION
+    # -------------------------------------------------------------------------
+    def curation_normalize_locations(
+        self,
+        reason: str,
+        fix_accents: bool = True,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        valid_ufs_sql = ", ".join(sql_literal(uf) for uf in VALID_IBGE_UFS)
+        accent_keys_sql = ", ".join(sql_literal(k) for k in CITY_ACCENT_FIXES.keys())
+
+        sql = f"""
+        SELECT json_build_object(
+          'invalid_uf_companies', COALESCE((
+            SELECT json_agg(row_to_json(c)) FROM (
+              SELECT id, name, city, state
+              FROM companies
+              WHERE status = 'active'
+                AND (state IS NULL OR TRIM(state) = '' OR UPPER(TRIM(state)) NOT IN ({valid_ufs_sql}))
+              ORDER BY id ASC
+            ) c
+          ), '[]'::json),
+          'unaccented_leads_count', (
+            SELECT COUNT(*) FROM leads WHERE LOWER(TRIM(COALESCE(city, ''))) IN ({accent_keys_sql})
+          ),
+          'unaccented_companies_count', (
+            SELECT COUNT(*) FROM companies WHERE LOWER(TRIM(COALESCE(city, ''))) IN ({accent_keys_sql})
+          )
+        )::text;
+        """
+        audit = self.run_sql_json(sql)
+        invalid_ufs = audit.get("invalid_uf_companies", [])
+        leads_to_fix = int(audit.get("unaccented_leads_count") or 0)
+        comps_to_fix = int(audit.get("unaccented_companies_count") or 0)
+
+        preview = {
+            "action": "curation.normalize-locations",
+            "fix_accents": fix_accents,
+            "unaccented_leads_to_fix": leads_to_fix,
+            "unaccented_companies_to_fix": comps_to_fix,
+            "invalid_uf_active_companies_count": len(invalid_ufs),
+            "invalid_uf_companies_sample": invalid_ufs[:15],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not fix_accents or (leads_to_fix == 0 and comps_to_fix == 0):
+            return preview
+
+        stmts: List[str] = ["BEGIN;"]
+        for raw_city, canonical_city in CITY_ACCENT_FIXES.items():
+            stmts.append(
+                f"UPDATE leads SET city = {sql_literal(canonical_city)}, updated_at = NOW() WHERE LOWER(TRIM(COALESCE(city, ''))) = {sql_literal(raw_city)};"
+            )
+            stmts.append(
+                f"UPDATE companies SET city = {sql_literal(canonical_city)}, updated_at = NOW() WHERE LOWER(TRIM(COALESCE(city, ''))) = {sql_literal(raw_city)};"
+            )
+        stmts.append("COMMIT;")
+        stmts.append("SELECT json_build_object('normalized', TRUE)::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def catalog_seed_solar_brands(
+        self,
+        reason: str,
+        remove_placeholders: bool = True,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(b)), '[]'::json)::text FROM (
+          SELECT id, name, slug, status FROM brands ORDER BY id ASC
+        ) b;
+        """
+        existing = self.run_sql_json(sql)
+        existing_names = {str(b.get("name") or "").strip().lower() for b in existing}
+        placeholders = [
+            b for b in existing if "placeholder" in str(b.get("name") or "").lower()
+        ]
+        missing_brands = [
+            name for name in CANONICAL_SOLAR_BRANDS if name.lower() not in existing_names
+        ]
+
+        preview = {
+            "action": "catalog.seed-solar-brands",
+            "existing_brands_count": len(existing),
+            "placeholder_brands_found": placeholders,
+            "remove_placeholders": remove_placeholders,
+            "missing_canonical_brands_to_seed": missing_brands,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or (not missing_brands and not (remove_placeholders and placeholders)):
+            return preview
+
+        stmts: List[str] = ["BEGIN;"]
+        if remove_placeholders and placeholders:
+            ph_ids = ", ".join(str(int(b["id"])) for b in placeholders)
+            stmts.append(f"DELETE FROM brands WHERE id IN ({ph_ids}) AND NOT EXISTS (SELECT 1 FROM products p WHERE p.brand_id = brands.id);")
+        for bname in missing_brands:
+            bslug = bname.lower().replace(" ", "-")
+            stmts.append(
+                f"INSERT INTO brands (name, slug, status, created_at, updated_at) "
+                f"SELECT {sql_literal(bname)}, {sql_literal(bslug)}, 'active', NOW(), NOW() "
+                f"WHERE NOT EXISTS (SELECT 1 FROM brands WHERE LOWER(name) = {sql_literal(bname.lower())} OR slug = {sql_literal(bslug)});"
+            )
+        stmts.append("COMMIT;")
+        stmts.append("SELECT json_build_object('seeded_brands', TRUE)::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def ads_auto_clean_expired(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT json_build_object(
+          'expired_active_banners', COALESCE((
+            SELECT json_agg(row_to_json(b)) FROM (
+              SELECT id, title, position, company_id, start_date, end_date
+              FROM banners
+              WHERE active = TRUE AND end_date IS NOT NULL AND end_date < NOW()
+              ORDER BY id ASC
+            ) b
+          ), '[]'::json),
+          'active_missing_link_banners', COALESCE((
+            SELECT json_agg(row_to_json(m)) FROM (
+              SELECT id, title, position, company_id
+              FROM banners
+              WHERE active = TRUE AND (link IS NULL OR TRIM(link) = '')
+              ORDER BY id ASC
+            ) m
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        expired = info.get("expired_active_banners", [])
+        expired_ids = [int(b["id"]) for b in expired]
+
+        preview = {
+            "action": "ads.auto-clean-expired",
+            "expired_active_count": len(expired_ids),
+            "expired_active_banners": expired,
+            "active_missing_link_banners": info.get("active_missing_link_banners", []),
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not expired_ids:
+            return preview
+
+        id_list = ", ".join(str(i) for i in expired_ids)
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE banners
+        SET active = FALSE,
+            updated_at = NOW()
+        WHERE id IN ({id_list});
+        COMMIT;
+        SELECT json_build_object('deactivated_expired_banners', {len(expired_ids)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def financing_sanitize_options(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(o)), '[]'::json)::text FROM (
+          SELECT id, institution_name, credit_line, target_audience,
+                 interest_rate_percent::float AS interest_rate_percent, active
+          FROM financing_options
+          WHERE active = TRUE
+            AND (
+              institution_name IS NULL
+              OR TRIM(institution_name) = ''
+              OR COALESCE(interest_rate_percent, 0) < 0.20
+              OR (UPPER(TRIM(institution_name)) = 'BB' AND LOWER(TRIM(credit_line)) = 'bradesco')
+            )
+          ORDER BY id ASC
+        ) o;
+        """
+        anomalous = self.run_sql_json(sql)
+        bad_ids = [int(o["id"]) for o in anomalous]
+        preview = {
+            "action": "financing.sanitize-options",
+            "anomalous_active_options_count": len(bad_ids),
+            "anomalous_options": anomalous,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not bad_ids:
+            return preview
+
+        id_list = ", ".join(str(i) for i in bad_ids)
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE financing_options
+        SET active = FALSE,
+            updated_at = NOW()
+        WHERE id IN ({id_list});
+        COMMIT;
+        SELECT json_build_object('deactivated_options', {len(bad_ids)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def company_members_list(self, company_id: Optional[int] = None) -> Dict[str, Any]:
+        comp_where = f"WHERE cm.company_id = {int(company_id)}" if company_id else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT cm.id, cm.company_id, c.name AS company_name,
+                 cm.user_id, u.email AS user_email, u.name AS user_name,
+                 cm.role, cm.status, cm.created_at
+          FROM company_members cm
+          LEFT JOIN companies c ON c.id = cm.company_id
+          LEFT JOIN users u ON u.id = cm.user_id
+          {comp_where}
+          ORDER BY cm.created_at DESC
+          LIMIT 50
+        ) t;
+        """
+        members = self.run_sql_json(sql)
+        return {"company_filter": company_id, "count": len(members), "members": members}
+
+    def company_grant_member(
+        self,
+        company_id: int,
+        user_email: str,
+        reason: str,
+        role: str = "owner",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        clean_email = (user_email or "").strip().lower()
+        if "@" not in clean_email:
+            raise AvaliaValidationError("Forneça um e-mail de usuário válido (--email).")
+
+        sql = f"""
+        SELECT json_build_object(
+          'company', (SELECT row_to_json(c) FROM (SELECT id, name FROM companies WHERE id = {int(company_id)}) c),
+          'user', (SELECT row_to_json(u) FROM (SELECT id, email, name, company_id FROM users WHERE LOWER(TRIM(email)) = {sql_literal(clean_email)} LIMIT 1) u),
+          'existing_member', (
+            SELECT row_to_json(cm) FROM (
+              SELECT cm.id, cm.role, cm.status
+              FROM company_members cm
+              JOIN users u ON u.id = cm.user_id
+              WHERE cm.company_id = {int(company_id)} AND LOWER(TRIM(u.email)) = {sql_literal(clean_email)}
+              LIMIT 1
+            ) cm
+          )
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        comp = info.get("company")
+        usr = info.get("user")
+        existing = info.get("existing_member")
+        if not comp:
+            raise AvaliaValidationError(f"Empresa ID {company_id} não encontrada.")
+        if not usr:
+            raise AvaliaValidationError(f"Usuário com e-mail '{clean_email}' não encontrado na tabela users.")
+
+        preview = {
+            "action": "company.grant-member",
+            "company_id": comp["id"],
+            "company_name": comp["name"],
+            "user_id": usr["id"],
+            "user_email": usr["email"],
+            "role": role,
+            "before": {"existing_member": existing},
+            "after": {"role": role, "status": "active"},
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        uid = int(usr["id"])
+        mutate_sql = f"""
+        BEGIN;
+        INSERT INTO company_members (company_id, user_id, role, status, created_at, updated_at)
+        SELECT {int(company_id)}, {uid}, {sql_literal(role)}, 'active', NOW(), NOW()
+        WHERE NOT EXISTS (
+          SELECT 1 FROM company_members WHERE company_id = {int(company_id)} AND user_id = {uid}
+        );
+
+        UPDATE company_members
+        SET status = 'active', role = {sql_literal(role)}, updated_at = NOW()
+        WHERE company_id = {int(company_id)} AND user_id = {uid};
+
+        UPDATE company_access_requests
+        SET status = 'approved',
+            admin_note = {sql_literal(cleaned_reason)},
+            reviewed_at = NOW(),
+            updated_at = NOW()
+        WHERE company_id = {int(company_id)} AND user_id = {uid} AND status = 'pending';
+        COMMIT;
+        SELECT json_build_object('granted_member_user_id', {uid}, 'company_id', {int(company_id)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def reputation_trust_leaderboard(
+        self,
+        state: Optional[str] = None,
+        limit: int = 20,
+    ) -> Dict[str, Any]:
+        state_filter = f"AND c.state = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
+        SELECT json_build_object(
+          'zero_trust_score_active_count', (
+            SELECT COUNT(*) FROM companies c
+            WHERE c.status = 'active' AND COALESCE(c.trust_score, 0) <= 0 {state_filter}
+          ),
+          'leaderboard', COALESCE((
+            SELECT json_agg(row_to_json(t)) FROM (
+              SELECT c.id, c.name, c.city, c.state, c.verified,
+                     COALESCE(p.name, 'Free / Sem Plano') AS plan_name,
+                     COALESCE(c.trust_score, 0)::float AS trust_score,
+                     COALESCE(c.rating_avg, 0)::float AS rating_avg,
+                     COALESCE(c.reviews_count, 0) AS reviews_count
+              FROM companies c
+              LEFT JOIN plans p ON p.id = c.plan_id
+              WHERE c.status = 'active' {state_filter}
+              ORDER BY COALESCE(c.trust_score, 0) DESC, c.verified DESC, COALESCE(c.rating_avg, 0) DESC, COALESCE(c.reviews_count, 0) DESC
+              LIMIT {int(limit)}
+            ) t
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def reputation_recalculate_trust(
+        self,
+        reason: str,
+        company_id: Optional[int] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        comp_filter = f"AND c.id = {int(company_id)}" if company_id else ""
+        formula_expr = """
+        (
+          (CASE WHEN COALESCE(c.verified, FALSE) THEN 35 ELSE 0 END) +
+          (CASE WHEN COALESCE(c.reviews_count, 0) >= 1 THEN 20 ELSE 0 END) +
+          (CASE WHEN COALESCE(c.reviews_count, 0) >= 5 THEN 15 ELSE 0 END) +
+          (CASE WHEN COALESCE(c.rating_avg, 0) >= 4.0 THEN 15 ELSE 0 END) +
+          (CASE WHEN (c.phone IS NOT NULL OR c.whatsapp IS NOT NULL) AND c.description IS NOT NULL AND c.city IS NOT NULL THEN 15 ELSE 0 END)
+        )
+        """
+        sql = f"""
+        SELECT json_build_object(
+          'drifted_count', (
+            SELECT COUNT(*) FROM companies c
+            WHERE c.status = 'active'
+              AND COALESCE(ROUND(c.trust_score::numeric, 0), -1) <> {formula_expr}
+              {comp_filter}
+          ),
+          'sample_updates', COALESCE((
+            SELECT json_agg(row_to_json(t)) FROM (
+              SELECT c.id, c.name, c.verified, COALESCE(c.reviews_count, 0) AS reviews_count,
+                     COALESCE(c.trust_score, 0)::float AS current_trust_score,
+                     {formula_expr} AS calculated_trust_score
+              FROM companies c
+              WHERE c.status = 'active'
+                AND COALESCE(ROUND(c.trust_score::numeric, 0), -1) <> {formula_expr}
+                {comp_filter}
+              ORDER BY {formula_expr} DESC, c.id ASC
+              LIMIT 15
+            ) t
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        drifted = int(info.get("drifted_count") or 0)
+        preview = {
+            "action": "reputation.recalculate-trust",
+            "company_filter": company_id,
+            "companies_to_update_count": drifted,
+            "sample_updates": info.get("sample_updates", []),
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or drifted == 0:
+            return preview
+
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE companies c
+        SET trust_score = {formula_expr},
+            updated_at = NOW()
+        WHERE c.status = 'active'
+          AND COALESCE(ROUND(c.trust_score::numeric, 0), -1) <> {formula_expr}
+          {comp_filter};
+        COMMIT;
+        SELECT json_build_object('recalculated_trust_count', {drifted})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def system_audit_trail(self, limit: int = 20) -> Dict[str, Any]:
+        sql = f"""
+        SELECT json_build_object(
+          'admin_users', COALESCE((
+            SELECT json_agg(row_to_json(au)) FROM (
+              SELECT id, email, name, billing_role, created_at
+              FROM admin_users ORDER BY id ASC
+            ) au
+          ), '[]'::json),
+          'recent_reviewed_claims', COALESCE((
+            SELECT json_agg(row_to_json(rc)) FROM (
+              SELECT id, company_id, user_id, status, admin_note, reviewed_at
+              FROM company_access_requests
+              WHERE reviewed_at IS NOT NULL
+              ORDER BY reviewed_at DESC
+              LIMIT {int(limit)}
+            ) rc
+          ), '[]'::json),
+          'recent_resolved_changes', COALESCE((
+            SELECT json_agg(row_to_json(pc)) FROM (
+              SELECT id, company_id, change_type, status, rejection_reason, updated_at
+              FROM pending_changes
+              WHERE status <> 'pending'
+              ORDER BY updated_at DESC
+              LIMIT {int(limit)}
+            ) pc
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def founder_autopilot_hygiene(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        counters_res = self.system_sync_all_counters(reason=cleaned_reason, dry_run=dry_run)
+        stale_res = self.curation_clean_stale_changes(reason=cleaned_reason, dry_run=dry_run)
+        ads_res = self.ads_auto_clean_expired(reason=cleaned_reason, dry_run=dry_run)
+        loc_res = self.curation_normalize_locations(reason=cleaned_reason, fix_accents=True, dry_run=dry_run)
+
+        return {
+            "action": "founder.autopilot-hygiene",
+            "applied": not dry_run,
+            "reason": cleaned_reason,
+            "steps": {
+                "1_sync_all_counters": {
+                    "total_drifted_records": counters_res.get("total_drifted_records", 0),
+                    "drifted_counts": counters_res.get("drifted_counts", {}),
+                },
+                "2_clean_stale_changes": {
+                    "stale_duplicates_count": stale_res.get("stale_duplicates_count", 0),
+                    "stale_change_ids": stale_res.get("stale_change_ids", []),
+                },
+                "3_auto_clean_expired_ads": {
+                    "expired_active_count": ads_res.get("expired_active_count", 0),
+                },
+                "4_normalize_locations": {
+                    "unaccented_leads_to_fix": loc_res.get("unaccented_leads_to_fix", 0),
+                    "unaccented_companies_to_fix": loc_res.get("unaccented_companies_to_fix", 0),
+                    "invalid_uf_active_companies_count": loc_res.get("invalid_uf_active_companies_count", 0),
+                },
+            },
+        }
 
 
 def build_envelope(

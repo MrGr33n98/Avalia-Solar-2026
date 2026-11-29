@@ -163,7 +163,56 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.3.0" in res_ver.output
+    assert "0.4.0" in res_ver.output
+
+
+def test_catalog_seed_solar_brands_identifies_placeholders_and_missing() -> None:
+    mock_brands = [
+        {"id": 1, "name": "WEG", "slug": "weg", "status": "active"},
+        {"id": 2, "name": "Placeholder Brand A", "slug": "brand-a", "status": "active"},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_brands))
+    res = backend.catalog_seed_solar_brands(reason="Popular marcas oficiais", remove_placeholders=True, dry_run=True)
+    assert res["applied"] is False
+    assert len(res["placeholder_brands_found"]) == 1
+    assert "GoodWe" in res["missing_canonical_brands_to_seed"]
+
+
+def test_curation_normalize_locations_dry_run() -> None:
+    mock_audit = {
+        "invalid_uf_companies": [{"id": 32, "name": "GreenFlux", "city": "", "state": "HO"}],
+        "unaccented_leads_count": 2,
+        "unaccented_companies_count": 1,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_audit))
+    res = backend.curation_normalize_locations(reason="Normalizar cidades e UFs", fix_accents=True, dry_run=True)
+    assert res["applied"] is False
+    assert res["unaccented_leads_to_fix"] == 2
+    assert res["invalid_uf_active_companies_count"] == 1
+
+
+def test_financing_sanitize_options_dry_run() -> None:
+    mock_opts = [
+        {"id": 1, "institution_name": "BB", "credit_line": "Bradesco", "target_audience": "PF", "interest_rate_percent": 0.99, "active": True},
+        {"id": 3, "institution_name": None, "credit_line": "MCMV", "target_audience": "PJ", "interest_rate_percent": 1.0, "active": True},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_opts))
+    res = backend.financing_sanitize_options(reason="Higienizar opções mockadas", dry_run=True)
+    assert res["applied"] is False
+    assert res["anomalous_active_options_count"] == 2
+
+
+def test_company_grant_member_dry_run() -> None:
+    mock_info = {
+        "company": {"id": 944, "name": "GoodWe Brasil"},
+        "user": {"id": 21, "email": "felipehhenriquee@gmail.com", "name": "Felipe", "company_id": None},
+        "existing_member": None,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_info))
+    res = backend.company_grant_member(944, "felipehhenriquee@gmail.com", reason="Acesso B2B Founder", role="owner", dry_run=True)
+    assert res["applied"] is False
+    assert res["user_id"] == 21
+    assert res["after"]["status"] == "active"
 
 
 def test_company_sync_pro_flags_dry_run() -> None:

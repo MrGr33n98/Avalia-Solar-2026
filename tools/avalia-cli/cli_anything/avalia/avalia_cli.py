@@ -1557,6 +1557,268 @@ def ai_inbox_summary_cmd(ctx: CliContext, days: int) -> None:
     )
 
 
+# =============================================================================
+# 12. WAVE 4 COMMANDS (#47 to #56) — AUTOPILOT HYGIENE & DATA SANITIZATION
+# =============================================================================
+@curation_group.command("normalize-locations")
+@click.option("--fix-accents/--no-fix-accents", default=True, show_default=True, help="Normaliza acentuação de cidades em leads e companies.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_normalize_locations_cmd(ctx: CliContext, fix_accents: bool, reason: str, dry_run: bool) -> None:
+    """Padroniza acentuação de cidades (ex: Cuiaba -> Cuiabá) e audita UFs inválidas [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Normalize Locations ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Leads com Cidade sem Acento", str(data.get("unaccented_leads_to_fix", 0)))
+        skin.status("Empresas com Cidade sem Acento", str(data.get("unaccented_companies_to_fix", 0)))
+        skin.status("Empresas Ativas com UF Inválida/Fora IBGE", str(data.get("invalid_uf_active_companies_count", 0)))
+
+    execute_command(
+        ctx,
+        "curation.normalize-locations",
+        "R2",
+        lambda: ctx.backend.curation_normalize_locations(reason=reason, fix_accents=fix_accents, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@catalog_group.command("seed-solar-brands")
+@click.option("--remove-placeholders/--keep-placeholders", default=True, show_default=True, help="Remove marcas Placeholder de teste.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def catalog_seed_solar_brands_cmd(ctx: CliContext, remove_placeholders: bool, reason: str, dry_run: bool) -> None:
+    """Remove marcas Placeholder e popula as 14 marcas oficiais do setor solar [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Seed Canonical Solar Brands ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Placeholders Encontrados", str(len(data.get("placeholder_brands_found", []))))
+        skin.status("Marcas Oficiais Faltantes a Inserir", str(len(data.get("missing_canonical_brands_to_seed", []))))
+        if data.get("missing_canonical_brands_to_seed"):
+            skin.info(", ".join(data["missing_canonical_brands_to_seed"]))
+
+    execute_command(
+        ctx,
+        "catalog.seed-solar-brands",
+        "R2",
+        lambda: ctx.backend.catalog_seed_solar_brands(
+            reason=reason,
+            remove_placeholders=remove_placeholders,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@ads_group.command("auto-clean-expired")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def ads_auto_clean_expired_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Desativa em lote todos os banners expirados que ainda estão com active=TRUE [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Auto-Clean Expired Banners ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Banners Expirados Ativos", str(data.get("expired_active_count", 0)))
+        skin.status("Banners Ativos sem Link", str(len(data.get("active_missing_link_banners", []))))
+
+    execute_command(
+        ctx,
+        "ads.auto-clean-expired",
+        "R2",
+        lambda: ctx.backend.ads_auto_clean_expired(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@financing_group.command("sanitize-options")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def financing_sanitize_options_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Desativa linhas de financiamento mockadas ou com institution_name inválido [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Sanitize Financing Options ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Linhas Anômalas/Mockadas Ativas", str(data.get("anomalous_active_options_count", 0)))
+
+    execute_command(
+        ctx,
+        "financing.sanitize-options",
+        "R2",
+        lambda: ctx.backend.financing_sanitize_options(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@company_group.command("members-list")
+@click.option("--company", "company_id", type=int, default=None, help="Filtra por ID da empresa.")
+@pass_ctx
+def company_members_list_cmd(ctx: CliContext, company_id: Optional[int]) -> None:
+    """Lista membros e proprietários vinculados às empresas (company_members) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        rows = [
+            [
+                str(m["id"]),
+                str(m.get("company_name") or m.get("company_id")),
+                str(m.get("user_email") or "-"),
+                str(m.get("role") or "-"),
+                str(m.get("status") or "-"),
+            ]
+            for m in data.get("members", [])
+        ]
+        skin.table(["Member ID", "Empresa", "E-mail Usuário", "Role", "Status"], rows)
+
+    execute_command(
+        ctx,
+        "company.members-list",
+        "R0",
+        lambda: ctx.backend.company_members_list(company_id=company_id),
+        render,
+    )
+
+
+@company_group.command("grant-member")
+@click.option("--company", "company_id", type=int, required=True, help="ID da empresa.")
+@click.option("--email", "user_email", type=str, required=True, help="E-mail do usuário já cadastrado.")
+@click.option("--role", type=str, default="owner", show_default=True, help="Papel na empresa (owner, admin, member).")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def company_grant_member_cmd(ctx: CliContext, company_id: int, user_email: str, role: str, reason: str, dry_run: bool) -> None:
+    """Vincula diretamente um usuário por e-mail ao painel B2B de uma empresa [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Grant Company Member ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresa", f"{data.get('company_name')} (ID {data.get('company_id')})")
+        skin.status("Usuário", f"{data.get('user_email')} (ID {data.get('user_id')})")
+        skin.status("Role", str(data.get("role")))
+
+    execute_command(
+        ctx,
+        "company.grant-member",
+        "R2",
+        lambda: ctx.backend.company_grant_member(
+            company_id=company_id,
+            user_email=user_email,
+            reason=reason,
+            role=role,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@reputation_group.command("trust-leaderboard")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--limit", type=int, default=20, show_default=True)
+@pass_ctx
+def reputation_trust_leaderboard_cmd(ctx: CliContext, state: Optional[str], limit: int) -> None:
+    """Exibe o ranking oficial de Trust Score e aponta empresas com score zerado [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Trust Score Leaderboard (Ativas com Score 0: {data.get('zero_trust_score_active_count', 0)})")
+        rows = [
+            [
+                str(c["id"]),
+                str(c["name"])[:30],
+                f"{c.get('city') or '-'}/{c.get('state') or '-'}",
+                str(c.get("plan_name")),
+                f"{c.get('trust_score', 0):.1f}",
+                f"{c.get('rating_avg', 0):.1f} ({c.get('reviews_count', 0)})",
+            ]
+            for c in data.get("leaderboard", [])
+        ]
+        skin.table(["ID", "Empresa", "Cidade/UF", "Plano", "Trust Score", "Nota (Reviews)"], rows)
+
+    execute_command(
+        ctx,
+        "reputation.trust-leaderboard",
+        "R0",
+        lambda: ctx.backend.reputation_trust_leaderboard(state=state, limit=limit),
+        render,
+    )
+
+
+@reputation_group.command("recalculate-trust")
+@click.option("--company", "company_id", type=int, default=None, help="ID opcional da empresa.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def reputation_recalculate_trust_cmd(ctx: CliContext, company_id: Optional[int], reason: str, dry_run: bool) -> None:
+    """Recalcula e sincroniza o Trust Score determinístico das empresas ativas [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Recalculate Trust Scores ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas com Trust Score Defasado", str(data.get("companies_to_update_count", 0)))
+
+    execute_command(
+        ctx,
+        "reputation.recalculate-trust",
+        "R2",
+        lambda: ctx.backend.reputation_recalculate_trust(reason=reason, company_id=company_id, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@system_group.command("audit-trail")
+@click.option("--limit", type=int, default=20, show_default=True)
+@pass_ctx
+def system_audit_trail_cmd(ctx: CliContext, limit: int) -> None:
+    """Consolida administradores, reivindicações revisadas e alterações resolvidas [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("System Audit Trail")
+        skin.status("Admin Users Cadastrados", str(len(data.get("admin_users", []))))
+        skin.status("Claims Revisadas Recentes", str(len(data.get("recent_reviewed_claims", []))))
+        skin.status("PendingChanges Resolvidas Recentes", str(len(data.get("recent_resolved_changes", []))))
+
+    execute_command(
+        ctx,
+        "system.audit-trail",
+        "R0",
+        lambda: ctx.backend.system_audit_trail(limit=limit),
+        render,
+    )
+
+
+@founder_group.command("autopilot-hygiene")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para o ciclo de manutenção.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def founder_autopilot_hygiene_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Meta-workflow semanal: contadores + stale changes + banners expirados + cidades [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Founder Autopilot Hygiene ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        st = data.get("steps", {})
+        skin.status("1. Contadores Defasados", str(st.get("1_sync_all_counters", {}).get("total_drifted_records", 0)))
+        skin.status("2. PendingChanges Duplicadas", str(st.get("2_clean_stale_changes", {}).get("stale_duplicates_count", 0)))
+        skin.status("3. Banners Expirados Ativos", str(st.get("3_auto_clean_expired_ads", {}).get("expired_active_count", 0)))
+        loc = st.get("4_normalize_locations", {})
+        skin.status(
+            "4. Cidades sem Acento (Leads / Empresas)",
+            f"{loc.get('unaccented_leads_to_fix', 0)} / {loc.get('unaccented_companies_to_fix', 0)}",
+        )
+
+    execute_command(
+        ctx,
+        "founder.autopilot-hygiene",
+        "R2",
+        lambda: ctx.backend.founder_autopilot_hygiene(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")
