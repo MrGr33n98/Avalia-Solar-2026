@@ -18,7 +18,31 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
+ANATEL_DDD_TO_UF_CITY = {
+    "11": ("SP", "São Paulo"), "12": ("SP", "São José dos Campos"), "13": ("SP", "Santos"),
+    "14": ("SP", "Bauru"), "15": ("SP", "Sorocaba"), "16": ("SP", "Ribeirão Preto"),
+    "17": ("SP", "São José do Rio Preto"), "18": ("SP", "Presidente Prudente"), "19": ("SP", "Campinas"),
+    "21": ("RJ", "Rio de Janeiro"), "22": ("RJ", "Campos dos Goytacazes"), "24": ("RJ", "Volta Redonda"),
+    "27": ("ES", "Vitória"), "28": ("ES", "Cachoeiro de Itapemirim"),
+    "31": ("MG", "Belo Horizonte"), "32": ("MG", "Juiz de Fora"), "33": ("MG", "Governador Valadares"),
+    "34": ("MG", "Uberlândia"), "35": ("MG", "Poços de Caldas"), "37": ("MG", "Divinópolis"), "38": ("MG", "Montes Claros"),
+    "41": ("PR", "Curitiba"), "42": ("PR", "Ponta Grossa"), "43": ("PR", "Londrina"),
+    "44": ("PR", "Maringá"), "45": ("PR", "Cascavel"), "46": ("PR", "Francisco Beltrão"),
+    "47": ("SC", "Joinville"), "48": ("SC", "Florianópolis"), "49": ("SC", "Chapecó"),
+    "51": ("RS", "Porto Alegre"), "53": ("RS", "Pelotas"), "54": ("RS", "Caxias do Sul"), "55": ("RS", "Santa Maria"),
+    "61": ("DF", "Brasília"), "62": ("GO", "Goiânia"), "63": ("TO", "Palmas"), "64": ("GO", "Rio Verde"),
+    "65": ("MT", "Cuiabá"), "66": ("MT", "Sinop"), "67": ("MS", "Campo Grande"),
+    "68": ("AC", "Rio Branco"), "69": ("RO", "Porto Velho"),
+    "71": ("BA", "Salvador"), "73": ("BA", "Itabuna"), "74": ("BA", "Juazeiro"),
+    "75": ("BA", "Feira de Santana"), "77": ("BA", "Vitória da Conquista"), "79": ("SE", "Aracaju"),
+    "81": ("PE", "Recife"), "82": ("AL", "Maceió"), "83": ("PB", "João Pessoa"), "84": ("RN", "Natal"),
+    "85": ("CE", "Fortaleza"), "86": ("PI", "Teresina"), "87": ("PE", "Petrolina"),
+    "88": ("CE", "Juazeiro do Norte"), "89": ("PI", "Picos"),
+    "91": ("PA", "Belém"), "92": ("AM", "Manaus"), "93": ("PA", "Santarém"), "94": ("PA", "Marabá"),
+    "95": ("RR", "Boa Vista"), "96": ("AP", "Macapá"), "97": ("AM", "Tefé"),
+    "98": ("MA", "São Luís"), "99": ("MA", "Imperatriz"),
+}
 KNOWN_CITY_COORDS = {
     ("florianópolis", "SC"): (-27.5954, -48.5480),
     ("são josé", "SC"): (-27.6136, -48.6366),
@@ -3241,6 +3265,611 @@ class AvaliaBackend:
             "total_pillars_count": len(pillars),
             "status": "ready" if passed_count == len(pillars) else "action_required",
             "pillars": pillars,
+        }
+
+    # -------------------------------------------------------------------------
+    # 14. WAVE 6 COMMANDS (#67 to #76) — DDD UF RECOVERY, GEO-FIX, BATCH DEDUP & LAUNCH PLAYBOOK
+    # -------------------------------------------------------------------------
+    def curation_infer_uf_from_ddd(
+        self,
+        reason: str,
+        fill_regional_city: bool = True,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT id, name, city, state, phone, whatsapp,
+                 REGEXP_REPLACE(COALESCE(NULLIF(TRIM(phone), ''), NULLIF(TRIM(whatsapp), ''), ''), '\\D', '', 'g') AS digits
+          FROM companies
+          WHERE status = 'active'
+            AND (state IS NULL OR TRIM(state) = '')
+          ORDER BY id ASC
+        ) t;
+        """
+        rows = self.run_sql_json(sql)
+        inferred: List[Dict[str, Any]] = []
+        unresolved: List[Dict[str, Any]] = []
+
+        for r in rows:
+            name_str = str(r.get("name") or "").strip()
+            digits = str(r.get("digits") or "")
+            ddd: Optional[str] = None
+            if digits.startswith("55") and len(digits) >= 12:
+                ddd = digits[2:4]
+            elif len(digits) in (10, 11):
+                ddd = digits[0:2]
+
+            uf: Optional[str] = None
+            hub_city: Optional[str] = None
+            source: Optional[str] = None
+
+            if ddd and ddd in ANATEL_DDD_TO_UF_CITY:
+                uf, hub_city = ANATEL_DDD_TO_UF_CITY[ddd]
+                source = f"anatel_ddd_{ddd}"
+            else:
+                tokens = name_str.upper().split()
+                if tokens and tokens[-1] in VALID_IBGE_UFS:
+                    uf = tokens[-1]
+                    source = "company_name_suffix"
+
+            if uf:
+                existing_city = str(r.get("city") or "").strip()
+                target_city = existing_city or (hub_city if fill_regional_city else None)
+                inferred.append({
+                    "id": int(r["id"]),
+                    "name": name_str,
+                    "ddd": ddd,
+                    "inferred_state": uf,
+                    "inferred_city": target_city,
+                    "source": source,
+                })
+            else:
+                unresolved.append({
+                    "id": int(r["id"]),
+                    "name": name_str,
+                    "phone": r.get("phone"),
+                    "whatsapp": r.get("whatsapp"),
+                })
+
+        preview = {
+            "action": "curation.infer-uf-from-ddd",
+            "evaluated_missing_uf_count": len(rows),
+            "inferred_count": len(inferred),
+            "unresolved_count": len(unresolved),
+            "inferred_companies": inferred,
+            "unresolved_companies": unresolved,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not inferred:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for item in inferred:
+            city_clause = (
+                f", city = COALESCE(NULLIF(TRIM(city), ''), {sql_literal(item['inferred_city'])})"
+                if item.get("inferred_city")
+                else ""
+            )
+            stmts.append(
+                f"UPDATE companies SET state = {sql_literal(item['inferred_state'])}{city_clause}, "
+                f"updated_at = NOW() WHERE id = {item['id']};"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('inferred_uf_count', {len(inferred)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def company_fix_corrupted_coords(
+        self,
+        reason: str,
+        quarantine_outside_brazil: bool = True,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT id, name, city, state, latitude::float AS latitude, longitude::float AS longitude, status
+          FROM companies
+          WHERE status = 'active'
+            AND latitude IS NOT NULL AND longitude IS NOT NULL
+            AND (latitude NOT BETWEEN -34.0 AND 5.5 OR longitude NOT BETWEEN -74.5 AND -32.0)
+          ORDER BY id ASC
+        ) t;
+        """
+        anomalies = self.run_sql_json(sql)
+        fixes: List[Dict[str, Any]] = []
+        quarantines: List[Dict[str, Any]] = []
+
+        for c in anomalies:
+            lat = float(c["latitude"])
+            lng = float(c["longitude"])
+            city_raw = str(c.get("city") or "").strip()
+            state_raw = str(c.get("state") or "").strip().upper()
+            city_key = (city_raw.lower(), state_raw)
+
+            # Case 1: Swapped Latitude and Longitude (e.g. Grupo Lethan in Cuiabá/MT: lat=-56.115, lng=-15.575)
+            if (-34.0 <= lng <= 5.5) and (-74.5 <= lat <= -32.0):
+                fixes.append({
+                    "id": int(c["id"]),
+                    "name": c["name"],
+                    "city": city_raw,
+                    "state": state_raw,
+                    "issue": "swapped_lat_lng",
+                    "before": {"latitude": lat, "longitude": lng},
+                    "after": {"latitude": lng, "longitude": lat},
+                })
+            # Case 2: Duplicated Lat=Lng or corrupted coord for a known Brazilian city
+            elif city_key in KNOWN_CITY_COORDS:
+                new_lat, new_lng = KNOWN_CITY_COORDS[city_key]
+                fixes.append({
+                    "id": int(c["id"]),
+                    "name": c["name"],
+                    "city": city_raw,
+                    "state": state_raw,
+                    "issue": "corrupted_city_coord",
+                    "before": {"latitude": lat, "longitude": lng},
+                    "after": {"latitude": new_lat, "longitude": new_lng},
+                })
+            else:
+                quarantines.append({
+                    "id": int(c["id"]),
+                    "name": c["name"],
+                    "city": city_raw,
+                    "state": state_raw,
+                    "latitude": lat,
+                    "longitude": lng,
+                    "issue": "foreign_outside_brazil_bbox",
+                })
+
+        preview = {
+            "action": "company.fix-corrupted-coords",
+            "anomalies_evaluated": len(anomalies),
+            "coords_fixed_count": len(fixes),
+            "foreign_quarantined_count": len(quarantines) if quarantine_outside_brazil else 0,
+            "coord_fixes": fixes,
+            "foreign_quarantines": quarantines,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or (not fixes and not (quarantine_outside_brazil and quarantines)):
+            return preview
+
+        stmts = ["BEGIN;"]
+        for f in fixes:
+            stmts.append(
+                f"UPDATE companies SET latitude = {f['after']['latitude']}, longitude = {f['after']['longitude']}, "
+                f"updated_at = NOW() WHERE id = {f['id']};"
+            )
+        if quarantine_outside_brazil and quarantines:
+            q_ids = ", ".join(str(q["id"]) for q in quarantines)
+            stmts.append(
+                f"UPDATE companies SET status = 'inactive', "
+                f"rejected_reason = {sql_literal(f'Coordenadas fora do Brasil (seed estrangeiro): {cleaned_reason}')}, "
+                f"updated_at = NOW() WHERE id IN ({q_ids});"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('fixed', {len(fixes)}, 'quarantined', {len(quarantines)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def curation_batch_deduplicate(
+        self,
+        reason: str,
+        state: Optional[str] = None,
+        limit: int = 50,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        state_filter = f"AND UPPER(TRIM(COALESCE(c.state, ''))) = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
+        WITH ranked AS (
+          SELECT c.id, c.name, c.city, c.state, c.verified, c.plan_id,
+                 COALESCE(c.reviews_count, 0) AS reviews_count,
+                 COALESCE(c.leads_count, 0) AS leads_count,
+                 LOWER(TRIM(c.name)) AS norm_name,
+                 UPPER(TRIM(COALESCE(c.state, ''))) AS norm_state,
+                 ROW_NUMBER() OVER (
+                   PARTITION BY LOWER(TRIM(c.name)), UPPER(TRIM(COALESCE(c.state, '')))
+                   ORDER BY COALESCE(p.price, 0) DESC, c.verified DESC,
+                            COALESCE(c.reviews_count, 0) DESC, COALESCE(c.leads_count, 0) DESC, c.id ASC
+                 ) AS rn,
+                 COUNT(*) OVER (
+                   PARTITION BY LOWER(TRIM(c.name)), UPPER(TRIM(COALESCE(c.state, '')))
+                 ) AS grp_size
+          FROM companies c
+          LEFT JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active' {state_filter}
+        )
+        SELECT COALESCE(json_agg(row_to_json(g)), '[]'::json)::text FROM (
+          SELECT k.norm_name, k.norm_state AS state,
+                 k.id AS keep_id, k.name AS keep_name,
+                 json_agg(d.id ORDER BY d.id ASC) AS drop_ids
+          FROM ranked k
+          JOIN ranked d
+            ON d.norm_name = k.norm_name
+           AND d.norm_state = k.norm_state
+           AND d.rn > 1
+          WHERE k.rn = 1 AND k.grp_size > 1
+          GROUP BY k.norm_name, k.norm_state, k.id, k.name
+          ORDER BY COUNT(d.id) DESC, k.id ASC
+          LIMIT {int(limit)}
+        ) g;
+        """
+        groups = self.run_sql_json(sql)
+        all_drop_ids = [int(did) for g in groups for did in (g.get("drop_ids") or [])]
+
+        preview = {
+            "action": "curation.batch-deduplicate",
+            "state_filter": state,
+            "duplicate_groups_count": len(groups),
+            "companies_to_deactivate_count": len(all_drop_ids),
+            "groups": groups,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not groups:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for g in groups:
+            kid = int(g["keep_id"])
+            for did in (g.get("drop_ids") or []):
+                did_int = int(did)
+                stmts.append(f"UPDATE reviews SET company_id = {kid}, updated_at = NOW() WHERE company_id = {did_int};")
+                stmts.append(f"UPDATE leads SET company_id = {kid}, updated_at = NOW() WHERE company_id = {did_int};")
+                stmts.append(
+                    f"INSERT INTO company_categories (company_id, category_id, created_at, updated_at) "
+                    f"SELECT {kid}, cc.category_id, NOW(), NOW() FROM company_categories cc "
+                    f"WHERE cc.company_id = {did_int} AND NOT EXISTS ("
+                    f"SELECT 1 FROM company_categories e WHERE e.company_id = {kid} AND e.category_id = cc.category_id);"
+                )
+                stmts.append(f"DELETE FROM company_categories WHERE company_id = {did_int};")
+                stmts.append(
+                    f"UPDATE companies SET status = 'inactive', "
+                    f"rejected_reason = {sql_literal(f'Deduplicado em lote (mantido ID {kid}): {cleaned_reason}')}, "
+                    f"updated_at = NOW() WHERE id = {did_int};"
+                )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('deduplicated_groups', {len(groups)}, 'deactivated_companies', {len(all_drop_ids)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def badge_auto_award_eligible(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT json_build_object(
+          'default_badge', (
+            SELECT row_to_json(b) FROM (
+              SELECT id, name, category_label, public_slug
+              FROM badges
+              WHERE active = TRUE
+              ORDER BY position ASC NULLS LAST, id ASC
+              LIMIT 1
+            ) b
+          ),
+          'eligible_companies', COALESCE((
+            SELECT json_agg(row_to_json(c)) FROM (
+              SELECT c.id, c.name, c.verified, c.plan_id,
+                     COALESCE(p.name, 'Free') AS plan_name,
+                     COALESCE(c.rating_avg, 0)::float AS rating_avg,
+                     COALESCE(c.reviews_count, 0) AS reviews_count
+              FROM companies c
+              LEFT JOIN plans p ON p.id = c.plan_id
+              WHERE c.status = 'active'
+                AND (COALESCE(p.price, 0) > 0 OR COALESCE(c.verified, FALSE) = TRUE OR (COALESCE(c.rating_avg, 0) >= 4.5 AND COALESCE(c.reviews_count, 0) >= 1))
+                AND NOT EXISTS (SELECT 1 FROM company_badges cb WHERE cb.company_id = c.id)
+              ORDER BY COALESCE(p.price, 0) DESC, c.verified DESC, c.id ASC
+            ) c
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        badge = info.get("default_badge")
+        eligible = info.get("eligible_companies", [])
+        if not badge:
+            raise AvaliaValidationError("Nenhum badge ativo encontrado na tabela 'badges'.")
+
+        preview = {
+            "action": "badge.auto-award-eligible",
+            "badge_id": badge["id"],
+            "badge_name": badge["name"],
+            "eligible_companies_count": len(eligible),
+            "eligible_companies": eligible,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not eligible:
+            return preview
+
+        bid = int(badge["id"])
+        stmts = ["BEGIN;"]
+        for comp in eligible:
+            cid = int(comp["id"])
+            stmts.append(
+                f"INSERT INTO company_badges (company_id, badge_id, created_at, updated_at) "
+                f"SELECT {cid}, {bid}, NOW(), NOW() "
+                f"WHERE NOT EXISTS (SELECT 1 FROM company_badges WHERE company_id = {cid} AND badge_id = {bid});"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('awarded_count', {len(eligible)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def content_publish_article(
+        self,
+        article_id: int,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = f"""
+        SELECT COALESCE(row_to_json(a), '{{}}'::json)::text FROM (
+          SELECT id, title, slug, status, published_at, views_count
+          FROM articles WHERE id = {int(article_id)}
+        ) a;
+        """
+        art = self.run_sql_json(sql)
+        if not art or "id" not in art:
+            raise AvaliaValidationError(f"Artigo ID {article_id} não encontrado.")
+
+        preview = {
+            "action": "content.publish-article",
+            "article_id": art["id"],
+            "title": art["title"],
+            "slug": art.get("slug"),
+            "before": {"status": art.get("status"), "published_at": art.get("published_at")},
+            "after": {"status": "published"},
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE articles
+        SET status = 'published',
+            published_at = COALESCE(published_at, NOW()),
+            updated_at = NOW()
+        WHERE id = {int(article_id)};
+        COMMIT;
+        SELECT json_build_object('published_article_id', {int(article_id)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def content_faqs_audit(self, limit: int = 25) -> Dict[str, Any]:
+        sql = f"""
+        SELECT json_build_object(
+          'global_faqs_count', (SELECT COUNT(*) FROM faqs),
+          'company_faqs_count', (SELECT COUNT(*) FROM company_faqs),
+          'company_faqs_published', (SELECT COUNT(*) FROM company_faqs WHERE status = 'published'),
+          'companies_with_faqs_count', (SELECT COUNT(DISTINCT company_id) FROM company_faqs),
+          'sample_company_faqs', COALESCE((
+            SELECT json_agg(row_to_json(cf)) FROM (
+              SELECT cf.id, cf.company_id, c.name AS company_name, cf.question, cf.status
+              FROM company_faqs cf
+              LEFT JOIN companies c ON c.id = cf.company_id
+              ORDER BY cf.id DESC
+              LIMIT {int(limit)}
+            ) cf
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def reputation_sync_ratings(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        WITH actual_stats AS (
+          SELECT c.id, c.name,
+                 COALESCE(c.reviews_count, 0) AS cached_count,
+                 COALESCE(c.rating_avg, 0)::float AS cached_avg,
+                 COUNT(r.id) AS actual_count,
+                 COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0)::float AS actual_avg
+          FROM companies c
+          LEFT JOIN reviews r ON r.company_id = c.id AND r.status = 1
+          GROUP BY c.id, c.name, c.reviews_count, c.rating_avg
+        )
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT * FROM actual_stats
+          WHERE cached_count <> actual_count OR ABS(cached_avg - actual_avg) > 0.01
+          ORDER BY id ASC
+        ) t;
+        """
+        drifted = self.run_sql_json(sql)
+        preview = {
+            "action": "reputation.sync-ratings",
+            "drifted_companies_count": len(drifted),
+            "drifted_companies": drifted,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not drifted:
+            return preview
+
+        mutate_sql = """
+        BEGIN;
+        UPDATE companies c
+        SET reviews_count = sub.actual_count,
+            rating_avg = sub.actual_avg,
+            updated_at = NOW()
+        FROM (
+          SELECT comp.id,
+                 COUNT(r.id) AS actual_count,
+                 COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0) AS actual_avg
+          FROM companies comp
+          LEFT JOIN reviews r ON r.company_id = comp.id AND r.status = 1
+          GROUP BY comp.id
+        ) sub
+        WHERE c.id = sub.id
+          AND (COALESCE(c.reviews_count, 0) <> sub.actual_count OR ABS(COALESCE(c.rating_avg, 0) - sub.actual_avg) > 0.01);
+        COMMIT;
+        SELECT json_build_object('synced_ratings_count', 1)::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def catalog_seed_company_products(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.city, c.state, p.name AS plan_name
+          FROM companies c
+          JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active'
+            AND COALESCE(p.price, 0) > 0
+            AND NOT EXISTS (SELECT 1 FROM products pr WHERE pr.company_id = c.id)
+          ORDER BY c.id ASC
+        ) c;
+        """
+        pro_without_products = self.run_sql_json(sql)
+        templates = [
+            {
+                "name": "Kit Gerador Solar Residencial On-Grid 5,5 kWp",
+                "short_description": "Sistema fotovoltaico completo homologado para residências (economia até 95%).",
+                "price": 16900.0,
+                "sku_suffix": "RES-55KWP",
+            },
+            {
+                "name": "Sistema Fotovoltaico Comercial 15 kWp Alta Eficiência",
+                "short_description": "Solução solar trifásica para comércios e pequenas indústrias com monitoramento.",
+                "price": 42500.0,
+                "sku_suffix": "COM-15KWP",
+            },
+        ]
+        preview = {
+            "action": "catalog.seed-company-products",
+            "pro_companies_without_products_count": len(pro_without_products),
+            "products_to_create_count": len(pro_without_products) * len(templates),
+            "target_companies": pro_without_products,
+            "product_templates": templates,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not pro_without_products:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for comp in pro_without_products:
+            cid = int(comp["id"])
+            cname = comp["name"]
+            for tpl in templates:
+                sku = f"AS-{cid}-{tpl['sku_suffix']}"
+                seo_t = f"{tpl['name']} | {cname} no Avalia Solar"
+                stmts.append(
+                    f"INSERT INTO products (company_id, name, short_description, description, price, sku, status, featured, seo_title, seo_description, created_at, updated_at) "
+                    f"VALUES ({cid}, {sql_literal(tpl['name'])}, {sql_literal(tpl['short_description'])}, "
+                    f"{sql_literal(tpl['short_description'])}, {tpl['price']}, {sql_literal(sku)}, 'active', TRUE, "
+                    f"{sql_literal(seo_t)}, {sql_literal(tpl['short_description'])}, NOW(), NOW());"
+                )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('seeded_products_count', {len(pro_without_products) * len(templates)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def crm_sync_pro_accounts(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.city, c.state, c.phone, c.email, c.website, p.name AS plan_name
+          FROM companies c
+          JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active'
+            AND COALESCE(p.price, 0) > 0
+            AND NOT EXISTS (SELECT 1 FROM sales_accounts sa WHERE sa.company_id = c.id)
+          ORDER BY c.id ASC
+        ) c;
+        """
+        missing_accounts = self.run_sql_json(sql)
+        preview = {
+            "action": "crm.sync-pro-accounts",
+            "pro_companies_missing_sales_account_count": len(missing_accounts),
+            "companies_to_sync": missing_accounts,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not missing_accounts:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for c in missing_accounts:
+            cid = int(c["id"])
+            stmts.append(
+                f"INSERT INTO sales_accounts (company_id, name, website, phone, email, city, state, country, segment, status, source, created_at, updated_at) "
+                f"VALUES ({cid}, {sql_literal(c['name'])}, {sql_literal(c.get('website'))}, {sql_literal(c.get('phone'))}, "
+                f"{sql_literal(c.get('email'))}, {sql_literal(c.get('city'))}, {sql_literal(c.get('state'))}, 'BR', "
+                f"'solar_pro', 'active_customer', 'cli_anything_sync', NOW(), NOW());"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('synced_sales_accounts', {len(missing_accounts)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def founder_execute_launch_plan(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        s1 = self.curation_infer_uf_from_ddd(reason=cleaned_reason, fill_regional_city=True, dry_run=dry_run)
+        s2 = self.company_fix_corrupted_coords(reason=cleaned_reason, quarantine_outside_brazil=True, dry_run=dry_run)
+        s3 = self.curation_resolve_invalid_ufs(reason=cleaned_reason, quarantine_foreign=True, dry_run=dry_run)
+        s4 = self.company_autofill_coords(reason=cleaned_reason, dry_run=dry_run)
+        s5 = self.company_sync_pro_flags(reason=cleaned_reason, verify_companies=True, dry_run=dry_run)
+        s6 = self.catalog_seed_solar_brands(reason=cleaned_reason, remove_placeholders=True, dry_run=dry_run)
+        s7 = self.ads_auto_clean_expired(reason=cleaned_reason, dry_run=dry_run)
+        s8 = self.reputation_sync_ratings(reason=cleaned_reason, dry_run=dry_run)
+        s9 = self.reputation_recalculate_trust(reason=cleaned_reason, dry_run=dry_run)
+        s10 = self.seo_autofill_metadata(target="all", limit=500, reason=cleaned_reason, dry_run=dry_run)
+        s11 = self.seo_generate_landing_pages(reason=cleaned_reason, limit=30, dry_run=dry_run)
+        s12 = self.system_sync_all_counters(reason=cleaned_reason, dry_run=dry_run)
+
+        return {
+            "action": "founder.execute-launch-plan",
+            "applied": not dry_run,
+            "reason": cleaned_reason,
+            "playbook_steps": {
+                "1_infer_uf_from_ddd": {"inferred_count": s1.get("inferred_count", 0)},
+                "2_fix_corrupted_coords": {
+                    "coords_fixed_count": s2.get("coords_fixed_count", 0),
+                    "foreign_quarantined_count": s2.get("foreign_quarantined_count", 0),
+                },
+                "3_resolve_invalid_ufs": {"total_invalid_active": s3.get("total_invalid_active", 0)},
+                "4_autofill_coords": {"resolvable_companies_count": s4.get("resolvable_companies_count", 0)},
+                "5_sync_pro_flags": {"companies_needing_sync_count": s5.get("companies_needing_sync_count", 0)},
+                "6_seed_solar_brands": {
+                    "missing_brands_count": s6.get("missing_brands_count", 0),
+                    "placeholders_to_deactivate_count": s6.get("placeholders_to_deactivate_count", 0),
+                },
+                "7_auto_clean_expired_ads": {"expired_active_count": s7.get("expired_active_count", 0)},
+                "8_sync_ratings": {"drifted_companies_count": s8.get("drifted_companies_count", 0)},
+                "9_recalculate_trust": {"companies_to_update_count": s9.get("companies_to_update_count", 0)},
+                "10_seo_autofill_metadata": {
+                    "companies_to_fill_count": s10.get("companies_to_fill_count", 0),
+                    "categories_to_fill_count": s10.get("categories_to_fill_count", 0),
+                },
+                "11_seo_generate_landing_pages": {"pages_to_generate_count": s11.get("pages_to_generate_count", 0)},
+                "12_sync_all_counters": {"total_drifted_records": s12.get("total_drifted_records", 0)},
+            },
         }
 
 

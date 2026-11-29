@@ -163,7 +163,56 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.5.0" in res_ver.output
+    assert "0.6.0" in res_ver.output
+
+
+def test_curation_infer_uf_from_ddd_recovers_state_and_city() -> None:
+    mock_rows = [
+        {"id": 336, "name": "Flexmatic Solar", "city": None, "state": None, "phone": "554836241514", "whatsapp": None, "digits": "554836241514"},
+        {"id": 359, "name": "J3 Energia", "city": None, "state": None, "phone": None, "whatsapp": None, "digits": ""},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_rows))
+    res = backend.curation_infer_uf_from_ddd(reason="Recuperar UF via DDD ANATEL", fill_regional_city=True, dry_run=True)
+    assert res["applied"] is False
+    assert res["inferred_count"] == 1
+    assert res["unresolved_count"] == 1
+    assert res["inferred_companies"][0]["inferred_state"] == "SC"
+    assert res["inferred_companies"][0]["inferred_city"] == "Florianópolis"
+
+
+def test_company_fix_corrupted_coords_swaps_and_quarantines() -> None:
+    mock_anomalies = [
+        {"id": 989, "name": "Grupo Lethan", "city": "Cuiabá", "state": "MT", "latitude": -56.115, "longitude": -15.575, "status": "active"},
+        {"id": 366, "name": "NeoCharge", "city": "Florianópolis", "state": "SC", "latitude": -23.561, "longitude": -23.561, "status": "active"},
+        {"id": 23, "name": "Ionity", "city": "", "state": "AL", "latitude": 49.779, "longitude": 10.246, "status": "active"},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_anomalies))
+    res = backend.company_fix_corrupted_coords(reason="Corrigir coords corrompidas", quarantine_outside_brazil=True, dry_run=True)
+    assert res["applied"] is False
+    assert res["coords_fixed_count"] == 2
+    assert res["foreign_quarantined_count"] == 1
+    assert res["coord_fixes"][0]["after"]["latitude"] == -15.575
+
+
+def test_curation_batch_deduplicate_dry_run() -> None:
+    mock_groups = [
+        {"norm_name": "duo soluções", "state": "SP", "keep_id": 485, "keep_name": "Duo Soluções", "drop_ids": [491, 508]}
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_groups))
+    res = backend.curation_batch_deduplicate(reason="Deduplicar SP em lote", state="SP", dry_run=True)
+    assert res["applied"] is False
+    assert res["duplicate_groups_count"] == 1
+    assert res["companies_to_deactivate_count"] == 2
+
+
+def test_reputation_sync_ratings_dry_run() -> None:
+    mock_drifted = [
+        {"id": 1190, "name": "Trends Solar", "cached_count": -1, "cached_avg": 0.0, "actual_count": 0, "actual_avg": 0.0}
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_drifted))
+    res = backend.reputation_sync_ratings(reason="Corrigir contador negativo", dry_run=True)
+    assert res["applied"] is False
+    assert res["drifted_companies_count"] == 1
 
 
 def test_company_autofill_coords_uses_city_centroid_and_dict() -> None:

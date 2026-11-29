@@ -2088,6 +2088,266 @@ def founder_launch_readiness_cmd(ctx: CliContext) -> None:
     )
 
 
+# =============================================================================
+# 14. WAVE 6 COMMANDS (#67 to #76) — DDD UF RECOVERY, GEO-FIX, BATCH DEDUP & LAUNCH PLAYBOOK
+# =============================================================================
+@curation_group.command("infer-uf-from-ddd")
+@click.option("--fill-city/--no-fill-city", default=True, show_default=True, help="Preenche cidade polo regional caso city esteja vazio.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_infer_uf_from_ddd_cmd(ctx: CliContext, fill_city: bool, reason: str, dry_run: bool) -> None:
+    """Recupera a UF (e polo regional) de empresas sem estado via DDD ANATEL ou sufixo [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Infer UF from ANATEL DDD ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas Sem UF Avaliadas", str(data.get("evaluated_missing_uf_count", 0)))
+        skin.status("Empresas Recuperáveis por DDD/Nome", str(data.get("inferred_count", 0)))
+        skin.status("Sem DDD Identificável", str(data.get("unresolved_count", 0)))
+        rows = [
+            [
+                str(c["id"]),
+                c["name"],
+                str(c.get("ddd") or "-"),
+                str(c["inferred_state"]),
+                str(c.get("inferred_city") or "-"),
+                str(c["source"]),
+            ]
+            for c in data.get("inferred_companies", [])
+        ]
+        if rows:
+            skin.table(["ID", "Empresa", "DDD", "UF Inferida", "Polo Regional", "Fonte"], rows)
+
+    execute_command(
+        ctx,
+        "curation.infer-uf-from-ddd",
+        "R2",
+        lambda: ctx.backend.curation_infer_uf_from_ddd(
+            reason=reason,
+            fill_regional_city=fill_city,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@company_group.command("fix-corrupted-coords")
+@click.option("--quarantine-outside-brazil/--keep-outside-brazil", default=True, show_default=True, help="Inativa empresas estrangeiras com coordenadas na Europa/EUA/Ásia.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def company_fix_corrupted_coords_cmd(ctx: CliContext, quarantine_outside_brazil: bool, reason: str, dry_run: bool) -> None:
+    """Corrige lat/lng invertidas ou corrompidas e isola coordenadas fora do Brasil [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Fix Corrupted GPS Coordinates ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Anomalias Fora do Bounding Box do Brasil", str(data.get("anomalies_evaluated", 0)))
+        skin.status("Coordenadas Brasileiras Corrigidas (Swap/Centroide)", str(data.get("coords_fixed_count", 0)))
+        skin.status("Empresas Estrangeiras em Quarentena", str(data.get("foreign_quarantined_count", 0)))
+
+    execute_command(
+        ctx,
+        "company.fix-corrupted-coords",
+        "R2",
+        lambda: ctx.backend.company_fix_corrupted_coords(
+            reason=reason,
+            quarantine_outside_brazil=quarantine_outside_brazil,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@curation_group.command("batch-deduplicate")
+@click.option("--state", type=str, default=None, help="Filtra por UF.")
+@click.option("--limit", type=int, default=50, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_batch_deduplicate_cmd(
+    ctx: CliContext,
+    state: Optional[str],
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Funde e desativa em lote todos os grupos de empresas duplicadas (Nome + UF) [R3]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Batch Deduplicate Companies ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Grupos Duplicados Encontrados", str(data.get("duplicate_groups_count", 0)))
+        skin.status("Cópias Redundantes a Desativar", str(data.get("companies_to_deactivate_count", 0)))
+
+    execute_command(
+        ctx,
+        "curation.batch-deduplicate",
+        "R3",
+        lambda: ctx.backend.curation_batch_deduplicate(
+            reason=reason,
+            state=state,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@badge_group.command("auto-award-eligible")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def badge_auto_award_eligible_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Concede automaticamente selo ativo para empresas Pro, verificadas ou Top Rated [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Auto-Award Eligible Badges ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Selo Oficial", f"{data.get('badge_name')} (ID {data.get('badge_id')})")
+        skin.status("Empresas Elegíveis Sem Selo", str(data.get("eligible_companies_count", 0)))
+
+    execute_command(
+        ctx,
+        "badge.auto-award-eligible",
+        "R2",
+        lambda: ctx.backend.badge_auto_award_eligible(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("publish-article")
+@click.argument("article_id", type=int)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def content_publish_article_cmd(ctx: CliContext, article_id: int, reason: str, dry_run: bool) -> None:
+    """Publica um artigo do blog (status = published) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Publish Article #{article_id} ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Título", str(data.get("title")))
+        skin.status("Slug", str(data.get("slug")))
+        skin.status("Status", f"{data['before']['status']} -> {data['after']['status']}")
+
+    execute_command(
+        ctx,
+        "content.publish-article",
+        "R2",
+        lambda: ctx.backend.content_publish_article(article_id=article_id, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("faqs-audit")
+@click.option("--limit", type=int, default=25, show_default=True)
+@pass_ctx
+def content_faqs_audit_cmd(ctx: CliContext, limit: int) -> None:
+    """Audita FAQs globais e FAQs de empresas para cobertura SEO/AEO [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("FAQs & AEO Knowledge Audit")
+        skin.status("FAQs Globais (faqs)", str(data.get("global_faqs_count", 0)))
+        skin.status("FAQs de Empresas (Publicadas / Total)", f"{data.get('company_faqs_published', 0)} / {data.get('company_faqs_count', 0)}")
+        skin.status("Empresas com FAQs Cadastradas", str(data.get("companies_with_faqs_count", 0)))
+
+    execute_command(
+        ctx,
+        "content.faqs-audit",
+        "R0",
+        lambda: ctx.backend.content_faqs_audit(limit=limit),
+        render,
+    )
+
+
+@reputation_group.command("sync-ratings")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def reputation_sync_ratings_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Recalcula reviews_count e rating_avg a partir das avaliações aprovadas [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Sync Company Ratings & Review Counters ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas com Contador/Média Defasados", str(data.get("drifted_companies_count", 0)))
+
+    execute_command(
+        ctx,
+        "reputation.sync-ratings",
+        "R2",
+        lambda: ctx.backend.reputation_sync_ratings(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@catalog_group.command("seed-company-products")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def catalog_seed_company_products_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Gera kits solares padrão em products para empresas Pro com vitrine vazia [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Seed Pro Company Solar Products ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas Pro Sem Produtos", str(data.get("pro_companies_without_products_count", 0)))
+        skin.status("Kits Solares a Criar", str(data.get("products_to_create_count", 0)))
+
+    execute_command(
+        ctx,
+        "catalog.seed-company-products",
+        "R2",
+        lambda: ctx.backend.catalog_seed_company_products(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@crm_group.command("sync-pro-accounts")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def crm_sync_pro_accounts_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Sincroniza clientes de planos pagos (Pro/Essential) na tabela sales_accounts [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Sync Pro Accounts to CRM ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Clientes Pagos Ausentes em sales_accounts", str(data.get("pro_companies_missing_sales_account_count", 0)))
+
+    execute_command(
+        ctx,
+        "crm.sync-pro-accounts",
+        "R2",
+        lambda: ctx.backend.crm_sync_pro_accounts(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@founder_group.command("execute-launch-plan")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def founder_execute_launch_plan_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Master Go-Live Playbook: executa os 12 passos de remediação dos 10 pilares [R3]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Master Go-Live Launch Playbook ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        for step_key, metrics in data.get("playbook_steps", {}).items():
+            skin.status(step_key, json.dumps(metrics, ensure_ascii=False))
+
+    execute_command(
+        ctx,
+        "founder.execute-launch-plan",
+        "R3",
+        lambda: ctx.backend.founder_execute_launch_plan(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")
