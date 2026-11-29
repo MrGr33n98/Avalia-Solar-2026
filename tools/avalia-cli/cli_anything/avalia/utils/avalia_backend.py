@@ -18,7 +18,7 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DEFAULT_PROD_SSH_TARGET = os.environ.get("AVALIA_PROD_SSH", "root@64.225.59.107")
 DEFAULT_LOCAL_API_URL = os.environ.get("AVALIA_LOCAL_API_URL", "http://127.0.0.1:3001")
 DEFAULT_PROD_API_URL = os.environ.get("AVALIA_PROD_API_URL", "https://api.avaliasolar.com.br")
@@ -70,7 +70,7 @@ class AvaliaBackend:
         self._custom_runner = runner
 
     def run_sql_json(self, sql_expr: str) -> Any:
-        """Wrap a SQL query or JSON expression in row_to_json/COALESCE and parse it."""
+        """Wrap a SQL query or JSON expression and parse its JSON result."""
         if self._custom_runner is not None:
             raw = self._custom_runner(self.env, sql_expr)
             return json.loads(raw) if isinstance(raw, str) else raw
@@ -167,7 +167,7 @@ class AvaliaBackend:
         return data
 
     # -------------------------------------------------------------------------
-    # 2. SYSTEM DOCTOR (R0)
+    # 2. SYSTEM DOCTOR & GLOBAL COUNTER SYNC (R0 / R2)
     # -------------------------------------------------------------------------
     def system_doctor(self) -> Dict[str, Any]:
         t0 = time.monotonic()
@@ -208,8 +208,72 @@ class AvaliaBackend:
             },
         }
 
+    def system_sync_all_counters(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        audit_sql = """
+        SELECT json_build_object(
+          'categories_drifted', (
+            SELECT COUNT(*) FROM categories cat
+            WHERE COALESCE(cat.companies_count, 0) <> (
+              SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id
+            )
+          ),
+          'companies_reviews_drifted', (
+            SELECT COUNT(*) FROM companies c
+            WHERE COALESCE(c.reviews_count, 0) <> (
+              SELECT COUNT(*) FROM reviews r WHERE r.company_id = c.id AND r.status = 1
+            )
+          ),
+          'companies_leads_drifted', (
+            SELECT COUNT(*) FROM companies c
+            WHERE COALESCE(c.leads_count, 0) <> (
+              SELECT COUNT(*) FROM leads l WHERE l.company_id = c.id
+            )
+          )
+        )::text;
+        """
+        counts = self.run_sql_json(audit_sql)
+        preview = {
+            "action": "system.sync-all-counters",
+            "drifted_counts": counts,
+            "total_drifted_records": sum(int(v or 0) for v in counts.values()),
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or preview["total_drifted_records"] == 0:
+            return preview
+
+        mutate_sql = """
+        BEGIN;
+        UPDATE categories cat
+        SET companies_count = (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id),
+            updated_at = NOW()
+        WHERE COALESCE(cat.companies_count, 0) <> (
+          SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id
+        );
+
+        UPDATE companies c
+        SET reviews_count = (SELECT COUNT(*) FROM reviews r WHERE r.company_id = c.id AND r.status = 1),
+            rating_avg = COALESCE((SELECT ROUND(AVG(r.rating)::numeric, 2) FROM reviews r WHERE r.company_id = c.id AND r.status = 1), 0),
+            updated_at = NOW()
+        WHERE COALESCE(c.reviews_count, 0) <> (
+          SELECT COUNT(*) FROM reviews r WHERE r.company_id = c.id AND r.status = 1
+        );
+
+        UPDATE companies c
+        SET leads_count = (SELECT COUNT(*) FROM leads l WHERE l.company_id = c.id),
+            updated_at = NOW()
+        WHERE COALESCE(c.leads_count, 0) <> (
+          SELECT COUNT(*) FROM leads l WHERE l.company_id = c.id
+        );
+        COMMIT;
+        SELECT json_build_object('synced_all', TRUE)::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
     # -------------------------------------------------------------------------
-    # 3. BILLING DRIFT AUDIT & PLANS (R0 / R3)
+    # 3. BILLING DRIFT AUDIT, PLANS, BACKFILL & ENTITLEMENTS (R0 / R2 / R3)
     # -------------------------------------------------------------------------
     def billing_plans_list(self, public_only: bool = False) -> Dict[str, Any]:
         where_clause = "WHERE is_public = TRUE" if public_only else ""
@@ -346,6 +410,133 @@ class AvaliaBackend:
         self.run_sql_json(mutate_sql)
         return plan_preview
 
+    def billing_backfill_free_plan(
+        self,
+        reason: str,
+        batch_size: int = 200,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = f"""
+        SELECT json_build_object(
+          'free_plan', (SELECT row_to_json(p) FROM (SELECT id, name, price::float AS price FROM plans WHERE COALESCE(price, 0) = 0 ORDER BY id ASC LIMIT 1) p),
+          'total_null_plan_companies', (SELECT COUNT(*) FROM companies WHERE plan_id IS NULL),
+          'sample_ids', COALESCE((
+            SELECT json_agg(id) FROM (
+              SELECT id FROM companies WHERE plan_id IS NULL ORDER BY id ASC LIMIT {int(batch_size)}
+            ) s
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        free_plan = info.get("free_plan")
+        if not free_plan:
+            raise AvaliaValidationError("Nenhum Plano Free (price = 0) encontrado na tabela plans.")
+
+        target_ids = info.get("sample_ids") or []
+        preview = {
+            "action": "billing.backfill-free-plan",
+            "free_plan_id": free_plan["id"],
+            "free_plan_name": free_plan["name"],
+            "total_null_plan_companies": info.get("total_null_plan_companies", 0),
+            "batch_size": batch_size,
+            "companies_to_update_in_batch": len(target_ids),
+            "sample_company_ids": target_ids[:15],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not target_ids:
+            return preview
+
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE companies
+        SET plan_id = {int(free_plan['id'])},
+            plan_status = COALESCE(plan_status, 'active'),
+            updated_at = NOW()
+        WHERE id IN (
+          SELECT id FROM companies WHERE plan_id IS NULL ORDER BY id ASC LIMIT {int(batch_size)}
+        );
+        COMMIT;
+        SELECT json_build_object('backfilled_count', {len(target_ids)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def billing_check_entitlements(self, company_id: int) -> Dict[str, Any]:
+        sql = f"""
+        SELECT COALESCE((
+          SELECT row_to_json(t) FROM (
+            SELECT c.id, c.name, c.status, c.verified, c.social_proof_enabled,
+                   c.cta_whatsapp_enabled, c.financing_enabled, c.p2p_chat_enabled,
+                   c.plan_id, c.plan_status,
+                   p.name AS plan_name, COALESCE(p.price, 0)::float AS plan_price,
+                   p.features AS plan_features_raw, p.features_json AS plan_features_json,
+                   (SELECT COUNT(*) FROM company_projects cp WHERE cp.company_id = c.id AND cp.status = 'published') AS published_projects_count,
+                   (SELECT COUNT(*) FROM reviews r WHERE r.company_id = c.id AND r.status = 1) AS approved_reviews_count,
+                   (SELECT COUNT(*) FROM billing_company_subscriptions bcs WHERE bcs.company_id = c.id AND bcs.status IN ('active', 'trialing')) AS active_stripe_subs_count
+            FROM companies c
+            LEFT JOIN plans p ON p.id = c.plan_id
+            WHERE c.id = {int(company_id)}
+          ) t
+        ), '{{}}'::json)::text;
+        """
+        c = self.run_sql_json(sql)
+        if not c or not c.get("id"):
+            raise AvaliaValidationError(f"Empresa ID {company_id} não encontrada.")
+
+        features: Dict[str, Any] = {}
+        if isinstance(c.get("plan_features_json"), dict) and c["plan_features_json"]:
+            features = c["plan_features_json"]
+        elif c.get("plan_features_raw"):
+            try:
+                raw_f = c["plan_features_raw"]
+                features = json.loads(raw_f) if isinstance(raw_f, str) else (raw_f or {})
+            except Exception:
+                features = {}
+
+        warnings: List[str] = []
+        if features.get("verified_product") and not c.get("verified"):
+            warnings.append(
+                "Plano inclui 'verified_product', mas company.verified = FALSE (aguardando verificação documental)."
+            )
+        if features.get("social_proof") and not c.get("social_proof_enabled"):
+            warnings.append(
+                "Plano inclui 'social_proof', mas company.social_proof_enabled = FALSE na empresa."
+            )
+        if features.get("projects_showcase") and int(c.get("published_projects_count") or 0) == 0:
+            warnings.append(
+                "Plano libera vitrine de projetos ('projects_showcase'), mas a empresa possui 0 projetos publicados."
+            )
+        if float(c.get("plan_price") or 0) > 0 and int(c.get("active_stripe_subs_count") or 0) == 0:
+            warnings.append(
+                "Empresa está em plano pago sem assinatura ativa em billing_company_subscriptions (cortesia/manual)."
+            )
+
+        return {
+            "company_id": c["id"],
+            "company_name": c["name"],
+            "plan_id": c.get("plan_id"),
+            "plan_name": c.get("plan_name") or "Free / Sem Plano",
+            "plan_price": c.get("plan_price", 0.0),
+            "company_flags": {
+                "status": c.get("status"),
+                "verified": bool(c.get("verified")),
+                "social_proof_enabled": bool(c.get("social_proof_enabled")),
+                "cta_whatsapp_enabled": bool(c.get("cta_whatsapp_enabled")),
+                "financing_enabled": bool(c.get("financing_enabled")),
+                "p2p_chat_enabled": bool(c.get("p2p_chat_enabled")),
+            },
+            "usage_counts": {
+                "published_projects": c.get("published_projects_count", 0),
+                "approved_reviews": c.get("approved_reviews_count", 0),
+                "active_stripe_subscriptions": c.get("active_stripe_subs_count", 0),
+            },
+            "enabled_plan_features": [k for k, v in features.items() if v is True or (isinstance(v, int) and v > 0)],
+            "plan_features_raw": features,
+            "entitlement_warnings": warnings,
+        }
+
     # -------------------------------------------------------------------------
     # 4. COMPANY HEALTH & CLAIMS (R0 / R2)
     # -------------------------------------------------------------------------
@@ -376,7 +567,6 @@ class AvaliaBackend:
         if not c or not c.get("id"):
             raise AvaliaValidationError(f"Empresa ID {company_id} não encontrada.")
 
-        # Calculate 5 dimensions matching CompanyHealthService
         profile_checks = [
             ("profile_name_present", bool(c.get("name"))),
             ("profile_description_present", bool(c.get("description"))),
@@ -533,41 +723,6 @@ class AvaliaBackend:
         self.run_sql_json(mutate_sql)
         return preview
 
-    def category_sync_counters(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
-        cleaned_reason = validate_reason(reason)
-        listing = self.category_list(empty_only=False)
-        drifted = [
-            {
-                "id": c["id"],
-                "name": c["name"],
-                "cached_companies_count": c["cached_companies_count"],
-                "actual_companies_count": c["actual_companies_count"],
-            }
-            for c in listing.get("categories", [])
-            if int(c.get("cached_companies_count") or 0) != int(c.get("actual_companies_count") or 0)
-        ]
-        preview = {
-            "action": "category.sync-counters",
-            "drifted_categories_count": len(drifted),
-            "drifted_categories": drifted,
-            "reason": cleaned_reason,
-            "applied": not dry_run,
-        }
-        if dry_run or not drifted:
-            return preview
-
-        mutate_sql = """
-        BEGIN;
-        UPDATE categories cat
-        SET companies_count = (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id),
-            updated_at = NOW()
-        WHERE COALESCE(cat.companies_count, 0) <> (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id);
-        COMMIT;
-        SELECT json_build_object('synced', TRUE)::text;
-        """
-        self.run_sql_json(mutate_sql)
-        return preview
-
     # -------------------------------------------------------------------------
     # 5. REPUTATION & REVIEWS (R0 / R2)
     # -------------------------------------------------------------------------
@@ -642,41 +797,6 @@ class AvaliaBackend:
         self.run_sql_json(mutate_sql)
         return preview
 
-    def category_sync_counters(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
-        cleaned_reason = validate_reason(reason)
-        listing = self.category_list(empty_only=False)
-        drifted = [
-            {
-                "id": c["id"],
-                "name": c["name"],
-                "cached_companies_count": c["cached_companies_count"],
-                "actual_companies_count": c["actual_companies_count"],
-            }
-            for c in listing.get("categories", [])
-            if int(c.get("cached_companies_count") or 0) != int(c.get("actual_companies_count") or 0)
-        ]
-        preview = {
-            "action": "category.sync-counters",
-            "drifted_categories_count": len(drifted),
-            "drifted_categories": drifted,
-            "reason": cleaned_reason,
-            "applied": not dry_run,
-        }
-        if dry_run or not drifted:
-            return preview
-
-        mutate_sql = """
-        BEGIN;
-        UPDATE categories cat
-        SET companies_count = (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id),
-            updated_at = NOW()
-        WHERE COALESCE(cat.companies_count, 0) <> (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id);
-        COMMIT;
-        SELECT json_build_object('synced', TRUE)::text;
-        """
-        self.run_sql_json(mutate_sql)
-        return preview
-
     # -------------------------------------------------------------------------
     # 6. REVENUE UPGRADE CANDIDATES (R1)
     # -------------------------------------------------------------------------
@@ -730,7 +850,7 @@ class AvaliaBackend:
         return {"older_than_hours": older_than_hours, "count": len(leads), "leads": leads}
 
     # -------------------------------------------------------------------------
-    # 8. CURATION AUDIT (R1)
+    # 8. CURATION AUDIT, PENDING CHANGES, DEDUPLICATION & MERGE (R0 / R1 / R2 / R3)
     # -------------------------------------------------------------------------
     def curation_audit(
         self,
@@ -841,37 +961,59 @@ class AvaliaBackend:
         self.run_sql_json(mutate_sql)
         return preview
 
-    def category_sync_counters(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+    def curation_clean_stale_changes(
+        self,
+        reason: str,
+        company_id: Optional[int] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
         cleaned_reason = validate_reason(reason)
-        listing = self.category_list(empty_only=False)
-        drifted = [
-            {
-                "id": c["id"],
-                "name": c["name"],
-                "cached_companies_count": c["cached_companies_count"],
-                "actual_companies_count": c["actual_companies_count"],
-            }
-            for c in listing.get("categories", [])
-            if int(c.get("cached_companies_count") or 0) != int(c.get("actual_companies_count") or 0)
-        ]
+        comp_filter = f"AND pc.company_id = {int(company_id)}" if company_id else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT id, company_id, change_type, data, created_at, kept_newest_id
+          FROM (
+            SELECT pc.id, pc.company_id, pc.change_type, pc.data, pc.created_at,
+                   FIRST_VALUE(pc.id) OVER (
+                     PARTITION BY pc.company_id, pc.change_type, COALESCE(pc.data::text, '')
+                     ORDER BY pc.created_at DESC, pc.id DESC
+                   ) AS kept_newest_id,
+                   ROW_NUMBER() OVER (
+                     PARTITION BY pc.company_id, pc.change_type, COALESCE(pc.data::text, '')
+                     ORDER BY pc.created_at DESC, pc.id DESC
+                   ) AS rn
+            FROM pending_changes pc
+            WHERE pc.status = 'pending' {comp_filter}
+          ) ranked
+          WHERE rn > 1
+          ORDER BY id ASC
+        ) t;
+        """
+        stale = self.run_sql_json(sql)
+        stale_ids = [int(item["id"]) for item in stale]
         preview = {
-            "action": "category.sync-counters",
-            "drifted_categories_count": len(drifted),
-            "drifted_categories": drifted,
+            "action": "curation.clean-stale-changes",
+            "company_filter": company_id,
+            "stale_duplicates_count": len(stale_ids),
+            "stale_change_ids": stale_ids,
+            "stale_changes": stale,
             "reason": cleaned_reason,
             "applied": not dry_run,
         }
-        if dry_run or not drifted:
+        if dry_run or not stale_ids:
             return preview
 
-        mutate_sql = """
+        id_list = ", ".join(str(i) for i in stale_ids)
+        mutate_sql = f"""
         BEGIN;
-        UPDATE categories cat
-        SET companies_count = (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id),
+        UPDATE pending_changes
+        SET status = 'rejected',
+            rejected_at = NOW(),
+            rejection_reason = {sql_literal(cleaned_reason)},
             updated_at = NOW()
-        WHERE COALESCE(cat.companies_count, 0) <> (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id);
+        WHERE id IN ({id_list});
         COMMIT;
-        SELECT json_build_object('synced', TRUE)::text;
+        SELECT json_build_object('cleaned_count', {len(stale_ids)})::text;
         """
         self.run_sql_json(mutate_sql)
         return preview
@@ -926,43 +1068,88 @@ class AvaliaBackend:
         self.run_sql_json(mutate_sql)
         return preview
 
-    def category_sync_counters(self, reason: str, dry_run: bool = True) -> Dict[str, Any]:
+    def curation_merge_duplicates(
+        self,
+        keep_id: int,
+        merge_id: int,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        if int(keep_id) == int(merge_id):
+            raise AvaliaValidationError("Os IDs --keep e --merge devem ser diferentes.")
         cleaned_reason = validate_reason(reason)
-        listing = self.category_list(empty_only=False)
-        drifted = [
-            {
-                "id": c["id"],
-                "name": c["name"],
-                "cached_companies_count": c["cached_companies_count"],
-                "actual_companies_count": c["actual_companies_count"],
-            }
-            for c in listing.get("categories", [])
-            if int(c.get("cached_companies_count") or 0) != int(c.get("actual_companies_count") or 0)
-        ]
+
+        sql = f"""
+        SELECT json_build_object(
+          'master', (SELECT row_to_json(m) FROM (SELECT id, name, city, state, status FROM companies WHERE id = {int(keep_id)}) m),
+          'duplicate', (SELECT row_to_json(d) FROM (SELECT id, name, city, state, status FROM companies WHERE id = {int(merge_id)}) d),
+          'relations_to_transfer', json_build_object(
+            'reviews', (SELECT COUNT(*) FROM reviews WHERE company_id = {int(merge_id)}),
+            'leads', (SELECT COUNT(*) FROM leads WHERE company_id = {int(merge_id)}),
+            'categories', (SELECT COUNT(*) FROM categories_companies WHERE company_id = {int(merge_id)}),
+            'projects', (SELECT COUNT(*) FROM company_projects WHERE company_id = {int(merge_id)})
+          )
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        master = info.get("master")
+        dup = info.get("duplicate")
+        if not master:
+            raise AvaliaValidationError(f"Empresa master (--keep) ID {keep_id} não encontrada.")
+        if not dup:
+            raise AvaliaValidationError(f"Empresa duplicada (--merge) ID {merge_id} não encontrada.")
+
         preview = {
-            "action": "category.sync-counters",
-            "drifted_categories_count": len(drifted),
-            "drifted_categories": drifted,
+            "action": "curation.merge-duplicates",
+            "keep_master_company": master,
+            "merge_duplicate_company": dup,
+            "relations_to_transfer": info.get("relations_to_transfer", {}),
+            "after": {
+                "master_status": master.get("status"),
+                "duplicate_status": "inactive",
+            },
             "reason": cleaned_reason,
             "applied": not dry_run,
         }
-        if dry_run or not drifted:
+        if dry_run:
             return preview
 
-        mutate_sql = """
+        mutate_sql = f"""
         BEGIN;
-        UPDATE categories cat
-        SET companies_count = (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id),
+        INSERT INTO categories_companies (company_id, category_id)
+        SELECT {int(keep_id)}, cc.category_id
+        FROM categories_companies cc
+        WHERE cc.company_id = {int(merge_id)}
+          AND NOT EXISTS (
+            SELECT 1 FROM categories_companies existing
+            WHERE existing.company_id = {int(keep_id)} AND existing.category_id = cc.category_id
+          );
+
+        DELETE FROM categories_companies WHERE company_id = {int(merge_id)};
+        UPDATE reviews SET company_id = {int(keep_id)}, updated_at = NOW() WHERE company_id = {int(merge_id)};
+        UPDATE leads SET company_id = {int(keep_id)}, updated_at = NOW() WHERE company_id = {int(merge_id)};
+        UPDATE company_projects SET company_id = {int(keep_id)}, updated_at = NOW() WHERE company_id = {int(merge_id)};
+
+        UPDATE companies
+        SET status = 'inactive',
+            rejected_reason = {sql_literal(f"Merged into ID {keep_id}: {cleaned_reason}")},
             updated_at = NOW()
-        WHERE COALESCE(cat.companies_count, 0) <> (SELECT COUNT(*) FROM categories_companies cc WHERE cc.category_id = cat.id);
+        WHERE id = {int(merge_id)};
+
+        UPDATE companies
+        SET reviews_count = (SELECT COUNT(*) FROM reviews r WHERE r.company_id = {int(keep_id)} AND r.status = 1),
+            rating_avg = COALESCE((SELECT ROUND(AVG(r.rating)::numeric, 2) FROM reviews r WHERE r.company_id = {int(keep_id)} AND r.status = 1), 0),
+            leads_count = (SELECT COUNT(*) FROM leads l WHERE l.company_id = {int(keep_id)}),
+            updated_at = NOW()
+        WHERE id = {int(keep_id)};
         COMMIT;
-        SELECT json_build_object('synced', TRUE)::text;
+        SELECT json_build_object('merged_from', {int(merge_id)}, 'into_master', {int(keep_id)})::text;
         """
         self.run_sql_json(mutate_sql)
         return preview
 
     # -------------------------------------------------------------------------
-    # 8B. CATEGORIES MANAGEMENT & ACTIONS (R0 / R2)
+    # 8B. CATEGORIES MANAGEMENT & AUTO-CLASSIFICATION (R0 / R2)
     # -------------------------------------------------------------------------
     def category_list(self, empty_only: bool = False) -> Dict[str, Any]:
         sql = """
@@ -1125,8 +1312,176 @@ class AvaliaBackend:
         self.run_sql_json(mutate_sql)
         return preview
 
+    def category_auto_classify(
+        self,
+        reason: str,
+        state: Optional[str] = None,
+        default_category_id: int = 70,
+        limit: int = 100,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        state_filter = f"AND c.state = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
+        SELECT json_build_object(
+          'default_category', (SELECT row_to_json(cat) FROM (SELECT id, name FROM categories WHERE id = {int(default_category_id)}) cat),
+          'uncategorized', COALESCE((
+            SELECT json_agg(row_to_json(t)) FROM (
+              SELECT c.id, c.name, c.city, c.state
+              FROM companies c
+              LEFT JOIN categories_companies cc ON cc.company_id = c.id
+              WHERE c.status = 'active' AND cc.category_id IS NULL {state_filter}
+              ORDER BY c.id ASC
+              LIMIT {int(limit)}
+            ) t
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        def_cat = info.get("default_category")
+        if not def_cat:
+            raise AvaliaValidationError(f"Categoria padrão ID {default_category_id} não encontrada.")
+
+        orphans = info.get("uncategorized") or []
+        company_ids = [int(c["id"]) for c in orphans]
+        preview = {
+            "action": "category.auto-classify",
+            "target_category_id": def_cat["id"],
+            "target_category_name": def_cat["name"],
+            "state_filter": state,
+            "companies_to_classify_count": len(company_ids),
+            "sample_companies": orphans[:15],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not company_ids:
+            return preview
+
+        id_list = ", ".join(str(i) for i in company_ids)
+        mutate_sql = f"""
+        BEGIN;
+        INSERT INTO categories_companies (company_id, category_id)
+        SELECT c.id, {int(default_category_id)}
+        FROM companies c
+        WHERE c.id IN ({id_list})
+          AND NOT EXISTS (
+            SELECT 1 FROM categories_companies cc
+            WHERE cc.company_id = c.id AND cc.category_id = {int(default_category_id)}
+          );
+
+        UPDATE companies
+        SET primary_category_id = COALESCE(primary_category_id, {int(default_category_id)}),
+            updated_at = NOW()
+        WHERE id IN ({id_list});
+
+        UPDATE categories
+        SET companies_count = (SELECT COUNT(*) FROM categories_companies WHERE category_id = {int(default_category_id)}),
+            updated_at = NOW()
+        WHERE id = {int(default_category_id)};
+        COMMIT;
+        SELECT json_build_object('classified_count', {len(company_ids)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
     # -------------------------------------------------------------------------
-    # 9. AEO VALIDATE STOREFRONT (R0)
+    # 9. STOREFRONT ASSETS: PROJECTS & MATERIALS (R0 / R2)
+    # -------------------------------------------------------------------------
+    def storefront_pending_assets(self, company_id: Optional[int] = None) -> Dict[str, Any]:
+        comp_where = f"AND company_id = {int(company_id)}" if company_id else ""
+        sql = f"""
+        SELECT json_build_object(
+          'pending_projects', COALESCE((
+            SELECT json_agg(row_to_json(p)) FROM (
+              SELECT cp.id, cp.company_id, c.name AS company_name, cp.title,
+                     cp.city, cp.state, cp.capacity_value::float AS capacity_value,
+                     cp.capacity_unit, cp.status, cp.created_at
+              FROM company_projects cp
+              LEFT JOIN companies c ON c.id = cp.company_id
+              WHERE cp.status IN ('pending', 'draft') {comp_where.replace('company_id', 'cp.company_id')}
+              ORDER BY cp.created_at DESC
+              LIMIT 30
+            ) p
+          ), '[]'::json),
+          'pending_materials', COALESCE((
+            SELECT json_agg(row_to_json(m)) FROM (
+              SELECT cm.id, cm.company_id, c.name AS company_name, cm.title,
+                     cm.material_type, cm.status, cm.created_at
+              FROM company_materials cm
+              LEFT JOIN companies c ON c.id = cm.company_id
+              WHERE cm.status IN ('pending', 'draft') {comp_where.replace('company_id', 'cm.company_id')}
+              ORDER BY cm.created_at DESC
+              LIMIT 30
+            ) m
+          ), '[]'::json)
+        )::text;
+        """
+        res = self.run_sql_json(sql)
+        res["total_pending_assets"] = len(res.get("pending_projects", [])) + len(res.get("pending_materials", []))
+        return res
+
+    def storefront_approve_asset(
+        self,
+        asset_type: str,
+        asset_id: int,
+        action: str,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        if asset_type not in ("project", "material"):
+            raise AvaliaValidationError("Tipo inválido: use 'project' ou 'material'.")
+        if action not in ("approve", "reject"):
+            raise AvaliaValidationError("Ação inválida: use 'approve' ou 'reject'.")
+        cleaned_reason = validate_reason(reason)
+
+        table = "company_projects" if asset_type == "project" else "company_materials"
+        new_status = "published" if action == "approve" else "rejected"
+
+        sql = f"""
+        SELECT COALESCE((
+          SELECT row_to_json(t) FROM (
+            SELECT a.id, a.company_id, c.name AS company_name, a.title, a.status
+            FROM {table} a
+            LEFT JOIN companies c ON c.id = a.company_id
+            WHERE a.id = {int(asset_id)}
+          ) t
+        ), '{{}}'::json)::text;
+        """
+        asset = self.run_sql_json(sql)
+        if not asset or not asset.get("id"):
+            raise AvaliaValidationError(f"Ativo {asset_type} ID {asset_id} não encontrado.")
+
+        preview = {
+            "action": f"storefront.{action}-{asset_type}",
+            "asset_type": asset_type,
+            "asset_id": asset["id"],
+            "title": asset.get("title"),
+            "company_id": asset.get("company_id"),
+            "company_name": asset.get("company_name"),
+            "before": {"status": asset.get("status")},
+            "after": {"status": new_status},
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        pub_col = "published_at = NOW(), moderation_reason = NULL" if action == "approve" else f"moderation_reason = {sql_literal(cleaned_reason)}"
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE {table}
+        SET status = {sql_literal(new_status)},
+            {pub_col},
+            updated_at = NOW()
+        WHERE id = {int(asset_id)};
+        COMMIT;
+        SELECT json_build_object('updated_asset_id', {int(asset_id)}, 'status', {sql_literal(new_status)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    # -------------------------------------------------------------------------
+    # 10. SEO & AEO METADATA AUDIT & AUTOFILL (R0 / R2)
     # -------------------------------------------------------------------------
     def aeo_validate_storefront(self, company_id: Optional[int] = None) -> Dict[str, Any]:
         target_filter = f"WHERE c.id = {int(company_id)}" if company_id else "WHERE c.status = 'active'"
@@ -1151,6 +1506,139 @@ class AvaliaBackend:
             "evaluated_profiles_count": len(samples),
             "profiles": samples,
         }
+
+    def seo_audit_metadata(self, state: Optional[str] = None, limit: int = 20) -> Dict[str, Any]:
+        state_filter = f"AND state = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
+        SELECT json_build_object(
+          'companies_summary', (
+            SELECT row_to_json(s) FROM (
+              SELECT COUNT(*) AS total_active,
+                     COUNT(*) FILTER (WHERE seo_title IS NULL OR TRIM(seo_title) = '') AS missing_seo_title,
+                     COUNT(*) FILTER (WHERE meta_description IS NULL OR TRIM(meta_description) = '') AS missing_meta_description,
+                     COUNT(*) FILTER (WHERE slug IS NULL OR TRIM(slug) = '') AS missing_slug
+              FROM companies
+              WHERE status = 'active' {state_filter}
+            ) s
+          ),
+          'categories_summary', (
+            SELECT row_to_json(cs) FROM (
+              SELECT COUNT(*) AS total_active,
+                     COUNT(*) FILTER (WHERE seo_title IS NULL OR TRIM(seo_title) = '') AS missing_seo_title,
+                     COUNT(*) FILTER (WHERE seo_description IS NULL OR TRIM(seo_description) = '') AS missing_seo_description
+              FROM categories
+              WHERE status = 'active'
+            ) cs
+          ),
+          'seo_landing_pages_count', (SELECT COUNT(*) FROM seo_landing_pages),
+          'sample_companies_missing_meta', COALESCE((
+            SELECT json_agg(row_to_json(t)) FROM (
+              SELECT id, name, city, state, slug, seo_title, meta_description
+              FROM companies
+              WHERE status = 'active'
+                AND (seo_title IS NULL OR TRIM(seo_title) = '' OR meta_description IS NULL OR TRIM(meta_description) = '')
+                {state_filter}
+              ORDER BY verified DESC, id ASC
+              LIMIT {int(limit)}
+            ) t
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def seo_autofill_metadata(
+        self,
+        target: str,
+        reason: str,
+        state: Optional[str] = None,
+        limit: int = 100,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        if target not in ("companies", "categories"):
+            raise AvaliaValidationError("Alvo inválido: use 'companies' ou 'categories'.")
+        cleaned_reason = validate_reason(reason)
+
+        if target == "companies":
+            state_filter = f"AND state = {sql_literal(state.upper())}" if state else ""
+            sql = f"""
+            SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+              SELECT id, name, city, state,
+                     CONCAT(name, ' - Energia Solar', CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, COALESCE(CONCAT(', ', state), '')) ELSE '' END, ' | Avalia Solar') AS generated_seo_title,
+                     LEFT(CONCAT('Confira avaliações, projetos, telefone e solicite orçamento de energia solar com ', name, CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, '/', COALESCE(state, '')) ELSE '' END, ' no Avalia Solar.'), 160) AS generated_meta_description
+              FROM companies
+              WHERE status = 'active'
+                AND (seo_title IS NULL OR TRIM(seo_title) = '' OR meta_description IS NULL OR TRIM(meta_description) = '')
+                {state_filter}
+              ORDER BY id ASC
+              LIMIT {int(limit)}
+            ) t;
+            """
+            rows = self.run_sql_json(sql)
+            target_ids = [int(r["id"]) for r in rows]
+            preview = {
+                "action": "seo.autofill-metadata.companies",
+                "state_filter": state,
+                "records_to_update_count": len(target_ids),
+                "sample_previews": rows[:10],
+                "reason": cleaned_reason,
+                "applied": not dry_run,
+            }
+            if dry_run or not target_ids:
+                return preview
+
+            id_list = ", ".join(str(i) for i in target_ids)
+            mutate_sql = f"""
+            BEGIN;
+            UPDATE companies
+            SET seo_title = COALESCE(NULLIF(TRIM(seo_title), ''), CONCAT(name, ' - Energia Solar', CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, COALESCE(CONCAT(', ', state), '')) ELSE '' END, ' | Avalia Solar')),
+                meta_description = COALESCE(NULLIF(TRIM(meta_description), ''), LEFT(CONCAT('Confira avaliações, projetos, telefone e solicite orçamento de energia solar com ', name, CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, '/', COALESCE(state, '')) ELSE '' END, ' no Avalia Solar.'), 160)),
+                seo_description = COALESCE(NULLIF(TRIM(seo_description), ''), LEFT(CONCAT('Confira avaliações, projetos, telefone e solicite orçamento de energia solar com ', name, CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, '/', COALESCE(state, '')) ELSE '' END, ' no Avalia Solar.'), 160)),
+                updated_at = NOW()
+            WHERE id IN ({id_list});
+            COMMIT;
+            SELECT json_build_object('updated_companies_seo', {len(target_ids)})::text;
+            """
+            self.run_sql_json(mutate_sql)
+            return preview
+
+        # target == 'categories'
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT id, name,
+                 CONCAT(name, ' - Melhores Empresas e Orçamentos | Avalia Solar') AS generated_seo_title,
+                 LEFT(CONCAT('Compare as melhores empresas e soluções de ', name, ' no Avalia Solar. Veja avaliações verificadas, preços e peça orçamento gratuito.'), 160) AS generated_seo_description
+          FROM categories
+          WHERE status = 'active'
+            AND (seo_title IS NULL OR TRIM(seo_title) = '' OR seo_description IS NULL OR TRIM(seo_description) = '')
+          ORDER BY id ASC
+          LIMIT {int(limit)}
+        ) t;
+        """
+        rows = self.run_sql_json(sql)
+        target_ids = [int(r["id"]) for r in rows]
+        preview = {
+            "action": "seo.autofill-metadata.categories",
+            "records_to_update_count": len(target_ids),
+            "sample_previews": rows[:10],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not target_ids:
+            return preview
+
+        id_list = ", ".join(str(i) for i in target_ids)
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE categories
+        SET seo_title = COALESCE(NULLIF(TRIM(seo_title), ''), CONCAT(name, ' - Melhores Empresas e Orçamentos | Avalia Solar')),
+            seo_description = COALESCE(NULLIF(TRIM(seo_description), ''), LEFT(CONCAT('Compare as melhores empresas e soluções de ', name, ' no Avalia Solar. Veja avaliações verificadas, preços e peça orçamento gratuito.'), 160)),
+            updated_at = NOW()
+        WHERE id IN ({id_list});
+        COMMIT;
+        SELECT json_build_object('updated_categories_seo', {len(target_ids)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
 
 
 def build_envelope(

@@ -163,7 +163,99 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.1.0" in res_ver.output
+    assert "0.2.0" in res_ver.output
+
+
+def test_curation_merge_duplicates_dry_run_transfers_relations() -> None:
+    mock_info = {
+        "master": {"id": 485, "name": "Duo Soluções", "city": "Mococa", "state": "SP", "status": "active"},
+        "duplicate": {"id": 508, "name": "Duo Soluções", "city": "Mococa", "state": "SP", "status": "active"},
+        "relations_to_transfer": {"reviews": 3, "leads": 2, "categories": 1, "projects": 1},
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_info))
+    res = backend.curation_merge_duplicates(keep_id=485, merge_id=508, reason="Fusão segura Mococa", dry_run=True)
+    assert res["applied"] is False
+    assert res["relations_to_transfer"]["reviews"] == 3
+    assert res["after"]["duplicate_status"] == "inactive"
+
+
+def test_curation_clean_stale_changes_dry_run() -> None:
+    mock_stale = [
+        {"id": 12, "company_id": 372, "change_type": "categories", "data": {"action": "remove"}, "created_at": "2026-03-11", "kept_newest_id": 17},
+        {"id": 13, "company_id": 372, "change_type": "categories", "data": {"action": "remove"}, "created_at": "2026-03-12", "kept_newest_id": 17},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_stale))
+    res = backend.curation_clean_stale_changes(reason="Limpar duplicatas WEG", company_id=372, dry_run=True)
+    assert res["applied"] is False
+    assert res["stale_duplicates_count"] == 2
+    assert res["stale_change_ids"] == [12, 13]
+
+
+def test_billing_backfill_free_plan_dry_run() -> None:
+    mock_info = {
+        "free_plan": {"id": 1, "name": "Plano Free", "price": 0.0},
+        "total_null_plan_companies": 582,
+        "sample_ids": [10, 11, 12],
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_info))
+    res = backend.billing_backfill_free_plan(reason="Backfill Spec 027 D5", batch_size=200, dry_run=True)
+    assert res["applied"] is False
+    assert res["free_plan_id"] == 1
+    assert res["total_null_plan_companies"] == 582
+    assert res["companies_to_update_in_batch"] == 3
+
+
+def test_billing_check_entitlements_warns_on_missing_company_flags() -> None:
+    mock_comp = {
+        "id": 372,
+        "name": "WEG",
+        "status": "active",
+        "verified": True,
+        "social_proof_enabled": False,
+        "cta_whatsapp_enabled": True,
+        "financing_enabled": True,
+        "p2p_chat_enabled": True,
+        "plan_id": 3,
+        "plan_status": "active",
+        "plan_name": "Plano Pro",
+        "plan_price": 1500.0,
+        "plan_features_raw": None,
+        "plan_features_json": {"verified_product": True, "social_proof": True, "projects_showcase": True},
+        "published_projects_count": 0,
+        "approved_reviews_count": 4,
+        "active_stripe_subs_count": 0,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_comp))
+    res = backend.billing_check_entitlements(372)
+    assert res["company_id"] == 372
+    assert "social_proof" in res["enabled_plan_features"]
+    assert len(res["entitlement_warnings"]) == 3
+
+
+def test_storefront_approve_asset_dry_run() -> None:
+    mock_asset = {"id": 5, "company_id": 372, "company_name": "WEG", "title": "Usina Solar 1MW", "status": "pending"}
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_asset))
+    res = backend.storefront_approve_asset("project", 5, "approve", reason="Projeto validado", dry_run=True)
+    assert res["applied"] is False
+    assert res["after"]["status"] == "published"
+
+
+def test_system_sync_all_counters_dry_run() -> None:
+    mock_counts = {"categories_drifted": 12, "companies_reviews_drifted": 2, "companies_leads_drifted": 0}
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_counts))
+    res = backend.system_sync_all_counters(reason="Sincronizar contadores globais", dry_run=True)
+    assert res["applied"] is False
+    assert res["total_drifted_records"] == 14
+
+
+def test_seo_autofill_metadata_dry_run() -> None:
+    mock_rows = [
+        {"id": 100, "name": "Solar Sul", "city": "Curitiba", "state": "PR", "generated_seo_title": "Solar Sul - Energia Solar em Curitiba, PR | Avalia Solar", "generated_meta_description": "Confira..."}
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_rows))
+    res = backend.seo_autofill_metadata("companies", reason="Preencher SEO faltante", state="PR", dry_run=True)
+    assert res["applied"] is False
+    assert res["records_to_update_count"] == 1
 
 
 def test_cli_json_validation_error_returns_exit_code_2() -> None:

@@ -30,9 +30,12 @@ from cli_anything.avalia.utils.repl_skin import ReplSkin
 REPL_COMMANDS_HELP: Dict[str, str] = {
     "founder briefing": "Resumo matinal do Founder (filas pendentes, empresas e planos) [R0]",
     "system doctor": "Diagnóstico de saúde do PostgreSQL, conexões e API HTTP [R0]",
+    "system sync-all-counters": "Sincroniza todos os counter caches (categorias e empresas) [R2]",
     "billing drift-audit": "Audita integridade dos Stripe Price IDs e planos públicos [R0]",
     "billing plans-list": "Lista catálogo de planos e contagem de empresas [R0]",
     "billing grant-plan": "Atribui plano a uma empresa com Plan/Apply (--dry-run) [R3]",
+    "billing backfill-free-plan": "Preenche Plano Free (ID 1) em empresas com plan_id NULL [R2]",
+    "billing check-entitlements <id>": "Inspeciona feature flags, limites e travas do plano da empresa [R0]",
     "company health <id>": "Calcula Profile Health Score (0-100) e Next Best Actions [R0]",
     "company claims-list": "Lista solicitações de reivindicação de empresa [R0]",
     "company approve-claim <id>": "Aprova reivindicação de empresa com Plan/Apply [R2]",
@@ -41,6 +44,20 @@ REPL_COMMANDS_HELP: Dict[str, str] = {
     "revenue upgrade-candidates": "Lista empresas Free mais quentes para upgrade comercial [R1]",
     "leads stuck": "Lista leads do marketplace aguardando atendimento [R0]",
     "curation audit": "Audita dados faltantes e duplicidades cadastrais [R1]",
+    "curation pending-changes": "Lista alterações cadastrais pendentes (PendingChange) [R0]",
+    "curation resolve-change <id>": "Aprova ou rejeita uma PendingChange com Plan/Apply [R2]",
+    "curation clean-stale-changes": "Limpa PendingChanges duplicadas antigas mantendo a mais recente [R2]",
+    "curation deactivate-duplicate <id>": "Desativa empresa duplicada mantendo a principal [R2]",
+    "curation merge-duplicates": "Funde duplicata transferindo reviews, leads, categorias e projetos [R3]",
+    "category list": "Lista categorias e detecta drift em companies_count [R0]",
+    "category sync-counters": "Sincroniza companies_count das categorias defasadas [R2]",
+    "category uncategorized-companies": "Lista empresas ativas sem nenhuma categoria [R0]",
+    "category assign": "Vincula empresa a uma categoria com Plan/Apply [R2]",
+    "category auto-classify": "Classifica em lote empresas ativas sem categoria [R2]",
+    "storefront pending-assets": "Lista projetos e materiais ricos pendentes de aprovação [R0]",
+    "storefront approve-asset": "Aprova ou rejeita projeto ou material rico da vitrine [R2]",
+    "seo audit-metadata": "Audita seo_title, meta_description e slugs faltantes [R0]",
+    "seo autofill-metadata": "Gera e preenche seo_title e meta_description em lote [R2]",
     "aeo validate-storefront": "Valida prontidão de vitrines para descoberta por IA [R0]",
     "help": "Exibe esta ajuda interativa",
     "exit / quit": "Encerra o REPL interativo",
@@ -225,7 +242,7 @@ def founder_briefing_cmd(ctx: CliContext) -> None:
 # =============================================================================
 @cli.group("system")
 def system_group() -> None:
-    """Diagnóstico de saúde da infraestrutura, banco e APIs [R0]."""
+    """Diagnóstico de saúde da infraestrutura, banco e sincronização global [R0/R2]."""
 
 
 @system_group.command("doctor")
@@ -245,12 +262,37 @@ def system_doctor_cmd(ctx: CliContext) -> None:
     execute_command(ctx, "system.doctor", "R0", ctx.backend.system_doctor, render)
 
 
+@system_group.command("sync-all-counters")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def system_sync_all_counters_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Audita e recalcula todos os counter caches (categorias, reviews e leads) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Sync All Counter Caches ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        dc = data.get("drifted_counts", {})
+        skin.status("Categorias Defasadas", str(dc.get("categories_drifted", 0)))
+        skin.status("Empresas (reviews_count) Defasadas", str(dc.get("companies_reviews_drifted", 0)))
+        skin.status("Empresas (leads_count) Defasadas", str(dc.get("companies_leads_drifted", 0)))
+        skin.status("Total de Registros Defasados", str(data.get("total_drifted_records", 0)))
+
+    execute_command(
+        ctx,
+        "system.sync-all-counters",
+        "R2",
+        lambda: ctx.backend.system_sync_all_counters(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
 # =============================================================================
 # 3. BILLING GROUP
 # =============================================================================
 @cli.group("billing")
 def billing_group() -> None:
-    """Auditoria de planos, reconciliação Stripe e concessão auditada [R0/R3]."""
+    """Auditoria de planos, reconciliação Stripe, backfill e entitlements [R0/R2/R3]."""
 
 
 @billing_group.command("drift-audit")
@@ -335,6 +377,54 @@ def billing_grant_plan_cmd(ctx: CliContext, company_id: int, plan_id: int, reaso
         lambda: ctx.backend.billing_grant_plan(company_id, plan_id, reason, dry_run=dry_run),
         render,
         dry_run=dry_run,
+    )
+
+
+@billing_group.command("backfill-free-plan")
+@click.option("--batch-size", type=int, default=200, show_default=True, help="Tamanho do lote de empresas a atualizar.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def billing_backfill_free_plan_cmd(ctx: CliContext, batch_size: int, reason: str, dry_run: bool) -> None:
+    """Faz o backfill de empresas com plan_id NULL para o Plano Free (ID 1) em lote [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Backfill Free Plan ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Plano Free Alvo", f"{data['free_plan_name']} (ID {data['free_plan_id']})")
+        skin.status("Total sem Plano no Banco", str(data["total_null_plan_companies"]))
+        skin.status("Empresas neste Lote", str(data["companies_to_update_in_batch"]))
+
+    execute_command(
+        ctx,
+        "billing.backfill-free-plan",
+        "R2",
+        lambda: ctx.backend.billing_backfill_free_plan(reason=reason, batch_size=batch_size, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@billing_group.command("check-entitlements")
+@click.argument("company_id", type=int)
+@pass_ctx
+def billing_check_entitlements_cmd(ctx: CliContext, company_id: int) -> None:
+    """Inspeciona feature flags do plano vs flags reais da empresa (Promessa vs Entrega) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Entitlements: {data['company_name']} (ID {data['company_id']})")
+        skin.status("Plano Atual", f"{data['plan_name']} (ID {data.get('plan_id') or '-'}) - R$ {data['plan_price']:.2f}")
+        skin.status("Flags na Empresa", json.dumps(data["company_flags"], ensure_ascii=False))
+        skin.status("Uso Real", json.dumps(data["usage_counts"], ensure_ascii=False))
+        skin.status("Features Ativas no Plano", str(len(data.get("enabled_plan_features", []))))
+        for w in data.get("entitlement_warnings", []):
+            skin.warning(w)
+
+    execute_command(
+        ctx,
+        "billing.check-entitlements",
+        "R0",
+        lambda: ctx.backend.billing_check_entitlements(company_id),
+        render,
     )
 
 
@@ -571,7 +661,7 @@ def leads_stuck_cmd(ctx: CliContext, older_than_hours: int, limit: int) -> None:
 # =============================================================================
 @cli.group("curation")
 def curation_group() -> None:
-    """Curadoria JEV 2.0, higiene cadastral e detecção de duplicidades [R1]."""
+    """Curadoria JEV 2.0, higiene cadastral, deduplicação e fusão segura [R0/R1/R2/R3]."""
 
 
 @curation_group.command("audit")
@@ -655,6 +745,29 @@ def curation_resolve_change_cmd(ctx: CliContext, change_id: int, action: str, re
     )
 
 
+@curation_group.command("clean-stale-changes")
+@click.option("--company", "company_id", type=int, default=None, help="Filtra opcionalmente por empresa.")
+@click.option("--reason", type=str, required=True, help="Justificativa obrigatória para limpeza.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_clean_stale_changes_cmd(ctx: CliContext, company_id: Optional[int], reason: str, dry_run: bool) -> None:
+    """Rejeita em lote PendingChanges duplicadas idênticas mantendo a mais recente [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Clean Stale PendingChanges ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Duplicatas Obsoletas Encontradas", str(data.get("stale_duplicates_count", 0)))
+        skin.status("IDs a Rejeitar", str(data.get("stale_change_ids", [])))
+
+    execute_command(
+        ctx,
+        "curation.clean-stale-changes",
+        "R2",
+        lambda: ctx.backend.curation_clean_stale_changes(reason=reason, company_id=company_id, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
 @curation_group.command("deactivate-duplicate")
 @click.argument("duplicate_id", type=int)
 @click.option("--keep", "keep_id", type=int, required=True, help="ID da empresa principal que será mantida ativa.")
@@ -688,12 +801,39 @@ def curation_deactivate_duplicate_cmd(
     )
 
 
+@curation_group.command("merge-duplicates")
+@click.option("--keep", "keep_id", type=int, required=True, help="ID da empresa principal (master) que receberá os vínculos.")
+@click.option("--merge", "merge_id", type=int, required=True, help="ID da empresa duplicada que será absorvida e inativada.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria da fusão.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def curation_merge_duplicates_cmd(ctx: CliContext, keep_id: int, merge_id: int, reason: str, dry_run: bool) -> None:
+    """Funde empresa duplicada transferindo reviews, leads, categorias e projetos [R3]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Merge Duplicate ID {merge_id} -> Master ID {keep_id} ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        mst = data["keep_master_company"]
+        dup = data["merge_duplicate_company"]
+        skin.status("Master (Manter)", f"ID {mst['id']} - {mst['name']}")
+        skin.status("Duplicata (Absorver)", f"ID {dup['id']} - {dup['name']}")
+        skin.status("Vínculos a Transferir", json.dumps(data["relations_to_transfer"], ensure_ascii=False))
+
+    execute_command(
+        ctx,
+        "curation.merge-duplicates",
+        "R3",
+        lambda: ctx.backend.curation_merge_duplicates(keep_id=keep_id, merge_id=merge_id, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
 # =============================================================================
 # 8B. CATEGORY GROUP (TAXONOMIA & VÍNCULO DE EMPRESAS)
 # =============================================================================
 @cli.group("category")
 def category_group() -> None:
-    """Taxonomia de categorias, auditoria de vínculos e atribuição de empresas [R0/R2]."""
+    """Taxonomia de categorias, auditoria de vínculos e atribuição em lote [R0/R2]."""
 
 
 @category_group.command("list")
@@ -827,9 +967,184 @@ def category_sync_counters_cmd(ctx: CliContext, reason: str, dry_run: bool) -> N
     )
 
 
+@category_group.command("auto-classify")
+@click.option("--state", type=str, default=None, help="Filtra opcionalmente por UF.")
+@click.option("--default-category", "default_category_id", type=int, default=70, show_default=True, help="ID da categoria padrão (70=Energia Solar).")
+@click.option("--limit", type=int, default=100, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def category_auto_classify_cmd(
+    ctx: CliContext,
+    state: Optional[str],
+    default_category_id: int,
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Vincula em lote empresas ativas sem categoria à categoria padrão [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Auto-Classify Uncategorized Companies ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Categoria Alvo", f"{data['target_category_name']} (ID {data['target_category_id']})")
+        skin.status("Empresas a Classificar", str(data["companies_to_classify_count"]))
+
+    execute_command(
+        ctx,
+        "category.auto-classify",
+        "R2",
+        lambda: ctx.backend.category_auto_classify(
+            reason=reason,
+            state=state,
+            default_category_id=default_category_id,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
 # =============================================================================
-# 9. AEO GROUP
+# 9. STOREFRONT GROUP (VITRINE: PROJETOS & MATERIAIS)
 # =============================================================================
+@cli.group("storefront")
+def storefront_group() -> None:
+    """Moderação de projetos e materiais ricos da vitrine de empresas [R0/R2]."""
+
+
+@storefront_group.command("pending-assets")
+@click.option("--company", "company_id", type=int, default=None, help="Filtra por ID da empresa.")
+@pass_ctx
+def storefront_pending_assets_cmd(ctx: CliContext, company_id: Optional[int]) -> None:
+    """Lista projetos (CompanyProject) e materiais (CompanyMaterial) aguardando publicação [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Storefront Pending Assets (Total: {data.get('total_pending_assets', 0)})")
+        p_rows = [
+            [str(p["id"]), str(p.get("company_name") or p.get("company_id")), str(p.get("title") or "")[:35], str(p.get("status"))]
+            for p in data.get("pending_projects", [])
+        ]
+        if p_rows:
+            skin.table(["Project ID", "Empresa", "Título do Projeto", "Status"], p_rows)
+        m_rows = [
+            [str(m["id"]), str(m.get("company_name") or m.get("company_id")), str(m.get("title") or "")[:35], str(m.get("status"))]
+            for m in data.get("pending_materials", [])
+        ]
+        if m_rows:
+            skin.table(["Material ID", "Empresa", "Título do Material", "Status"], m_rows)
+
+    execute_command(
+        ctx,
+        "storefront.pending-assets",
+        "R0",
+        lambda: ctx.backend.storefront_pending_assets(company_id=company_id),
+        render,
+    )
+
+
+@storefront_group.command("approve-asset")
+@click.option("--type", "asset_type", type=click.Choice(["project", "material"]), required=True, help="Tipo de ativo.")
+@click.option("--id", "asset_id", type=int, required=True, help="ID do projeto ou material.")
+@click.option("--action", type=click.Choice(["approve", "reject"]), default="approve", show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def storefront_approve_asset_cmd(
+    ctx: CliContext,
+    asset_type: str,
+    asset_id: int,
+    action: str,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Publica ou rejeita um projeto ou material da vitrine com Plan/Apply [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Storefront {action.upper()} {asset_type} ID {asset_id} ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresa", f"{data.get('company_name')} (ID {data.get('company_id')})")
+        skin.status("Título", str(data.get("title")))
+        skin.status("Antes -> Depois", f"{data['before']['status']} -> {data['after']['status']}")
+
+    execute_command(
+        ctx,
+        "storefront.approve-asset",
+        "R2",
+        lambda: ctx.backend.storefront_approve_asset(asset_type, asset_id, action, reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+# =============================================================================
+# 10. SEO & AEO GROUPS
+# =============================================================================
+@cli.group("seo")
+def seo_group() -> None:
+    """Auditoria e preenchimento programático de metadados SEO/AEO [R0/R2]."""
+
+
+@seo_group.command("audit-metadata")
+@click.option("--state", type=str, default=None, help="Filtra empresas por UF.")
+@click.option("--limit", type=int, default=20, show_default=True)
+@pass_ctx
+def seo_audit_metadata_cmd(ctx: CliContext, state: Optional[str], limit: int) -> None:
+    """Audita seo_title, meta_description e slugs ausentes em empresas e categorias [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        cs = data.get("companies_summary", {})
+        cats = data.get("categories_summary", {})
+        skin.section(f"SEO Metadata Audit ({state or 'BRASIL'})")
+        skin.status(
+            "Empresas Ativas (Sem SEO Title / Sem Meta Desc)",
+            f"{cs.get('missing_seo_title', 0)} / {cs.get('missing_meta_description', 0)} (de {cs.get('total_active', 0)})",
+        )
+        skin.status(
+            "Categorias Ativas (Sem SEO Title / Sem SEO Desc)",
+            f"{cats.get('missing_seo_title', 0)} / {cats.get('missing_seo_description', 0)} (de {cats.get('total_active', 0)})",
+        )
+        skin.status("SEO Landing Pages Locais", str(data.get("seo_landing_pages_count", 0)))
+
+    execute_command(
+        ctx,
+        "seo.audit-metadata",
+        "R0",
+        lambda: ctx.backend.seo_audit_metadata(state=state, limit=limit),
+        render,
+    )
+
+
+@seo_group.command("autofill-metadata")
+@click.option("--target", type=click.Choice(["companies", "categories"]), default="companies", show_default=True)
+@click.option("--state", type=str, default=None, help="Filtra empresas por UF.")
+@click.option("--limit", type=int, default=100, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
+@pass_ctx
+def seo_autofill_metadata_cmd(
+    ctx: CliContext,
+    target: str,
+    state: Optional[str],
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Preenche automaticamente seo_title e meta_description vazios em lote [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"SEO Autofill [{target.upper()}] ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Registros a Preencher", str(data.get("records_to_update_count", 0)))
+
+    execute_command(
+        ctx,
+        "seo.autofill-metadata",
+        "R2",
+        lambda: ctx.backend.seo_autofill_metadata(target=target, reason=reason, state=state, limit=limit, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
 @cli.group("aeo")
 def aeo_group() -> None:
     """Validação de Storefront e Answer Engine Optimization (AEO) [R0]."""
@@ -870,4 +1185,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
