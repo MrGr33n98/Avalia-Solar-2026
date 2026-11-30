@@ -1,5 +1,5 @@
 # PRD — Avalia Solar Market & Competitive Intelligence UI SDK
-Versão 0.2 proposta | 2026-11-30 | Owner: Produto/Engenharia Avalia Solar.
+Versão 0.3 proposta | 2026-11-30 | Owner: Produto/Engenharia Avalia Solar.
 ## 1. Problema e hipótese
 A resposta textual do MCP não é suficiente para decisões competitivas complexas. Consumidores precisam avaliar empresas e produtos com evidências; fabricantes, integradores e distribuidores precisam entender presença, demanda, reputação e oportunidades. Hipótese: widgets compactos, explicáveis e interativos elevam exploração, confiança e adoção de inteligência B2B, sem transformar ausência de dados em falsa certeza.
 ## 2. Usuários e JTBD
@@ -42,3 +42,6 @@ Todos requisitos FR (incluindo FR13–FR14) cobertos por evidência e critérios
 
 ## 11. Aceite de identidade visual (v0.2)
 Cobertura 12/12 no registry/playground e, para superfícies elegíveis, no runtime MCP; 100% dos estados renderizáveis preservam identificação institucional. Testar asset válido/nulo/erro, light/dark, nove larguras e zoom 200%, inline/fullscreen conforme capability e fallback textual. Bloquear release se faltar logo oficial quando disponível, nome visível, assinatura de fonte ou se houver conflito com host, overflow ou duplicação do header. Ver WIDGET_VISUAL_BLUEPRINTS.md. Metas propostas, não resultados.
+
+## 12. Extensão formal de escopo — Company Dashboard Agentic SDK & Customer Success Copilot
+Aprovada a inclusão das propostas de componentes do dashboard empresarial, sem remover MI01–MI12. Anexo normativo: [COMPANY_DASHBOARD_PRD.md](COMPANY_DASHBOARD_PRD.md), com matriz de 29 entradas (28 fixas + Assistente IA condicional) em 8 grupos, 89 componentes candidatos (47 P0, 42 P1) e CompanyCopilot P0, total nominal 90 candidatos. [COMPANY_DASHBOARD_BLUEPRINTS.md](COMPANY_DASHBOARD_BLUEPRINTS.md) especifica 13 widgets prioritários e Copilot, além das regras aplicáveis aos demais. Total bruto combinado: 102 candidatos (12 MI + 90 CD), antes de aliases/reuso/dedup; não representa novas superfícies registradas, tools publicadas ou gaps comprovados. A primeira wave MI permanece inalterada; a extensão CD terá waves próprias, discovery e aprovação. Requisitos CD-FR01–12 e gates G13–G15 adicionais são obrigatórios; FR13/14 e G01–G12 valem também para CD. Acesso exclusivamente autorizado à empresa, entitlements reais, sem PII desnecessária; primeiro leitura e previews locais. Não transformar o MCP público em canal administrativo. Nenhuma mutação, deploy ou ativação de flags autorizada por este PR.
