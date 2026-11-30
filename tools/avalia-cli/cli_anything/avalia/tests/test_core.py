@@ -168,7 +168,7 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.12.0" in res_ver.output
+    assert "0.13.0" in res_ver.output
 
 
 def test_category_curate_faqs_fixes_broken_start_and_duplicates() -> None:

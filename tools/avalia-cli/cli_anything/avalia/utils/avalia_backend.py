@@ -25,7 +25,7 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 SPACES_DEFAULT_ENDPOINT = os.getenv("SPACES_ENDPOINT", "https://nyc3.digitaloceanspaces.com")
 SPACES_DEFAULT_BUCKET = os.getenv("SPACES_BUCKET", "avalia-backups")
 SPACES_DEFAULT_REGION = os.getenv("SPACES_REGION", "nyc3")
@@ -358,7 +358,10 @@ def transform_image_pillow(
 
 
 
-class AvaliaBackend:
+from cli_anything.avalia.utils.intel_backend import IntelligenceBackendMixin
+
+
+class AvaliaBackend(IntelligenceBackendMixin):
     """Zero-Boot connector for Avalia Solar local and production environments."""
 
     def __init__(

@@ -1,11 +1,11 @@
 ---
 name: cli-anything-avalia
-description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (151 commands across 21 groups: admin, products, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, market, catalog, ads, badge, financing, ai, content, crm, ops).
+description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (198 commands across 26 groups: admin, products, gsc, research, search, crawl, competitors, news, knowledge, articles, trends, mcp, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, aeo, market, catalog, ads, badge, financing, ai, content, crm, ops).
 ---
 
-# cli-anything-avalia (v0.12.0)
+# cli-anything-avalia (v0.13.0)
 
-Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all backoffice domains (`R0..R3` risk tiers, 151 unique commands across 21 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
+Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all backoffice, SEO, GSC, Research, News, Knowledge Base, Ops & MCP domains (`R0..R3` risk tiers, 198 unique commands across 26 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
 
 ## Comandos Principais por Domínio
 

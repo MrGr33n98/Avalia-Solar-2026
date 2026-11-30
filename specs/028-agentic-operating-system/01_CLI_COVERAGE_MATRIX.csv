@@ -78,3 +78,50 @@ Products,Copyright Licenses Compliance,Legal Rights Audit,avalia products media 
 Products,Media Scorecard & Quality,Catalog Quality Audit,avalia products media validate,admin.products.media,R0,products;active_storage_attachments;active_storage_blobs,Implemented Wave 14,Unit + E2E
 Products,Perceptual Image Search & Match,Visual Catalog Matching,avalia products media match,admin.products.media,R0,products;active_storage_attachments;active_storage_blobs,Implemented Wave 14,Unit + E2E
 Products,Digital Asset Management (DAM),PDF Datasheets & Manuals,avalia products documents,admin.products.documents,R1/R2,digital_assets;active_storage_attachments;active_storage_blobs;products,Implemented Wave 14,Unit + E2E
+SEO/GSC,Google Search Console Doctor,GSC API v1 Auth,avalia gsc doctor,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,Google Search Console Overview,GSC Search Analytics,avalia gsc overview,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,Google Search Console Queries,GSC Top Queries,avalia gsc queries,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,Google Search Console Pages,GSC Top Pages,avalia gsc pages,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,GSC Automatic Opportunities,CTR & Pos 5-15 Audit,avalia gsc opportunities,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,GSC Declining Pages,Content Decay Audit,avalia gsc declining,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,GSC Query Cannibalization,Multi-URL Conflict,avalia gsc cannibalization,gsc,R0,external:gsc_api,Implemented Wave 15,Unit + Live Prod
+SEO/GSC,GSC URL Inspection,Official Indexing Check,avalia gsc inspect-url,gsc,R0,external:gsc_inspection_api,Implemented Wave 15,Unit + Live Prod
+Research,Zero-Result Search Mining,Internal Demand Discovery,avalia research zero-results,research,R0,search_zero_results,Implemented Wave 15,Unit + Live Prod
+Research,SSRF-Safe URL Extraction,HTML/Markdown/JSON-LD,avalia research url,research,R1,external:http_ssrf_guard,Implemented Wave 15,Unit + Live Prod
+Research,Remote Sitemap Analyzer,XML Sitemap Inspector,avalia research sitemap,research,R0,external:http_ssrf_guard,Implemented Wave 15,Unit + Live Prod
+Research,Authorized Web Research,Firecrawl or News RSS,avalia research web,research,R1,external:firecrawl_or_rss,Implemented Wave 15,Unit + Live Prod
+Research,Competitor Intelligence,Competitors Registry & Sitemap,avalia research competitors,research,R0/R2,sales_competitors,Implemented Wave 15,Unit + Live Prod
+Research,Structured Research Evidence,Research Records Audit,avalia research records,research,R0,sales_research_records,Implemented Wave 15,Unit + Live Prod
+SEO,Live Robots.txt Validator,Robots Contract Check,avalia seo robots,seo,R0,external:site_robots,Implemented Wave 15,Unit + Live Prod
+SEO,Live Sitemap Validator,Sitemap Contract Check,avalia seo sitemap,seo,R0,external:site_sitemap,Implemented Wave 15,Unit + Live Prod
+SEO,Single Page Technical Audit,SEO Scorecard 0-100,avalia seo page-audit,seo,R0,external:http_ssrf_guard,Implemented Wave 15,Unit + Live Prod
+SEO,JSON-LD Schema Inspector,Structured Data Check,avalia seo structured-data,seo,R0,external:http_ssrf_guard,Implemented Wave 15,Unit + Live Prod
+SEO,Core Web Vitals PSI API,PageSpeed Free API,avalia seo core-web-vitals,seo,R0,external:pagespeed_api,Implemented Wave 15,Unit + Live Prod
+SEO,Consolidated SEO Health Report,Site + DB SEO Summary,avalia seo report,seo,R0,articles;seo_landing_pages;categories;companies;search_zero_results,Implemented Wave 15,Unit + Live Prod
+AEO,Live llms.txt Auditor,AI Crawler Manifest,avalia aeo llms-txt,aeo,R0,external:llms_txt,Implemented Wave 15,Unit + Live Prod
+AEO,Answer-Readiness Audit,FAQs & Content Coverage,avalia aeo answer-readiness,aeo,R0,faqs;category_faqs;company_faqs;articles;knowledge_articles,Implemented Wave 15,Unit + Live Prod
+AEO,MCP Server Readiness,MCP DB Readiness,avalia aeo mcp-readiness,aeo,R0,mcp_agent_credentials;mcp_approval_requests,Implemented Wave 15,Unit + Live Prod
+AEO,AEO/GEO Scorecard 0-100,Consolidated AI Visibility,avalia aeo audit,aeo,R0,faqs;category_faqs;articles;mcp_agent_credentials,Implemented Wave 15,Unit + Live Prod
+News,Solar RSS Sources Catalog,Curated Industry Feeds,avalia news sources,news,R0,static:rss_sources,Implemented Wave 15,Unit + Live Prod
+News,Live Solar RSS Discovery,RSS/Atom Deduplicated Feed,avalia news discover,news,R1,external:rss_feeds,Implemented Wave 15,Unit + Live Prod
+News,Stored News Items List,News DB Index,avalia news list,news,R0,news_items,Implemented Wave 15,Unit + Live Prod
+News,News RSS Ingestion,Draft Persistence Plan/Apply,avalia news ingest,news,R2,news_items,Implemented Wave 15,Unit + Mock
+News,Editorial Solar Briefing,News x Categories Cross,avalia news briefing,news,R0,categories;external:rss_feeds,Implemented Wave 15,Unit + Live Prod
+Knowledge,Knowledge Base Listing,Knowledge Articles Index,avalia knowledge list,knowledge,R0,knowledge_articles;categories,Implemented Wave 15,Unit + Live Prod
+Knowledge,Hybrid PT-BR Lexical Search,tsvector + pg_trgm Search,avalia knowledge search,knowledge,R0,knowledge_articles,Implemented Wave 15,Unit + Live Prod
+Knowledge,Provenance Knowledge Ingest,Curated KB Upsert,avalia knowledge ingest,knowledge,R2,knowledge_articles,Implemented Wave 15,Unit + Mock
+Knowledge,Knowledge Freshness Audit,Stale Knowledge Check,avalia knowledge freshness,knowledge,R0,knowledge_articles,Implemented Wave 15,Unit + Live Prod
+Knowledge,Knowledge Base Export,Structured Agent Export,avalia knowledge export,knowledge,R0,knowledge_articles,Implemented Wave 15,Unit + Live Prod
+Content,Data-Driven Editorial Brief,GSC/ZeroRes/FAQs/Companies,avalia content brief,content,R0,categories;search_zero_results;category_faqs;companies;articles,Implemented Wave 15,Unit + Live Prod
+Content,Article Studio A+++ Draft,Draft Creation Plan/Apply,avalia content draft,content,R2,articles;admin_users,Implemented Wave 15,Unit + Mock
+Content,Article Publication Gate Validator,Rails Article Model Audit,avalia content validate,content,R0,articles;active_storage_attachments,Implemented Wave 15,Unit + Live Prod
+Market,Internal Demand Trends,Buyer Intent & Daily Stats,avalia market trends,market,R0,buyer_intent_activities;company_daily_stats;companies,Implemented Wave 15,Unit + Live Prod
+Market,Internal Keyword Gaps,Zero-Results vs Content,avalia market keyword-gaps,market,R0,search_zero_results;categories;articles,Implemented Wave 15,Unit + Live Prod
+Ops,VPS Resource & OOM Watchdog,RAM/Swap/CPU/Containers,avalia ops vps-health,ops,R0,infra:host_ssh,Implemented Wave 15,Unit + Live Prod
+Ops,Sidekiq Redis Queue Inspector,Zero-Boot Redis CLI,avalia ops sidekiq-status,ops,R0,infra:ab0_redis,Implemented Wave 15,Unit + Live Prod
+Ops,PostgreSQL Database Health,Size/CacheHit/Bloat/Ext,avalia ops db-health,ops,R0,pg_stat_user_tables;pg_extension,Implemented Wave 15,Unit + Live Prod
+Ops,Voice Reviews Pipeline Audit,Voice Sessions & Assets,avalia ops voice-reviews,ops,R0,voice_review_sessions;voice_review_transcripts;voice_review_assets;voice_review_publications,Implemented Wave 15,Unit + Live Prod
+MCP,MCP Server Health Doctor,MCP Readiness Summary,avalia mcp doctor,mcp,R0,mcp_agent_credentials;mcp_approval_requests,Implemented Wave 15,Unit + Live Prod
+MCP,MCP Agent Credentials List,Credential Audit (No Secrets),avalia mcp credentials,mcp,R0,mcp_agent_credentials,Implemented Wave 15,Unit + Live Prod
+MCP,MCP Approval Requests Queue,Pending Tool Approvals,avalia mcp approvals,mcp,R0,mcp_approval_requests,Implemented Wave 15,Unit + Live Prod
+MCP,MCP Approval Resolution,Approve/Reject Plan/Apply,avalia mcp resolve-approval,mcp,R2,mcp_approval_requests,Implemented Wave 15,Unit + Mock

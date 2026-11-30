@@ -1,6 +1,6 @@
 # Spec 028 — Avalia Solar Agentic Operating System (`cli-anything-avalia`)
 
-**Status:** Implementado (Waves 1 a 14 — `v0.12.0`, 151 Comandos Operacionais em 21 Grupos)  
+**Status:** Implementado (Waves 1 a 15 — `v0.13.0`, 198 Comandos Operacionais em 26 Grupos)  
 **Branch:** `feat/spec-028-avalia-cli-anything`  
 **Metodologia:** [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) (7-Phase Agent-Native CLI Pipeline)  
 **Documentos de Referência:**
@@ -15,7 +15,7 @@ Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domí
 
 ---
 
-## 2. Catálogo Completo de 151 Comandos (`cli-anything-avalia` v0.12.0)
+## 2. Catálogo Completo de 198 Comandos (`cli-anything-avalia` v0.13.0)
 
 ### Waves Implementadas
 - **Wave 1 (`#1 a #22` — v0.1.0):** Core Founder Quick Wins (`founder briefing`, `system doctor`, `billing drift-audit/plans-list/grant-plan`, `company health/claims-list/approve-claim`, `reputation queue/moderate`, `revenue upgrade-candidates`, `leads stuck`, `curation audit/pending-changes/resolve-change/deactivate-duplicate`, `category list/sync-counters/uncategorized-companies/assign`, `aeo validate-storefront`).
@@ -65,3 +65,14 @@ Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domí
   - `validate`: Scorecard de qualidade visual (0-100) e auditoria de conformidade com critérios de catálogo.
   - `match`: Busca e identificação de produtos no catálogo por similaridade perceptual de imagem (dHash).
   - `documents` (`avalia products documents` / `avalia admin products documents` / `avalia catalog documents`): Gestão de Documentos Digitais (DAM) para manuais, garantias e datasheets técnicos (PDF até 25MB) via model `DigitalAsset`.
+- **Wave 15 (`#152 a #198` — v0.13.0):** **Zero-Cost SEO, GSC, Research, News, Knowledge, Content, Ops & MCP Suite (\$0 custo adicional):**
+  - **Google Search Console (`avalia gsc`):** `doctor`, `overview`, `queries`, `pages`, `opportunities`, `declining`, `cannibalization`, `inspect-url` (OAuth2 RS256 puro reutilizando Service Account GCP).
+  - **Research Unificado (`avalia research` + aliases `search`, `crawl`, `competitors`):** `zero-results` (`search_zero_results`), `url` (SSRF-safe + `robots.txt` + detecção de prompt-injection + suporte opcional Firecrawl), `sitemap`, `web`, `competitors` (`sales_competitors`), `records` (`sales_research_records`).
+  - **Technical SEO (`avalia seo` expandido):** `robots`, `sitemap`, `page-audit`, `structured-data`, `core-web-vitals` (PageSpeed Insights API gratuita), `report`.
+  - **AEO / GEO (`avalia aeo` expandido):** `llms-txt`, `answer-readiness`, `mcp-readiness`, `audit` (scorecard 0–100).
+  - **Radar Solar RSS (`avalia news`):** `sources`, `discover`, `list`, `ingest` (`news_items`), `briefing`.
+  - **Knowledge Base PT-BR (`avalia knowledge`):** `list`, `search` (`tsvector` português + `pg_trgm` + `unaccent`), `ingest` (com proveniência), `freshness`, `export`.
+  - **Content Studio A+++ (`avalia content` + alias `articles`):** `brief`, `draft` (revisão humana obrigatória), `validate` (regras do model `Article`).
+  - **Market Trends (`avalia market` + alias `trends`):** `trends`, `keyword-gaps`.
+  - **Ops & Watchdog (`avalia ops` expandido):** `vps-health` (RAM/Swap/CPU/containers), `sidekiq-status` (Redis CLI direto, 0 MB Rails boot), `db-health`, `voice-reviews`.
+  - **MCP Server Governance (`avalia mcp`):** `doctor`, `credentials`, `approvals`, `resolve-approval`.

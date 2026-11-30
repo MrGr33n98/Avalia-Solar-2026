@@ -5380,6 +5380,19 @@ root_products_group.add_command(admin_products_offers_cmd, "offers")
 root_products_group.add_command(admin_products_media_group, "media")
 root_products_group.add_command(admin_products_documents_cmd, "documents")
 
+# Register Zero-Cost Intelligence, SEO/AEO, GSC, Research, News, Knowledge, Ops & MCP CLIs (v0.13.0)
+from cli_anything.avalia.intel_cli import register_intel_commands
+
+register_intel_commands(
+    cli=cli,
+    seo_group=seo_group,
+    aeo_group=aeo_group,
+    content_group=content_group,
+    market_group=market_group,
+    ops_group=ops_group,
+    pass_ctx=pass_ctx,
+    execute_command=execute_command,
+)
 
 
 def main() -> None:
