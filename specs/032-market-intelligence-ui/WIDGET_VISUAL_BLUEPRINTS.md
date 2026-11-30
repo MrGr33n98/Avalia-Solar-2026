@@ -55,3 +55,6 @@ Avatar empresarial: 24 em tabelas/legendas, 32 em plot quando couber, 40–48 em
 - Responsividade, contraste, teclado, toque, leitor de tela, foco, 200% zoom e reduced-motion; sem CTA inerte.
 - Estados de erro, sem dados, acesso negado, stale e loading com header preservado; fallback textual honesto.
 - Testes DOM, screenshots light/dark nas larguras de UI_UX_SPEC.md, build/payload budgets e host real quando autorizado. Registrar PASS/FAIL/BLOCKED/NOT_RUN por widget e SHA. Nenhum resultado de teste afirmado por este documento.
+
+## Extensão v0.3
+Os 12 MI permanecem conforme acima. Para Company Dashboard, consultar COMPANY_DASHBOARD_BLUEPRINTS.md (13 widgets prioritários + CompanyCopilot) e COMPANY_DASHBOARD_PRD.md (inventário das 29 abas). O mesmo header, avatar e evidência é obrigatório em todas as superfícies CD; contextos privados exigem G13–G15.
