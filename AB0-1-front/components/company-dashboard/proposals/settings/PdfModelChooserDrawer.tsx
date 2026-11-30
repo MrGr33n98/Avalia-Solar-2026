@@ -34,6 +34,16 @@ export function PdfModelChooserDrawer({
   onSave,
   onClose,
 }: PdfModelChooserDrawerProps) {
+  // Escape fecha o painel lateral
+  React.useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (

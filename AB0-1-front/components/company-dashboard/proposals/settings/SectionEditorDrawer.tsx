@@ -89,6 +89,16 @@ export function SectionEditorDrawer({
     }
   }, [editingTarget]);
 
+  // Escape fecha o painel lateral
+  useEffect(() => {
+    if (!editingTarget.type) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editingTarget.type, onClose]);
+
   if (!editingTarget.type) return null;
 
   return (
