@@ -1,5 +1,5 @@
-# UI v2 coverage matrix — 152 candidate occurrences
-Normative layout assignment, NOT implementation status. CD-C identifiers are inventory IDs, not CD01–CD13 blueprint IDs. All rows inherit ASWidgetBrandHeader, ASCompanyAvatar where entity is shown, ASEvidenceFooter, geometry, G01–G19, access/data contracts. Resolve alias/equivalence and actual owner in discovery. Every status starts NOT_RUN; no runtime inspected or modified here. Layout family can be refined with evidence without weakening acceptance.
+# UI v2 coverage matrix — 159 candidate occurrences
+Normative layout assignment, NOT implementation status. CD-C identifiers are inventory IDs, not CD01–CD13 blueprint IDs. All rows inherit ASWidgetBrandHeader, ASCompanyAvatar where entity is shown, ASEvidenceFooter, geometry, G01–G19 and G20–G23 where PC applies, access/data contracts. Resolve alias/equivalence and actual owner in discovery. Every status starts NOT_RUN; no runtime inspected or modified here. Layout family can be refined with evidence without weakening acceptance.
 
 | ID | Component | Domain/route | Layout family | Contract source | Status |
 |---|---|---|---|---|---|
@@ -156,4 +156,12 @@ Normative layout assignment, NOT implementation status. CD-C identifiers are inv
 | EI49 | UpgradeImpactSimulator | SaaS Value | simulator | EI catalog | NOT_RUN |
 | EI50 | AnnualBusinessReview | SaaS Value | executive | EI catalog | NOT_RUN |
 
-Total: 152 nominal occurrences. Duplicate names and variants retained for traceability; dedup before implementation. Family counts: matrix=13, radar=3, comparison=16, bars=9, ranking=11, trend=8, funnel=10, executive=5, scorecard=28, action-plan=4, network=2, integration=5, form=7, media=8, heatmap=5, map=1, timeline=6, settings=3, copilot=2, swot=1, simulator=5.
+| PC01 | SmartCompanyMatch | Public discovery | ranking | PC blueprint | NOT_RUN |
+| PC02 | ProductPassport | Public PIM | scorecard | PC blueprint | NOT_RUN |
+| PC03 | SolarQuoteAnalyzer | Private user session | scorecard | PC blueprint | NOT_RUN |
+| PC04 | ProductCompatibilityChecker | Public PIM | comparison | PC blueprint | NOT_RUN |
+| PC05 | WarrantyIntelligence | Public PIM | comparison | PC blueprint | NOT_RUN |
+| PC06 | CompanyDueDiligence | Public trust | scorecard | PC blueprint | NOT_RUN |
+| PC07 | AlternativeBrandsExplorer | Public discovery | ranking | PC blueprint | NOT_RUN |
+
+Total: 159 nominal occurrences (152 prior + 7 selected PC). Duplicate names/variants retained; dedup before implementation. Family counts: matrix=13, radar=3, comparison=18, bars=9, ranking=13, trend=8, funnel=10, executive=5, scorecard=31, action-plan=4, network=2, integration=5, form=7, media=8, heatmap=5, map=1, timeline=6, settings=3, copilot=2, swot=1, simulator=5.
