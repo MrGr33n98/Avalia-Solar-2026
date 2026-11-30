@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,9 +32,26 @@ import {
   parseBrlToCents,
   normalizeVertical,
   TECHNICAL_FIELDS_BY_VERTICAL,
+  getProposalApiErrorMessage,
   type ProductVertical,
 } from '@/lib/proposals/domain';
 import { cn } from '@/lib/utils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+// Termos que guardam os dados da etapa "Resumo" (antes não eram persistidos)
+const PROJECT_TYPE_TERM = { key: 'project_type', label: 'Tipo de instalação' };
+const INSTALLATION_LOCATION_TERM = { key: 'installation_location', label: 'Local de instalação' };
+
+type PendingConfirmation = 'leave' | 'withdraw' | 'version' | null;
 
 interface ProposalWizardEditorProps {
   proposal: MarketplaceProposal;
@@ -68,13 +85,15 @@ export function ProposalWizardEditor({
   // Category and project profile state
   const leadVertical = normalizeVertical(proposal.lead?.product_vertical);
   const [selectedVertical, setSelectedVertical] = useState<ProductVertical>(leadVertical);
+  const savedTerm = (key: string) => version?.terms?.find((term) => term.key === key)?.value;
   const [projectType, setProjectType] = useState<string>(
-    proposal.lead?.project_profile || 'Residencial'
+    savedTerm(PROJECT_TYPE_TERM.key) || proposal.lead?.project_profile || 'Residencial'
   );
   const [installationLocation, setInstallationLocation] = useState<string>(
-    proposal.lead?.city && proposal.lead?.state
-      ? `${proposal.lead.city} - ${proposal.lead.state}`
-      : proposal.lead?.city || ''
+    savedTerm(INSTALLATION_LOCATION_TERM.key) ||
+      (proposal.lead?.city && proposal.lead?.state
+        ? `${proposal.lead.city} - ${proposal.lead.state}`
+        : proposal.lead?.city || '')
   );
 
   // Terms state
@@ -102,7 +121,10 @@ export function ProposalWizardEditor({
   const documents = version?.documents || [];
 
   // Computed total
-  const itemsTotalCents = items.reduce((sum, it) => sum + (it.total_cents || it.unit_price_cents || 0), 0);
+  const itemsTotalCents = items.reduce(
+    (sum, it) => sum + (it.total_cents || it.unit_price_cents || 0),
+    0
+  );
   const manualTotalCents = parseBrlToCents(documentTotal);
   const effectiveTotalCents = items.length > 0 ? itemsTotalCents : manualTotalCents;
 
@@ -140,29 +162,61 @@ export function ProposalWizardEditor({
   };
 
   // Payload generator
-  const buildPayload = () => ({
-    title,
-    summary,
-    valid_until: validUntil || null,
-    total_cents: effectiveTotalCents,
-    terms: terms
-      .filter((term) => term.value.trim())
-      .map((term, position) => ({
-        key: term.key,
-        label: term.label,
-        value: term.value,
+  const buildPayload = () => {
+    const stepTwoTerms = [
+      { ...PROJECT_TYPE_TERM, value: projectType },
+      { ...INSTALLATION_LOCATION_TERM, value: installationLocation },
+    ];
+    const mergedTerms = [
+      ...terms.filter((term) => !stepTwoTerms.some((extra) => extra.key === term.key)),
+      ...stepTwoTerms,
+    ];
+    return {
+      title,
+      summary,
+      valid_until: validUntil || null,
+      total_cents: effectiveTotalCents,
+      terms: mergedTerms
+        .filter((term) => term.value.trim())
+        .map((term, position) => ({
+          key: term.key,
+          label: term.label,
+          value: term.value,
+          position,
+        })),
+      items: items.map((item, position) => ({
+        name: item.name,
+        description: item.description,
+        quantity: item.quantity || 1,
+        unit: item.unit || 'un',
+        unit_price_cents: item.unit_price_cents,
+        kind: item.kind || 'service',
         position,
       })),
-    items: items.map((item, position) => ({
-      name: item.name,
-      description: item.description,
-      quantity: item.quantity || 1,
-      unit: item.unit || 'un',
-      unit_price_cents: item.unit_price_cents,
-      kind: item.kind || 'service',
-      position,
-    })),
-  });
+    };
+  };
+
+  // Detecção de alterações não salvas (guarda de saída)
+  const savedSnapshotRef = useRef<string | null>(null);
+  const currentSnapshot = JSON.stringify(buildPayload());
+  if (savedSnapshotRef.current === null) savedSnapshotRef.current = currentSnapshot;
+  const isDirty = editable && currentSnapshot !== savedSnapshotRef.current;
+  const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation>(null);
+
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  const requestLeave = () => {
+    if (isDirty) setPendingConfirmation('leave');
+    else onBack();
+  };
 
   // Save draft
   const handleSaveDraft = async () => {
@@ -176,10 +230,16 @@ export function ProposalWizardEditor({
         companyId
       );
       onSaved(response.proposal);
+      savedSnapshotRef.current = currentSnapshot;
       setSaveSuccessMessage('Rascunho salvo com sucesso!');
       setTimeout(() => setSaveSuccessMessage(null), 3000);
-    } catch {
-      setError('Não foi possível salvar a proposta. Revise os campos e tente novamente.');
+    } catch (err) {
+      setError(
+        getProposalApiErrorMessage(
+          err,
+          'Não foi possível salvar a proposta. Revise os campos e tente novamente.'
+        )
+      );
     } finally {
       setBusy(null);
     }
@@ -191,11 +251,17 @@ export function ProposalWizardEditor({
     setError(null);
     try {
       await companyMarketplaceProposalsApi.update(proposal.id, buildPayload(), companyId);
+      savedSnapshotRef.current = currentSnapshot;
       const response = await companyMarketplaceProposalsApi.send(proposal.id, companyId);
       onSaved(response.proposal);
       onPublishedSuccess(response.proposal);
-    } catch {
-      setError('Não foi possível publicar a proposta. Verifique as pendências e tente novamente.');
+    } catch (err) {
+      setError(
+        getProposalApiErrorMessage(
+          err,
+          'Não foi possível publicar a proposta. Verifique as pendências e tente novamente.'
+        )
+      );
     } finally {
       setBusy(null);
     }
@@ -242,8 +308,13 @@ export function ProposalWizardEditor({
         companyId
       );
       onSaved(response.proposal);
-    } catch {
-      setError('Não foi possível anexar o PDF. Certifique-se de usar arquivo PDF de até 10 MB.');
+    } catch (err) {
+      setError(
+        getProposalApiErrorMessage(
+          err,
+          'Não foi possível anexar o PDF. Certifique-se de usar arquivo PDF de até 10 MB.'
+        )
+      );
     } finally {
       setBusy(null);
     }
@@ -271,6 +342,7 @@ export function ProposalWizardEditor({
   // Create new version
   const handleCreateVersion = async () => {
     setBusy('version');
+    setError(null);
     try {
       const response = await companyMarketplaceProposalsApi.newVersion(proposal.id, companyId);
       onSaved(response.proposal);
@@ -285,11 +357,12 @@ export function ProposalWizardEditor({
   // Withdraw
   const handleWithdraw = async () => {
     setBusy('withdraw');
+    setError(null);
     try {
       const response = await companyMarketplaceProposalsApi.withdraw(proposal.id, companyId);
       onSaved(response.proposal);
-    } catch {
-      setError('Não foi possível retirar a proposta.');
+    } catch (err) {
+      setError(getProposalApiErrorMessage(err, 'Não foi possível retirar a proposta.'));
     } finally {
       setBusy(null);
     }
@@ -338,13 +411,13 @@ export function ProposalWizardEditor({
     TECHNICAL_FIELDS_BY_VERTICAL[selectedVertical] || TECHNICAL_FIELDS_BY_VERTICAL.solar;
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-140px)] w-full">
+    <div className="flex flex-col min-h-full w-full">
       {/* Top Header Bar */}
       <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
+            onClick={requestLeave}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
             aria-label="Voltar para a lista de propostas"
           >
@@ -376,7 +449,7 @@ export function ProposalWizardEditor({
           {canCreateVersion && (
             <button
               type="button"
-              onClick={() => void handleCreateVersion()}
+              onClick={() => setPendingConfirmation('version')}
               disabled={busy !== null}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 hover:bg-blue-100 transition-colors"
             >
@@ -391,7 +464,7 @@ export function ProposalWizardEditor({
           {canWithdraw && (
             <button
               type="button"
-              onClick={() => void handleWithdraw()}
+              onClick={() => setPendingConfirmation('withdraw')}
               disabled={busy !== null}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
             >
@@ -416,24 +489,26 @@ export function ProposalWizardEditor({
               <button
                 key={st.num}
                 type="button"
+                aria-current={isActive ? 'step' : undefined}
+                aria-label={`Passo ${st.num}: ${st.label}`}
                 onClick={() => setCurrentStep(st.num)}
                 className={cn(
                   'flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all',
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm'
                     : isCompleted
-                    ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                      ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                 )}
               >
                 <span
                   className={cn(
-                    'flex h-5 w-5 items-center justify-center rounded-full text-[10px]',
+                    'flex h-5 w-5 items-center justify-center rounded-full text-xs',
                     isActive
                       ? 'bg-white/20 text-white'
                       : isCompleted
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-600'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600'
                   )}
                 >
                   {isCompleted ? <Check className="h-3 w-3 stroke-[3]" /> : st.num}
@@ -475,7 +550,7 @@ export function ProposalWizardEditor({
       )}
 
       {/* Main Step Content */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 max-w-4xl mx-auto w-full pb-28">
+      <div className="flex-1 px-4 py-6 sm:px-6 max-w-4xl mx-auto w-full pb-6">
         {/* ================= STEP 1: IDENTIFICAÇÃO ================= */}
         {currentStep === 1 && (
           <div className="space-y-6">
@@ -520,10 +595,14 @@ export function ProposalWizardEditor({
 
             {/* Input: Título */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label
+                htmlFor="wizard-title"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
                 Título da proposta
               </label>
               <input
+                id="wizard-title"
                 type="text"
                 disabled={!editable}
                 value={title}
@@ -535,10 +614,14 @@ export function ProposalWizardEditor({
 
             {/* Input: Válida até */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label
+                htmlFor="wizard-valid-until"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
                 Válida até
               </label>
               <input
+                id="wizard-valid-until"
                 type="date"
                 disabled={!editable}
                 value={validUntil}
@@ -566,12 +649,16 @@ export function ProposalWizardEditor({
             {/* Textarea: Resumo da proposta */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <label
+                  htmlFor="wizard-summary"
+                  className="text-xs font-bold uppercase tracking-wider text-slate-600"
+                >
                   Resumo descritivo
                 </label>
-                <span className="text-[11px] text-slate-400">{summary.length}/500</span>
+                <span className="text-xs text-slate-400">{summary.length}/500</span>
               </div>
               <textarea
+                id="wizard-summary"
                 disabled={!editable}
                 value={summary}
                 maxLength={500}
@@ -584,10 +671,14 @@ export function ProposalWizardEditor({
 
             {/* Categoria */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label
+                htmlFor="wizard-vertical"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
                 Categoria da solução
               </label>
               <select
+                id="wizard-vertical"
                 disabled={!editable}
                 value={selectedVertical}
                 onChange={(e) => setSelectedVertical(e.target.value as ProductVertical)}
@@ -602,10 +693,14 @@ export function ProposalWizardEditor({
 
             {/* Tipo de projeto */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label
+                htmlFor="wizard-project-type"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
                 Tipo de instalação / perfil
               </label>
               <select
+                id="wizard-project-type"
                 disabled={!editable}
                 value={projectType}
                 onChange={(e) => setProjectType(e.target.value)}
@@ -621,10 +716,14 @@ export function ProposalWizardEditor({
 
             {/* Local de instalação */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label
+                htmlFor="wizard-location"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
                 Local de instalação
               </label>
               <input
+                id="wizard-location"
                 type="text"
                 disabled={!editable}
                 value={installationLocation}
@@ -642,8 +741,10 @@ export function ProposalWizardEditor({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-black text-slate-950">Dados técnicos e condições</h2>
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
-                  {selectedVertical === 'ev_mobility' ? 'Mobilidade Elétrica' : 'Solar Fotovoltaico'}
+                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
+                  {selectedVertical === 'ev_mobility'
+                    ? 'Mobilidade Elétrica'
+                    : 'Solar Fotovoltaico'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -711,7 +812,7 @@ export function ProposalWizardEditor({
                 </p>
               </div>
               <div className="rounded-xl bg-blue-50 px-3.5 py-1.5 text-right">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                <span className="block text-xs font-bold uppercase tracking-wider text-blue-600">
                   Total estimado
                 </span>
                 <span className="text-base font-black text-blue-700">
@@ -738,7 +839,8 @@ export function ProposalWizardEditor({
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-slate-900">{it.name}</p>
                       <p className="truncate text-xs text-slate-400">
-                        {it.description || (it.kind === 'service' ? 'Serviço técnico' : 'Equipamento')}
+                        {it.description ||
+                          (it.kind === 'service' ? 'Serviço técnico' : 'Equipamento')}
                       </p>
                     </div>
                   </div>
@@ -1107,7 +1209,9 @@ export function ProposalWizardEditor({
                 <div>
                   <span className="block text-slate-400">Válida até</span>
                   <span className="font-bold text-slate-900">
-                    {validUntil ? new Date(validUntil + 'T12:00:00').toLocaleDateString('pt-BR') : 'Não informada'}
+                    {validUntil
+                      ? new Date(validUntil + 'T12:00:00').toLocaleDateString('pt-BR')
+                      : 'Não informada'}
                   </span>
                 </div>
                 <div>
@@ -1128,8 +1232,8 @@ export function ProposalWizardEditor({
         )}
       </div>
 
-      {/* Sticky Bottom Action Bar with Safe Area */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+      {/* Barra de ações fixa no rodapé do próprio painel (não cobre a sidebar global) */}
+      <div className="sticky bottom-0 z-20 border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           {/* Back button */}
           <button
@@ -1138,7 +1242,7 @@ export function ProposalWizardEditor({
               if (currentStep > 1) {
                 setCurrentStep(currentStep - 1);
               } else {
-                onBack();
+                requestLeave();
               }
             }}
             className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors"
@@ -1193,6 +1297,47 @@ export function ProposalWizardEditor({
           </div>
         </div>
       </div>
+
+      <AlertDialog
+        open={pendingConfirmation !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingConfirmation(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingConfirmation === 'leave' && 'Sair sem salvar?'}
+              {pendingConfirmation === 'withdraw' && 'Retirar proposta?'}
+              {pendingConfirmation === 'version' && 'Criar nova versão?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingConfirmation === 'leave' &&
+                'Há alterações que ainda não foram salvas neste rascunho. Elas serão perdidas.'}
+              {pendingConfirmation === 'withdraw' &&
+                'O comprador deixará de poder aceitar esta proposta. Esta ação não pode ser desfeita.'}
+              {pendingConfirmation === 'version' &&
+                'Será criado um novo rascunho. A versão publicada continua no histórico do comprador.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const action = pendingConfirmation;
+                setPendingConfirmation(null);
+                if (action === 'leave') onBack();
+                if (action === 'withdraw') void handleWithdraw();
+                if (action === 'version') void handleCreateVersion();
+              }}
+            >
+              {pendingConfirmation === 'leave' && 'Descartar alterações'}
+              {pendingConfirmation === 'withdraw' && 'Retirar proposta'}
+              {pendingConfirmation === 'version' && 'Criar versão'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

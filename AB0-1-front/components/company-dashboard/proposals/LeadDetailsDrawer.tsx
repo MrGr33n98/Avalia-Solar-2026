@@ -113,7 +113,7 @@ export function LeadDetailsDrawer({
                 {lead?.product_vertical || 'Solução energética'} ·{' '}
                 {lead?.city && lead?.state ? `${lead.city}, ${lead.state}` : 'Local não informado'}
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-xs text-slate-400">
                 Recebido em {formatDate(distribution?.assigned_at || proposal?.created_at)}
               </p>
             </div>
@@ -227,7 +227,7 @@ export function LeadDetailsDrawer({
                   <p className="text-xs font-bold text-slate-800">
                     Conversa ativa vinculada a esta proposta
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-1 max-w-xs">
+                  <p className="text-xs text-slate-500 mt-1 max-w-xs">
                     As mensagens desta oportunidade estão sincronizadas no painel de conversa do workspace e na Caixa de Entrada.
                   </p>
                   <a
@@ -242,7 +242,7 @@ export function LeadDetailsDrawer({
                   <p className="text-xs font-medium text-slate-700">
                     Nenhuma conversa aberta para este lead até o momento
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-1 max-w-xs">
+                  <p className="text-xs text-slate-500 mt-1 max-w-xs">
                     O canal de mensagens diretas é inicializado com segurança quando o comprador interagir com a proposta enviada.
                   </p>
                 </>
@@ -260,7 +260,7 @@ export function LeadDetailsDrawer({
                   <div className="mt-1 h-2 w-2 rounded-full bg-blue-600" />
                   <div>
                     <p className="font-bold text-slate-900">Lead distribuído à empresa</p>
-                    <p className="text-slate-400 text-[11px]">
+                    <p className="text-slate-400 text-xs">
                       {formatDate(distribution?.assigned_at)}
                     </p>
                   </div>
@@ -272,7 +272,7 @@ export function LeadDetailsDrawer({
                       <p className="font-bold text-slate-900">
                         Proposta vinculada ({proposal.reference})
                       </p>
-                      <p className="text-slate-400 text-[11px]">{formatDate(proposal.created_at)}</p>
+                      <p className="text-slate-400 text-xs">{formatDate(proposal.created_at)}</p>
                     </div>
                   </div>
                 )}

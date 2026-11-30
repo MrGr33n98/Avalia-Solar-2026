@@ -191,28 +191,28 @@ describe('CompanyMarketplaceProposalsWorkspace', () => {
     render(<CompanyMarketplaceProposalsWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Resumo$/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^Itens & Técnico$/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Formulário/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Template PDF/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Proposta Digital/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Condições Comerciais/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Documentos/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Histórico/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Resumo$/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Itens & Técnico$/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Formulário/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Template PDF/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Proposta Digital/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Condições Comerciais/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Documentos/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Histórico/i })).toBeInTheDocument();
     });
 
     // Alternar para aba Itens & Técnico
-    fireEvent.click(screen.getByRole('button', { name: /^Itens & Técnico$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Itens & Técnico$/i }));
     expect(screen.getByText('Lista de Itens, Equipamentos e Serviços')).toBeInTheDocument();
     expect(screen.getByText('Carregador Wallbox 7,4 kW')).toBeInTheDocument();
 
     // Alternar para aba Formulário
-    fireEvent.click(screen.getByRole('button', { name: /Formulário/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Formulário/i }));
     expect(screen.getByText('Construtor de Campos do Formulário')).toBeInTheDocument();
     expect(screen.getByText('Salvar Formulário')).toBeInTheDocument();
 
     // Alternar para aba Template PDF
-    fireEvent.click(screen.getByRole('button', { name: /Template PDF/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Template PDF/i }));
     expect(screen.getByText('Estúdio de Template e Identidade do PDF')).toBeInTheDocument();
     expect(screen.getByText('Moderno Solar')).toBeInTheDocument();
     expect(screen.getByText('Corporativo Clássico')).toBeInTheDocument();
@@ -252,10 +252,10 @@ describe('CompanyMarketplaceProposalsWorkspace', () => {
     render(<CompanyMarketplaceProposalsWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Configurações/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Modelos e configurações/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Configurações/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Modelos e configurações/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeInTheDocument();

@@ -1,33 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
-import {
-  AlertCircle,
-  ArrowLeft,
-  FilePlus2,
-  History,
-  Loader2,
-  Plus,
-  SlidersHorizontal,
-  X,
-  MessageSquare,
-  Settings,
-} from 'lucide-react';
-import {
-  companyMarketplaceProposalsApi,
-  type MarketplaceProposal,
-  type MarketplaceProposalVersion,
-} from '@/lib/api';
+import { useSearchParams } from 'next/navigation';
+import { AlertCircle, ArrowLeft, Loader2, Plus, X } from 'lucide-react';
+import { companyMarketplaceProposalsApi, type MarketplaceProposal } from '@/lib/api';
 import { useCompanyContext } from '@/context/CompanyContext';
 import { cn } from '@/lib/utils';
 import {
-  getStatusInfo,
-  formatBrlCurrency,
   matchesGroupedFilter,
   type ProposalGroupedFilter,
+  type ProposalStudioTabId,
 } from '@/lib/proposals/domain';
-import { ProposalFiltersDrawer, type FilterState } from './proposals/ProposalFiltersDrawer';
 import { LeadDetailsDrawer } from './proposals/LeadDetailsDrawer';
 import { ProposalWizardEditor } from './proposals/ProposalWizardEditor';
 import { ProposalSuccessScreen } from './proposals/ProposalSuccessScreen';
@@ -44,6 +27,34 @@ type Distribution = {
   lead: MarketplaceProposal['lead'];
 };
 
+const PROPOSAL_PANES: ProposalStudioTabId[] = [
+  'resumo',
+  'itens',
+  'formulario',
+  'template_pdf',
+  'digital',
+  'comercial',
+  'docs',
+  'historico',
+];
+
+function parsePane(value?: string | null): ProposalStudioTabId {
+  return PROPOSAL_PANES.includes(value as ProposalStudioTabId)
+    ? (value as ProposalStudioTabId)
+    : 'resumo';
+}
+
+// Atualiza parâmetros da URL sem recarregar (preserva aba/proposta em refresh e links).
+function updateUrlParams(updates: Record<string, string | null>) {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  Object.entries(updates).forEach(([key, value]) => {
+    if (value === null) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  });
+  window.history.replaceState(window.history.state, '', url.toString());
+}
+
 interface CompanyMarketplaceProposalsWorkspaceProps {
   companyId?: string | number;
 }
@@ -51,7 +62,6 @@ interface CompanyMarketplaceProposalsWorkspaceProps {
 export function CompanyMarketplaceProposalsWorkspace({
   companyId: propCompanyId,
 }: CompanyMarketplaceProposalsWorkspaceProps = {}) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const urlProposalId = searchParams?.get('id');
 
@@ -67,18 +77,27 @@ export function CompanyMarketplaceProposalsWorkspace({
 
   // Wizard & Success
   const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const [publishedSuccessProposal, setPublishedSuccessProposal] = useState<MarketplaceProposal | null>(null);
+  const [publishedSuccessProposal, setPublishedSuccessProposal] =
+    useState<MarketplaceProposal | null>(null);
 
   const tabParam = searchParams?.get('tab');
 
   // Workspace Navigation Tab (Minhas propostas | Modelos e configurações)
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'proposals' | 'settings'>(
+  const [activeWorkspaceTab, setActiveWorkspaceTabState] = useState<'proposals' | 'settings'>(
     tabParam === 'settings' ? 'settings' : 'proposals'
+  );
+  const setActiveWorkspaceTab = (tab: 'proposals' | 'settings') => {
+    setActiveWorkspaceTabState(tab);
+    updateUrlParams({ tab: tab === 'settings' ? 'settings' : null });
+  };
+
+  // Aba interna do painel de detalhes (persistida em ?pane=)
+  const [initialPane, setInitialPane] = useState<ProposalStudioTabId>(() =>
+    parsePane(searchParams?.get('pane'))
   );
 
   // Dialogs & Drawers
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [leadDetailTarget, setLeadDetailTarget] = useState<{
     distribution: Distribution | null;
@@ -97,12 +116,6 @@ export function CompanyMarketplaceProposalsWorkspace({
   // Filtering & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [groupedFilter, setGroupedFilter] = useState<ProposalGroupedFilter>('all');
-  const [advancedFilters, setAdvancedFilters] = useState<FilterState>({
-    status: 'all',
-    category: 'all',
-    dateFrom: '',
-    dateTo: '',
-  });
 
   // Carregamento de dados com resolução estrita de deep link
   const load = useCallback(async () => {
@@ -126,13 +139,19 @@ export function CompanyMarketplaceProposalsWorkspace({
         if (found) {
           setSelectedProposal(found);
           setNotFoundProposalId(null);
+          // Deep link também abre o detalhe no mobile/PWA
+          setMobileView('details');
         } else {
           // Tentar consulta individual para verificar se o ID existe
           try {
-            const single = await companyMarketplaceProposalsApi.get(urlProposalId, effectiveCompanyId);
+            const single = await companyMarketplaceProposalsApi.get(
+              urlProposalId,
+              effectiveCompanyId
+            );
             if (single?.proposal) {
               setSelectedProposal(single.proposal);
               setNotFoundProposalId(null);
+              setMobileView('details');
               setProposals((cur) => [
                 single.proposal,
                 ...cur.filter((p) => p.id !== single.proposal.id),
@@ -147,7 +166,11 @@ export function CompanyMarketplaceProposalsWorkspace({
             setSelectedProposal(null);
           }
         }
-      } else if (typeof window !== 'undefined' && window.innerWidth >= 1024 && fetchedProposals.length > 0) {
+      } else if (
+        typeof window !== 'undefined' &&
+        window.innerWidth >= 1024 &&
+        fetchedProposals.length > 0
+      ) {
         setSelectedProposal(fetchedProposals[0]);
       }
     } catch {
@@ -173,7 +196,8 @@ export function CompanyMarketplaceProposalsWorkspace({
     return {
       all: proposals.length,
       draft: proposals.filter((p) => matchesGroupedFilter(p.status, 'draft')).length,
-      sent_or_review: proposals.filter((p) => matchesGroupedFilter(p.status, 'sent_or_review')).length,
+      sent_or_review: proposals.filter((p) => matchesGroupedFilter(p.status, 'sent_or_review'))
+        .length,
       negotiating: proposals.filter((p) => matchesGroupedFilter(p.status, 'negotiating')).length,
       accepted: proposals.filter((p) => matchesGroupedFilter(p.status, 'accepted')).length,
       closed: proposals.filter((p) => matchesGroupedFilter(p.status, 'closed')).length,
@@ -210,32 +234,26 @@ export function CompanyMarketplaceProposalsWorkspace({
         }
       }
 
-      // Filtro por data
-      if (advancedFilters.dateFrom) {
-        const fromDate = new Date(advancedFilters.dateFrom);
-        const proposalDate = new Date(proposal.created_at);
-        if (proposalDate < fromDate) return false;
-      }
-      if (advancedFilters.dateTo) {
-        const toDate = new Date(`${advancedFilters.dateTo}T23:59:59`);
-        const proposalDate = new Date(proposal.created_at);
-        if (proposalDate > toDate) return false;
-      }
-
       return true;
     });
-  }, [proposals, groupedFilter, searchQuery, advancedFilters]);
+  }, [proposals, groupedFilter, searchQuery]);
 
   // Selecionar proposta (atualiza URL e central de visualização)
   const handleSelectProposal = (proposal: MarketplaceProposal) => {
+    if (proposal.id !== selectedProposal?.id) {
+      setInitialPane('resumo');
+      updateUrlParams({ id: String(proposal.id), pane: null });
+    } else {
+      updateUrlParams({ id: String(proposal.id) });
+    }
     setSelectedProposal(proposal);
     setNotFoundProposalId(null);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('id', String(proposal.id));
-      window.history.replaceState({}, '', url.toString());
-    }
     setMobileView('details');
+  };
+
+  const handlePaneChange = (pane: ProposalStudioTabId) => {
+    setInitialPane(pane);
+    updateUrlParams({ pane: pane === 'resumo' ? null : pane });
   };
 
   // Criação explícita de proposta a partir de distribuição confirmada
@@ -255,11 +273,7 @@ export function CompanyMarketplaceProposalsWorkspace({
       setSelectedProposal(response.proposal);
       setIsWizardOpen(true);
       setPublishedSuccessProposal(null);
-      if (typeof window !== 'undefined') {
-        const url = new URL(window.location.href);
-        url.searchParams.set('id', String(response.proposal.id));
-        window.history.replaceState({}, '', url.toString());
-      }
+      updateUrlParams({ id: String(response.proposal.id), pane: null });
     } catch {
       setError('Não foi possível criar a proposta para a oportunidade selecionada.');
     } finally {
@@ -343,7 +357,8 @@ export function CompanyMarketplaceProposalsWorkspace({
         onBackToList={handleBackFromWizard}
         onViewProposal={() => {
           setPublishedSuccessProposal(null);
-          setIsWizardOpen(true);
+          setIsWizardOpen(false);
+          setIsPreviewModalOpen(true);
         }}
       />
     );
@@ -393,9 +408,15 @@ export function CompanyMarketplaceProposalsWorkspace({
           </div>
 
           {/* Top-Level Tabs (C.1: Minhas propostas | Modelos e configurações) */}
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200/80">
+          <div
+            role="tablist"
+            aria-label="Área de propostas"
+            className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200/80"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'proposals'}
               onClick={() => setActiveWorkspaceTab('proposals')}
               className={cn(
                 'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
@@ -408,6 +429,8 @@ export function CompanyMarketplaceProposalsWorkspace({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'settings'}
               onClick={() => setActiveWorkspaceTab('settings')}
               className={cn(
                 'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
@@ -441,18 +464,15 @@ export function CompanyMarketplaceProposalsWorkspace({
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
-              A proposta com identificador <strong>{notFoundProposalId}</strong> não foi encontrada ou sua empresa não possui permissão para acessá-la.
+              A proposta com identificador <strong>{notFoundProposalId}</strong> não foi encontrada
+              ou sua empresa não possui permissão para acessá-la.
             </span>
           </div>
           <button
             type="button"
             onClick={() => {
               setNotFoundProposalId(null);
-              if (typeof window !== 'undefined') {
-                const url = new URL(window.location.href);
-                url.searchParams.delete('id');
-                window.history.replaceState({}, '', url.toString());
-              }
+              updateUrlParams({ id: null, pane: null });
             }}
             className="rounded-lg bg-amber-200/80 px-2.5 py-1 text-xs font-bold text-amber-900 hover:bg-amber-300 transition-colors"
           >
@@ -471,6 +491,7 @@ export function CompanyMarketplaceProposalsWorkspace({
           <button
             type="button"
             onClick={() => setError(null)}
+            aria-label="Fechar alerta"
             className="text-rose-500 hover:text-rose-700"
           >
             <X className="h-4 w-4" />
@@ -512,8 +533,11 @@ export function CompanyMarketplaceProposalsWorkspace({
             {/* Coluna 2: Detalhes da Proposta (Ampla, Sem Chat Fixo) */}
             <div className="flex-1 min-w-0 h-full">
               <ProposalDetailsPane
+                key={selectedProposal?.id ?? 'empty'}
                 proposal={selectedProposal}
                 companyId={effectiveCompanyId}
+                initialTab={initialPane}
+                onTabChange={handlePaneChange}
                 onOpenEditor={handleOpenEditor}
                 onViewProposalModal={handleViewProposal}
                 onCreateNewVersion={handleCreateNewVersion}
@@ -535,7 +559,10 @@ export function CompanyMarketplaceProposalsWorkspace({
               <div className="mb-2 flex items-center justify-between border-b border-slate-200/80 bg-white px-3 py-2 rounded-xl shadow-xs shrink-0">
                 <button
                   type="button"
-                  onClick={() => setMobileView('list')}
+                  onClick={() => {
+                    setMobileView('list');
+                    updateUrlParams({ id: null, pane: null });
+                  }}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -566,8 +593,11 @@ export function CompanyMarketplaceProposalsWorkspace({
             {mobileView === 'details' && selectedProposal && (
               <div className="flex-1 min-h-0">
                 <ProposalDetailsPane
+                  key={selectedProposal.id}
                   proposal={selectedProposal}
                   companyId={effectiveCompanyId}
+                  initialTab={initialPane}
+                  onTabChange={handlePaneChange}
                   onOpenEditor={handleOpenEditor}
                   onViewProposalModal={handleViewProposal}
                   onCreateNewVersion={handleCreateNewVersion}
@@ -591,22 +621,6 @@ export function CompanyMarketplaceProposalsWorkspace({
         existingProposals={proposals}
         onConfirm={handleCreateProposal}
         isCreating={isCreatingLeadProposal}
-      />
-
-      {/* Drawer de Filtros Avançados */}
-      <ProposalFiltersDrawer
-        isOpen={isFilterDrawerOpen}
-        onClose={() => setIsFilterDrawerOpen(false)}
-        filters={advancedFilters}
-        onApply={(f) => setAdvancedFilters(f)}
-        onReset={() =>
-          setAdvancedFilters({
-            status: 'all',
-            category: 'all',
-            dateFrom: '',
-            dateTo: '',
-          })
-        }
       />
 
       {/* Drawer de Detalhes do Lead */}

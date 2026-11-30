@@ -4,38 +4,21 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FileText,
-  Calendar,
-  DollarSign,
   Download,
   Upload,
   Plus,
-  Clock,
   CheckCircle2,
   AlertCircle,
-  Building2,
   MapPin,
-  Zap,
-  Phone,
-  Mail,
   Edit2,
   Eye,
-  History,
-  Layers,
-  FileCheck2,
   Loader2,
   Trash2,
   MessageSquare,
   Send,
-  Sparkles,
-  ShieldCheck,
   Check,
-  Globe,
   SlidersHorizontal,
-  Palette,
-  LayoutTemplate,
   Info,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 import {
   companyMarketplaceProposalsApi,
@@ -45,16 +28,31 @@ import {
 import {
   getStatusInfo,
   formatBrlCurrency,
-  parseBrlToCents,
   type ProposalStudioTabId,
   type ProposalStudioState,
   type ProposalFormFieldConfig,
   ORIGINAL_PDF_TEMPLATES,
-  DEFAULT_PROPOSAL_FORM_FIELDS,
   parseProposalStudioState,
   serializeProposalStudioToTerms,
+  getProposalApiErrorMessage,
+  getProposalEventLabel,
+  getProposalVersionStatusLabel,
+  getMeetingTypeLabel,
+  getMeetingStatusLabel,
 } from '@/lib/proposals/domain';
 import { cn } from '@/lib/utils';
+import { Switch } from '@/components/ui/switch';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ProposalSettingsStudio } from './ProposalSettingsStudio';
 
 interface ProposalDetailsPaneProps {
@@ -66,6 +64,22 @@ interface ProposalDetailsPaneProps {
   onProposalUpdated: (updatedProposal: MarketplaceProposal) => void;
   onOpenChatMobile?: () => void;
   isCreatingVersion?: boolean;
+  initialTab?: ProposalStudioTabId;
+  onTabChange?: (tab: ProposalStudioTabId) => void;
+}
+
+const EDITABLE_STUDIO_TABS: ProposalStudioTabId[] = [
+  'formulario',
+  'template_pdf',
+  'digital',
+  'comercial',
+];
+
+// Estado do Studio a partir da versão: a validade canônica é valid_until.
+function buildStudioState(version?: MarketplaceProposalVersion | null): ProposalStudioState {
+  const parsed = parseProposalStudioState(version?.terms);
+  const validUntil = version?.valid_until?.slice(0, 10);
+  return validUntil ? { ...parsed, validityDate: validUntil } : parsed;
 }
 
 export function ProposalDetailsPane({
@@ -77,9 +91,17 @@ export function ProposalDetailsPane({
   onProposalUpdated,
   onOpenChatMobile,
   isCreatingVersion,
+  initialTab = 'resumo',
+  onTabChange,
 }: ProposalDetailsPaneProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<ProposalStudioTabId>('resumo');
+  const [activeTab, setActiveTabState] = useState<ProposalStudioTabId>(initialTab);
+  const setActiveTab = (tab: ProposalStudioTabId) => {
+    setActiveTabState(tab);
+    onTabChange?.(tab);
+  };
+  const [documentToRemove, setDocumentToRemove] = useState<number | null>(null);
+  const [isConfirmSendOpen, setIsConfirmSendOpen] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
   const [showConfirmNewVersion, setShowConfirmNewVersion] = useState(false);
@@ -88,7 +110,7 @@ export function ProposalDetailsPane({
   // Proposal Studio state
   const currentVersion = proposal?.version;
   const [studioState, setStudioState] = useState<ProposalStudioState>(() =>
-    parseProposalStudioState(currentVersion?.terms)
+    buildStudioState(currentVersion)
   );
   const [isSavingStudio, setIsSavingStudio] = useState(false);
   const [studioSaveSuccess, setStudioSaveSuccess] = useState<string | null>(null);
@@ -106,9 +128,7 @@ export function ProposalDetailsPane({
 
   // Sync studio state on proposal/version change
   useEffect(() => {
-    if (currentVersion?.terms) {
-      setStudioState(parseProposalStudioState(currentVersion.terms));
-    }
+    setStudioState(buildStudioState(currentVersion));
   }, [currentVersion]);
 
   if (!proposal) {
@@ -117,7 +137,8 @@ export function ProposalDetailsPane({
         <FileText className="h-10 w-10 text-slate-300 mb-3" />
         <h3 className="text-sm font-bold text-slate-800">Nenhuma proposta selecionada</h3>
         <p className="text-xs text-slate-500 mt-1 max-w-sm">
-          Selecione uma proposta na lista ao lado para visualizar os detalhes comerciais, documentos técnicos e histórico.
+          Selecione uma proposta na lista ao lado para visualizar os detalhes comerciais, documentos
+          técnicos e histórico.
         </p>
       </div>
     );
@@ -129,7 +150,11 @@ export function ProposalDetailsPane({
   const documents = currentVersion?.documents || [];
 
   // Salvar estado do Studio persistindo nos terms da versão
-  const handleSaveStudio = async (updatedState: ProposalStudioState, message = 'Configurações salvas!') => {
+  const handleSaveStudio = async (
+    updatedState: ProposalStudioState,
+    message = 'Configurações salvas!'
+  ) => {
+    if (!isDraft) return;
     setIsSavingStudio(true);
     setStudioSaveSuccess(null);
     setStudioSaveError(null);
@@ -147,8 +172,13 @@ export function ProposalDetailsPane({
       onProposalUpdated(response.proposal);
       setStudioSaveSuccess(message);
       setTimeout(() => setStudioSaveSuccess(null), 3000);
-    } catch {
-      setStudioSaveError('Não foi possível salvar as configurações. Tente novamente.');
+    } catch (error) {
+      setStudioSaveError(
+        getProposalApiErrorMessage(
+          error,
+          'Não foi possível salvar as configurações. Tente novamente.'
+        )
+      );
     } finally {
       setIsSavingStudio(false);
     }
@@ -187,8 +217,7 @@ export function ProposalDetailsPane({
 
   const handleRemoveDoc = async (documentId: number) => {
     if (!currentVersion) return;
-    if (!confirm('Deseja realmente remover este documento da versão atual?')) return;
-
+    setDocError(null);
     try {
       const response = await companyMarketplaceProposalsApi.removeDocument(
         proposal.id,
@@ -197,20 +226,26 @@ export function ProposalDetailsPane({
         companyId
       );
       onProposalUpdated(response.proposal);
-    } catch {
-      alert('Não foi possível remover o documento.');
+    } catch (error) {
+      setDocError(getProposalApiErrorMessage(error, 'Não foi possível remover o documento.'));
     }
   };
 
   const handleSendProposal = async () => {
-    if (!confirm('Deseja publicar e enviar esta proposta oficial ao comprador?')) return;
     setIsSendingProposal(true);
+    setStudioSaveSuccess(null);
+    setStudioSaveError(null);
     try {
       const response = await companyMarketplaceProposalsApi.send(proposal.id, companyId);
       onProposalUpdated(response.proposal);
-      alert('Proposta enviada com sucesso ao comprador!');
-    } catch {
-      alert('Não foi possível enviar a proposta. Certifique-se de que há itens cadastrados ou documento PDF anexado com validade futura.');
+      setStudioSaveSuccess('Proposta enviada ao comprador.');
+    } catch (error) {
+      setStudioSaveError(
+        getProposalApiErrorMessage(
+          error,
+          'Não foi possível enviar a proposta. Confira itens ou PDF anexado, condições comerciais e validade futura.'
+        )
+      );
     } finally {
       setIsSendingProposal(false);
     }
@@ -220,12 +255,12 @@ export function ProposalDetailsPane({
   const studioTabs: Array<{ id: ProposalStudioTabId; label: string; badge?: string | number }> = [
     { id: 'resumo', label: 'Resumo' },
     { id: 'itens', label: 'Itens & Técnico' },
-    { id: 'formulario', label: 'Formulário', badge: '2' },
-    { id: 'template_pdf', label: 'Template PDF', badge: '3' },
-    { id: 'digital', label: 'Proposta Digital', badge: '4' },
-    { id: 'comercial', label: 'Condições Comerciais', badge: '5' },
-    { id: 'docs', label: 'Documentos', badge: documents.length },
-    { id: 'historico', label: 'Histórico', badge: proposal.versions?.length || 1 },
+    { id: 'formulario', label: 'Formulário' },
+    { id: 'template_pdf', label: 'Template PDF' },
+    { id: 'digital', label: 'Proposta Digital' },
+    { id: 'comercial', label: 'Condições Comerciais' },
+    { id: 'docs', label: 'Documentos', badge: documents.length || undefined },
+    { id: 'historico', label: 'Histórico', badge: proposal.versions?.length || undefined },
   ];
 
   return (
@@ -240,7 +275,7 @@ export function ProposalDetailsPane({
               </span>
               <span
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold border',
+                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold border',
                   statusInfo.bg,
                   statusInfo.text,
                   statusInfo.border
@@ -250,7 +285,7 @@ export function ProposalDetailsPane({
                 {statusInfo.label}
               </span>
               {currentVersion?.number && (
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
                   v{currentVersion.number}
                 </span>
               )}
@@ -279,7 +314,9 @@ export function ProposalDetailsPane({
             {proposal.conversation_id ? (
               <button
                 type="button"
-                onClick={() => router.push(`/dashboard/inbox?conversation_id=${proposal.conversation_id}`)}
+                onClick={() =>
+                  router.push(`/dashboard/inbox?conversation_id=${proposal.conversation_id}`)
+                }
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-sm"
                 title="Abrir conversa com o lead na Central de Mensagens"
               >
@@ -319,7 +356,7 @@ export function ProposalDetailsPane({
 
                 <button
                   type="button"
-                  onClick={handleSendProposal}
+                  onClick={() => setIsConfirmSendOpen(true)}
                   disabled={isSendingProposal}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors disabled:opacity-50"
                 >
@@ -351,24 +388,38 @@ export function ProposalDetailsPane({
 
         {/* Notificações de Sucesso/Erro do Studio */}
         {studioSaveSuccess && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-bold text-emerald-800 animate-in fade-in">
+          <div
+            role="status"
+            className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-bold text-emerald-800 animate-in fade-in"
+          >
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>{studioSaveSuccess}</span>
           </div>
         )}
         {studioSaveError && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-800 animate-in fade-in">
+          <div
+            role="alert"
+            className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-800 animate-in fade-in"
+          >
             <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
             <span>{studioSaveError}</span>
           </div>
         )}
 
-        {/* 8-Tab Journey Navigation (Scroll horizontal seguro) */}
-        <div className="mt-4 flex items-center gap-1.5 border-t border-slate-200/60 pt-3 overflow-x-auto scrollbar-none">
+        {/* Abas: quebram linha em vez de esconder itens em scroll horizontal oculto */}
+        <div
+          role="tablist"
+          aria-label="Seções da proposta"
+          className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-slate-200/60 pt-3"
+        >
           {studioTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              id={`proposal-tab-${tab.id}`}
+              aria-selected={activeTab === tab.id}
+              aria-controls="proposal-tabpanel"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
                 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all shrink-0',
@@ -381,7 +432,7 @@ export function ProposalDetailsPane({
               {tab.badge !== undefined && (
                 <span
                   className={cn(
-                    'rounded-full px-1.5 py-0.2 text-[10px] font-black',
+                    'rounded-full px-1.5 text-xs font-bold',
                     activeTab === tab.id
                       ? 'bg-blue-200/80 text-blue-800'
                       : 'bg-slate-200/80 text-slate-700'
@@ -396,7 +447,24 @@ export function ProposalDetailsPane({
       </div>
 
       {/* Pane Scrollable Content */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
+      <div
+        id="proposal-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`proposal-tab-${activeTab}`}
+        className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6"
+      >
+        {!isDraft && EDITABLE_STUDIO_TABS.includes(activeTab) && (
+          <div
+            role="note"
+            className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+          >
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              Esta proposta já foi enviada ao comprador e não pode ser alterada. Use{' '}
+              <strong>Criar nova versão</strong> para editar o conteúdo.
+            </span>
+          </div>
+        )}
         {/* ============================================================== */}
         {/* TAB 1: RESUMO                                                  */}
         {/* ============================================================== */}
@@ -405,7 +473,7 @@ export function ProposalDetailsPane({
             {/* Top Cards Grid */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Valor Total
                 </span>
                 <p className="mt-1 text-base sm:text-lg font-black text-slate-900">
@@ -414,18 +482,20 @@ export function ProposalDetailsPane({
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Validade
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-slate-800">
                   {proposal.expires_at || currentVersion?.valid_until
-                    ? new Date(proposal.expires_at || currentVersion?.valid_until || '').toLocaleDateString('pt-BR')
+                    ? new Date(
+                        proposal.expires_at || currentVersion?.valid_until || ''
+                      ).toLocaleDateString('pt-BR')
                     : 'Não informada'}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Publicação
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-slate-800">
@@ -436,7 +506,7 @@ export function ProposalDetailsPane({
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Consumo Estimado
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-slate-800">
@@ -465,19 +535,27 @@ export function ProposalDetailsPane({
               <div className="grid gap-2 text-xs sm:grid-cols-2">
                 <div>
                   <span className="text-slate-400">Nome: </span>
-                  <span className="font-semibold text-slate-800">{lead?.name || 'Não informado'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {lead?.name || 'Não informado'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-slate-400">E-mail: </span>
-                  <span className="font-semibold text-slate-800">{lead?.email || 'Não informado'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {lead?.email || 'Não informado'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-slate-400">Telefone: </span>
-                  <span className="font-semibold text-slate-800">{lead?.phone || 'Não informado'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {lead?.phone || 'Não informado'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-slate-400">Perfil: </span>
-                  <span className="font-semibold text-slate-800">{lead?.project_profile || 'Não informado'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {lead?.project_profile || 'Não informado'}
+                  </span>
                 </div>
                 {lead?.address_full && (
                   <div className="sm:col-span-2">
@@ -499,9 +577,9 @@ export function ProposalDetailsPane({
                     <div key={ev.id} className="relative text-xs">
                       <div className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-blue-600 ring-4 ring-white" />
                       <div className="font-bold text-slate-800">
-                        {ev.event_type.replace('proposal.', '').replace('_', ' ').toUpperCase()}
+                        {getProposalEventLabel(ev.event_type)}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         {new Date(ev.occurred_at).toLocaleString('pt-BR')}
                       </div>
                     </div>
@@ -541,7 +619,7 @@ export function ProposalDetailsPane({
                           <td className="px-3.5 py-2.5 font-medium text-slate-900">
                             {item.name}
                             {item.description && (
-                              <p className="text-[11px] text-slate-400 mt-0.5">{item.description}</p>
+                              <p className="text-xs text-slate-400 mt-0.5">{item.description}</p>
                             )}
                           </td>
                           <td className="px-3.5 py-2.5 text-slate-500">
@@ -555,7 +633,8 @@ export function ProposalDetailsPane({
                           </td>
                           <td className="px-3.5 py-2.5 text-right font-bold text-slate-900">
                             {formatBrlCurrency(
-                              item.total_cents || (item.unit_price_cents || 0) * (item.quantity || 1)
+                              item.total_cents ||
+                                (item.unit_price_cents || 0) * (item.quantity || 1)
                             )}
                           </td>
                         </tr>
@@ -577,8 +656,11 @@ export function ProposalDetailsPane({
               {currentVersion?.terms && currentVersion.terms.length > 0 ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {currentVersion.terms.map((term, idx) => (
-                    <div key={idx} className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
-                      <span className="text-[11px] font-bold text-slate-500">{term.label}</span>
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3"
+                    >
+                      <span className="text-xs font-bold text-slate-500">{term.label}</span>
                       <p className="text-xs font-semibold text-slate-800 mt-0.5">{term.value}</p>
                     </div>
                   ))}
@@ -603,7 +685,8 @@ export function ProposalDetailsPane({
                   Construtor de Campos do Formulário
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Ative ou desative os campos que serão solicitados e exibidos na proposta para o comprador.
+                  Ative ou desative os campos que serão solicitados e exibidos na proposta para o
+                  comprador.
                 </p>
               </div>
 
@@ -619,11 +702,17 @@ export function ProposalDetailsPane({
 
                 <button
                   type="button"
-                  onClick={() => handleSaveStudio(studioState, 'Formulário atualizado com sucesso!')}
-                  disabled={isSavingStudio}
+                  onClick={() =>
+                    handleSaveStudio(studioState, 'Formulário atualizado com sucesso!')
+                  }
+                  disabled={isSavingStudio || !isDraft}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {isSavingStudio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  {isSavingStudio ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
                   <span>Salvar Formulário</span>
                 </button>
               </div>
@@ -650,7 +739,9 @@ export function ProposalDetailsPane({
                     <label className="text-xs font-bold text-slate-700">Tipo de Dado</label>
                     <select
                       value={newFieldType}
-                      onChange={(e) => setNewFieldType(e.target.value as ProposalFormFieldConfig['type'])}
+                      onChange={(e) =>
+                        setNewFieldType(e.target.value as ProposalFormFieldConfig['type'])
+                      }
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
                     >
                       <option value="text">Texto Curto</option>
@@ -686,7 +777,10 @@ export function ProposalDetailsPane({
                       if (!newFieldLabel.trim()) return;
                       const customField: ProposalFormFieldConfig = {
                         id: `cust_${Date.now()}`,
-                        key: newFieldLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+                        key: newFieldLabel
+                          .toLowerCase()
+                          .replace(/\s+/g, '_')
+                          .replace(/[^a-z0-9_]/g, ''),
                         label: newFieldLabel.trim(),
                         type: newFieldType,
                         category: 'personalizado',
@@ -715,15 +809,16 @@ export function ProposalDetailsPane({
                   key={field.id}
                   className={cn(
                     'flex items-center justify-between rounded-xl border p-3.5 transition-all',
-                    field.enabled ? 'border-slate-200 bg-white' : 'border-slate-200/60 bg-slate-50/50 opacity-60'
+                    field.enabled
+                      ? 'border-slate-200 bg-white'
+                      : 'border-slate-200/60 bg-slate-50/50 opacity-60'
                   )}
                 >
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={field.enabled}
-                      onClick={() => {
+                    <Switch
+                      checked={field.enabled}
+                      disabled={!isDraft}
+                      onCheckedChange={() => {
                         setStudioState((prev) => ({
                           ...prev,
                           formFields: prev.formFields.map((f) =>
@@ -731,33 +826,23 @@ export function ProposalDetailsPane({
                           ),
                         }));
                       }}
-                      className={cn(
-                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                        field.enabled ? 'bg-blue-600' : 'bg-slate-300'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                          field.enabled ? 'translate-x-4' : 'translate-x-0'
-                        )}
-                      />
-                    </button>
+                      aria-label={`Solicitar campo ${field.label}`}
+                    />
 
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-900">{field.label}</span>
                         {field.required && (
-                          <span className="rounded bg-rose-50 px-1.5 py-0.2 text-[10px] font-bold text-rose-700 border border-rose-200/60">
+                          <span className="rounded bg-rose-50 px-1.5 py-0.2 text-xs font-bold text-rose-700 border border-rose-200/60">
                             Obrigatório
                           </span>
                         )}
-                        <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[10px] font-bold text-slate-500 uppercase">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.2 text-xs font-bold text-slate-500 uppercase">
                           {field.category}
                         </span>
                       </div>
                       {field.helperText && (
-                        <p className="text-[11px] text-slate-500 mt-0.5">{field.helperText}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{field.helperText}</p>
                       )}
                     </div>
                   </div>
@@ -794,7 +879,8 @@ export function ProposalDetailsPane({
                   Estúdio de Template e Identidade do PDF
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Escolha o modelo oficial Avalia Solar e personalize cores, seções modulares e capas institucionais.
+                  Escolha o modelo oficial Avalia Solar e personalize cores, seções modulares e
+                  capas institucionais.
                 </p>
               </div>
 
@@ -810,11 +896,17 @@ export function ProposalDetailsPane({
 
                 <button
                   type="button"
-                  onClick={() => handleSaveStudio(studioState, 'Modelo e seções do PDF salvos com sucesso!')}
-                  disabled={isSavingStudio}
+                  onClick={() =>
+                    handleSaveStudio(studioState, 'Modelo e seções do PDF salvos com sucesso!')
+                  }
+                  disabled={isSavingStudio || !isDraft}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {isSavingStudio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  {isSavingStudio ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
                   <span>Salvar Configurações do PDF</span>
                 </button>
               </div>
@@ -827,11 +919,14 @@ export function ProposalDetailsPane({
               </label>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {ORIGINAL_PDF_TEMPLATES.map((tmpl) => (
-                  <div
+                  <button
+                    type="button"
                     key={tmpl.id}
+                    disabled={!isDraft}
+                    aria-pressed={studioState.templateId === tmpl.id}
                     onClick={() => setStudioState((prev) => ({ ...prev, templateId: tmpl.id }))}
                     className={cn(
-                      'cursor-pointer rounded-xl border p-4 transition-all relative',
+                      'cursor-pointer rounded-xl border p-4 text-left transition-all relative disabled:cursor-not-allowed',
                       studioState.templateId === tmpl.id
                         ? 'border-blue-600 bg-blue-50/30 ring-2 ring-blue-500/20 shadow-xs'
                         : 'border-slate-200 bg-white hover:border-slate-300'
@@ -839,18 +934,18 @@ export function ProposalDetailsPane({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-900">{tmpl.name}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
                         {tmpl.badge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{tmpl.tagline}</p>
-                    <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-100 text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">{tmpl.tagline}</p>
+                    <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-400">
                       <span>{tmpl.recommendedFor}</span>
                       {studioState.templateId === tmpl.id && (
                         <CheckCircle2 className="h-4 w-4 text-blue-600" />
                       )}
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -865,6 +960,9 @@ export function ProposalDetailsPane({
                   <button
                     key={hex}
                     type="button"
+                    disabled={!isDraft}
+                    aria-label={`Usar cor ${hex}`}
+                    aria-pressed={studioState.mainColor.toLowerCase() === hex.toLowerCase()}
                     onClick={() => setStudioState((prev) => ({ ...prev, mainColor: hex }))}
                     className={cn(
                       'h-8 w-8 rounded-full border-2 transition-transform',
@@ -876,11 +974,16 @@ export function ProposalDetailsPane({
                   />
                 ))}
                 <div className="flex items-center gap-1.5 ml-2">
-                  <span className="text-xs text-slate-500">Hex:</span>
+                  <label htmlFor="studio-main-color" className="text-xs text-slate-500">
+                    Hex:
+                  </label>
                   <input
+                    id="studio-main-color"
                     type="text"
                     value={studioState.mainColor}
-                    onChange={(e) => setStudioState((prev) => ({ ...prev, mainColor: e.target.value }))}
+                    onChange={(e) =>
+                      setStudioState((prev) => ({ ...prev, mainColor: e.target.value }))
+                    }
                     className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs font-mono font-bold"
                   />
                 </div>
@@ -897,31 +1000,22 @@ export function ProposalDetailsPane({
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={studioState.sectionAboutCompany}
-                      onClick={() =>
+                    <Switch
+                      checked={studioState.sectionAboutCompany}
+                      disabled={!isDraft}
+                      onCheckedChange={() =>
                         setStudioState((prev) => ({
                           ...prev,
                           sectionAboutCompany: !prev.sectionAboutCompany,
                         }))
                       }
-                      className={cn(
-                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                        studioState.sectionAboutCompany ? 'bg-blue-600' : 'bg-slate-300'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                          studioState.sectionAboutCompany ? 'translate-x-4' : 'translate-x-0'
-                        )}
-                      />
-                    </button>
+                      aria-label="Exibir seção Sobre a empresa no PDF"
+                    />
                     <div>
                       <span className="text-xs font-bold text-slate-900">Sobre a Empresa</span>
-                      <p className="text-[11px] text-slate-500">Apresenta o histórico e diferenciais técnicos do integrador</p>
+                      <p className="text-xs text-slate-500">
+                        Apresenta o histórico e diferenciais técnicos do integrador
+                      </p>
                     </div>
                   </div>
 
@@ -956,37 +1050,32 @@ export function ProposalDetailsPane({
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={studioState.sectionWarranties}
-                      onClick={() =>
+                    <Switch
+                      checked={studioState.sectionWarranties}
+                      disabled={!isDraft}
+                      onCheckedChange={() =>
                         setStudioState((prev) => ({
                           ...prev,
                           sectionWarranties: !prev.sectionWarranties,
                         }))
                       }
-                      className={cn(
-                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                        studioState.sectionWarranties ? 'bg-blue-600' : 'bg-slate-300'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                          studioState.sectionWarranties ? 'translate-x-4' : 'translate-x-0'
-                        )}
-                      />
-                    </button>
+                      aria-label="Exibir seção Garantias no PDF"
+                    />
                     <div>
-                      <span className="text-xs font-bold text-slate-900">Garantias Asseguradas</span>
-                      <p className="text-[11px] text-slate-500">Garantias de módulos, inversores e instalação do integrador</p>
+                      <span className="text-xs font-bold text-slate-900">
+                        Garantias Asseguradas
+                      </span>
+                      <p className="text-xs text-slate-500">
+                        Garantias de módulos, inversores e instalação do integrador
+                      </p>
                     </div>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => setEditingSection(editingSection === 'warranties' ? null : 'warranties')}
+                    onClick={() =>
+                      setEditingSection(editingSection === 'warranties' ? null : 'warranties')
+                    }
                     className="text-xs font-bold text-blue-600 hover:text-blue-700"
                   >
                     {editingSection === 'warranties' ? 'Ocultar editor' : 'Editar texto'}
@@ -1015,37 +1104,32 @@ export function ProposalDetailsPane({
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={studioState.sectionSchedule}
-                      onClick={() =>
+                    <Switch
+                      checked={studioState.sectionSchedule}
+                      disabled={!isDraft}
+                      onCheckedChange={() =>
                         setStudioState((prev) => ({
                           ...prev,
                           sectionSchedule: !prev.sectionSchedule,
                         }))
                       }
-                      className={cn(
-                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                        studioState.sectionSchedule ? 'bg-blue-600' : 'bg-slate-300'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                          studioState.sectionSchedule ? 'translate-x-4' : 'translate-x-0'
-                        )}
-                      />
-                    </button>
+                      aria-label="Exibir seção Cronograma no PDF"
+                    />
                     <div>
-                      <span className="text-xs font-bold text-slate-900">Cronograma de Implantação</span>
-                      <p className="text-[11px] text-slate-500">Passos desde a assinatura até a homologação na concessionária</p>
+                      <span className="text-xs font-bold text-slate-900">
+                        Cronograma de Implantação
+                      </span>
+                      <p className="text-xs text-slate-500">
+                        Passos desde a assinatura até a homologação na concessionária
+                      </p>
                     </div>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => setEditingSection(editingSection === 'schedule' ? null : 'schedule')}
+                    onClick={() =>
+                      setEditingSection(editingSection === 'schedule' ? null : 'schedule')
+                    }
                     className="text-xs font-bold text-blue-600 hover:text-blue-700"
                   >
                     {editingSection === 'schedule' ? 'Ocultar editor' : 'Editar texto'}
@@ -1074,31 +1158,24 @@ export function ProposalDetailsPane({
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={studioState.sectionTerms}
-                      onClick={() =>
+                    <Switch
+                      checked={studioState.sectionTerms}
+                      disabled={!isDraft}
+                      onCheckedChange={() =>
                         setStudioState((prev) => ({
                           ...prev,
                           sectionTerms: !prev.sectionTerms,
                         }))
                       }
-                      className={cn(
-                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                        studioState.sectionTerms ? 'bg-blue-600' : 'bg-slate-300'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                          studioState.sectionTerms ? 'translate-x-4' : 'translate-x-0'
-                        )}
-                      />
-                    </button>
+                      aria-label="Exibir seção Termos e condições no PDF"
+                    />
                     <div>
-                      <span className="text-xs font-bold text-slate-900">Termos e Condições Comerciais</span>
-                      <p className="text-[11px] text-slate-500">Cláusulas de responsabilidade e regras contratuais</p>
+                      <span className="text-xs font-bold text-slate-900">
+                        Termos e Condições Comerciais
+                      </span>
+                      <p className="text-xs text-slate-500">
+                        Cláusulas de responsabilidade e regras contratuais
+                      </p>
                     </div>
                   </div>
 
@@ -1143,17 +1220,24 @@ export function ProposalDetailsPane({
                   Configurações da Proposta Digital Web
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Governa a experiência do comprador quando visualizar a proposta pelo smartphone ou navegador.
+                  Governa a experiência do comprador quando visualizar a proposta pelo smartphone ou
+                  navegador.
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => handleSaveStudio(studioState, 'Configurações digitais salvas com sucesso!')}
-                disabled={isSavingStudio}
+                onClick={() =>
+                  handleSaveStudio(studioState, 'Configurações digitais salvas com sucesso!')
+                }
+                disabled={isSavingStudio || !isDraft}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
               >
-                {isSavingStudio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                {isSavingStudio ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
                 <span>Salvar Configurações Digitais</span>
               </button>
             </div>
@@ -1162,29 +1246,24 @@ export function ProposalDetailsPane({
               {/* Hero Banner Switch */}
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={studioState.digitalHeroBanner}
-                    onClick={() =>
-                      setStudioState((prev) => ({ ...prev, digitalHeroBanner: !prev.digitalHeroBanner }))
+                  <Switch
+                    checked={studioState.digitalHeroBanner}
+                    disabled={!isDraft}
+                    onCheckedChange={() =>
+                      setStudioState((prev) => ({
+                        ...prev,
+                        digitalHeroBanner: !prev.digitalHeroBanner,
+                      }))
                     }
-                    className={cn(
-                      'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                      studioState.digitalHeroBanner ? 'bg-blue-600' : 'bg-slate-300'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                        studioState.digitalHeroBanner ? 'translate-x-4' : 'translate-x-0'
-                      )}
-                    />
-                  </button>
+                    aria-label="Exibir banner de destaque na proposta digital"
+                  />
                   <div>
-                    <span className="text-xs font-bold text-slate-900">Banner de Destaque (Hero)</span>
-                    <p className="text-[11px] text-slate-500">
-                      Exibe cartão moderno com degradê da marca, valor e informações principais do cliente
+                    <span className="text-xs font-bold text-slate-900">
+                      Banner de Destaque (Hero)
+                    </span>
+                    <p className="text-xs text-slate-500">
+                      Exibe cartão moderno com degradê da marca, valor e informações principais do
+                      cliente
                     </p>
                   </div>
                 </div>
@@ -1193,29 +1272,24 @@ export function ProposalDetailsPane({
               {/* ROI & Payback Switch */}
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={studioState.digitalDisplayRoi}
-                    onClick={() =>
-                      setStudioState((prev) => ({ ...prev, digitalDisplayRoi: !prev.digitalDisplayRoi }))
+                  <Switch
+                    checked={studioState.digitalDisplayRoi}
+                    disabled={!isDraft}
+                    onCheckedChange={() =>
+                      setStudioState((prev) => ({
+                        ...prev,
+                        digitalDisplayRoi: !prev.digitalDisplayRoi,
+                      }))
                     }
-                    className={cn(
-                      'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                      studioState.digitalDisplayRoi ? 'bg-blue-600' : 'bg-slate-300'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                        studioState.digitalDisplayRoi ? 'translate-x-4' : 'translate-x-0'
-                      )}
-                    />
-                  </button>
+                    aria-label="Exibir payback estimado na proposta digital"
+                  />
                   <div>
-                    <span className="text-xs font-bold text-slate-900">Métricas de Retorno (Payback Estimado)</span>
-                    <p className="text-[11px] text-slate-500">
-                      Apresenta estimativa transparente do tempo de retorno do investimento fotovoltaico
+                    <span className="text-xs font-bold text-slate-900">
+                      Métricas de Retorno (Payback Estimado)
+                    </span>
+                    <p className="text-xs text-slate-500">
+                      Apresenta estimativa transparente do tempo de retorno do investimento
+                      fotovoltaico
                     </p>
                   </div>
                 </div>
@@ -1224,32 +1298,24 @@ export function ProposalDetailsPane({
               {/* Detalhes Técnicos Switch */}
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={studioState.digitalProductConfigDetailed}
-                    onClick={() =>
+                  <Switch
+                    checked={studioState.digitalProductConfigDetailed}
+                    disabled={!isDraft}
+                    onCheckedChange={() =>
                       setStudioState((prev) => ({
                         ...prev,
                         digitalProductConfigDetailed: !prev.digitalProductConfigDetailed,
                       }))
                     }
-                    className={cn(
-                      'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                      studioState.digitalProductConfigDetailed ? 'bg-blue-600' : 'bg-slate-300'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                        studioState.digitalProductConfigDetailed ? 'translate-x-4' : 'translate-x-0'
-                      )}
-                    />
-                  </button>
+                    aria-label="Exibir detalhamento técnico dos equipamentos"
+                  />
                   <div>
-                    <span className="text-xs font-bold text-slate-900">Detalhamento Técnico de Equipamentos</span>
-                    <p className="text-[11px] text-slate-500">
-                      Permite ao comprador ver marcas, modelos e garantias detalhadas de cada equipamento
+                    <span className="text-xs font-bold text-slate-900">
+                      Detalhamento Técnico de Equipamentos
+                    </span>
+                    <p className="text-xs text-slate-500">
+                      Permite ao comprador ver marcas, modelos e garantias detalhadas de cada
+                      equipamento
                     </p>
                   </div>
                 </div>
@@ -1262,7 +1328,8 @@ export function ProposalDetailsPane({
                   Visualização da Proposta Digital
                 </h4>
                 <p className="text-xs text-blue-700 mt-0.5">
-                  Clique para conferir exatamente como o comprador interagirá com a proposta no navegador.
+                  Clique para conferir exatamente como o comprador interagirá com a proposta no
+                  navegador.
                 </p>
               </div>
 
@@ -1289,80 +1356,95 @@ export function ProposalDetailsPane({
                   Condições Comerciais e Formas de Pagamento
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Configure prazos de validade, regras de faturamento e descontos especiais aplicados nesta proposta.
+                  Configure prazos de validade, regras de faturamento e descontos especiais
+                  aplicados nesta proposta.
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => handleSaveStudio(studioState, 'Condições comerciais salvas com sucesso!')}
-                disabled={isSavingStudio}
+                onClick={() =>
+                  handleSaveStudio(studioState, 'Condições comerciais salvas com sucesso!')
+                }
+                disabled={isSavingStudio || !isDraft}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
               >
-                {isSavingStudio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                {isSavingStudio ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
                 <span>Salvar Condições</span>
               </button>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold text-slate-700">Validade da Proposta</label>
+                <label htmlFor="studio-validity" className="text-xs font-bold text-slate-700">
+                  Validade da Proposta
+                </label>
                 <input
+                  id="studio-validity"
                   type="date"
                   value={studioState.validityDate}
-                  onChange={(e) => setStudioState((prev) => ({ ...prev, validityDate: e.target.value }))}
+                  onChange={(e) =>
+                    setStudioState((prev) => ({ ...prev, validityDate: e.target.value }))
+                  }
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold focus:border-blue-500 focus:outline-none"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Data limite para aprovação pelo comprador</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Data limite para aprovação pelo comprador
+                </p>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Formas de Pagamento Aceitas</label>
+                <label htmlFor="studio-payment" className="text-xs font-bold text-slate-700">
+                  Formas de Pagamento Aceitas
+                </label>
                 <input
+                  id="studio-payment"
                   type="text"
                   value={studioState.paymentCondition}
-                  onChange={(e) => setStudioState((prev) => ({ ...prev, paymentCondition: e.target.value }))}
-                  placeholder="Ex.: À vista (Pix / TED) ou Financiamento Solar até 84x"
+                  onChange={(e) =>
+                    setStudioState((prev) => ({ ...prev, paymentCondition: e.target.value }))
+                  }
+                  placeholder="Ex.: À vista via Pix ou financiamento bancário"
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold focus:border-blue-500 focus:outline-none"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Exibido no documento PDF e na proposta web</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Exibido no documento PDF e na proposta web
+                </p>
               </div>
 
               <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-700">Observações e Notas Comerciais</label>
+                <label htmlFor="studio-notes" className="text-xs font-bold text-slate-700">
+                  Notas internas (visíveis só para sua equipe)
+                </label>
                 <textarea
+                  id="studio-notes"
                   rows={3}
                   value={studioState.commercialNotes}
-                  onChange={(e) => setStudioState((prev) => ({ ...prev, commercialNotes: e.target.value }))}
-                  placeholder="Notas internas ou observações comerciais para o cliente..."
+                  onChange={(e) =>
+                    setStudioState((prev) => ({ ...prev, commercialNotes: e.target.value }))
+                  }
+                  placeholder="Ex.: margem negociada, contato do decisor... Não aparece para o comprador."
                   className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
               <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3.5">
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={studioState.displayConditionsOnDoc}
-                    onClick={() =>
+                  <Switch
+                    checked={studioState.displayConditionsOnDoc}
+                    disabled={!isDraft}
+                    onCheckedChange={() =>
                       setStudioState((prev) => ({
                         ...prev,
                         displayConditionsOnDoc: !prev.displayConditionsOnDoc,
                       }))
                     }
-                    className={cn(
-                      'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
-                      studioState.displayConditionsOnDoc ? 'bg-blue-600' : 'bg-slate-300'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
-                        studioState.displayConditionsOnDoc ? 'translate-x-4' : 'translate-x-0'
-                      )}
-                    />
-                  </button>
+                    aria-label="Exibir condições de pagamento e validade no PDF"
+                  />
                   <span className="text-xs font-bold text-slate-900">
                     Exibir condições de pagamento e validade no documento PDF impresso
                   </span>
@@ -1403,7 +1485,10 @@ export function ProposalDetailsPane({
             </div>
 
             {docError && (
-              <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-800">
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-800"
+              >
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
                 <span>{docError}</span>
               </div>
@@ -1432,9 +1517,10 @@ export function ProposalDetailsPane({
                           <p className="text-xs font-bold text-slate-900 truncate">
                             {doc.filename || 'Documento da proposta'}
                           </p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-xs text-slate-400">
                             {doc.byte_size ? `${(doc.byte_size / 1024).toFixed(1)} KB` : 'PDF'}
-                            {doc.created_at && ` · ${new Date(doc.created_at).toLocaleDateString('pt-BR')}`}
+                            {doc.created_at &&
+                              ` · ${new Date(doc.created_at).toLocaleDateString('pt-BR')}`}
                           </p>
                         </div>
                       </div>
@@ -1453,9 +1539,10 @@ export function ProposalDetailsPane({
                         {isDraft && (
                           <button
                             type="button"
-                            onClick={() => handleRemoveDoc(doc.id)}
+                            onClick={() => setDocumentToRemove(doc.id)}
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
                             title="Remover documento"
+                            aria-label={`Remover ${doc.filename || 'documento'}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1469,7 +1556,7 @@ export function ProposalDetailsPane({
               <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">
                 <FileText className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                 <p className="font-semibold text-slate-700">Nenhum documento PDF anexado</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Você pode anexar seu próprio PDF ou gerar usando o modelo oficial Avalia Solar.
                 </p>
               </div>
@@ -1501,23 +1588,23 @@ export function ProposalDetailsPane({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-900">Versão {ver.number}</span>
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                            {ver.status}
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
+                            {getProposalVersionStatusLabel(ver.status)}
                           </span>
                           {ver.id === currentVersion?.id && (
-                            <span className="text-[10px] font-bold text-blue-700 bg-blue-100/60 px-1.5 py-0.5 rounded">
+                            <span className="text-xs font-bold text-blue-700 bg-blue-100/60 px-1.5 py-0.5 rounded">
                               Atual
                             </span>
                           )}
                         </div>
-                        <p className="text-slate-500 text-[11px] mt-0.5">{ver.title}</p>
+                        <p className="text-slate-500 text-xs mt-0.5">{ver.title}</p>
                       </div>
 
                       <div className="text-right">
                         <span className="font-bold text-slate-900">
                           {formatBrlCurrency(ver.total_cents)}
                         </span>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-xs text-slate-400">
                           {ver.published_at
                             ? new Date(ver.published_at).toLocaleDateString('pt-BR')
                             : 'Rascunho'}
@@ -1539,17 +1626,24 @@ export function ProposalDetailsPane({
                 </h4>
                 <div className="space-y-2">
                   {proposal.meetings.map((m) => (
-                    <div key={m.id} className="rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/50">
+                    <div
+                      key={m.id}
+                      className="rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/50"
+                    >
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-800">{m.meeting_type}</span>
-                        <span className="font-semibold text-slate-600">{m.status}</span>
+                        <span className="font-bold text-slate-800">
+                          {getMeetingTypeLabel(m.meeting_type)}
+                        </span>
+                        <span className="font-semibold text-slate-600">
+                          {getMeetingStatusLabel(m.status)}
+                        </span>
                       </div>
                       {m.scheduled_at && (
-                        <p className="text-slate-500 text-[11px] mt-1">
+                        <p className="text-slate-500 text-xs mt-1">
                           Data: {new Date(m.scheduled_at).toLocaleString('pt-BR')}
                         </p>
                       )}
-                      {m.notes && <p className="text-slate-600 text-[11px] mt-0.5">{m.notes}</p>}
+                      {m.notes && <p className="text-slate-600 text-xs mt-0.5">{m.notes}</p>}
                     </div>
                   ))}
                 </div>
@@ -1559,52 +1653,87 @@ export function ProposalDetailsPane({
         )}
       </div>
 
-      {/* Modal de Confirmação de Nova Versão */}
-      {showConfirmNewVersion && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
-            <h3 className="text-base font-bold text-slate-900">Criar Nova Versão da Proposta?</h3>
-            <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-              Esta ação criará um novo rascunho (versão {(currentVersion?.number || 1) + 1}) mantendo a versão anterior publicada intacta para auditoria e histórico do comprador.
-            </p>
+      {/* Confirmação de nova versão */}
+      <AlertDialog open={showConfirmNewVersion} onOpenChange={setShowConfirmNewVersion}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Criar nova versão da proposta?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Será criado um rascunho (versão {(currentVersion?.number || 1) + 1}). A versão
+              publicada continua intacta no histórico do comprador.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isCreatingVersion}
+              onClick={() => {
+                void onCreateNewVersion(proposal);
+              }}
+            >
+              Criar versão
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowConfirmNewVersion(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  setShowConfirmNewVersion(false);
-                  await onCreateNewVersion(proposal);
-                }}
-                disabled={isCreatingVersion}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
-              >
-                {isCreatingVersion ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                <span>Confirmar e Criar Versão</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Confirmação de envio ao comprador */}
+      <AlertDialog open={isConfirmSendOpen} onOpenChange={setIsConfirmSendOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Enviar proposta ao comprador?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A versão atual será publicada e ficará visível para {lead?.name || 'o comprador'}.
+              Depois disso, alterações exigem uma nova versão.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleSendProposal()}>
+              Enviar proposta
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-      {/* Modal de Configurações das Propostas (Padrão 77SOL / Avalia Solar) */}
-      {isSettingsStudioOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-2 sm:p-4 md:p-6 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-7xl h-[92vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
-            <ProposalSettingsStudio onClose={() => setIsSettingsStudioOpen(false)} />
-          </div>
-        </div>
-      )}
+      {/* Confirmação de remoção de documento */}
+      <AlertDialog
+        open={documentToRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) setDocumentToRemove(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover documento?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O PDF será removido desta versão em rascunho. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (documentToRemove !== null) void handleRemoveDoc(documentToRemove);
+                setDocumentToRemove(null);
+              }}
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Configurações da empresa em diálogo acessível (Escape, foco preso, rótulo) */}
+      <Dialog open={isSettingsStudioOpen} onOpenChange={setIsSettingsStudioOpen}>
+        <DialogContent
+          hideCloseButton
+          className="flex h-[92dvh] w-[calc(100vw-1rem)] max-w-7xl flex-col gap-0 overflow-hidden rounded-xl p-0"
+        >
+          <DialogTitle className="sr-only">Modelos e configurações de propostas</DialogTitle>
+          <ProposalSettingsStudio onClose={() => setIsSettingsStudioOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

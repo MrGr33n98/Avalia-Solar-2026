@@ -226,7 +226,7 @@ export function SectionEditorDrawer({
                 >
                   <div>
                     <p className="text-xs font-bold text-slate-900">{opt.label}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">{opt.desc}</p>
                   </div>
                   {localCover === opt.id && (
                     <div className="h-5 w-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -253,7 +253,7 @@ export function SectionEditorDrawer({
                 placeholder={`Informe os detalhes para ${editingTarget.item?.label}...`}
                 className="w-full rounded-xl border border-slate-200 p-3 text-xs leading-relaxed focus:border-blue-600 focus:outline-none"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+              <div className="mt-1 flex justify-between text-xs text-slate-400">
                 <span>Informações adicionadas serão impressas na seção correspondente</span>
                 <span>{localContent.length} caracteres</span>
               </div>

@@ -3,28 +3,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ChevronRight,
-  Maximize2,
-  Check,
-  Pencil,
   Plus,
   X,
   Trash2,
   Upload,
-  Info,
-  DollarSign,
-  Layers,
   FileText,
-  Sliders,
   Palette,
-  ShieldCheck,
-  Calendar,
-  Building2,
   CheckCircle2,
   AlertCircle,
-  Eye,
   Loader2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { Switch } from '@/components/ui/switch';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { useCompanyContext } from '@/context/CompanyContext';
 import { companyProposalSettingsApi, type CompanyProposalSettingsPayload } from '@/lib/api';
@@ -70,6 +70,16 @@ export interface SectionSettingItem {
   details?: Record<string, any>;
 }
 
+const SETTINGS_SECTIONS: Array<{ id: string; label: string }> = [
+  { id: 'geral_mao_de_obra', label: 'Geral · Mão de obra e precificação' },
+  { id: 'geral_pagamento', label: 'Geral · Condições de pagamento' },
+  { id: 'pdf_configuracoes', label: 'Proposta PDF · Configurações' },
+  { id: 'digital_configuracoes', label: 'Proposta Digital · Configurações' },
+];
+
+const formatBrlFromReais = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
+
 export function ProposalSettingsStudio({
   onClose,
   className,
@@ -83,7 +93,9 @@ export function ProposalSettingsStudio({
   const [activeSubSection, setActiveSubSection] = useState<string>('pdf_configuracoes');
 
   // Loading & Saving states
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadWarning, setLoadWarning] = useState<string | null>(null);
+  const [tierToDelete, setTierToDelete] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
@@ -100,13 +112,21 @@ export function ProposalSettingsStudio({
     secondary: '#0F172A',
     accent: '#F6E85A',
   });
-  const [coverImageOption, setCoverImageOption] = useState<'padrao' | 'solar_ceu' | 'usina_solo' | 'custom'>('solar_ceu');
+  const [coverImageOption, setCoverImageOption] = useState<
+    'padrao' | 'solar_ceu' | 'usina_solo' | 'custom'
+  >('solar_ceu');
 
   // PDF Sections
   const [pdfSections, setPdfSections] = useState<SectionSettingItem[]>([
     { id: '1', key: 'sobre_empresa', label: 'Sobre a empresa', enabled: true, content: '' },
     { id: '2', key: 'imagem_obras', label: 'Imagens de obras', enabled: true, content: '' },
-    { id: '3', key: 'titulo', label: 'Título', enabled: false, content: 'Proposta Comercial de Energia Solar' },
+    {
+      id: '3',
+      key: 'titulo',
+      label: 'Título',
+      enabled: false,
+      content: 'Proposta Comercial de Energia Solar',
+    },
     { id: '4', key: 'garantias', label: 'Garantias', enabled: false, content: '' },
     { id: '5', key: 'termos_condicoes', label: 'Termos e Condições', enabled: true, content: '' },
     { id: '6', key: 'cronograma', label: 'Cronograma', enabled: true, content: '' },
@@ -114,10 +134,23 @@ export function ProposalSettingsStudio({
 
   // Payment Conditions
   const [paymentConditions, setPaymentConditions] = useState<PaymentConditionItem[]>([
-    { id: 'boleto', name: 'Boleto', enabled: true, installments: 1, discountPercent: 5 },
-    { id: 'cartao', name: 'Cartão de crédito', enabled: false, installments: 12, discountPercent: 0 },
-    { id: 'financiamento', name: 'Calculadora de financiamentos', enabled: false, hasInfo: true, infoText: 'Exibe simulação bancária de até 72x no documento', installments: 72 },
-    { id: 'transferencia', name: 'Transferência', enabled: true, installments: 1, discountPercent: 5 },
+    // Sem valores pré-preenchidos: a empresa define parcelas e descontos reais
+    { id: 'boleto', name: 'Boleto', enabled: false, installments: 1, discountPercent: 0 },
+    {
+      id: 'cartao',
+      name: 'Cartão de crédito',
+      enabled: false,
+      installments: 1,
+      discountPercent: 0,
+    },
+    { id: 'financiamento', name: 'Calculadora de financiamentos', enabled: false, installments: 1 },
+    {
+      id: 'transferencia',
+      name: 'Transferência',
+      enabled: false,
+      installments: 1,
+      discountPercent: 0,
+    },
   ]);
 
   // Digital Sections
@@ -128,26 +161,8 @@ export function ProposalSettingsStudio({
   ]);
 
   // Pricing Tiers (Mão de obra e precificação)
-  const [pricingTiers, setPricingTiers] = useState<PricingCostTier[]>([
-    {
-      id: 'p1',
-      status: true,
-      costName: 'Mão de Obra e Instalação Padrão',
-      pricePerKwp: 650.0,
-      fromKwp: 0,
-      toKwp: 10,
-      calculationType: 'Por kWp',
-    },
-    {
-      id: 'p2',
-      status: true,
-      costName: 'Engenharia e Homologação na Concessionária',
-      pricePerKwp: 1200.0,
-      fromKwp: 0,
-      toKwp: 0,
-      calculationType: 'Fixo por projeto',
-    },
-  ]);
+  // Começa vazio: nenhum custo fictício é exibido como se fosse da empresa
+  const [pricingTiers, setPricingTiers] = useState<PricingCostTier[]>([]);
 
   // Editing drawer for section / color / cover / pricing
   const [editingModal, setEditingModal] = useState<EditingTarget>({ type: null });
@@ -171,13 +186,16 @@ export function ProposalSettingsStudio({
             accent: s.pdf_colors.accent || '#F6E85A',
           });
         }
-        if (s.cover_mode && ['padrao', 'solar_ceu', 'usina_solo', 'custom'].includes(s.cover_mode)) {
+        if (
+          s.cover_mode &&
+          ['padrao', 'solar_ceu', 'usina_solo', 'custom'].includes(s.cover_mode)
+        ) {
           setCoverImageOption(s.cover_mode as any);
         }
         if (Array.isArray(s.pdf_sections) && s.pdf_sections.length > 0) {
           setPdfSections(s.pdf_sections);
         }
-        if (Array.isArray(s.pricing_tiers) && s.pricing_tiers.length > 0) {
+        if (Array.isArray(s.pricing_tiers)) {
           setPricingTiers(s.pricing_tiers);
         }
         if (Array.isArray(s.payment_conditions) && s.payment_conditions.length > 0) {
@@ -188,7 +206,10 @@ export function ProposalSettingsStudio({
         }
       }
     } catch {
-      // Fallback gracioso para local storage se backend ainda não responder
+      // Fallback para a última cópia salva neste navegador, com aviso explícito
+      setLoadWarning(
+        'Não foi possível carregar as configurações do servidor. Exibindo a última cópia salva neste navegador; alterações podem não ser salvas.'
+      );
       try {
         const storageKey = `avalia_solar_proposal_settings_${companyId}`;
         const local = localStorage.getItem(storageKey);
@@ -203,6 +224,10 @@ export function ProposalSettingsStudio({
           if (parsed.pdfSections) setPdfSections(parsed.pdfSections);
           if (parsed.pricingTiers) setPricingTiers(parsed.pricingTiers);
           if (parsed.paymentConditions) setPaymentConditions(parsed.paymentConditions);
+          if (parsed.payment_conditions) setPaymentConditions(parsed.payment_conditions);
+          if (parsed.pricing_tiers) setPricingTiers(parsed.pricing_tiers);
+          if (parsed.pdf_sections) setPdfSections(parsed.pdf_sections);
+          if (parsed.digital_sections) setDigitalSections(parsed.digital_sections);
         }
       } catch (_) {}
     } finally {
@@ -217,7 +242,8 @@ export function ProposalSettingsStudio({
   // Save settings with backend persistence & optimistic update
   const persistSettings = async (
     overridePayload?: Partial<CompanyProposalSettingsPayload>,
-    successMessage = 'Configurações de proposta salvas com sucesso!'
+    successMessage = 'Configurações de proposta salvas com sucesso!',
+    rollback?: () => void
   ) => {
     setIsSaving(true);
     setSaveSuccessMsg(null);
@@ -248,9 +274,11 @@ export function ProposalSettingsStudio({
           JSON.stringify({ ...payload, updatedAt: new Date().toISOString() })
         );
       }
-    } catch (err: any) {
-      setSaveErrorMsg('Não foi possível sincronizar com o servidor. Verifique sua conexão e permissões.');
-      setTimeout(() => setSaveErrorMsg(null), 4000);
+    } catch {
+      // Desfaz a mudança otimista para a tela refletir o que está salvo
+      rollback?.();
+      setSaveErrorMsg('Não foi possível salvar. A alteração foi desfeita; tente novamente.');
+      setTimeout(() => setSaveErrorMsg(null), 6000);
     } finally {
       setIsSaving(false);
     }
@@ -263,27 +291,35 @@ export function ProposalSettingsStudio({
       setEditingModal({ type: 'secao', item: section });
       return;
     }
+    const previous = pdfSections;
     const updated = pdfSections.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
     setPdfSections(updated);
-    void persistSettings({ pdf_sections: updated });
+    void persistSettings({ pdf_sections: updated }, undefined, () => setPdfSections(previous));
   };
 
   const handleTogglePaymentCondition = (id: string) => {
+    const previous = paymentConditions;
     const updated = paymentConditions.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c));
     setPaymentConditions(updated);
-    void persistSettings({ payment_conditions: updated });
+    void persistSettings({ payment_conditions: updated }, undefined, () =>
+      setPaymentConditions(previous)
+    );
   };
 
   const handleTogglePricingTier = (id: string) => {
+    const previous = pricingTiers;
     const updated = pricingTiers.map((t) => (t.id === id ? { ...t, status: !t.status } : t));
     setPricingTiers(updated);
-    void persistSettings({ pricing_tiers: updated });
+    void persistSettings({ pricing_tiers: updated }, undefined, () => setPricingTiers(previous));
   };
 
   const handleDeletePricingTier = (id: string) => {
+    const previous = pricingTiers;
     const updated = pricingTiers.filter((t) => t.id !== id);
     setPricingTiers(updated);
-    void persistSettings({ pricing_tiers: updated });
+    void persistSettings({ pricing_tiers: updated }, 'Custo removido.', () =>
+      setPricingTiers(previous)
+    );
   };
 
   return (
@@ -297,9 +333,7 @@ export function ProposalSettingsStudio({
       <div className="border-b border-slate-200 bg-white px-6 pt-5 pb-0 shrink-0">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              Configurações
-            </h1>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Configurações</h1>
             <span className="text-xs bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-md border border-slate-200">
               {companyName}
             </span>
@@ -314,14 +348,20 @@ export function ProposalSettingsStudio({
             )}
 
             {saveSuccessMsg && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg animate-in fade-in">
+              <span
+                role="status"
+                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg animate-in fade-in"
+              >
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                 <span>{saveSuccessMsg}</span>
               </span>
             )}
 
             {saveErrorMsg && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-lg animate-in fade-in">
+              <span
+                role="alert"
+                className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-lg animate-in fade-in"
+              >
                 <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
                 <span>{saveErrorMsg}</span>
               </span>
@@ -343,18 +383,18 @@ export function ProposalSettingsStudio({
 
         {/* Abas Superiores Estilo 77SOL: Empresa | Definições de propostas */}
         <div className="flex items-center gap-8 text-sm font-bold border-b border-transparent -mb-[1px]">
-          <button
-            type="button"
-            className="pb-3 text-slate-500 hover:text-slate-800 transition-colors font-medium text-[13px]"
+          <Link
+            href="/dashboard/settings"
+            className="pb-3 text-slate-500 hover:text-slate-800 transition-colors font-medium text-sm"
           >
             Empresa
-          </button>
-          <button
-            type="button"
-            className="pb-3 text-blue-600 border-b-2 border-blue-600 font-bold text-[13px]"
+          </Link>
+          <span
+            aria-current="page"
+            className="pb-3 text-blue-600 border-b-2 border-blue-600 font-bold text-sm"
           >
             Definições de propostas
-          </button>
+          </span>
         </div>
       </div>
 
@@ -362,131 +402,299 @@ export function ProposalSettingsStudio({
       <div className="flex flex-1 min-h-0 overflow-hidden relative">
         {/* ZONA A: Submenu Lateral */}
         <SettingsSidebarNav
+          className="hidden md:flex"
           activeSection={activeSubSection}
           onSelectSection={setActiveSubSection}
         />
 
         {/* ZONA B: Canvas Central */}
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50/40">
-          {/* SEÇÃO 1: Proposta PDF -> Configurações */}
-          {activeSubSection === 'pdf_configuracoes' && (
-            <div className="max-w-3xl space-y-6">
-              <div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                  Configurações Proposta PDF
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Selecione e configure as informações da sua proposta PDF oficial.
-                </p>
-              </div>
+        <main
+          aria-busy={isLoading}
+          className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50/40"
+        >
+          {/* Mobile: seletor de seção no lugar da sidebar fixa */}
+          <div className="mb-4 md:hidden">
+            <label htmlFor="settings-section" className="sr-only">
+              Seção de configurações
+            </label>
+            <select
+              id="settings-section"
+              value={activeSubSection}
+              onChange={(e) => setActiveSubSection(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
+            >
+              {SETTINGS_SECTIONS.map((section) => (
+                <option key={section.id} value={section.id}>
+                  {section.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-              {/* Banner Destacado: Definir Modelo da Proposta */}
-              <div
-                onClick={() => setIsModelDrawerOpen(true)}
-                className="cursor-pointer rounded-2xl bg-blue-600 p-5 text-white shadow-sm hover:bg-blue-700 transition-colors flex items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                    <FileText className="h-5 w-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black">Definir Modelo da Proposta</h3>
-                    <p className="text-xs text-blue-100 mt-0.5">
-                      Modelo ativo:{' '}
-                      <strong className="underline underline-offset-2">
-                        {selectedModel === 'modelo_1' && 'Modelo 1 (Essencial Técnico)'}
-                        {selectedModel === 'modelo_2' && 'Modelo 2 (Executivo Azul)'}
-                        {selectedModel === 'modelo_3' && 'Modelo 3 (Técnico Solar)'}
-                      </strong>
-                    </p>
-                  </div>
+          {loadWarning && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <span>{loadWarning}</span>
+            </div>
+          )}
+
+          {/* Controles bloqueados até os dados do servidor chegarem (evita sobrescrever com valores locais) */}
+          <fieldset disabled={isLoading} className="m-0 min-w-0 border-0 p-0">
+            {/* SEÇÃO 1: Proposta PDF -> Configurações */}
+            {activeSubSection === 'pdf_configuracoes' && (
+              <div className="max-w-3xl space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                    Configurações Proposta PDF
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Selecione e configure as informações da sua proposta PDF oficial.
+                  </p>
                 </div>
-                <ChevronRight className="h-5 w-5 text-white/80 shrink-0" />
-              </div>
 
-              {/* Linha: Cores da Proposta */}
-              <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="h-9 w-9 rounded-xl flex items-center justify-center text-white font-bold text-xs shadow-xs shrink-0"
-                    style={{ backgroundColor: pdfColors.primary }}
-                  >
-                    <Palette className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Cores da proposta PDF</h4>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[11px] text-slate-400 font-mono">
-                        {pdfColors.primary} • {pdfColors.secondary} • {pdfColors.accent}
-                      </span>
+                {/* Banner Destacado: Definir Modelo da Proposta */}
+                <button
+                  type="button"
+                  onClick={() => setIsModelDrawerOpen(true)}
+                  className="w-full text-left cursor-pointer rounded-2xl bg-blue-600 p-5 text-white shadow-sm hover:bg-blue-700 transition-colors flex items-center justify-between gap-4 disabled:cursor-wait disabled:opacity-70"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                      <FileText className="h-5 w-5 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black">Definir Modelo da Proposta</h3>
+                      <p className="text-xs text-blue-100 mt-0.5">
+                        Modelo ativo:{' '}
+                        <strong className="underline underline-offset-2">
+                          {selectedModel === 'modelo_1' && 'Modelo 1 (Essencial Técnico)'}
+                          {selectedModel === 'modelo_2' && 'Modelo 2 (Executivo Azul)'}
+                          {selectedModel === 'modelo_3' && 'Modelo 3 (Técnico Solar)'}
+                        </strong>
+                      </p>
                     </div>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingModal({ type: 'cores' })}
-                  className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  Editar
+                  <ChevronRight className="h-5 w-5 text-white/80 shrink-0" />
                 </button>
-              </div>
 
-              {/* Linha: Imagem de Capa */}
-              <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
-                    <Upload className="h-4 w-4" />
+                {/* Linha: Cores da Proposta */}
+                <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="h-9 w-9 rounded-xl flex items-center justify-center text-white font-bold text-xs shadow-xs shrink-0"
+                      style={{ backgroundColor: pdfColors.primary }}
+                    >
+                      <Palette className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">Cores da proposta PDF</h4>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xs text-slate-400 font-mono">
+                          {pdfColors.primary} • {pdfColors.secondary} • {pdfColors.accent}
+                        </span>
+                      </div>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingModal({ type: 'cores' })}
+                    className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    Editar
+                  </button>
+                </div>
+
+                {/* Linha: Imagem de Capa */}
+                <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                      <Upload className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">Imagem de capa</h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {coverImageOption === 'solar_ceu' && 'Céu Límpido com Painéis'}
+                        {coverImageOption === 'usina_solo' && 'Usina Fotovoltaica de Solo'}
+                        {coverImageOption === 'padrao' && 'Fundo Neutro com Logotipo'}
+                        {coverImageOption === 'custom' && 'Imagem personalizada'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingModal({ type: 'capa' })}
+                    className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    Editar
+                  </button>
+                </div>
+
+                {/* Tabela Compacta de Seções (Switch + Label + Editar) */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    <span>Status</span>
+                    <span>Informações</span>
+                    <span className="text-right">Ação</span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                    {pdfSections.map((sec) => (
+                      <div
+                        key={sec.id}
+                        className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Switch
+                            checked={sec.enabled}
+                            onCheckedChange={() => handleTogglePdfSection(sec.id)}
+                            aria-label={`Ativar seção ${sec.label}`}
+                          />
+                          <div>
+                            <p className="text-xs font-bold text-slate-900">{sec.label}</p>
+                            <p className="text-xs text-slate-500 mt-0.5 max-w-md truncate">
+                              {sec.content || 'Nenhum conteúdo configurado'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setEditingModal({ type: 'secao', item: sec })}
+                          className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
+                        >
+                          Editar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SEÇÃO 2: Geral -> Mão de obra */}
+            {activeSubSection === 'geral_mao_de_obra' && (
+              <div className="max-w-4xl space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">Imagem de capa</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {coverImageOption === 'solar_ceu' && 'Céu Límpido com Painéis'}
-                      {coverImageOption === 'usina_solo' && 'Usina Fotovoltaica de Solo'}
-                      {coverImageOption === 'padrao' && 'Fundo Neutro com Logotipo'}
-                      {coverImageOption === 'custom' && 'Imagem personalizada'}
+                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                      Precificação
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Configure os valores abaixo por R$/kWp ou R$/dimensionamento.
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingModal({ type: 'precificacao_novo' })}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Inserir custo</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingModal({ type: 'capa' })}
-                  className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  Editar
-                </button>
-              </div>
 
-              {/* Tabela Compacta de Seções (Switch + Label + Editar) */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  <span>Status</span>
-                  <span>Informações</span>
-                  <span className="text-right">Ação</span>
+                <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-xs font-bold text-slate-600 border-b border-slate-100">
+                      <tr>
+                        <th className="p-3.5">Status</th>
+                        <th className="p-3.5">Custo</th>
+                        <th className="p-3.5">Preço/kWp</th>
+                        <th className="p-3.5">De (kWp)</th>
+                        <th className="p-3.5">Até (kWp)</th>
+                        <th className="p-3.5">Cálculo</th>
+                        <th className="p-3.5 text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pricingTiers.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="p-6 text-center text-xs text-slate-500">
+                            Nenhum custo cadastrado. Use o botão acima para definir mão de obra,
+                            engenharia e outros valores da sua empresa.
+                          </td>
+                        </tr>
+                      )}
+                      {pricingTiers.map((tier) => (
+                        <tr key={tier.id} className="hover:bg-slate-50/50">
+                          <td className="p-3.5">
+                            <Switch
+                              checked={tier.status}
+                              onCheckedChange={() => handleTogglePricingTier(tier.id)}
+                              aria-label={`Status do custo ${tier.costName}`}
+                            />
+                          </td>
+                          <td className="p-3.5 font-bold text-slate-900">{tier.costName}</td>
+                          <td className="p-3.5 font-mono font-bold text-blue-600">
+                            {formatBrlFromReais(tier.pricePerKwp)}
+                          </td>
+                          <td className="p-3.5 text-slate-600">{tier.fromKwp}</td>
+                          <td className="p-3.5 text-slate-600">{tier.toKwp || 'Ilimitado'}</td>
+                          <td className="p-3.5">
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                              {tier.calculationType}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setTierToDelete(tier.id)}
+                              className="text-slate-400 hover:text-rose-600 p-1.5"
+                              title="Remover custo"
+                              aria-label={`Remover custo ${tier.costName}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* SEÇÃO 3: Geral -> Condições de pagamento */}
+            {activeSubSection === 'geral_pagamento' && (
+              <div className="max-w-3xl space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                    Condições de pagamento
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Configure as condições de pagamento que você deseja mostrar nas suas propostas
+                  </p>
                 </div>
 
                 <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-                  {pdfSections.map((sec) => (
+                  {paymentConditions.map((cond) => (
                     <div
-                      key={sec.id}
+                      key={cond.id}
                       className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
                     >
                       <div className="flex items-center gap-3">
                         <Switch
-                          checked={sec.enabled}
-                          onCheckedChange={() => handleTogglePdfSection(sec.id)}
-                          aria-label={`Ativar seção ${sec.label}`}
+                          checked={cond.enabled}
+                          onCheckedChange={() => handleTogglePaymentCondition(cond.id)}
+                          aria-label={`Ativar forma de pagamento ${cond.name}`}
                         />
                         <div>
-                          <p className="text-xs font-bold text-slate-900">{sec.label}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5 max-w-md truncate">
-                            {sec.content || 'Nenhum conteúdo configurado'}
+                          <p className="text-xs font-bold text-slate-900">{cond.name}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {cond.discountPercent
+                              ? `${cond.discountPercent}% de desconto à vista • `
+                              : ''}
+                            Até {cond.installments || 1}x
                           </p>
                         </div>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => setEditingModal({ type: 'secao', item: sec })}
+                        onClick={() => setEditingModal({ type: 'condicao_pagamento', item: cond })}
                         className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
                       >
                         Editar
@@ -495,204 +703,52 @@ export function ProposalSettingsStudio({
                   ))}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* SEÇÃO 2: Geral -> Mão de obra */}
-          {activeSubSection === 'geral_mao_de_obra' && (
-            <div className="max-w-4xl space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* SEÇÃO 4: Proposta Digital */}
+            {activeSubSection.startsWith('digital_') && (
+              <div className="max-w-3xl space-y-6">
                 <div>
-                  <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                    Precificação
-                  </h1>
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                    Proposta Digital Interativa
+                  </h2>
                   <p className="text-xs text-slate-500 mt-1">
-                    Configure os valores abaixo por R$/kWp ou R$/dimensionamento.
+                    Configurações da experiência web visualizada pelo cliente no link seguro da
+                    proposta.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingModal({ type: 'precificacao_novo' })}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Inserir custo</span>
-                </button>
-              </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-600 border-b border-slate-100">
-                    <tr>
-                      <th className="p-3.5">Status</th>
-                      <th className="p-3.5">Custo</th>
-                      <th className="p-3.5">Preço/kWp</th>
-                      <th className="p-3.5">De (kWp)</th>
-                      <th className="p-3.5">Até (kWp)</th>
-                      <th className="p-3.5">Cálculo</th>
-                      <th className="p-3.5 text-right">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pricingTiers.map((tier) => (
-                      <tr key={tier.id} className="hover:bg-slate-50/50">
-                        <td className="p-3.5">
+                {activeSubSection === 'digital_configuracoes' && (
+                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                    {digitalSections.map((sec) => (
+                      <div
+                        key={sec.id}
+                        className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
+                      >
+                        <div className="flex items-center gap-3">
                           <Switch
-                            checked={tier.status}
-                            onCheckedChange={() => handleTogglePricingTier(tier.id)}
-                            aria-label={`Status do custo ${tier.costName}`}
+                            checked={sec.enabled}
+                            onCheckedChange={() => {
+                              const previous = digitalSections;
+                              const updated = digitalSections.map((d) =>
+                                d.id === sec.id ? { ...d, enabled: !d.enabled } : d
+                              );
+                              setDigitalSections(updated);
+                              void persistSettings({ digital_sections: updated }, undefined, () =>
+                                setDigitalSections(previous)
+                              );
+                            }}
+                            aria-label={`Ativar seção digital ${sec.label}`}
                           />
-                        </td>
-                        <td className="p-3.5 font-bold text-slate-900">{tier.costName}</td>
-                        <td className="p-3.5 font-mono font-bold text-blue-600">
-                          R$ {tier.pricePerKwp.toFixed(2)}
-                        </td>
-                        <td className="p-3.5 text-slate-600">{tier.fromKwp}</td>
-                        <td className="p-3.5 text-slate-600">{tier.toKwp || 'Ilimitado'}</td>
-                        <td className="p-3.5">
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                            {tier.calculationType}
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePricingTier(tier.id)}
-                            className="text-slate-400 hover:text-rose-600 p-1"
-                            title="Remover custo"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
+                          <p className="text-xs font-bold text-slate-900">{sec.label}</p>
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* SEÇÃO 3: Geral -> Condições de pagamento */}
-          {activeSubSection === 'geral_pagamento' && (
-            <div className="max-w-3xl space-y-6">
-              <div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                  Condições de pagamento
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Configure as condições de pagamento que você deseja mostrar nas suas propostas
-                </p>
-              </div>
-
-              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-                {paymentConditions.map((cond) => (
-                  <div
-                    key={cond.id}
-                    className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Switch
-                        checked={cond.enabled}
-                        onCheckedChange={() => handleTogglePaymentCondition(cond.id)}
-                        aria-label={`Ativar forma de pagamento ${cond.name}`}
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">{cond.name}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          {cond.discountPercent ? `${cond.discountPercent}% de desconto à vista • ` : ''}
-                          Até {cond.installments || 1}x
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setEditingModal({ type: 'condicao_pagamento', item: cond })}
-                      className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
-                    >
-                      Editar
-                    </button>
                   </div>
-                ))}
+                )}
               </div>
-            </div>
-          )}
-
-          {/* SEÇÃO 4: Proposta Digital */}
-          {activeSubSection.startsWith('digital_') && (
-            <div className="max-w-3xl space-y-6">
-              <div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">
-                  Proposta Digital Interativa
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Configurações da experiência web visualizada pelo cliente no link seguro da proposta.
-                </p>
-              </div>
-
-              {activeSubSection === 'digital_roi' && (
-                <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 text-xs text-blue-900 leading-relaxed">
-                  <h4 className="font-bold text-sm text-blue-950 mb-1">
-                    Cálculo de Retorno do Investimento (ROI / Payback)
-                  </h4>
-                  <p>
-                    O cálculo financeiro de retorno do investimento é calculado dinamicamente com base nas premissas de geração e tarifa da distribuidora vinculadas a cada proposta e lead específico.
-                  </p>
-                </div>
-              )}
-
-              {activeSubSection === 'digital_configuracoes' && (
-                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-                  {digitalSections.map((sec) => (
-                    <div
-                      key={sec.id}
-                      className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Switch
-                          checked={sec.enabled}
-                          onCheckedChange={() => {
-                            const updated = digitalSections.map((d) => (d.id === sec.id ? { ...d, enabled: !d.enabled } : d));
-                            setDigitalSections(updated);
-                            void persistSettings({ digital_sections: updated });
-                          }}
-                          aria-label={`Ativar seção digital ${sec.label}`}
-                        />
-                        <p className="text-xs font-bold text-slate-900">{sec.label}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activeSubSection === 'digital_cores' && (
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3">
-                  <h4 className="text-xs font-bold text-slate-900">Paleta Digital Sincronizada</h4>
-                  <p className="text-xs text-slate-500">
-                    A Proposta Digital utiliza as cores institucionais configuradas na Proposta PDF ({pdfColors.primary}).
-                  </p>
-                </div>
-              )}
-
-              {activeSubSection === 'digital_produtos' && (
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3">
-                  <h4 className="text-xs font-bold text-slate-900">Catálogo de Equipamentos Homologados</h4>
-                  <p className="text-xs text-slate-500">
-                    Os equipamentos cadastrados nas versões das propostas são apresentados com selos de eficiência energética e dados técnicos originais.
-                  </p>
-                </div>
-              )}
-
-              {activeSubSection === 'digital_comissao' && (
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3">
-                  <h4 className="text-xs font-bold text-slate-900">Comissionamento de Vendas</h4>
-                  <p className="text-xs text-slate-500">
-                    Módulo de controle interno restrito a gestores comerciais autenticados. Dados de comissão nunca são expostos ao comprador.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </fieldset>
         </main>
 
         {/* ZONA C: Gaveta de Modelo PDF */}
@@ -729,7 +785,9 @@ export function ProposalSettingsStudio({
             void persistSettings({ cover_mode: cover }, 'Capa atualizada com sucesso!');
           }}
           onSaveSection={(id, content) => {
-            const updated = pdfSections.map((s) => (s.id === id ? { ...s, content, enabled: true } : s));
+            const updated = pdfSections.map((s) =>
+              s.id === id ? { ...s, content, enabled: true } : s
+            );
             setPdfSections(updated);
             void persistSettings({ pdf_sections: updated }, 'Seção atualizada com sucesso!');
           }}
@@ -750,6 +808,34 @@ export function ProposalSettingsStudio({
           onClose={() => setEditingModal({ type: null })}
         />
       </div>
+
+      <AlertDialog
+        open={tierToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setTierToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover custo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O custo deixa de ser usado nas próximas propostas. Você pode cadastrá-lo de novo
+              depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (tierToDelete) handleDeletePricingTier(tierToDelete);
+                setTierToDelete(null);
+              }}
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* MODAL FULLSCREEN DE PRÉVIA EXPANDIDA DO MODELO (A4 PAGINADO REAL) */}
       <PdfPreviewModal

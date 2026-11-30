@@ -1,15 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  Search,
-  Plus,
-  FilePlus2,
-  MapPin,
-  Zap,
-  Calendar,
-  AlertCircle,
-} from 'lucide-react';
+import { Search, Plus, MapPin } from 'lucide-react';
 import type { MarketplaceProposal } from '@/lib/api';
 import {
   getStatusInfo,
@@ -17,6 +9,7 @@ import {
   PROPOSAL_GROUPED_TABS,
   type ProposalGroupedFilter,
 } from '@/lib/proposals/domain';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 interface ProposalListPaneProps {
@@ -98,7 +91,7 @@ export function ProposalListPane({
                 type="button"
                 onClick={() => onFilterChange(tab.value)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors shrink-0',
+                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-bold transition-colors shrink-0',
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-slate-100/70 text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
@@ -107,7 +100,7 @@ export function ProposalListPane({
                 <span>{tab.label}</span>
                 <span
                   className={cn(
-                    'rounded-full px-1.5 py-0.2 text-[9px] font-extrabold',
+                    'rounded-full px-1.5 text-xs font-extrabold',
                     isActive ? 'bg-blue-700 text-white' : 'bg-slate-200/80 text-slate-600'
                   )}
                 >
@@ -121,8 +114,38 @@ export function ProposalListPane({
 
       {/* Proposals List */}
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
-        {proposals.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">
+        {proposals.length === 0 && counts.all === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-600 space-y-2">
+            <p className="text-sm font-bold text-slate-900">Você ainda não tem propostas</p>
+            {hasEligibleDistributions ? (
+              <>
+                <p>Há oportunidades aceitas aguardando proposta.</p>
+                <button
+                  type="button"
+                  onClick={onOpenCreateDialog}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Criar proposta
+                </button>
+              </>
+            ) : (
+              <>
+                <p>
+                  Propostas nascem de oportunidades: aceite um lead recebido pela Avalia Solar e ele
+                  aparecerá aqui para você montar a proposta.
+                </p>
+                <Link
+                  href="/dashboard?tab=leads"
+                  className="inline-flex min-h-9 items-center rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  Ver leads recebidos
+                </Link>
+              </>
+            )}
+          </div>
+        ) : proposals.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
             Nenhuma proposta encontrada para os filtros atuais.
           </div>
         ) : (
@@ -153,12 +176,12 @@ export function ProposalListPane({
               >
                 {/* Header row: Reference & Status */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 group-hover:text-slate-600 transition-colors">
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 group-hover:text-slate-600 transition-colors">
                     {proposal.reference}
                   </span>
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border',
+                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold border',
                       statusInfo.bg,
                       statusInfo.text,
                       statusInfo.border
@@ -175,14 +198,14 @@ export function ProposalListPane({
                 </h3>
 
                 {/* Subtitle / Version title */}
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                <p className="text-xs text-slate-500 truncate mt-0.5">
                   {version?.title || 'Proposta comercial'}
                 </p>
 
                 {/* Meta row: Location & Value */}
                 <div className="mt-2.5 flex items-center justify-between text-xs pt-2 border-t border-slate-100/80">
-                  <div className="flex items-center gap-1 text-[11px] text-slate-400 truncate max-w-[140px]">
-                    {(lead?.city || lead?.state) ? (
+                  <div className="flex items-center gap-1 text-xs text-slate-400 truncate max-w-[140px]">
+                    {lead?.city || lead?.state ? (
                       <>
                         <MapPin className="h-3 w-3 shrink-0" />
                         <span className="truncate">
