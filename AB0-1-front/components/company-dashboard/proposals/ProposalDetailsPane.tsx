@@ -20,11 +20,7 @@ import {
   SlidersHorizontal,
   Info,
 } from 'lucide-react';
-import {
-  companyMarketplaceProposalsApi,
-  type MarketplaceProposal,
-  type MarketplaceProposalVersion,
-} from '@/lib/api';
+import { companyMarketplaceProposalsApi, type MarketplaceProposal } from '@/lib/api';
 import {
   getStatusInfo,
   formatBrlCurrency,
@@ -32,7 +28,7 @@ import {
   type ProposalStudioState,
   type ProposalFormFieldConfig,
   ORIGINAL_PDF_TEMPLATES,
-  parseProposalStudioState,
+  buildProposalStudioState,
   serializeProposalStudioToTerms,
   getProposalApiErrorMessage,
   getProposalEventLabel,
@@ -54,6 +50,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ProposalSettingsStudio } from './ProposalSettingsStudio';
+import { useCompanyProposalSettings } from './useCompanyProposalSettings';
 
 interface ProposalDetailsPaneProps {
   proposal: MarketplaceProposal | null;
@@ -74,13 +71,6 @@ const EDITABLE_STUDIO_TABS: ProposalStudioTabId[] = [
   'digital',
   'comercial',
 ];
-
-// Estado do Studio a partir da versão: a validade canônica é valid_until.
-function buildStudioState(version?: MarketplaceProposalVersion | null): ProposalStudioState {
-  const parsed = parseProposalStudioState(version?.terms);
-  const validUntil = version?.valid_until?.slice(0, 10);
-  return validUntil ? { ...parsed, validityDate: validUntil } : parsed;
-}
 
 export function ProposalDetailsPane({
   proposal,
@@ -109,8 +99,9 @@ export function ProposalDetailsPane({
 
   // Proposal Studio state
   const currentVersion = proposal?.version;
+  const companySettings = useCompanyProposalSettings(companyId);
   const [studioState, setStudioState] = useState<ProposalStudioState>(() =>
-    buildStudioState(currentVersion)
+    buildProposalStudioState(currentVersion, companySettings)
   );
   const [isSavingStudio, setIsSavingStudio] = useState(false);
   const [studioSaveSuccess, setStudioSaveSuccess] = useState<string | null>(null);
@@ -128,8 +119,8 @@ export function ProposalDetailsPane({
 
   // Sync studio state on proposal/version change
   useEffect(() => {
-    setStudioState(buildStudioState(currentVersion));
-  }, [currentVersion]);
+    setStudioState(buildProposalStudioState(currentVersion, companySettings));
+  }, [currentVersion, companySettings]);
 
   if (!proposal) {
     return (

@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { useCompanyContext } from '@/context/CompanyContext';
 import { companyProposalSettingsApi, type CompanyProposalSettingsPayload } from '@/lib/api';
 import { SettingsSidebarNav } from './settings/SettingsSidebarNav';
+import { invalidateCompanyProposalSettings } from './useCompanyProposalSettings';
 import { PdfModelChooserDrawer } from './settings/PdfModelChooserDrawer';
 import { PdfPreviewModal } from './settings/PdfPreviewModal';
 import { SectionEditorDrawer, type EditingTarget } from './settings/SectionEditorDrawer';
@@ -261,6 +262,7 @@ export function ProposalSettingsStudio({
 
     try {
       await companyProposalSettingsApi.update(payload, companyId);
+      invalidateCompanyProposalSettings(companyId);
       if (payload.selected_model) {
         setSavedModel(payload.selected_model as ProposalPdfModelId);
       }

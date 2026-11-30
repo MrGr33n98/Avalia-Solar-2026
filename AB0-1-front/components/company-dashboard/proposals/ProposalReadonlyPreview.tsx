@@ -22,9 +22,10 @@ import {
 import {
   formatBrlCurrency,
   getStatusInfo,
-  parseProposalStudioState,
+  buildProposalStudioState,
   ORIGINAL_PDF_TEMPLATES,
 } from '@/lib/proposals/domain';
+import { useCompanyProposalSettings } from './useCompanyProposalSettings';
 import {
   Dialog,
   DialogContent,
@@ -54,6 +55,7 @@ export function ProposalReadonlyPreview({
   onClose,
 }: ProposalReadonlyPreviewProps) {
   const [previewMode, setPreviewMode] = useState<'pdf' | 'digital'>('pdf');
+  const companySettings = useCompanyProposalSettings(isOpen ? companyId : null);
 
   if (!proposal) return null;
 
@@ -72,7 +74,7 @@ export function ProposalReadonlyPreview({
         )
       : null;
 
-  const studioState = parseProposalStudioState(version?.terms);
+  const studioState = buildProposalStudioState(version, companySettings);
   const currentTemplate =
     ORIGINAL_PDF_TEMPLATES.find((t) => t.id === studioState.templateId) ||
     ORIGINAL_PDF_TEMPLATES[0];

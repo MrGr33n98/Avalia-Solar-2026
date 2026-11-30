@@ -1,3 +1,5 @@
+import type { CompanyProposalSettingsPayload } from '@/lib/api';
+
 export type ProposalStatusKey =
   | 'all'
   | 'draft'
@@ -818,4 +820,90 @@ export function getProposalApiErrorMessage(error: unknown, fallback: string): st
     if (messages.length > 0) return messages.join(' · ');
   }
   return fallback;
+}
+
+// ============================================================================
+// Herança: configurações da empresa → Studio de cada proposta
+// ============================================================================
+
+/** A proposta já tem personalização própria do Studio (chaves studio_*). */
+export function hasStudioCustomization(terms?: Array<{ key: string }> | null): boolean {
+  return Boolean(terms?.some((term) => term.key.startsWith('studio_')));
+}
+
+const COMPANY_SECTION_TO_STUDIO: Record<
+  string,
+  { flag: keyof ProposalStudioState; content?: keyof ProposalStudioState }
+> = {
+  sobre_empresa: { flag: 'sectionAboutCompany', content: 'sectionAboutCompanyContent' },
+  imagem_obras: { flag: 'sectionProjectImages' },
+  titulo: { flag: 'sectionTitle' },
+  garantias: { flag: 'sectionWarranties', content: 'sectionWarrantiesContent' },
+  termos_condicoes: { flag: 'sectionTerms', content: 'sectionTermsContent' },
+  cronograma: { flag: 'sectionSchedule', content: 'sectionScheduleContent' },
+};
+
+function describePaymentCondition(condition: {
+  name: string;
+  installments?: number;
+  discountPercent?: number;
+}): string {
+  const details: string[] = [];
+  if (condition.installments && condition.installments > 1)
+    details.push(`até ${condition.installments}x`);
+  if (condition.discountPercent && condition.discountPercent > 0) {
+    details.push(`${condition.discountPercent}% de desconto`);
+  }
+  return details.length > 0 ? `${condition.name} (${details.join(', ')})` : condition.name;
+}
+
+/**
+ * Usa as configurações da empresa como padrão do Studio de uma proposta.
+ * Só preenche o que a empresa realmente configurou; nunca inventa valores.
+ */
+export function applyCompanySettingsToStudioState(
+  state: ProposalStudioState,
+  settings?: CompanyProposalSettingsPayload | null
+): ProposalStudioState {
+  if (!settings) return state;
+  const next: ProposalStudioState = { ...state };
+
+  const primary = settings.pdf_colors?.primary;
+  if (primary && /^#[0-9a-f]{6}$/i.test(primary)) next.mainColor = primary;
+
+  settings.pdf_sections?.forEach((section) => {
+    const target = COMPANY_SECTION_TO_STUDIO[section.key];
+    if (!target) return;
+    (next as unknown as Record<string, unknown>)[target.flag] = Boolean(section.enabled);
+    if (target.content && section.content?.trim()) {
+      (next as unknown as Record<string, unknown>)[target.content] = section.content.trim();
+    }
+  });
+
+  if (!next.paymentCondition.trim()) {
+    const enabled = (settings.payment_conditions || []).filter((condition) => condition.enabled);
+    if (enabled.length > 0)
+      next.paymentCondition = enabled.map(describePaymentCondition).join(' · ');
+  }
+
+  return next;
+}
+
+/**
+ * Estado do Studio de uma versão: usa a personalização própria quando existe;
+ * senão herda os padrões da empresa. A validade canônica é `valid_until`.
+ */
+export function buildProposalStudioState(
+  version?: {
+    terms?: Array<{ key: string; label: string; value: string }>;
+    valid_until?: string | null;
+  } | null,
+  companySettings?: CompanyProposalSettingsPayload | null
+): ProposalStudioState {
+  const parsed = parseProposalStudioState(version?.terms);
+  const inherited = hasStudioCustomization(version?.terms)
+    ? parsed
+    : applyCompanySettingsToStudioState(parsed, companySettings);
+  const validUntil = version?.valid_until?.slice(0, 10);
+  return validUntil ? { ...inherited, validityDate: validUntil } : inherited;
 }

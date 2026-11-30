@@ -106,3 +106,61 @@ describe('rótulos pt-BR', () => {
     expect(domain.getMeetingStatusLabel('requested')).toBe('Solicitada');
   });
 });
+
+describe('herança das configurações da empresa', () => {
+  const domain = jest.requireActual('@/lib/proposals/domain');
+  const settings = {
+    pdf_colors: { primary: '#123456', secondary: '#000000', accent: '#ffffff' },
+    pdf_sections: [
+      {
+        id: '1',
+        key: 'sobre_empresa',
+        label: 'Sobre a empresa',
+        enabled: true,
+        content: 'Somos a Solar Pro.',
+      },
+      { id: '4', key: 'garantias', label: 'Garantias', enabled: false, content: '' },
+    ],
+    payment_conditions: [
+      { id: 'boleto', name: 'Boleto', enabled: true, installments: 1, discountPercent: 5 },
+      {
+        id: 'cartao',
+        name: 'Cartão de crédito',
+        enabled: true,
+        installments: 12,
+        discountPercent: 0,
+      },
+      { id: 'pix', name: 'Transferência', enabled: false },
+    ],
+  };
+
+  it('proposta sem personalização herda cor, seções e pagamento da empresa', () => {
+    const state = domain.buildProposalStudioState(
+      { terms: [], valid_until: '2027-02-01' },
+      settings
+    );
+
+    expect(state.mainColor).toBe('#123456');
+    expect(state.sectionAboutCompany).toBe(true);
+    expect(state.sectionAboutCompanyContent).toBe('Somos a Solar Pro.');
+    expect(state.sectionWarranties).toBe(false);
+    expect(state.paymentCondition).toBe('Boleto (5% de desconto) · Cartão de crédito (até 12x)');
+    expect(state.validityDate).toBe('2027-02-01');
+  });
+
+  it('personalização própria da proposta prevalece sobre a empresa', () => {
+    const state = domain.buildProposalStudioState(
+      { terms: [{ key: 'studio_main_color', label: 'Cor', value: '#abcdef' }] },
+      settings
+    );
+
+    expect(state.mainColor).toBe('#abcdef');
+    expect(state.sectionAboutCompanyContent).toBe('');
+  });
+
+  it('sem configurações da empresa mantém o estado vazio (nada inventado)', () => {
+    const state = domain.buildProposalStudioState({ terms: [] }, null);
+    expect(state.paymentCondition).toBe('');
+    expect(state.sectionAboutCompanyContent).toBe('');
+  });
+});
