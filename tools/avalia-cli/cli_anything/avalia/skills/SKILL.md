@@ -1,11 +1,11 @@
 ---
 name: cli-anything-avalia
-description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (132 commands across 21 groups: admin, products, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, market, catalog, ads, badge, financing, ai, content, crm, ops).
+description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (151 commands across 21 groups: admin, products, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, market, catalog, ads, badge, financing, ai, content, crm, ops).
 ---
 
-# cli-anything-avalia (v0.11.0)
+# cli-anything-avalia (v0.12.0)
 
-Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all backoffice domains (`R0..R3` risk tiers, 132 unique commands across 21 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
+Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all backoffice domains (`R0..R3` risk tiers, 151 unique commands across 21 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
 
 ## Comandos Principais por Domínio
 
@@ -26,7 +26,7 @@ Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, buil
   - `solution-types`: Tipos de soluções técnicas (`category_solution_types`), com `seed_defaults` para desbloqueio de SEO.
   - `wizard-audit`: Auditoria de Lead Wizard legado e versões normalizadas.
   - `editorial-revisions`: Histórico editorial, publicação e rollback de revisões.
-- **Products & Enterprise Media (`avalia admin products ...` ou `avalia products ...`):**
+- **Products, DAM & Enterprise Media (`avalia admin products ...` / `avalia products ...` / `avalia catalog ...`):**
   - `list`: Listagem com filtros por status, categoria e marca.
   - `get`: Ficha técnica e especificações do produto.
   - `create`: Cadastro no catálogo mestre.
@@ -34,6 +34,7 @@ Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, buil
   - `archive`: Arquivamento seguro de produto.
   - `overview-360`: Visão agregada 360° de produtos, ofertas e empresas.
   - `offers`: Gestão de ofertas comerciais (`product_offers`).
+  - `documents`: Gestão de Documentos Digitais (DAM) para manuais, garantias e datasheets técnicos (PDF até 25MB) via model `DigitalAsset`.
   - `media list`: Listagem de anexos ActiveStorage e blobs de produtos com URLs diretas DigitalOcean Spaces.
   - `media get`: Ficha técnica detalhada de anexo e blob (checksum MD5, key Spaces, MIME type, tamanho formatado).
   - `media upload`: Upload de imagem local para DigitalOcean Spaces e ActiveStorage com validação MIME/5MB e quotas de plano.
@@ -45,6 +46,24 @@ Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, buil
   - `media duplicates`: Detecção de imagens duplicadas por checksum MD5 no ActiveStorage com cálculo de MB desperdiçados.
   - `media missing`: Auditoria de produtos sem imagem cadastrada e taxa de cobertura visual do catálogo.
   - `media doctor`: Diagnóstico geral de saúde da infraestrutura ActiveStorage, DigitalOcean Spaces e blobs órfãos.
+  - `media import-csv`: Importação em lote de imagens via planilha CSV com resolução de SKU/ID e texto alternativo.
+  - `media replace`: Substituição atômica de imagem existente por novo arquivo local ou URL com descarte do blob antigo.
+  - `media reorder`: Reordenação da galeria de fotos e promoção automática do primeiro anexo para thumbnail principal.
+  - `media broken`: Varredura em tempo real de links de imagens quebrados (404/inacessíveis) no catálogo.
+  - `media low-resolution`: Auditoria de imagens abaixo do padrão de e-commerce (<800x800 px ou <30KB).
+  - `media alt-text`: Auditoria e atualização de texto alternativo para acessibilidade (WCAG) e SEO/AEO.
+  - `media convert`: Conversão de formato de imagem para WebP/JPEG de alta performance com compressão lossy/lossless.
+  - `media compress`: Recompressão otimizada de payload de imagem sem perda visível de fidelidade.
+  - `media resize`: Redimensionamento de imagem para dimensões padronizadas de catálogo.
+  - `media crop`: Recorte centrado para proporção quadrada 1:1 padrão de e-commerce.
+  - `media background`: Normalização de fundo transparente para estúdio branco (#FFFFFF).
+  - `media hash`: Cálculo de dHash perceptual de 64 bits para detecção de duplicidades visuais por distância Hamming.
+  - `media download`: Download local de arquivos de mídia de produtos para diretório de trabalho.
+  - `media metadata`: Inspeção técnica profunda de metadados EXIF, resolução, modo de cor e Spaces.
+  - `media sources`: Auditoria de proveniência de imagens (Spaces gerenciado, URLs de fabricantes OEM, upload manual).
+  - `media licenses`: Auditoria e registro de licença autoral e conformidade jurídica (OEM_OFFICIAL, CC-BY, FAIR_USE).
+  - `media validate`: Scorecard de qualidade visual (0-100) e auditoria de conformidade com critérios de catálogo.
+  - `media match`: Busca e identificação de produtos no catálogo por similaridade perceptual de imagem (dHash).
 
 ### 2. Rotinas de Founder e Operações (`avalia founder ...`, `avalia system ...`)
 - `founder briefing`: Painel diário do Founder com métricas vitais e alertas de gargalo.

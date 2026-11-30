@@ -59,3 +59,22 @@ Products,Missing Catalog Media Audit,Coverage Audit,avalia admin products media 
 Products,ActiveStorage System Doctor,Infrastructure Health,avalia admin products media doctor,admin.products.media,R0,active_storage_blobs;active_storage_attachments;products;companies,Implemented Wave 11,Unit + E2E
 
 
+Products,Import CSV Image Mappings,Batch CSV Import,avalia products media import-csv,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 12,Unit + E2E
+Products,Replace Existing Attachment,ActiveStorage Replace,avalia products media replace,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 12,Unit + E2E
+Products,Reorder Gallery Images,Gallery Sequence,avalia products media reorder,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 12,Unit + E2E
+Products,Broken Image URLs Scan,Link Health 404,avalia products media broken,admin.products.media,R0,products;active_storage_attachments;active_storage_blobs,Implemented Wave 12,Unit + E2E
+Products,Low Resolution Audit,Resolution Quality,avalia products media low-resolution,admin.products.media,R0,active_storage_attachments;active_storage_blobs;products,Implemented Wave 12,Unit + E2E
+Products,Alt Text SEO & WCAG,Alt Text Accessibility,avalia products media alt-text,admin.products.media,R1/R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 12,Unit + E2E
+Products,Convert Image Format,Pillow WebP/JPEG,avalia products media convert,admin.products.media,R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 13,Unit + E2E
+Products,Compress Image Payload,Payload Optimization,avalia products media compress,admin.products.media,R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 13,Unit + E2E
+Products,Resize Image Dimensions,Lanczos Resizing,avalia products media resize,admin.products.media,R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 13,Unit + E2E
+Products,Crop 1:1 Aspect Ratio,Square Cropping,avalia products media crop,admin.products.media,R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 13,Unit + E2E
+Products,Studio Background Normalization,Alpha Background Fix,avalia products media background,admin.products.media,R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 13,Unit + E2E
+Products,Perceptual 64-bit dHash,Visual Duplicates,avalia products media hash,admin.products.media,R0,active_storage_blobs;active_storage_attachments;products,Implemented Wave 13,Unit + E2E
+Products,Download Product Media Files,Local Media Export,avalia products media download,admin.products.media,R0,active_storage_blobs;active_storage_attachments;products,Implemented Wave 14,Unit + E2E
+Products,Deep Technical Metadata,EXIF & Image Inspector,avalia products media metadata,admin.products.media,R0,active_storage_blobs;active_storage_attachments;products,Implemented Wave 14,Unit + E2E
+Products,Origin Sources & Provenance,Domain Attribution,avalia products media sources,admin.products.media,R0,products;active_storage_attachments;active_storage_blobs,Implemented Wave 14,Unit + E2E
+Products,Copyright Licenses Compliance,Legal Rights Audit,avalia products media licenses,admin.products.media,R1/R2,active_storage_blobs;active_storage_attachments;products,Implemented Wave 14,Unit + E2E
+Products,Media Scorecard & Quality,Catalog Quality Audit,avalia products media validate,admin.products.media,R0,products;active_storage_attachments;active_storage_blobs,Implemented Wave 14,Unit + E2E
+Products,Perceptual Image Search & Match,Visual Catalog Matching,avalia products media match,admin.products.media,R0,products;active_storage_attachments;active_storage_blobs,Implemented Wave 14,Unit + E2E
+Products,Digital Asset Management (DAM),PDF Datasheets & Manuals,avalia products documents,admin.products.documents,R1/R2,digital_assets;active_storage_attachments;active_storage_blobs;products,Implemented Wave 14,Unit + E2E

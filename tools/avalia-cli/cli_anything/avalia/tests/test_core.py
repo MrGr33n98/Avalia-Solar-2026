@@ -15,7 +15,9 @@ from cli_anything.avalia.utils.avalia_backend import (
     AvaliaBackendError,
     AvaliaValidationError,
     build_envelope,
+    compute_image_dhash,
     sql_literal,
+    transform_image_pillow,
     validate_reason,
 )
 
@@ -166,7 +168,7 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.11.0" in res_ver.output
+    assert "0.12.0" in res_ver.output
 
 
 def test_category_curate_faqs_fixes_broken_start_and_duplicates() -> None:
@@ -1041,3 +1043,201 @@ def test_cli_products_media_e2e_invocations() -> None:
     assert res3.exit_code == 0
     assert "duplicates" in res3.output
 
+
+
+def test_admin_products_media_wave12_curation(tmp_path) -> None:
+    # 1. import-csv dry run
+    csv_file = tmp_path / "test_import.csv"
+    csv_file.write_text("product_id,sku,url,set_primary,alt_text\n5,WEG-5K,https://example.com/inv.jpg,true,Inversor Solar\n", encoding="utf-8")
+
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps({"success": True}))
+    csv_res = backend.admin_products_media_import_csv(csv_path=str(csv_file), reason="Teste import", dry_run=True)
+    assert csv_res["applied"] is False
+    assert csv_res["total_rows"] == 1
+    assert len(csv_res["valid_rows"]) == 1
+    assert csv_res["valid_rows"][0]["product_id"] == 5
+    assert csv_res["valid_rows"][0]["set_primary"] is True
+
+    # 2. replace dry run
+    mock_att = {
+        "attachment_id": 465, "product_id": 6, "name": "images", "blob_id": 999,
+        "key": "l686yyzh3rn3atvwlpdnpnzeeknk", "filename": "Lynx.png",
+        "byte_size": 165485, "content_type": "image/png", "product_name": "Bateria Lynx", "image_url": None
+    }
+    backend_rep = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_att))
+    dummy_img = tmp_path / "new_lynx.png"
+    dummy_img.write_bytes(b"dummy image bytes")
+    rep_res = backend_rep.admin_products_media_replace(
+        product_id=6, attachment_id=465, file_path_or_url=str(dummy_img), reason="Nova foto oficial", dry_run=True
+    )
+    assert rep_res["applied"] is False
+    assert rep_res["product_id"] == 6
+    assert rep_res["old_filename"] == "Lynx.png"
+
+    # 3. reorder dry run
+    mock_reorder_existing = [
+        {"attachment_id": 465, "blob_id": 999, "key": "key1", "filename": "lynx1.png"},
+        {"attachment_id": 466, "blob_id": 1000, "key": "key2", "filename": "lynx2.png"},
+    ]
+    backend_reorder = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_reorder_existing))
+    reorder_res = backend_reorder.admin_products_media_reorder(
+        product_id=6, attachment_ids=[466, 465], reason="Alterar capa", dry_run=True
+    )
+    assert reorder_res["applied"] is False
+    assert reorder_res["new_order"][0]["attachment_id"] == 466
+    assert reorder_res["new_order"][0]["position"] == 1
+    assert reorder_res["new_order"][1]["position"] == 2
+
+    # 4. low-resolution audit
+    mock_low_res = [
+        {
+            "product_id": 5, "product_name": "Inversor WEG", "sku": "WEG-5K",
+            "attachment_id": 335, "blob_id": 827, "filename": "small.png",
+            "byte_size": 15000, "content_type": "image/png", "key": "k1",
+            "metadata": {"width": 400, "height": 400}
+        }
+    ]
+    backend_low = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_low_res))
+    low_res = backend_low.admin_products_media_low_resolution(min_width=800, min_height=800)
+    assert low_res["total_images_checked"] == 1
+    assert low_res["low_resolution_count"] == 1
+    assert "Largura 400px < 800px" in low_res["items"][0]["reasons"][0]
+
+    # 5. alt-text audit and update preview
+    mock_alt_list = [
+        {"product_id": 6, "product_name": "Bateria Lynx", "sku": "LYNX-G3", "attachment_id": 465, "blob_id": 999, "filename": "Lynx.png", "key": "k1", "metadata": {}}
+    ]
+    backend_alt = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_alt_list))
+    alt_audit = backend_alt.admin_products_media_alt_text(product_id=6)
+    assert alt_audit["missing_alt_count"] == 1
+
+    alt_update_prev = backend_alt.admin_products_media_alt_text(
+        product_id=6, attachment_id=465, alt_text="Bateria GoodWe Lynx Home U", reason="SEO alt text", dry_run=True
+    )
+    assert alt_update_prev["applied"] is False
+    assert alt_update_prev["new_alt_text"] == "Bateria GoodWe Lynx Home U"
+
+
+def test_admin_products_media_wave13_processing_suite(tmp_path, monkeypatch) -> None:
+    # 1. Pillow transform helper
+    try:
+        from PIL import Image
+        import io
+        img = Image.new("RGB", (200, 100), color=(255, 0, 0))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        raw_bytes = buf.getvalue()
+
+        # Transform to 1:1 and WebP
+        trans_bytes, mime, w, h = transform_image_pillow(raw_bytes, target_format="webp", aspect_ratio="1:1")
+        assert mime == "image/webp"
+        assert w == h == 100  # min_dim of 200x100 is 100
+
+        # dHash computation
+        dhash1 = compute_image_dhash(raw_bytes)
+        dhash2 = compute_image_dhash(raw_bytes)
+        assert len(dhash1) == 16
+        assert dhash1 == dhash2
+    except ImportError:
+        pass
+
+    # Mock download_spaces_object to avoid network timeouts in unit tests
+    monkeypatch.setattr("cli_anything.avalia.utils.avalia_backend.download_spaces_object", lambda _k: raw_bytes)
+    # 2. Hash and near-duplicate detection in backend
+    mock_hashes = [
+        {"product_id": 5, "product_name": "P1", "sku": "S1", "attachment_id": 1, "blob_id": 1, "filename": "a.jpg", "key": "k1", "checksum": "chk1", "byte_size": 50000},
+        {"product_id": 6, "product_name": "P2", "sku": "S2", "attachment_id": 2, "blob_id": 2, "filename": "b.jpg", "key": "k2", "checksum": "chk2", "byte_size": 50000},
+    ]
+    backend_h = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_hashes))
+    # Mock download_spaces_object inside backend_h if needed
+    h_res = backend_h.admin_products_media_hash()
+    assert h_res["total_computed"] == 2
+
+
+def test_admin_products_media_wave14_dam_and_documents(tmp_path) -> None:
+    # 1. Metadata inspection
+    mock_meta = {
+        "attachment_id": 465, "product_id": 6, "name": "images", "attached_at": "2026-03-24T12:00:00Z",
+        "blob_id": 999, "key": "l686yyzh3rn3atvwlpdnpnzeeknk", "filename": "Lynx.png",
+        "content_type": "image/png", "metadata": "{\"width\": 1200, \"height\": 1200}",
+        "byte_size": 165485, "checksum": "md5chk", "blob_created_at": "2026-03-24T12:00:00Z",
+        "product_name": "Bateria Lynx", "sku": "LYNX-G3"
+    }
+    backend_m = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_meta))
+    m_res = backend_m.admin_products_media_metadata(attachment_id=465)
+    assert m_res["attachment_id"] == 465
+    assert m_res["metadata_parsed"]["width"] == 1200
+
+    # 2. Sources audit
+    mock_sources = [
+        {"product_id": 5, "product_name": "P1", "sku": "S1", "image_url": "https://avalia-backups.nyc3.digitaloceanspaces.com/k1", "attachment_id": 1, "filename": "a.png", "metadata": {}, "key": "k1"},
+        {"product_id": 7, "product_name": "P3", "sku": "S3", "image_url": "https://oem-solar.com/inv.jpg", "attachment_id": None, "filename": None, "metadata": {}, "key": None},
+    ]
+    backend_s = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_sources))
+    s_res = backend_s.admin_products_media_sources()
+    assert s_res["total_items"] == 2
+    assert "spaces_managed" in s_res["sources"]
+    assert "external_oem_url" in s_res["sources"]
+
+    # 3. Licenses
+    mock_lic = [
+        {"product_id": 6, "product_name": "Bateria Lynx", "attachment_id": 465, "blob_id": 999, "filename": "Lynx.png", "metadata": {}}
+    ]
+    backend_lic = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_lic))
+    lic_res = backend_lic.admin_products_media_licenses(product_id=6)
+    assert lic_res["compliant"] is False
+
+    lic_update = backend_lic.admin_products_media_licenses(
+        product_id=6, attachment_id=465, license_type="OEM_OFFICIAL", copyright_holder="GoodWe Power", reason="Licença OEM", dry_run=True
+    )
+    assert lic_update["applied"] is False
+    assert lic_update["new_license"] == "OEM_OFFICIAL"
+
+    # 4. Scorecard Validation
+    mock_val_prod = {
+        "id": 6, "name": "Bateria Lynx", "sku": "LYNX-G3", "image_url": "https://img.com/lynx.png",
+        "attachments": [
+            {"attachment_id": 465, "blob_id": 999, "filename": "Lynx.png", "byte_size": 165485, "content_type": "image/png", "key": "k1", "metadata": {"alt_text": "Bateria Solar", "license": "OEM_OFFICIAL"}}
+        ]
+    }
+    backend_val = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_val_prod))
+    val_res = backend_val.admin_products_media_validate(product_id=6)
+    assert val_res["score"] == 100
+    assert val_res["status"] == "PASS"
+
+    # 5. Documents (DAM) - list, upload dry run, remove dry run
+    mock_docs = [
+        {"id": 10, "title": "Datasheet Oficial", "kind": "document", "metadata": {"doc_type": "datasheet"}, "created_at": "2026-03-24", "attachment_id": 50, "filename": "datasheet.pdf", "byte_size": 1048576, "key": "kpdf", "content_type": "application/pdf"}
+    ]
+    backend_doc = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_docs))
+    doc_list = backend_doc.admin_products_documents(product_id=6, action="list")
+    assert doc_list["total_documents"] == 1
+    assert doc_list["documents"][0]["title"] == "Datasheet Oficial"
+
+    dummy_pdf = tmp_path / "manual.pdf"
+    dummy_pdf.write_bytes(b"%PDF-1.4 dummy content")
+    doc_up = backend_doc.admin_products_documents(
+        product_id=6, action="upload", file_path=str(dummy_pdf), title="Manual Técnico", doc_type="manual", reason="Upload de manual", dry_run=True
+    )
+    assert doc_up["applied"] is False
+    assert doc_up["title"] == "Manual Técnico"
+
+
+def test_cli_products_media_and_documents_help() -> None:
+    runner = CliRunner()
+    # Check all new commands exist in help
+    res = runner.invoke(cli, ["products", "media", "--help"])
+    assert res.exit_code == 0
+    commands_to_check = [
+        "import-csv", "replace", "reorder", "broken", "low-resolution", "alt-text",
+        "convert", "compress", "resize", "crop", "background", "hash",
+        "download", "metadata", "sources", "licenses", "validate", "match"
+    ]
+    for cmd in commands_to_check:
+        assert cmd in res.output, f"Comando '{cmd}' ausente em 'products media --help'"
+
+    # Check documents command in all 3 namespaces
+    for ns in [["products", "documents", "--help"], ["catalog", "documents", "--help"], ["admin", "products", "documents", "--help"]]:
+        r = runner.invoke(cli, ns)
+        assert r.exit_code == 0
+        assert "Digital Asset Management" in r.output

@@ -1,6 +1,6 @@
 # Spec 028 — Avalia Solar Agentic Operating System (`cli-anything-avalia`)
 
-**Status:** Implementado (Waves 1 a 11 — `v0.11.0`, 132 Comandos Operacionais em 21 Grupos)  
+**Status:** Implementado (Waves 1 a 14 — `v0.12.0`, 151 Comandos Operacionais em 21 Grupos)  
 **Branch:** `feat/spec-028-avalia-cli-anything`  
 **Metodologia:** [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) (7-Phase Agent-Native CLI Pipeline)  
 **Documentos de Referência:**
@@ -11,11 +11,11 @@
 
 ## 1. Objetivo Estratégico
 
-Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domínios), os motores de inteligência existentes em `AB0-1-back/app/services/` e a infraestrutura de mídia ActiveStorage/DigitalOcean Spaces em uma arquitetura **Agent-Native**, operável em milissegundos tanto pelo Founder no terminal quanto por agentes de IA (Antigravity, Claude Code, Hermes Agent) via saída JSON determinística e modelo de governança **Plan/Apply (`R0..R3`)**.
+Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domínios), os motores de inteligência existentes em `AB0-1-back/app/services/`, a infraestrutura de mídia ActiveStorage/DigitalOcean Spaces e o gerenciamento de ativos digitais (DAM) em uma arquitetura **Agent-Native**, operável em milissegundos tanto pelo Founder no terminal quanto por agentes de IA (Antigravity, Claude Code, Hermes Agent) via saída JSON determinística e modelo de governança **Plan/Apply (`R0..R3`)**.
 
 ---
 
-## 2. Catálogo Completo de 132 Comandos (`cli-anything-avalia` v0.11.0)
+## 2. Catálogo Completo de 151 Comandos (`cli-anything-avalia` v0.12.0)
 
 ### Waves Implementadas
 - **Wave 1 (`#1 a #22` — v0.1.0):** Core Founder Quick Wins (`founder briefing`, `system doctor`, `billing drift-audit/plans-list/grant-plan`, `company health/claims-list/approve-claim`, `reputation queue/moderate`, `revenue upgrade-candidates`, `leads stuck`, `curation audit/pending-changes/resolve-change/deactivate-duplicate`, `category list/sync-counters/uncategorized-companies/assign`, `aeo validate-storefront`).
@@ -31,7 +31,7 @@ Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domí
   - **Admin Companies (`avalia admin companies` / `avalia company`):** `moderation-queue`, `moderate`, `show`, `update`, `sync-primary-category`, `sync-score-tables`, `icp`, `buttons`.
   - **Admin Categories (`avalia admin categories` / `avalia category`):** `show`, `upsert`, `unassign`, `solution-types`, `wizard-audit`, `editorial-revisions`.
   - **Admin Products (`avalia admin products` / `avalia catalog`):** `list`, `get`, `create`, `update`, `archive`, `overview-360`, `offers`.
-- **Wave 11 (`#122 a #132` — v0.11.0):** **Enterprise Media & ActiveStorage Suite (`avalia admin products media` / `avalia products media` / `avalia catalog media`):**
+- **Wave 11 (`#122 a #132` — v0.11.0):** **Enterprise Media & ActiveStorage Core (`avalia admin products media` / `avalia products media` / `avalia catalog media`):**
   - `list`: Listagem mestre de anexos ActiveStorage e blobs de produtos com links diretos DigitalOcean Spaces e detecção de imagem principal.
   - `get`: Inspecionador técnico de anexo e blob (key Spaces, checksum MD5 Base64, MIME type, tamanho, metadados e data).
   - `upload`: Upload de foto local diretamente para o bucket DigitalOcean Spaces (`avalia-backups`) via AWS SigV4 puro (sem OOM de boot Rails) com validação MIME (JPG/PNG/WEBP), tamanho máximo 5MB e quotas do plano da empresa (`free: 1`, `pro: 5`, `enterprise: 10`, `canonical: 20`).
@@ -43,3 +43,25 @@ Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domí
   - `duplicates`: Detecção de imagens duplicadas por checksum MD5 no ActiveStorage com cálculo de MB desperdiçados e agrupamento de produtos.
   - `missing`: Auditoria de produtos sem imagem cadastrada e taxa de cobertura visual do catálogo.
   - `doctor`: Diagnóstico geral de saúde da infraestrutura ActiveStorage, DigitalOcean Spaces, serviços (`spaces`, `voice_reviews`) e blobs órfãos.
+- **Wave 12 (`#133 a #138` — v0.12.0):** **Curadoria & Saúde de Mídia (`avalia products media ...`):**
+  - `import-csv`: Importação em lote de imagens a partir de planilha CSV mapeada (`product_id`/`sku`, `url_or_path`, `set_primary`, `alt_text`).
+  - `replace`: Substituição atômica de imagem existente por novo arquivo local ou URL com descarte automático do blob anterior.
+  - `reorder`: Reordenação da galeria de fotos e promoção automática do primeiro anexo para thumbnail principal (`products.image_url`).
+  - `broken`: Varredura em tempo real de links de imagens quebrados (404/inacessíveis) no catálogo de produtos e anexos.
+  - `low-resolution`: Auditoria de imagens abaixo do padrão de e-commerce (<800x800 px ou <30KB) com diagnóstico de pixels.
+  - `alt-text`: Auditoria e atualização de texto alternativo para acessibilidade (WCAG) e SEO/AEO no ActiveStorage.
+- **Wave 13 (`#139 a #144` — v0.12.0):** **Suíte de Processamento de Imagens com Pillow (`avalia products media ...`):**
+  - `convert`: Conversão de formato de imagem para WebP ou JPEG de alta performance com compressão controlada e economia em payload.
+  - `compress`: Recompressão otimizada de payload de imagem sem perda visual de fidelidade com controle de qualidade.
+  - `resize`: Redimensionamento de imagem para dimensões padronizadas de catálogo com filtro Lanczos.
+  - `crop`: Recorte centrado para proporção quadrada 1:1 padrão de e-commerce solar.
+  - `background`: Normalização de fundo transparente para estúdio branco sólido (#FFFFFF) para catálogo limpo.
+  - `hash`: Cálculo de dHash perceptual de 64 bits para detecção de duplicidades visuais por distância Hamming.
+- **Wave 14 (`#145 a #151` — v0.12.0):** **Digital Asset Management (DAM), Licenças, Scorecard & Documentos Técnicos:**
+  - `download`: Download local de arquivos de mídia de produtos para diretório de trabalho.
+  - `metadata`: Inspeção técnica profunda de metadados EXIF, resolução, modo de cor e Spaces.
+  - `sources`: Auditoria de procedência de imagens (Spaces gerenciado, URLs de fabricantes OEM, upload manual).
+  - `licenses`: Auditoria e registro de licença autoral e conformidade jurídica (OEM_OFFICIAL, CC-BY, FAIR_USE).
+  - `validate`: Scorecard de qualidade visual (0-100) e auditoria de conformidade com critérios de catálogo.
+  - `match`: Busca e identificação de produtos no catálogo por similaridade perceptual de imagem (dHash).
+  - `documents` (`avalia products documents` / `avalia admin products documents` / `avalia catalog documents`): Gestão de Documentos Digitais (DAM) para manuais, garantias e datasheets técnicos (PDF até 25MB) via model `DigitalAsset`.

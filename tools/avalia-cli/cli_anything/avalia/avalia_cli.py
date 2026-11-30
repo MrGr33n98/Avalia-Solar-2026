@@ -4413,6 +4413,930 @@ def admin_products_media_doctor_cmd(ctx: CliContext) -> None:
     )
 
 
+
+@admin_products_media_group.command("import-csv")
+@click.option("--file", "--csv-path", "csv_path", required=True, type=click.Path(exists=True), help="Caminho do arquivo CSV de mapeamento.")
+@click.option("--reason", default="", help="Motivo da importação em massa [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_import_csv_cmd(
+    ctx: CliContext,
+    csv_path: str,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Importar fotos em lote mapeadas em planilha CSV para produtos [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Importação em Lote via Planilha CSV")
+        skin.status("Arquivo CSV", data.get("csv_path", ""))
+        skin.status("Linhas Totais", str(data.get("total_rows", 0)))
+        skin.status("Linhas Válidas", str(len(data.get("valid_rows", []))))
+        skin.status("Modo de Execução", "SIMULAÇÃO (DRY-RUN)" if not data.get("applied") else "APLICADO EM PRODUÇÃO")
+
+        valid = data.get("valid_rows", [])
+        if valid:
+            headers = ["Linha", "ID Prod", "SKU", "Origem", "Primária?", "Alt Text"]
+            rows = [
+                [
+                    str(v.get("line")),
+                    str(v.get("product_id") or "—"),
+                    v.get("sku") or "—",
+                    (v.get("url_or_path") or "—")[:35],
+                    "Sim" if v.get("set_primary") else "Não",
+                    (v.get("alt_text") or "—")[:20],
+                ]
+                for v in valid[:10]
+            ]
+            skin.table(headers, rows)
+            if len(valid) > 10:
+                skin.status("Mais linhas...", f"+{len(valid) - 10} itens válidos a importar")
+
+        if data.get("applied"):
+            skin.status("Sucessos", str(data.get("success_count", 0)))
+            skin.status("Erros", str(data.get("error_count", 0)))
+            skin.success("Importação de CSV concluída com sucesso!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.import-csv",
+        "R2",
+        lambda: ctx.backend.admin_products_media_import_csv(
+            csv_path=csv_path,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("replace")
+@click.argument("product_id", type=int)
+@click.argument("attachment_id", type=int)
+@click.option("--file", "file_path", default=None, help="Caminho do novo arquivo local.")
+@click.option("--url", "url", default=None, help="URL da nova imagem oficial.")
+@click.option("--reason", default="", help="Motivo da substituição da imagem [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_replace_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    file_path: Optional[str],
+    url: Optional[str],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Substituir imagem existente do produto por nova foto local ou URL [R2]."""
+    source = (file_path or url or "").strip()
+    if not source:
+        raise click.UsageError("É necessário especificar --file <caminho> ou --url <link>.")
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Substituição de Imagem no Catálogo")
+        skin.status("Produto", f"#{data.get('product_id')} - {data.get('product_name')}")
+        skin.status("Anexo Substituído", f"ID #{data.get('attachment_id')} (Blob #{data.get('old_blob_id')})")
+        skin.status("Arquivo Anterior", data.get("old_filename", "—"))
+        skin.status("Nova Origem", data.get("new_source", "—"))
+        if data.get("applied"):
+            skin.status("Novo Key Spaces", data.get("new_key", "—"))
+            skin.status("URL Pública", data.get("new_direct_url", "—"))
+            skin.status("Tamanho", f"{data.get('new_byte_size', 0) / 1024:.1f} KB")
+            skin.success("Imagem substituída com sucesso no ActiveStorage!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.replace",
+        "R2",
+        lambda: ctx.backend.admin_products_media_replace(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            file_path_or_url=source,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("reorder")
+@click.argument("product_id", type=int)
+@click.option("--order", required=True, help="Lista de IDs de anexos ordenados separados por vírgula (ex: 465,335).")
+@click.option("--reason", default="", help="Motivo da reordenação da galeria [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_reorder_cmd(
+    ctx: CliContext,
+    product_id: int,
+    order: str,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Reordenar galeria de fotos do produto e definir nova foto de capa [R2]."""
+    try:
+        att_ids = [int(x.strip()) for x in order.split(",") if x.strip()]
+    except ValueError:
+        raise click.UsageError("--order deve conter números inteiros separados por vírgula.")
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Reordenação da Galeria do Produto")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Nova Capa (Principal)", data.get("new_primary_url") or "—")
+
+        order_list = data.get("new_order", [])
+        if order_list:
+            headers = ["Posição", "ID Anexo", "Arquivo", "Key Spaces"]
+            rows = [
+                [
+                    str(o.get("position")),
+                    str(o.get("attachment_id")),
+                    o.get("filename") or "—",
+                    (o.get("key") or "—")[:20],
+                ]
+                for o in order_list
+            ]
+            skin.table(headers, rows)
+
+        if data.get("applied"):
+            skin.success("Galeria reordenada e capa atualizada com sucesso no banco de dados!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.reorder",
+        "R2",
+        lambda: ctx.backend.admin_products_media_reorder(
+            product_id=product_id,
+            attachment_ids=att_ids,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("broken")
+@click.option("--timeout", default=5, type=int, help="Timeout HTTP em segundos por verificação.")
+@pass_ctx
+def admin_products_media_broken_cmd(ctx: CliContext, timeout: int) -> None:
+    """Escanear links de imagens quebrados (404/inacessíveis) no catálogo [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Auditoria de Links Quebrados (404)")
+        skin.status("Total Testado", str(data.get("total_tested", 0)))
+        skin.status("Links Saudáveis (200 OK)", str(data.get("healthy_count", 0)))
+        skin.status("Links Quebrados", str(data.get("broken_count", 0)))
+        skin.status("Status", data.get("status", "HEALTHY"))
+
+        broken = data.get("broken_items", [])
+        if not broken:
+            skin.success("Nenhum link quebrado encontrado. Todas as imagens testadas estão acessíveis.")
+        else:
+            headers = ["ID Prod", "Produto", "Tipo", "Status", "Erro / Diagnóstico", "Recomendação"]
+            rows = [
+                [
+                    str(b.get("product_id")),
+                    (b.get("product_name") or "—")[:22],
+                    b.get("type") or "—",
+                    str(b.get("status_code") or "ERR"),
+                    (b.get("error") or "—")[:30],
+                    (b.get("recommendation") or "—")[:35],
+                ]
+                for b in broken
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.broken",
+        "R0",
+        lambda: ctx.backend.admin_products_media_broken(timeout_seconds=timeout),
+        render,
+    )
+
+
+@admin_products_media_group.command("low-resolution")
+@click.option("--min-width", default=800, type=int, help="Largura mínima desejada em pixels.")
+@click.option("--min-height", default=800, type=int, help="Altura mínima desejada em pixels.")
+@pass_ctx
+def admin_products_media_low_resolution_cmd(ctx: CliContext, min_width: int, min_height: int) -> None:
+    """Auditar imagens com resolução abaixo do padrão de e-commerce (<800x800 ou <30KB) [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Auditoria de Resolução e Qualidade Visual")
+        skin.status("Total de Imagens", str(data.get("total_images_checked", 0)))
+        skin.status("Abaixo do Padrão", str(data.get("low_resolution_count", 0)))
+        skin.status("Resolução Alvo", f"{data.get('min_width')}x{data.get('min_height')} px")
+
+        items = data.get("items", [])
+        if not items:
+            skin.success("Todas as imagens atendem ao padrão visual de catálogo.")
+        else:
+            headers = ["ID Prod", "Produto", "Anexo", "Arquivo", "Tamanho", "Problemas Detectados"]
+            rows = [
+                [
+                    str(it.get("product_id")),
+                    (it.get("product_name") or "—")[:20],
+                    str(it.get("attachment_id")),
+                    (it.get("filename") or "—")[:18],
+                    f"{it.get('byte_size', 0) / 1024:.1f} KB",
+                    "; ".join(it.get("reasons", [])),
+                ]
+                for it in items
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.low-resolution",
+        "R0",
+        lambda: ctx.backend.admin_products_media_low_resolution(min_width=min_width, min_height=min_height),
+        render,
+    )
+
+
+@admin_products_media_group.command("alt-text")
+@click.argument("product_id", type=int)
+@click.option("--attachment-id", default=None, type=int, help="ID do anexo específico (opcional).")
+@click.option("--text", "alt_text", default=None, help="Novo texto alternativo para SEO e acessibilidade.")
+@click.option("--reason", default="", help="Motivo da atualização [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_alt_text_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: Optional[int],
+    alt_text: Optional[str],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Inspecionar, auditar ou atualizar texto alternativo (SEO/WCAG) de imagens [R1/R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Texto Alternativo e Acessibilidade (SEO/AEO)")
+        skin.status("Produto ID", str(data.get("product_id")))
+
+        if alt_text is None:
+            skin.status("Imagens sem Alt-Text", str(data.get("missing_alt_count", 0)))
+            atts = data.get("attachments", [])
+            headers = ["ID Anexo", "Arquivo", "Alt-Text Atual", "Acessível?"]
+            rows = [
+                [
+                    str(a.get("attachment_id")),
+                    (a.get("filename") or "—")[:22],
+                    (a.get("current_alt_text") or "—")[:35],
+                    "Sim" if a.get("has_alt_text") else "NÃO",
+                ]
+                for a in atts
+            ]
+            skin.table(headers, rows)
+        else:
+            skin.status("Novo Alt-Text", data.get("new_alt_text", "—"))
+            if data.get("applied"):
+                skin.success("Texto alternativo gravado com sucesso no metadado do ActiveStorage!")
+            else:
+                skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.alt-text",
+        "R1" if alt_text is None else "R2",
+        lambda: ctx.backend.admin_products_media_alt_text(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            alt_text=alt_text,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run if alt_text is not None else False,
+    )
+
+
+@admin_products_media_group.command("convert")
+@click.argument("product_id", type=int)
+@click.argument("attachment_id", type=int)
+@click.option("--format", "target_format", default="webp", type=click.Choice(["webp", "jpeg", "png"], case_sensitive=False), help="Formato de destino.")
+@click.option("--quality", default=85, type=int, help="Qualidade de compressão (1-100).")
+@click.option("--reason", default="", help="Motivo da conversão [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_convert_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    target_format: str,
+    quality: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Converter formato de imagem para WebP ou JPEG de alta performance [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Conversão de Formato de Imagem")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Anexo ID", str(data.get("attachment_id")))
+        skin.status("Formato Original", data.get("original_format", "—"))
+        skin.status("Formato Destino", f"{data.get('target_format', '').upper()} ({data.get('target_mime')})")
+        skin.status("Tamanho Original", f"{data.get('original_byte_size', 0) / 1024:.1f} KB")
+        skin.status("Novo Tamanho", f"{data.get('new_byte_size', 0) / 1024:.1f} KB")
+        skin.status("Economia Estimada", f"{data.get('savings_pct', 0)}%")
+        skin.status("Dimensões", data.get("dimensions", "—"))
+
+        if data.get("applied"):
+            skin.status("Novo Key Spaces", data.get("new_key", "—"))
+            skin.status("URL Pública", data.get("new_direct_url", "—"))
+            skin.success("Imagem convertida e atualizada no ActiveStorage com sucesso!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.convert",
+        "R2",
+        lambda: ctx.backend.admin_products_media_convert(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            target_format=target_format,
+            quality=quality,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("compress")
+@click.argument("product_id", type=int)
+@click.argument("attachment_id", type=int)
+@click.option("--quality", default=80, type=int, help="Qualidade de compressão (1-100).")
+@click.option("--reason", default="", help="Motivo da compressão [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_compress_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    quality: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Comprimir imagem do produto otimizando payload sem perda visível de fidelidade [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Recompressão Otimizada de Imagem")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Anexo ID", str(data.get("attachment_id")))
+        skin.status("Qualidade Aplicada", f"{data.get('quality')}/100")
+        skin.status("Tamanho Original", f"{data.get('original_byte_size', 0) / 1024:.1f} KB")
+        skin.status("Tamanho Comprimido", f"{data.get('compressed_byte_size', 0) / 1024:.1f} KB")
+        skin.status("Economia de Bytes", f"{data.get('savings_pct', 0)}%")
+
+        if data.get("applied"):
+            skin.success("Imagem recomprimida com sucesso no Spaces e ActiveStorage!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.compress",
+        "R2",
+        lambda: ctx.backend.admin_products_media_compress(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            quality=quality,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("resize")
+@click.argument("product_id", type=int)
+@click.argument("attachment_id", type=int)
+@click.option("--width", required=True, type=int, help="Largura final em pixels.")
+@click.option("--height", required=True, type=int, help="Altura final em pixels.")
+@click.option("--reason", default="", help="Motivo do redimensionamento [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_resize_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    width: int,
+    height: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Redimensionar imagem para dimensões padronizadas de catálogo [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Redimensionamento de Imagem")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Anexo ID", str(data.get("attachment_id")))
+        skin.status("Dimensões Alvo", data.get("target_dimensions", "—"))
+        skin.status("Tamanho Original", f"{data.get('original_byte_size', 0) / 1024:.1f} KB")
+        skin.status("Novo Tamanho", f"{data.get('new_byte_size', 0) / 1024:.1f} KB")
+
+        if data.get("applied"):
+            skin.status("URL Atualizada", data.get("direct_url", "—"))
+            skin.success("Imagem redimensionada e atualizada com sucesso!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.resize",
+        "R2",
+        lambda: ctx.backend.admin_products_media_resize(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            width=width,
+            height=height,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("crop")
+@click.argument("product_id", type=int)
+@click.argument("attachment_id", type=int)
+@click.option("--aspect-ratio", default="1:1", help="Proporção de corte (padrão 1:1 quadrado e-commerce).")
+@click.option("--reason", default="", help="Motivo do recorte [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_crop_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    aspect_ratio: str,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Recortar imagem para proporção de catálogo 1:1 quadrada [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Recorte de Proporção (Aspect Ratio)")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Anexo ID", str(data.get("attachment_id")))
+        skin.status("Proporção Alvo", data.get("aspect_ratio", "1:1"))
+        skin.status("Dimensões Finais", data.get("resulting_dimensions", "—"))
+
+        if data.get("applied"):
+            skin.success("Imagem recortada com sucesso para padrão 1:1!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.crop",
+        "R2",
+        lambda: ctx.backend.admin_products_media_crop(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            aspect_ratio=aspect_ratio,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("background")
+@click.argument("product_id", type=int)
+@click.argument("attachment_id", type=int)
+@click.option("--color", default="white", help="Cor de fundo sólida (white, black, etc.).")
+@click.option("--reason", default="", help="Motivo da normalização de fundo [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_background_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    color: str,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Normalizar fundo de PNG transparente para fundo de estúdio branco [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Normalização de Fundo de Catálogo")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Anexo ID", str(data.get("attachment_id")))
+        skin.status("Cor de Fundo", data.get("background_color", "white"))
+        skin.status("Dimensões", data.get("dimensions", "—"))
+
+        if data.get("applied"):
+            skin.success("Fundo normalizado para estúdio com sucesso!")
+        else:
+            skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.background",
+        "R2",
+        lambda: ctx.backend.admin_products_media_background(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            color=color,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("hash")
+@click.option("--product-id", default=None, type=int, help="Filtrar por produto específico.")
+@click.option("--attachment-id", default=None, type=int, help="Filtrar por anexo específico.")
+@pass_ctx
+def admin_products_media_hash_cmd(
+    ctx: CliContext,
+    product_id: Optional[int],
+    attachment_id: Optional[int],
+) -> None:
+    """Calcular dHash perceptual de 64 bits para detecção de duplicidades visuais [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Perceptual dHash (Diferencial 64-bit)")
+        skin.status("Total de Imagens Calculadas", str(data.get("total_computed", 0)))
+
+        dups = data.get("duplicate_pairs", [])
+        if dups:
+            skin.warning(f"{len(dups)} par(es) de duplicatas visuais detectado(s) por proximidade Hamming!")
+            headers = ["Item 1 (Prod / Anexo)", "Item 2 (Prod / Anexo)", "Dist. Hamming", "Similaridade"]
+            rows = [
+                [
+                    f"#{d['item1']['product_id']} / #{d['item1']['attachment_id']}",
+                    f"#{d['item2']['product_id']} / #{d['item2']['attachment_id']}",
+                    str(d.get("hamming_distance")),
+                    f"{d.get('similarity_pct')}%",
+                ]
+                for d in dups
+            ]
+            skin.table(headers, rows)
+        else:
+            skin.success("Nenhuma duplicidade perceptual encontrada no conjunto analisado.")
+
+        items = data.get("items", [])
+        if items:
+            headers = ["ID Prod", "Anexo", "Arquivo", "64-bit dHash", "MD5 Checksum"]
+            rows = [
+                [
+                    str(it.get("product_id")),
+                    str(it.get("attachment_id")),
+                    (it.get("filename") or "—")[:18],
+                    it.get("dhash") or "—",
+                    (it.get("md5_checksum") or "—")[:16],
+                ]
+                for it in items[:15]
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.hash",
+        "R0",
+        lambda: ctx.backend.admin_products_media_hash(
+            product_id=product_id,
+            attachment_id=attachment_id,
+        ),
+        render,
+    )
+
+
+@admin_products_media_group.command("download")
+@click.argument("product_id", type=int)
+@click.option("--output-dir", default=None, help="Diretório local para download (padrão: ./downloads/product_<id>).")
+@click.option("--attachment-id", default=None, type=int, help="Baixar anexo específico (opcional).")
+@pass_ctx
+def admin_products_media_download_cmd(
+    ctx: CliContext,
+    product_id: int,
+    output_dir: Optional[str],
+    attachment_id: Optional[int],
+) -> None:
+    """Descarregar arquivos de mídia do produto para diretório local [R0]."""
+    out_dir = output_dir or f"./downloads/product_{product_id}"
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Download Local de Arquivos")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Diretório Destino", data.get("output_dir", "—"))
+        skin.status("Total Descarregado", str(data.get("total_files", 0)))
+
+        files = data.get("downloaded_files", [])
+        if files:
+            headers = ["ID Anexo", "Arquivo", "Caminho Local", "Tamanho"]
+            rows = [
+                [
+                    str(f.get("attachment_id")),
+                    f.get("filename") or "—",
+                    f.get("saved_path") or "—",
+                    f"{f.get('bytes', 0) / 1024:.1f} KB",
+                ]
+                for f in files
+            ]
+            skin.table(headers, rows)
+            skin.success("Download de mídia concluído com sucesso!")
+
+    execute_command(
+        ctx,
+        "admin.products.media.download",
+        "R0",
+        lambda: ctx.backend.admin_products_media_download(
+            product_id=product_id,
+            output_dir=out_dir,
+            attachment_id=attachment_id,
+        ),
+        render,
+    )
+
+
+@admin_products_media_group.command("metadata")
+@click.argument("attachment_id", type=int)
+@pass_ctx
+def admin_products_media_metadata_cmd(ctx: CliContext, attachment_id: int) -> None:
+    """Inspecionar metadados técnicos profundos (EXIF, dimensões, Spaces) do anexo [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Metadados Técnicos do Anexo")
+        skin.status("Anexo ID", str(data.get("attachment_id")))
+        skin.status("Produto", f"#{data.get('product_id')} - {data.get('product_name')} (SKU: {data.get('sku') or '—'})")
+        skin.status("Blob ID", str(data.get("blob_id")))
+        skin.status("Nome do Arquivo", data.get("filename", "—"))
+        skin.status("MIME Type", data.get("content_type", "—"))
+        skin.status("Tamanho", f"{data.get('byte_size', 0) / 1024:.1f} KB ({data.get('byte_size', 0)} bytes)")
+        skin.status("Key Spaces", data.get("key", "—"))
+        skin.status("URL Direta", data.get("direct_url", "—"))
+        skin.status("Checksum MD5", data.get("checksum", "—"))
+        skin.status("Criado em", str(data.get("attached_at", "—")))
+
+        parsed = data.get("metadata_parsed", {})
+        if parsed:
+            skin.status("Metadados Extras", json.dumps(parsed, ensure_ascii=False))
+
+    execute_command(
+        ctx,
+        "admin.products.media.metadata",
+        "R0",
+        lambda: ctx.backend.admin_products_media_metadata(attachment_id=attachment_id),
+        render,
+    )
+
+
+@admin_products_media_group.command("sources")
+@click.option("--product-id", default=None, type=int, help="Filtrar por produto específico.")
+@pass_ctx
+def admin_products_media_sources_cmd(ctx: CliContext, product_id: Optional[int]) -> None:
+    """Auditar domínios de origem e proveniência de fotos no catálogo [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Auditoria de Origem e Proveniência")
+        skin.status("Total de Itens", str(data.get("total_items", 0)))
+
+        sources = data.get("sources", {})
+        for stype, sinfo in sources.items():
+            skin.status(f"Fonte: {stype}", f"{sinfo.get('count', 0)} imagens (Domínios: {', '.join(sinfo.get('domains', [])) or 'local'})")
+
+    execute_command(
+        ctx,
+        "admin.products.media.sources",
+        "R0",
+        lambda: ctx.backend.admin_products_media_sources(product_id=product_id),
+        render,
+    )
+
+
+@admin_products_media_group.command("licenses")
+@click.argument("product_id", type=int)
+@click.option("--attachment-id", default=None, type=int, help="ID do anexo específico (opcional).")
+@click.option("--license", "license_type", default=None, help="Tipo de licença (ex: OEM_OFFICIAL, CC-BY, PROPRIETARY, FAIR_USE).")
+@click.option("--copyright-holder", default=None, help="Detentor dos direitos autorais (ex: WEG Solar, GoodWe).")
+@click.option("--reason", default="", help="Motivo da atualização de conformidade [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_media_licenses_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: Optional[int],
+    license_type: Optional[str],
+    copyright_holder: Optional[str],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Auditar ou registrar licença autoral e conformidade jurídica de fotos [R1/R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Licenças Autorais e Conformidade Jurídica")
+        skin.status("Produto ID", str(data.get("product_id")))
+
+        if license_type is None:
+            skin.status("Conformidade Completa", "SIM" if data.get("compliant") else "NÃO (Licenças não documentadas)")
+            lics = data.get("licenses", [])
+            headers = ["ID Anexo", "Arquivo", "Licença", "Detentor Direitos"]
+            rows = [
+                [
+                    str(l.get("attachment_id")),
+                    (l.get("filename") or "—")[:22],
+                    l.get("license") or "UNKNOWN",
+                    l.get("copyright_holder") or "—",
+                ]
+                for l in lics
+            ]
+            skin.table(headers, rows)
+        else:
+            skin.status("Nova Licença", data.get("new_license", "—"))
+            skin.status("Detentor", data.get("new_copyright_holder", "—"))
+            if data.get("applied"):
+                skin.success("Licença registrada com sucesso no metadado do ActiveStorage!")
+            else:
+                skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.licenses",
+        "R1" if license_type is None else "R2",
+        lambda: ctx.backend.admin_products_media_licenses(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            license_type=license_type,
+            copyright_holder=copyright_holder,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run if license_type is not None else False,
+    )
+
+
+@admin_products_media_group.command("validate")
+@click.argument("product_id", type=int)
+@pass_ctx
+def admin_products_media_validate_cmd(ctx: CliContext, product_id: int) -> None:
+    """Validação profunda e scorecard (0-100) de mídia e qualidade visual do produto [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Validação e Scorecard de Qualidade Visual")
+        skin.status("Produto", f"#{data.get('product_id')} - {data.get('product_name')}")
+        skin.status("SKU", data.get("product_sku") or "—")
+        skin.status("Score de Qualidade", f"{data.get('score')}/100")
+        skin.status("Status Geral", data.get("status", "FAIL"))
+        skin.status("Total de Anexos", str(data.get("total_attachments", 0)))
+
+        checks = data.get("checks", [])
+        if checks:
+            headers = ["Código", "Requisito de Catálogo", "Peso", "Atendido?"]
+            rows = [
+                [
+                    c.get("code") or "—",
+                    c.get("title") or "—",
+                    str(c.get("weight", 0)),
+                    "SIM" if c.get("passed") else "NÃO",
+                ]
+                for c in checks
+            ]
+            skin.table(headers, rows)
+
+        if data.get("status") == "PASS":
+            skin.success("Produto atende integralmente aos critérios visuais do Avalia Solar.")
+        else:
+            skin.warning("Produto possui pontos de atenção na suíte de mídia. Corrija para elevar o índice de conversão.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.validate",
+        "R0",
+        lambda: ctx.backend.admin_products_media_validate(product_id=product_id),
+        render,
+    )
+
+
+@admin_products_media_group.command("match")
+@click.option("--file", "query_file", required=True, type=click.Path(exists=True), help="Caminho da imagem local de referência.")
+@click.option("--max-results", default=5, type=int, help="Número máximo de sugestões.")
+@pass_ctx
+def admin_products_media_match_cmd(ctx: CliContext, query_file: str, max_results: int) -> None:
+    """Identificar produto no catálogo por similaridade visual perceptual (dHash) [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Busca Perceptual por Imagem")
+        skin.status("Imagem de Consulta", data.get("query_image", "—"))
+        skin.status("dHash da Consulta", data.get("query_dhash", "—"))
+
+        matches = data.get("top_matches", [])
+        if not matches:
+            skin.warning("Nenhum produto correspondente encontrado no catálogo.")
+        else:
+            headers = ["Rank", "ID Prod", "Nome do Produto", "Similaridade", "Dist. Hamming"]
+            rows = [
+                [
+                    str(idx),
+                    str(m.get("product_id")),
+                    (m.get("product_name") or "—")[:30],
+                    f"{m.get('similarity_pct')}%",
+                    str(m.get("hamming_distance")),
+                ]
+                for idx, m in enumerate(matches, start=1)
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.match",
+        "R0",
+        lambda: ctx.backend.admin_products_media_match(
+            query_image_path=query_file,
+            max_results=max_results,
+        ),
+        render,
+    )
+
+
+@admin_products_group.command("documents")
+@click.argument("product_id", type=int)
+@click.option("--action", default="list", type=click.Choice(["list", "upload", "remove"], case_sensitive=False), help="Ação de DAM.")
+@click.option("--file", "file_path", default=None, help="Caminho do arquivo PDF local para upload.")
+@click.option("--title", default=None, help="Título do documento (ex: Datasheet Oficial, Manual do Usuário).")
+@click.option("--doc-type", default="datasheet", help="Tipo documental (datasheet, manual, warranty).")
+@click.option("--document-id", default=None, type=int, help="ID do documento para remoção.")
+@click.option("--reason", default="", help="Motivo da alteração de documento [R2].")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo simulação (padrão) ou aplicar mutação.")
+@pass_ctx
+def admin_products_documents_cmd(
+    ctx: CliContext,
+    product_id: int,
+    action: str,
+    file_path: Optional[str],
+    title: Optional[str],
+    doc_type: str,
+    document_id: Optional[int],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Digital Asset Management (DAM): Gerenciar datasheets, manuais e garantias em PDF [R1/R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        act = data.get("action", action)
+        skin.section("Enterprise DAM: Gestão de Documentos Técnicos (PDF)")
+        skin.status("Produto ID", str(data.get("product_id")))
+        skin.status("Ação", act.upper())
+
+        if act == "list":
+            skin.status("Documentos Cadastrados", str(data.get("total_documents", 0)))
+            docs = data.get("documents", [])
+            if not docs:
+                skin.warning("Nenhum documento técnico vinculado a este produto.")
+            else:
+                headers = ["ID Doc", "Título", "Tipo", "Arquivo", "Tamanho", "URL Spaces"]
+                rows = [
+                    [
+                        str(d.get("id")),
+                        (d.get("title") or "—")[:25],
+                        d.get("kind") or "—",
+                        (d.get("filename") or "—")[:20],
+                        f"{d.get('byte_size', 0) / 1024:.1f} KB" if d.get("byte_size") else "—",
+                        (d.get("direct_url") or "—")[:30],
+                    ]
+                    for d in docs
+                ]
+                skin.table(headers, rows)
+        elif act == "upload":
+            skin.status("Título", data.get("title", "—"))
+            skin.status("Tipo", data.get("doc_type", "—"))
+            skin.status("Arquivo", data.get("filename", "—"))
+            skin.status("Tamanho", f"{data.get('byte_size', 0) / 1024:.1f} KB")
+            if data.get("applied"):
+                skin.status("URL Spaces", data.get("direct_url", "—"))
+                skin.success("Documento técnico vinculado ao produto com sucesso!")
+            else:
+                skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+        elif act == "remove":
+            skin.status("ID Documento Removido", str(data.get("document_id")))
+            if data.get("applied"):
+                skin.success("Documento desvinculado e removido do catálogo com sucesso!")
+            else:
+                skin.warning("Planejamento validado com sucesso. Para persistir no catálogo, execute com '--apply --reason '<motivo>''.")
+
+    execute_command(
+        ctx,
+        "admin.products.documents",
+        "R1" if action == "list" else "R2",
+        lambda: ctx.backend.admin_products_documents(
+            product_id=product_id,
+            action=action.lower(),
+            file_path=file_path,
+            doc_type=doc_type,
+            title=title,
+            document_id=document_id,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run if action != "list" else False,
+    )
+
+
 # Cross-register into company_group, category_group, catalog_group, and top-level products_group
 company_group.add_command(admin_companies_moderation_queue_cmd, "moderation-queue")
 company_group.add_command(admin_companies_moderate_cmd, "moderate")
@@ -4438,6 +5362,7 @@ catalog_group.add_command(admin_products_archive_cmd, "archive")
 catalog_group.add_command(admin_products_overview_360_cmd, "overview-360")
 catalog_group.add_command(admin_products_offers_cmd, "offers")
 catalog_group.add_command(admin_products_media_group, "media")
+catalog_group.add_command(admin_products_documents_cmd, "documents")
 
 # Root alias group: `avalia products ...`
 @cli.group("products")
@@ -4453,6 +5378,7 @@ root_products_group.add_command(admin_products_archive_cmd, "archive")
 root_products_group.add_command(admin_products_overview_360_cmd, "overview-360")
 root_products_group.add_command(admin_products_offers_cmd, "offers")
 root_products_group.add_command(admin_products_media_group, "media")
+root_products_group.add_command(admin_products_documents_cmd, "documents")
 
 
 
