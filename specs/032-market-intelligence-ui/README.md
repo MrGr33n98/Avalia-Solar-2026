@@ -8,6 +8,8 @@ Objetivo: transformar os 12 protótipos de inteligência B2B e decisão de compr
 3. [Tasklist](TASKS.md) — ondas, dependências, evidências e gates.
 4. [Master prompt](PROMPT_MASTER.md) — instruções para Antigravity/Claude Code.
 5. [Component contracts](COMPONENT_CONTRACTS.md) — contratos de dados e ações por widget.
+## Identidade institucional obrigatória — adendo v0.2
+Todos os 12 widgets MI01–MI12 exibem `ASWidgetBrandHeader` no topo: logo oficial do Avalia Solar + texto visível **Avalia Solar** + nome do módulo. Abaixo, `ASCompanyAvatar` identifica cada empresa; `ASEvidenceFooter` atribui fonte, metodologia e atualização. Header único por superfície, discreto, sem duplicar a chrome do host ou simular endosso OpenAI. Ver contrato UI/UX e [blueprints dos 12 widgets](WIDGET_VISUAL_BLUEPRINTS.md).
 ## Integração
 Specs existentes 018 (MCP UI), 020 (evidências), 021 (registry), 026 (storefront). Specs 029/030/031 são propostas discutidas; não pressupor que existam no repositório. Reutilizar packages/mcp-ui, packages/ui-registry e Rails MCP; não criar segundo registry. Docs existentes: docs/mcp/UI-CATALOG-ROADMAP.md e specs/021-agent-native-ui-registry/IMPLEMENTATION_STATUS.md.
 ## Limites
