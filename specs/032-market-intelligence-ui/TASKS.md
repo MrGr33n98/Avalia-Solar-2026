@@ -47,9 +47,9 @@ Todos itens inicialmente TODO. Não marcar concluído sem evidência SHA/arquivo
 - [ ] T037 P1 backlog pós-MVP: distribuição, Customer Decision Matrix, SWOT, forecast, product BCG, technology radar, mapas e outros componentes da família Intelligence. Deduplicar antes de estimar.
 - [ ] T040 P0 gate G11/G12: matriz 12 widgets × temas × larguras/zoom e estados; screenshots, teste logo failure, identidade institucional e empresarial, sem duplicação; validar inline/fullscreen e fallback textual no host real quando autorizado.
 ## Definition of done
-PR com diff pequeno, evidência por SHA, teste falhando antes do fix quando aplicável, resultado verde ou blocker honesto; critérios G01–G15; documentação e fallback. Checklists de cada widget: dados, visual, comportamento, a11y, segurança, performance, host. Sem dados inventados, sem merge/deploy/flag ON sem autorização.
+PR com diff pequeno, evidência por SHA, teste falhando antes do fix quando aplicável, resultado verde ou blocker honesto; critérios G01–G19; documentação e fallback. Checklists de cada widget: dados, visual, comportamento, a11y, segurança, performance, host. Sem dados inventados, sem merge/deploy/flag ON sem autorização.
 
-Baseline MI: 40 tasks T001–T040 preservadas. Extensão CD: 24 tasks T041–T064 abaixo. Total revisado 64 tasks. Nenhuma tarefa executada neste adendo documental.
+Baseline MI: 40 tasks T001–T040 preservadas. Extensão CD: 24 tasks T041–T064 abaixo. Baseline v0.3: 64 tasks; v0.4 acrescenta T065–T074, total 74. Nenhuma tarefa executada neste adendo documental.
 
 ## CD-W0 Discovery privado (read-only, gate antes de implementação)
 - [ ] T041 P0 inventariar os 29 IDs de navegação e feature flags, mapear rotas reais, serviços, contratos, policies, entitlements e fontes.
@@ -81,3 +81,19 @@ Baseline MI: 40 tasks T001–T040 preservadas. Extensão CD: 24 tasks T041–T06
 ## CD-W5 Certificação
 - [ ] T063 P0 verificar 29 abas/90 candidatos na matriz, 13 blueprints + Copilot, dedup/reuse, G01–G15, screenshots e testes host real quando autorizados.
 - [ ] T064 P0 segurança, piloto, métricas, CI/budget e rollback; relatório PASS/FAIL/BLOCKED/NOT_RUN por SHA; revisão antes de liberar, sem auto-merge/deploy.
+
+## UI2-W0 Discovery e regressão (read-only)
+- [ ] T065 P0 reproduzir falha do screenshot em harness e host real quando autorizado; investigar CSS/DOM, medir tracks, textos e overflow, registrar antes/depois.
+- [ ] T066 P0 validar matriz 152/152, aliases, contratos e registry real; inventariar componentes existentes fora da matriz e mapear famílias, sem presumir ausência.
+## UI2-W1 Foundation
+- [ ] T067 P0 tokens de densidade v2, header/avatar/footer compartilhados e estados em todas as famílias, sem regressão de acessibilidade.
+- [ ] T068 P0 primitive de valor indivisível e grade comparativa; testes unitários/DOM com 0/null/100/negativos/moeda longa, 2/3/4+ empresas, fallback stack.
+- [ ] T069 P0 implementar após aprovação correções de geometria nas famílias comparison/heatmap/ranking/bars, começando pelo Competitive Gap Analysis e comparador existente.
+- [ ] T070 P0 adaptar demais famílias: matrix/radar, scorecard/executive, trend/timeline, funnel, simulator, network/map, action-plan/copilot, form, media, SWOT, integration/settings.
+## EI-W2 Enterprise intelligence
+- [ ] T071 P0 validar dados, método e contratos dos 50 candidatos; dedup de SubscriptionValueReport, Annual/ExecutiveBusinessReview e outros aliases.
+- [ ] T072 P0 implementar após aprovação os nove blueprints EI por prioridade e readiness; preservar demais 41 ocorrências no backlog; sem score ou relação comercial inventados.
+## UI2-W3 Certification
+- [ ] T073 P0 gates G16–G19 em CI; 9 larguras, temas, zoom, teclado, touch, screenshot e fragmentação numérica medida; host real quando autorizado.
+- [ ] T074 P0 publicar relatório de cobertura nominal 152 e superfícies reais, evidências por SHA, budget, segurança e rollback; bloqueios explícitos; sem auto-release.
+Total v0.4: 74 tasks T001–T074. Todos continuam TODO/NOT_RUN neste PR documental.
