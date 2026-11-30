@@ -58,3 +58,6 @@ Avatar empresarial: 24 em tabelas/legendas, 32 em plot quando couber, 40–48 em
 
 ## Extensão v0.3
 Os 12 MI permanecem conforme acima. Para Company Dashboard, consultar COMPANY_DASHBOARD_BLUEPRINTS.md (13 widgets prioritários + CompanyCopilot) e COMPANY_DASHBOARD_PRD.md (inventário das 29 abas). O mesmo header, avatar e evidência é obrigatório em todas as superfícies CD; contextos privados exigem G13–G15.
+
+## v0.4 — UI v2
+Todos os MI01–MI12 seguem PREMIUM_COMPACT_UI_V2.md e UI_V2_COVERAGE_MATRIX.md. Nas comparações, header com logos e scores compartilham tracks; nowrap de números/unidades e fallback por dimensão. Nos gráficos, preservar eixos e seleção, nunca deslocar coordenadas para acomodar logos. Aplicar G16–G19.
