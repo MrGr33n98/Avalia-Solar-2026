@@ -23,9 +23,14 @@ class MarketplaceProposalVersion < ApplicationRecord
     documentary = items.empty? && documents.attached?
     errors.add(:items, 'adicione pelo menos um item ou um PDF antes de publicar') if items.empty? && !documentary
     errors.add(:total_cents, 'deve ser maior que zero') if total_cents <= 0
-    errors.add(:terms, 'adicione pelo menos uma condição comercial') if terms.empty? && !documentary
+    errors.add(:terms, 'adicione pelo menos uma condição comercial') if !public_terms? && !documentary
     errors.add(:valid_until, 'informe uma validade futura') if valid_until.blank? || valid_until < Date.current
     raise ActiveRecord::RecordInvalid, self if errors.any?
+  end
+
+  # Configurações internas do Studio (studio_*) não contam como condição comercial.
+  def public_terms?
+    terms.any? { |term| !term.internal? }
   end
 
   def immutable_after_publishing

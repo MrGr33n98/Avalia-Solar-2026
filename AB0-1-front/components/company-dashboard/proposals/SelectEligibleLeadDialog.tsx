@@ -157,7 +157,7 @@ export function SelectEligibleLeadDialog({
                               {lead?.name || 'Comprador sem nome informado'}
                             </span>
                             {lead?.project_profile && (
-                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                                 {lead.project_profile}
                               </span>
                             )}

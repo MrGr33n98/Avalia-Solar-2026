@@ -1,3 +1,5 @@
+import type { CompanyProposalSettingsPayload } from '@/lib/api';
+
 export type ProposalStatusKey =
   | 'all'
   | 'draft'
@@ -158,7 +160,12 @@ export type ProductVertical = 'solar' | 'ev_mobility' | 'maintenance' | 'other';
 export function normalizeVertical(vertical?: string | null): ProductVertical {
   if (!vertical) return 'solar';
   const lower = vertical.toLowerCase();
-  if (lower.includes('mobilidade') || lower.includes('carregador') || lower.includes('eletric') || lower.includes('veículo')) {
+  if (
+    lower.includes('mobilidade') ||
+    lower.includes('carregador') ||
+    lower.includes('eletric') ||
+    lower.includes('veículo')
+  ) {
     return 'ev_mobility';
   }
   if (lower.includes('manutenção') || lower.includes('o&m') || lower.includes('limpeza')) {
@@ -337,7 +344,10 @@ export const PROPOSAL_GROUPED_TABS: Array<{ value: ProposalGroupedFilter; label:
   { value: 'closed', label: 'Encerradas' },
 ];
 
-export function matchesGroupedFilter(status: string | undefined, filter: ProposalGroupedFilter): boolean {
+export function matchesGroupedFilter(
+  status: string | undefined,
+  filter: ProposalGroupedFilter
+): boolean {
   if (filter === 'all' || !status) return true;
   const targetStatuses = PROPOSAL_GROUPED_STATUS_MAP[filter];
   return targetStatuses ? targetStatuses.includes(status) : true;
@@ -357,12 +367,7 @@ export type ProposalStudioTabId =
   | 'docs'
   | 'historico';
 
-export type ProposalPdfTemplateId =
-  | 'moderno'
-  | 'classico'
-  | 'clean'
-  | 'premium'
-  | 'institucional';
+export type ProposalPdfTemplateId = 'moderno' | 'classico' | 'clean' | 'premium' | 'institucional';
 
 export interface ProposalPdfTemplateDefinition {
   id: ProposalPdfTemplateId;
@@ -379,7 +384,8 @@ export const ORIGINAL_PDF_TEMPLATES: ProposalPdfTemplateDefinition[] = [
     id: 'moderno',
     name: 'Moderno Solar',
     tagline: 'Visual assimétrico com ênfase em dados técnicos e sustentabilidade',
-    description: 'Header dinâmico com logotipo em destaque, blocos em cartões suaves e gráficos limpos de consumo e geração.',
+    description:
+      'Header dinâmico com logotipo em destaque, blocos em cartões suaves e gráficos limpos de consumo e geração.',
     badge: 'Mais Utilizado',
     recommendedFor: 'Propostas residenciais e comerciais de alta conversão',
     defaultColor: '#0066FF',
@@ -388,7 +394,8 @@ export const ORIGINAL_PDF_TEMPLATES: ProposalPdfTemplateDefinition[] = [
     id: 'classico',
     name: 'Corporativo Clássico',
     tagline: 'Estrutura formal e sóbria com tipografia refinada',
-    description: 'Bordas finas, numeração de páginas executiva, divisão clara de responsabilidades e tabela de itens detalhada.',
+    description:
+      'Bordas finas, numeração de páginas executiva, divisão clara de responsabilidades e tabela de itens detalhada.',
     badge: 'Institucional B2B',
     recommendedFor: 'Projetos industriais, condomínios e licitações',
     defaultColor: '#0F172A',
@@ -397,7 +404,8 @@ export const ORIGINAL_PDF_TEMPLATES: ProposalPdfTemplateDefinition[] = [
     id: 'clean',
     name: 'Clean Minimalista',
     tagline: 'Design suíço focado em leitura rápida e síntese executiva',
-    description: 'Máximo espaço em branco, tipografia nítida, sem ruídos decorativos, perfeito para impressão preto e branco ou colorida.',
+    description:
+      'Máximo espaço em branco, tipografia nítida, sem ruídos decorativos, perfeito para impressão preto e branco ou colorida.',
     badge: 'Alta Legibilidade',
     recommendedFor: 'Clientes que priorizam objetividade e retorno financeiro',
     defaultColor: '#475569',
@@ -406,7 +414,8 @@ export const ORIGINAL_PDF_TEMPLATES: ProposalPdfTemplateDefinition[] = [
     id: 'premium',
     name: 'Executivo Premium',
     tagline: 'Apresentação nobre com destaque para economia e payback',
-    description: 'Destaque visual para o investimento inicial, simulação de economia anual e selos de garantia dos equipamentos.',
+    description:
+      'Destaque visual para o investimento inicial, simulação de economia anual e selos de garantia dos equipamentos.',
     badge: 'Alto Padrão',
     recommendedFor: 'Projetos solares de grande porte e clientes premium',
     defaultColor: '#0284C7',
@@ -415,7 +424,8 @@ export const ORIGINAL_PDF_TEMPLATES: ProposalPdfTemplateDefinition[] = [
     id: 'institucional',
     name: 'Credenciais & Engenharia',
     tagline: 'Foco na segurança técnica, certificações e histórico da empresa',
-    description: 'Seções ampliadas para "Sobre a empresa", portfólio de obras reais e qualificações da equipe de instalação.',
+    description:
+      'Seções ampliadas para "Sobre a empresa", portfólio de obras reais e qualificações da equipe de instalação.',
     badge: 'Diferenciação',
     recommendedFor: 'Empresas consolidadas com forte portfólio regional',
     defaultColor: '#2563EB',
@@ -483,7 +493,13 @@ export const DEFAULT_PROPOSAL_FORM_FIELDS: ProposalFormFieldConfig[] = [
     category: 'tecnico',
     enabled: true,
     required: false,
-    options: ['Telhado Cerâmico / Colonial', 'Telha Metálica / Fibrocimento', 'Laje de Concreto', 'Solo', 'Carport (Estacionamento)'],
+    options: [
+      'Telhado Cerâmico / Colonial',
+      'Telha Metálica / Fibrocimento',
+      'Laje de Concreto',
+      'Solo',
+      'Carport (Estacionamento)',
+    ],
     helperText: 'Define o tipo de fixação mecânica dos painéis',
   },
   {
@@ -547,15 +563,15 @@ export const DEFAULT_PROPOSAL_STUDIO_STATE: ProposalStudioState = {
   coverImageUrl: '',
   showCover: true,
   sectionAboutCompany: true,
-  sectionAboutCompanyContent: 'Integrador solar especializado com equipe técnica certificada e mais de 10 anos de experiência.',
+  sectionAboutCompanyContent: '',
   sectionProjectImages: true,
   sectionTitle: true,
   sectionWarranties: true,
-  sectionWarrantiesContent: 'Garantia de 25 anos na geração dos módulos fotovoltaicos, 10 anos nos inversores e 1 ano no serviço de instalação.',
+  sectionWarrantiesContent: '',
   sectionTerms: true,
-  sectionTermsContent: 'Valores sujeitos a vistoria técnica no local. Conexão à rede sujeita aos prazos e exigências da distribuidora local.',
+  sectionTermsContent: '',
   sectionSchedule: true,
-  sectionScheduleContent: '1. Vistoria técnica (5 dias) · 2. Homologação (15 dias) · 3. Instalação física (3 dias) · 4. Vistoria da concessionária e troca do medidor (10 dias).',
+  sectionScheduleContent: '',
 
   formFields: DEFAULT_PROPOSAL_FORM_FIELDS,
 
@@ -564,11 +580,15 @@ export const DEFAULT_PROPOSAL_STUDIO_STATE: ProposalStudioState = {
   digitalProductConfigDetailed: true,
 
   validityDate: '',
-  paymentCondition: 'À vista (Pix / TED) ou Financiamento Solar até 84x',
+  paymentCondition: '',
   discountCents: 0,
-  commercialNotes: 'Preço final inclui equipamentos, projeto de engenharia, ART, montagem e homologação completa na concessionária.',
+  commercialNotes: '',
   displayConditionsOnDoc: true,
 };
+
+// Chave canônica de condição de pagamento (lida pelo comprador e escrita pelo wizard)
+export const PAYMENT_TERMS_KEY = 'payment_terms';
+const LEGACY_STUDIO_KEYS = ['payment_conditions', 'studio_validity_date'];
 
 // Helper: Extrair estado do Proposal Studio a partir dos terms da versão
 export function parseProposalStudioState(
@@ -607,15 +627,21 @@ export function parseProposalStudioState(
     coverImageUrl: map.get('studio_cover_image_url') || '',
     showCover: getBool('studio_show_cover', true),
     sectionAboutCompany: getBool('studio_section_about_company', true),
-    sectionAboutCompanyContent: map.get('studio_about_company_content') || DEFAULT_PROPOSAL_STUDIO_STATE.sectionAboutCompanyContent,
+    sectionAboutCompanyContent:
+      map.get('studio_about_company_content') ||
+      DEFAULT_PROPOSAL_STUDIO_STATE.sectionAboutCompanyContent,
     sectionProjectImages: getBool('studio_section_project_images', true),
     sectionTitle: getBool('studio_section_title', true),
     sectionWarranties: getBool('studio_section_warranties', true),
-    sectionWarrantiesContent: map.get('studio_warranties_content') || DEFAULT_PROPOSAL_STUDIO_STATE.sectionWarrantiesContent,
+    sectionWarrantiesContent:
+      map.get('studio_warranties_content') ||
+      DEFAULT_PROPOSAL_STUDIO_STATE.sectionWarrantiesContent,
     sectionTerms: getBool('studio_section_terms', true),
-    sectionTermsContent: map.get('studio_terms_content') || DEFAULT_PROPOSAL_STUDIO_STATE.sectionTermsContent,
+    sectionTermsContent:
+      map.get('studio_terms_content') || DEFAULT_PROPOSAL_STUDIO_STATE.sectionTermsContent,
     sectionSchedule: getBool('studio_section_schedule', true),
-    sectionScheduleContent: map.get('studio_schedule_content') || DEFAULT_PROPOSAL_STUDIO_STATE.sectionScheduleContent,
+    sectionScheduleContent:
+      map.get('studio_schedule_content') || DEFAULT_PROPOSAL_STUDIO_STATE.sectionScheduleContent,
 
     formFields,
 
@@ -624,9 +650,14 @@ export function parseProposalStudioState(
     digitalProductConfigDetailed: getBool('studio_digital_details', true),
 
     validityDate: map.get('validity') || map.get('studio_validity_date') || '',
-    paymentCondition: map.get('payment_conditions') || map.get('payment') || DEFAULT_PROPOSAL_STUDIO_STATE.paymentCondition,
+    paymentCondition:
+      map.get(PAYMENT_TERMS_KEY) ||
+      map.get('payment_conditions') ||
+      map.get('payment') ||
+      DEFAULT_PROPOSAL_STUDIO_STATE.paymentCondition,
     discountCents: parseInt(map.get('studio_discount_cents') || '0', 10),
-    commercialNotes: map.get('studio_commercial_notes') || DEFAULT_PROPOSAL_STUDIO_STATE.commercialNotes,
+    commercialNotes:
+      map.get('studio_commercial_notes') || DEFAULT_PROPOSAL_STUDIO_STATE.commercialNotes,
     displayConditionsOnDoc: getBool('studio_display_conditions', true),
   };
 }
@@ -634,7 +665,13 @@ export function parseProposalStudioState(
 // Helper: Converter o estado do Proposal Studio de volta para terms do backend
 export function serializeProposalStudioToTerms(
   state: ProposalStudioState,
-  existingTerms?: Array<{ id?: number; key: string; label: string; value: string; position?: number }>
+  existingTerms?: Array<{
+    id?: number;
+    key: string;
+    label: string;
+    value: string;
+    position?: number;
+  }>
 ): Array<{ key: string; label: string; value: string; position: number }> {
   const result: Array<{ key: string; label: string; value: string; position: number }> = [];
 
@@ -654,19 +691,32 @@ export function serializeProposalStudioToTerms(
     ['studio_terms_content', 'Conteúdo dos Termos', state.sectionTermsContent],
     ['studio_section_schedule', 'Seção Cronograma', String(state.sectionSchedule)],
     ['studio_schedule_content', 'Conteúdo do Cronograma', state.sectionScheduleContent],
-    ['studio_form_fields', 'Configuração de Campos do Formulário', JSON.stringify(state.formFields)],
+    [
+      'studio_form_fields',
+      'Configuração de Campos do Formulário',
+      JSON.stringify(state.formFields),
+    ],
     ['studio_digital_hero', 'Proposta Digital - Hero Banner', String(state.digitalHeroBanner)],
     ['studio_digital_roi', 'Proposta Digital - Exibir ROI', String(state.digitalDisplayRoi)],
-    ['studio_digital_details', 'Proposta Digital - Detalhes Técnicos', String(state.digitalProductConfigDetailed)],
-    ['studio_validity_date', 'Data de Validade Comercial', state.validityDate],
-    ['payment_conditions', 'Condições de Pagamento', state.paymentCondition],
+    [
+      'studio_digital_details',
+      'Proposta Digital - Detalhes Técnicos',
+      String(state.digitalProductConfigDetailed),
+    ],
+    [PAYMENT_TERMS_KEY, 'Condições de pagamento', state.paymentCondition],
     ['studio_discount_cents', 'Desconto Comercial em Centavos', String(state.discountCents)],
     ['studio_commercial_notes', 'Notas Comerciais', state.commercialNotes],
-    ['studio_display_conditions', 'Exibir Condições no Documento', String(state.displayConditionsOnDoc)],
+    [
+      'studio_display_conditions',
+      'Exibir Condições no Documento',
+      String(state.displayConditionsOnDoc),
+    ],
   ];
 
-  // Preserva termos que não são controlados pelo Studio (ex.: prazos legados)
-  const studioKeys = new Set(studioEntries.map(([k]) => k));
+  // Preserva termos que não são controlados pelo Studio (ex.: prazos do wizard).
+  // Chaves legadas duplicadas (payment_conditions, studio_validity_date) são descartadas:
+  // a validade canônica é valid_until e o pagamento canônico é payment_terms.
+  const studioKeys = new Set([...studioEntries.map(([k]) => k), ...LEGACY_STUDIO_KEYS]);
   if (existingTerms) {
     existingTerms.forEach((term) => {
       if (!studioKeys.has(term.key) && term.value) {
@@ -680,9 +730,9 @@ export function serializeProposalStudioToTerms(
     });
   }
 
-  // Adiciona as chaves do studio
+  // Adiciona as chaves do studio (o backend rejeita termos com valor vazio)
   studioEntries.forEach(([key, label, value]) => {
-    if (value !== undefined && value !== null) {
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
       result.push({
         key,
         label,
@@ -695,3 +745,165 @@ export function serializeProposalStudioToTerms(
   return result;
 }
 
+// ============================================================================
+// Rótulos pt-BR para códigos técnicos exibidos no painel da empresa
+// ============================================================================
+
+const PROPOSAL_EVENT_LABELS: Record<string, string> = {
+  'proposal.prepared': 'Proposta preparada',
+  'proposal.sent': 'Proposta enviada ao comprador',
+  'proposal.viewed': 'Comprador visualizou a proposta',
+  'proposal.interested': 'Comprador demonstrou interesse',
+  'proposal.change_requested': 'Comprador pediu alterações',
+  'proposal.accepted': 'Proposta aceita',
+  'proposal.declined': 'Proposta recusada',
+  'proposal.withdrawn': 'Proposta retirada',
+  'proposal.version_created': 'Nova versão criada',
+  'proposal.selection_closed': 'Comprador encerrou a seleção',
+  'proposal.closed_after_selection': 'Encerrada após escolha de outra empresa',
+  'document.attached': 'Documento anexado',
+  'document.removed': 'Documento removido',
+  'meeting.requested': 'Reunião solicitada',
+  'meeting.updated': 'Reunião atualizada',
+  'project.updated': 'Projeto atualizado',
+  'buyer.associated': 'Comprador vinculado à proposta',
+};
+
+export function getProposalEventLabel(eventType: string): string {
+  return PROPOSAL_EVENT_LABELS[eventType] || 'Atualização registrada';
+}
+
+const VERSION_STATUS_LABELS: Record<string, string> = {
+  draft: 'Rascunho',
+  published: 'Publicada',
+};
+
+export function getProposalVersionStatusLabel(status?: string | null): string {
+  return (status && VERSION_STATUS_LABELS[status]) || 'Rascunho';
+}
+
+const MEETING_TYPE_LABELS: Record<string, string> = {
+  video: 'Videochamada',
+  phone: 'Telefone',
+  site_visit: 'Visita técnica',
+};
+
+const MEETING_STATUS_LABELS: Record<string, string> = {
+  requested: 'Solicitada',
+  confirmed: 'Confirmada',
+  cancelled: 'Cancelada',
+  completed: 'Realizada',
+};
+
+export function getMeetingTypeLabel(type?: string | null): string {
+  return (type && MEETING_TYPE_LABELS[type]) || 'Reunião';
+}
+
+export function getMeetingStatusLabel(status?: string | null): string {
+  return (status && MEETING_STATUS_LABELS[status]) || 'Sem status';
+}
+
+/**
+ * Mensagem legível para falhas 4xx da API de propostas: usa `error`/`errors`
+ * devolvidos pelo Rails; para demais falhas usa o texto de fallback.
+ */
+export function getProposalApiErrorMessage(error: unknown, fallback: string): string {
+  const candidate = error as { status?: number; details?: unknown } | null;
+  const status = candidate?.status;
+  if (!status || status < 400 || status >= 500) return fallback;
+  const details = candidate?.details as { error?: unknown; errors?: unknown } | null | undefined;
+  if (details && typeof details.error === 'string' && details.error.trim()) return details.error;
+  if (details && Array.isArray(details.errors)) {
+    const messages = details.errors.filter(
+      (item): item is string => typeof item === 'string' && item.trim() !== ''
+    );
+    if (messages.length > 0) return messages.join(' · ');
+  }
+  return fallback;
+}
+
+// ============================================================================
+// Herança: configurações da empresa → Studio de cada proposta
+// ============================================================================
+
+/** A proposta já tem personalização própria do Studio (chaves studio_*). */
+export function hasStudioCustomization(terms?: Array<{ key: string }> | null): boolean {
+  return Boolean(terms?.some((term) => term.key.startsWith('studio_')));
+}
+
+const COMPANY_SECTION_TO_STUDIO: Record<
+  string,
+  { flag: keyof ProposalStudioState; content?: keyof ProposalStudioState }
+> = {
+  sobre_empresa: { flag: 'sectionAboutCompany', content: 'sectionAboutCompanyContent' },
+  imagem_obras: { flag: 'sectionProjectImages' },
+  titulo: { flag: 'sectionTitle' },
+  garantias: { flag: 'sectionWarranties', content: 'sectionWarrantiesContent' },
+  termos_condicoes: { flag: 'sectionTerms', content: 'sectionTermsContent' },
+  cronograma: { flag: 'sectionSchedule', content: 'sectionScheduleContent' },
+};
+
+function describePaymentCondition(condition: {
+  name: string;
+  installments?: number;
+  discountPercent?: number;
+}): string {
+  const details: string[] = [];
+  if (condition.installments && condition.installments > 1)
+    details.push(`até ${condition.installments}x`);
+  if (condition.discountPercent && condition.discountPercent > 0) {
+    details.push(`${condition.discountPercent}% de desconto`);
+  }
+  return details.length > 0 ? `${condition.name} (${details.join(', ')})` : condition.name;
+}
+
+/**
+ * Usa as configurações da empresa como padrão do Studio de uma proposta.
+ * Só preenche o que a empresa realmente configurou; nunca inventa valores.
+ */
+export function applyCompanySettingsToStudioState(
+  state: ProposalStudioState,
+  settings?: CompanyProposalSettingsPayload | null
+): ProposalStudioState {
+  if (!settings) return state;
+  const next: ProposalStudioState = { ...state };
+
+  const primary = settings.pdf_colors?.primary;
+  if (primary && /^#[0-9a-f]{6}$/i.test(primary)) next.mainColor = primary;
+
+  settings.pdf_sections?.forEach((section) => {
+    const target = COMPANY_SECTION_TO_STUDIO[section.key];
+    if (!target) return;
+    (next as unknown as Record<string, unknown>)[target.flag] = Boolean(section.enabled);
+    if (target.content && section.content?.trim()) {
+      (next as unknown as Record<string, unknown>)[target.content] = section.content.trim();
+    }
+  });
+
+  if (!next.paymentCondition.trim()) {
+    const enabled = (settings.payment_conditions || []).filter((condition) => condition.enabled);
+    if (enabled.length > 0)
+      next.paymentCondition = enabled.map(describePaymentCondition).join(' · ');
+  }
+
+  return next;
+}
+
+/**
+ * Estado do Studio de uma versão: usa a personalização própria quando existe;
+ * senão herda os padrões da empresa. A validade canônica é `valid_until`.
+ */
+export function buildProposalStudioState(
+  version?: {
+    terms?: Array<{ key: string; label: string; value: string }>;
+    valid_until?: string | null;
+  } | null,
+  companySettings?: CompanyProposalSettingsPayload | null
+): ProposalStudioState {
+  const parsed = parseProposalStudioState(version?.terms);
+  const inherited = hasStudioCustomization(version?.terms)
+    ? parsed
+    : applyCompanySettingsToStudioState(parsed, companySettings);
+  const validUntil = version?.valid_until?.slice(0, 10);
+  return validUntil ? { ...inherited, validityDate: validUntil } : inherited;
+}

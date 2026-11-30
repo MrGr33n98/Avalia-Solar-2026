@@ -142,6 +142,8 @@ module Api
 
         def withdraw
           authorize @proposal, :withdraw?
+          return render_closed_proposal if proposal_closed?
+
           @proposal.update!(status: 'withdrawn', withdrawn_at: Time.current)
           @proposal.record_event('proposal.withdrawn', actor: current_user)
           render json: { proposal: serialize(@proposal.reload) }

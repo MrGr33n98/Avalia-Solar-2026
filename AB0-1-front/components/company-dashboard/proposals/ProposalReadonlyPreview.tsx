@@ -22,9 +22,10 @@ import {
 import {
   formatBrlCurrency,
   getStatusInfo,
-  parseProposalStudioState,
+  buildProposalStudioState,
   ORIGINAL_PDF_TEMPLATES,
 } from '@/lib/proposals/domain';
+import { useCompanyProposalSettings } from './useCompanyProposalSettings';
 import {
   Dialog,
   DialogContent,
@@ -54,6 +55,7 @@ export function ProposalReadonlyPreview({
   onClose,
 }: ProposalReadonlyPreviewProps) {
   const [previewMode, setPreviewMode] = useState<'pdf' | 'digital'>('pdf');
+  const companySettings = useCompanyProposalSettings(isOpen ? companyId : null);
 
   if (!proposal) return null;
 
@@ -72,7 +74,7 @@ export function ProposalReadonlyPreview({
         )
       : null;
 
-  const studioState = parseProposalStudioState(version?.terms);
+  const studioState = buildProposalStudioState(version, companySettings);
   const currentTemplate =
     ORIGINAL_PDF_TEMPLATES.find((t) => t.id === studioState.templateId) ||
     ORIGINAL_PDF_TEMPLATES[0];
@@ -212,7 +214,7 @@ export function ProposalReadonlyPreview({
                         Condição de Pagamento
                       </dt>
                       <dd className="mt-1 text-xs font-semibold text-slate-800">
-                        {studioState.paymentCondition || 'À vista ou Financiamento'}
+                        {studioState.paymentCondition || 'A definir'}
                       </dd>
                     </div>
                   </dl>
@@ -237,7 +239,7 @@ export function ProposalReadonlyPreview({
                     {version?.items && version.items.length > 0 ? (
                       <div className="overflow-x-auto rounded-lg border border-slate-200">
                         <table className="w-full min-w-[500px] text-left text-sm">
-                          <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                             <tr>
                               <th className="px-3.5 py-2">Item / Descrição</th>
                               <th className="px-3.5 py-2 text-center">Qtd</th>
@@ -339,16 +341,16 @@ export function ProposalReadonlyPreview({
 
                     <div className="mt-6 flex flex-wrap gap-4 border-t border-white/20 pt-4">
                       <div>
-                        <span className="text-[11px] font-medium text-slate-300">Investimento</span>
+                        <span className="text-xs font-medium text-slate-300">Investimento</span>
                         <p className="text-xl font-black">{formatBrlCurrency(proposal.total_cents)}</p>
                       </div>
                       <div>
-                        <span className="text-[11px] font-medium text-slate-300">Validade</span>
+                        <span className="text-xs font-medium text-slate-300">Validade</span>
                         <p className="text-sm font-bold">{formatDate(proposal.expires_at || version?.valid_until)}</p>
                       </div>
                       <div>
-                        <span className="text-[11px] font-medium text-slate-300">Pagamento</span>
-                        <p className="text-sm font-bold">{studioState.paymentCondition || 'Condições flexíveis'}</p>
+                        <span className="text-xs font-medium text-slate-300">Pagamento</span>
+                        <p className="text-sm font-bold">{studioState.paymentCondition || 'A definir'}</p>
                       </div>
                     </div>
                   </div>
@@ -478,7 +480,7 @@ export function ProposalReadonlyPreview({
                           {document.filename}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500">
                         {(document.byte_size / 1024 / 1024).toFixed(1)} MB
                       </p>
                       <div className="mt-3 flex gap-2">
@@ -506,7 +508,7 @@ export function ProposalReadonlyPreview({
                 <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center">
                   <FileText className="h-6 w-6 text-slate-300 mx-auto mb-1.5" />
                   <p className="text-xs font-bold text-slate-700">Nenhum PDF anexado</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Você pode anexar seu próprio PDF ou gerar usando o modelo Avalia Solar.
                   </p>
                 </div>
