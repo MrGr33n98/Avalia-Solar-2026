@@ -32,3 +32,6 @@ Anexo normativo COMPANY_DASHBOARD_PRD.md: todos 89 componentes e CompanyCopilot,
 
 ## Contrato de apresentação v2
 Cada registry entry deve mapear layout_family (UI_V2_COVERAGE_MATRIX.md), fonte/aliases, dados e ações tipadas, brand header e evidence footer, estado e política. ASNumericValue / ASComparisonGrid são propostas de primitives compartilhados: valor formatado e unidade como grupo indivisível, largura intrínseca medida, grade de header e body compartilhada, fallback por dimensão ou stack, aria labels e unknown distinto de zero. Reusar primitives reais se equivalentes. Não alterar valores/precisão ou contratos de backend para corrigir layout. EI segue contratos e limites de ENTERPRISE_INTELLIGENCE_PRD.md, sem mutações implícitas.
+
+## Contratos PC v0.5
+PUBLIC_COMMERCE_PRD.md é anexo normativo de dados e ações dos sete PC. Public DTO allowlisted para empresas/produtos publicáveis, fontes e versões; análise de orçamento separada por sessão autorizada, dados minimizados, revisão de extração e sem persistência/compartilhamento indevido. Tools candidatas não confirmadas; validar dedup. UI v2 e G20–G23.
