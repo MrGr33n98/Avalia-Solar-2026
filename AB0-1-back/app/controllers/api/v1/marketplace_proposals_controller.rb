@@ -198,7 +198,7 @@ module Api
           items: version.items.sort_by { |item| [item.position, item.id] }.map do |item|
             item.as_json(only: %i[id kind name description quantity unit unit_price_cents total_cents position])
           end,
-          terms: version.terms.sort_by { |term| [term.position, term.id] }.map do |term|
+          terms: version.terms.reject(&:internal?).sort_by { |term| [term.position, term.id] }.map do |term|
             term.as_json(only: %i[id key label value position])
           end
         }

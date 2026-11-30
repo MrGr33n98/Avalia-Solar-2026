@@ -371,6 +371,93 @@ RSpec.describe 'Marketplace proposals API', type: :request do
       expect(payload.dig('company', 'id')).to eq(company.id)
     end
 
+    it 'não expõe ao comprador as configurações internas do Studio (studio_*)' do
+      lead.update!(email: buyer.email, name: buyer.name)
+      prepared = Marketplace::ProposalBootstrapService.new(distribution: distribution).call
+
+      patch "/api/v1/company_dashboard/proposals/#{prepared.id}",
+            params: { company_id: company.id, proposal: {
+              title: 'Proposta com Studio',
+              summary: 'Sistema dimensionado.',
+              valid_until: 30.days.from_now.to_date,
+              items: [{ kind: 'equipment', name: 'Kit fotovoltaico', quantity: 1, unit: 'un',
+                        unit_price_cents: 26_900_00, position: 0 }],
+              terms: [
+                { key: 'warranty', label: 'Garantia', value: '12 anos', position: 0 },
+                { key: 'studio_commercial_notes', label: 'Notas Comerciais', value: 'margem interna 30%', position: 1 },
+                { key: 'studio_discount_cents', label: 'Desconto Comercial em Centavos', value: '50000', position: 2 }
+              ]
+            } }.to_json,
+            headers: headers_for(company_user)
+      expect(response).to have_http_status(:ok)
+      company_keys = JSON.parse(response.body).dig('proposal', 'version', 'terms').map { |term| term['key'] }
+      expect(company_keys).to include('studio_commercial_notes')
+
+      post "/api/v1/company_dashboard/proposals/#{prepared.id}/send",
+           params: { company_id: company.id }.to_json,
+           headers: headers_for(company_user)
+      expect(response).to have_http_status(:ok)
+
+      get "/api/v1/proposals/#{prepared.id}", headers: headers_for(buyer)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('studio_')
+      expect(response.body).not_to include('margem interna')
+      buyer_keys = JSON.parse(response.body).dig('proposal', 'version', 'terms').map { |term| term['key'] }
+      expect(buyer_keys).to eq(['warranty'])
+    end
+
+    it 'não publica proposta cujas únicas condições são configurações internas do Studio' do
+      prepared = Marketplace::ProposalBootstrapService.new(distribution: distribution).call
+
+      patch "/api/v1/company_dashboard/proposals/#{prepared.id}",
+            params: { company_id: company.id, proposal: {
+              title: 'Proposta sem condições públicas',
+              valid_until: 30.days.from_now.to_date,
+              items: [{ kind: 'service', name: 'Instalação', quantity: 1, unit: 'un',
+                        unit_price_cents: 10_000_00, position: 0 }],
+              terms: [{ key: 'studio_main_color', label: 'Cor Principal da Marca', value: '#0066FF', position: 0 }]
+            } }.to_json,
+            headers: headers_for(company_user)
+      expect(response).to have_http_status(:ok)
+
+      post "/api/v1/company_dashboard/proposals/#{prepared.id}/send",
+           params: { company_id: company.id }.to_json,
+           headers: headers_for(company_user)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(prepared.reload.status).to eq('draft')
+    end
+
+    it 'não permite retirar uma proposta já aceita pelo comprador' do
+      proposal = add_published_version(
+        create(:marketplace_proposal, lead: lead, company: company, lead_distribution: distribution,
+                                      status: 'accepted'),
+        total_cents: 28_500_00
+      )
+
+      post "/api/v1/company_dashboard/proposals/#{proposal.id}/withdraw",
+           params: { company_id: company.id }.to_json,
+           headers: headers_for(company_user)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(proposal.reload.status).to eq('accepted')
+    end
+
+    it 'retira uma proposta enviada ainda em negociação' do
+      proposal = add_published_version(
+        create(:marketplace_proposal, lead: lead, company: company, lead_distribution: distribution, status: 'sent'),
+        total_cents: 28_500_00
+      )
+
+      post "/api/v1/company_dashboard/proposals/#{proposal.id}/withdraw",
+           params: { company_id: company.id }.to_json,
+           headers: headers_for(company_user)
+
+      expect(response).to have_http_status(:ok)
+      expect(proposal.reload.status).to eq('withdrawn')
+    end
+
     it 'cria uma nova versão preservando o histórico da proposta' do
       proposal = add_published_version(
         create(:marketplace_proposal, lead: lead, company: company, lead_distribution: distribution, status: 'sent'),
