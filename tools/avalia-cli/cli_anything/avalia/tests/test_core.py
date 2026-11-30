@@ -163,7 +163,48 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.6.0" in res_ver.output
+    assert "0.8.0" in res_ver.output
+
+
+def test_content_curate_company_faqs_detects_duplicates_and_short_questions() -> None:
+    mock_faqs = [
+        {"id": 17, "company_id": 944, "company_name": "GoodWe Brasil", "question": " O que é a GoodWe?", "answer": "Fabricante.", "status": "published", "dup_rn": 2},
+        {"id": 29, "company_id": 530, "company_name": "Topsun", "question": "Financiamento", "answer": "Sim, em 60x.", "status": "published", "dup_rn": 1},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_faqs))
+    res = backend.content_curate_company_faqs(reason="Curadoria de FAQs", dry_run=True)
+    assert res["applied"] is False
+    assert res["untrimmed_faqs_count"] == 1
+    assert res["duplicate_faqs_to_archive_count"] == 1
+    assert res["malformed_short_questions_to_expand_count"] == 1
+    assert "Topsun?" in res["malformed_short_questions"][0]["after_question"]
+
+
+def test_category_merge_dry_run_rejects_same_id() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: "{}")
+    with pytest.raises(AvaliaValidationError):
+        backend.category_merge(keep_id=70, drop_id=70, reason="Mesmo ID", dry_run=True)
+
+
+def test_financing_seed_aneel_tariffs_dry_run() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(["88"]))
+    res = backend.financing_seed_aneel_tariffs(reason="Popular tarifas ANEEL", dry_run=True)
+    assert res["applied"] is False
+    assert res["existing_cached_prefixes_count"] == 1
+    assert res["tariffs_to_seed_count"] == 13
+
+
+def test_revenue_generate_roi_pitch_formats_message() -> None:
+    mock_info = {
+        "company": {"id": 530, "name": "Topsun", "city": "Joinville", "state": "SC", "verified": False, "plan_name": "Free", "plan_price": 0.0},
+        "traffic": {"profile_views": 120, "whatsapp_clicks": 15, "cta_clicks": 8, "quote_clicks": 5},
+        "intent": {"sessions_tracked": 4, "max_intent_score": 85, "total_hot_signals": 9},
+        "regional_leads_open": 12,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_info))
+    res = backend.revenue_generate_roi_pitch(company_id=530, days=30)
+    assert "Topsun" in res["outbound_whatsapp_pitch"]
+    assert "120 visualizações" in res["outbound_whatsapp_pitch"]
 
 
 def test_curation_infer_uf_from_ddd_recovers_state_and_city() -> None:

@@ -1,3 +1,3 @@
 """Avalia Solar Agent-Native CLI package (cli_anything.avalia)."""
 
-__version__ = "0.6.0"
+__version__ = "0.8.0"

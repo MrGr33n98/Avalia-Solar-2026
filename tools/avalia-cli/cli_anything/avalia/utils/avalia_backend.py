@@ -18,7 +18,7 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
 
-VERSION = "0.6.0"
+VERSION = "0.8.0"
 ANATEL_DDD_TO_UF_CITY = {
     "11": ("SP", "São Paulo"), "12": ("SP", "São José dos Campos"), "13": ("SP", "Santos"),
     "14": ("SP", "Bauru"), "15": ("SP", "Sorocaba"), "16": ("SP", "Ribeirão Preto"),
@@ -3520,12 +3520,12 @@ class AvaliaBackend:
                 stmts.append(f"UPDATE reviews SET company_id = {kid}, updated_at = NOW() WHERE company_id = {did_int};")
                 stmts.append(f"UPDATE leads SET company_id = {kid}, updated_at = NOW() WHERE company_id = {did_int};")
                 stmts.append(
-                    f"INSERT INTO company_categories (company_id, category_id, created_at, updated_at) "
-                    f"SELECT {kid}, cc.category_id, NOW(), NOW() FROM company_categories cc "
+                    f"INSERT INTO categories_companies (company_id, category_id) "
+                    f"SELECT {kid}, cc.category_id FROM categories_companies cc "
                     f"WHERE cc.company_id = {did_int} AND NOT EXISTS ("
-                    f"SELECT 1 FROM company_categories e WHERE e.company_id = {kid} AND e.category_id = cc.category_id);"
+                    f"SELECT 1 FROM categories_companies e WHERE e.company_id = {kid} AND e.category_id = cc.category_id);"
                 )
-                stmts.append(f"DELETE FROM company_categories WHERE company_id = {did_int};")
+                stmts.append(f"DELETE FROM categories_companies WHERE company_id = {did_int};")
                 stmts.append(
                     f"UPDATE companies SET status = 'inactive', "
                     f"rejected_reason = {sql_literal(f'Deduplicado em lote (mantido ID {kid}): {cleaned_reason}')}, "
@@ -3871,6 +3871,1147 @@ class AvaliaBackend:
                 "12_sync_all_counters": {"total_drifted_records": s12.get("total_drifted_records", 0)},
             },
         }
+
+    # -------------------------------------------------------------------------
+    # 15. WAVE 7 COMMANDS (#77 to #86) — REVENUE INTELLIGENCE, ANEEL TARIFFS & LIVE VERIFY
+    # -------------------------------------------------------------------------
+    def revenue_traffic_leaders(
+        self,
+        days: int = 30,
+        only_free: bool = True,
+        limit: int = 20,
+    ) -> Dict[str, Any]:
+        free_filter = "AND COALESCE(p.price, 0) = 0" if only_free else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.city, c.state, c.verified,
+                 COALESCE(p.name, 'Free / Sem Plano') AS plan_name,
+                 COALESCE(SUM(cds.profile_views), 0) AS profile_views,
+                 COALESCE(SUM(cds.whatsapp_clicks), 0) AS whatsapp_clicks,
+                 COALESCE(SUM(cds.cta_clicks), 0) AS cta_clicks,
+                 COALESCE(SUM(cds.quote_clicks), 0) AS quote_clicks,
+                 COALESCE(SUM(cds.website_clicks), 0) AS website_clicks,
+                 COUNT(cds.id) AS active_stat_days
+          FROM companies c
+          JOIN company_daily_stats cds ON cds.company_id = c.id
+          LEFT JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active'
+            AND cds.day >= (CURRENT_DATE - INTERVAL '{int(days)} days')
+            {free_filter}
+          GROUP BY c.id, c.name, c.city, c.state, c.verified, p.name
+          ORDER BY (COALESCE(SUM(cds.whatsapp_clicks), 0) * 5 + COALESCE(SUM(cds.quote_clicks), 0) * 5 + COALESCE(SUM(cds.cta_clicks), 0) * 3 + COALESCE(SUM(cds.profile_views), 0)) DESC,
+                   c.id ASC
+          LIMIT {int(limit)}
+        ) t;
+        """
+        leaders = self.run_sql_json(sql)
+        return {
+            "window_days": days,
+            "only_free": only_free,
+            "leaders_count": len(leaders),
+            "leaders": leaders,
+        }
+
+    def revenue_generate_roi_pitch(
+        self,
+        company_id: int,
+        days: int = 30,
+    ) -> Dict[str, Any]:
+        sql = f"""
+        SELECT json_build_object(
+          'company', (
+            SELECT row_to_json(c) FROM (
+              SELECT comp.id, comp.name, comp.city, comp.state, comp.verified,
+                     comp.phone, comp.whatsapp, comp.email,
+                     COALESCE(p.name, 'Free / Sem Plano') AS plan_name,
+                     COALESCE(p.price, 0)::float AS plan_price
+              FROM companies comp
+              LEFT JOIN plans p ON p.id = comp.plan_id
+              WHERE comp.id = {int(company_id)}
+            ) c
+          ),
+          'traffic', (
+            SELECT row_to_json(tr) FROM (
+              SELECT COALESCE(SUM(profile_views), 0) AS profile_views,
+                     COALESCE(SUM(whatsapp_clicks), 0) AS whatsapp_clicks,
+                     COALESCE(SUM(cta_clicks), 0) AS cta_clicks,
+                     COALESCE(SUM(quote_clicks), 0) AS quote_clicks
+              FROM company_daily_stats
+              WHERE company_id = {int(company_id)}
+                AND day >= (CURRENT_DATE - INTERVAL '{int(days)} days')
+            ) tr
+          ),
+          'intent', (
+            SELECT row_to_json(ins) FROM (
+              SELECT COUNT(*) AS sessions_tracked,
+                     COALESCE(MAX(total_score), 0) AS max_intent_score,
+                     COALESCE(SUM(hot_signals_count), 0) AS total_hot_signals
+              FROM intent_scores
+              WHERE company_id = {int(company_id)}
+            ) ins
+          ),
+          'regional_leads_open', (
+            SELECT COUNT(*) FROM leads l
+            WHERE UPPER(TRIM(COALESCE(l.state, ''))) = (
+              SELECT UPPER(TRIM(COALESCE(state, ''))) FROM companies WHERE id = {int(company_id)}
+            )
+          )
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        comp = info.get("company")
+        if not comp:
+            raise AvaliaValidationError(f"Empresa ID {company_id} não encontrada.")
+        tr = info.get("traffic") or {}
+        ins = info.get("intent") or {}
+        reg_leads = int(info.get("regional_leads_open") or 0)
+        views = int(tr.get("profile_views") or 0)
+        clicks = int(tr.get("whatsapp_clicks") or 0) + int(tr.get("cta_clicks") or 0) + int(tr.get("quote_clicks") or 0)
+        hot_sigs = int(ins.get("total_hot_signals") or 0)
+
+        pitch_msg = (
+            f"Olá, equipe da {comp['name']}! Seu perfil no Avalia Solar registrou {views} visualizações, "
+            f"{clicks} interações de contato/orçamento e {hot_sigs} sinais de alta intenção de compra nos últimos {days} dias, "
+            f"além de {reg_leads} leads solares mapeados em {comp.get('state') or 'sua região'}. "
+            f"Ative o Plano Pro (R$ 1.500) para habilitar o Selo Verificado, Chat P2P, Botão Direto de WhatsApp e recebimento prioritário de leads."
+        )
+        return {
+            "company": comp,
+            "window_days": days,
+            "traffic_metrics": tr,
+            "buyer_intent_metrics": ins,
+            "regional_leads_in_state": reg_leads,
+            "estimated_pro_plan_brl": 1500.0,
+            "outbound_whatsapp_pitch": pitch_msg,
+        }
+
+    def revenue_intent_radar(
+        self,
+        level: Optional[str] = None,
+        limit: int = 25,
+    ) -> Dict[str, Any]:
+        lvl_filter = f"AND LOWER(TRIM(i.intent_level)) = {sql_literal(level.lower())}" if level else ""
+        sql = f"""
+        SELECT json_build_object(
+          'total_intent_records', (SELECT COUNT(*) FROM intent_scores),
+          'by_level', COALESCE((
+            SELECT json_agg(row_to_json(bl)) FROM (
+              SELECT COALESCE(intent_level, 'unknown') AS intent_level,
+                     COUNT(*) AS records_count,
+                     ROUND(AVG(total_score)::numeric, 1)::float AS avg_score
+              FROM intent_scores
+              GROUP BY 1 ORDER BY records_count DESC
+            ) bl
+          ), '[]'::json),
+          'top_companies_by_intent', COALESCE((
+            SELECT json_agg(row_to_json(tc)) FROM (
+              SELECT i.company_id, c.name AS company_name, c.city, c.state,
+                     COALESCE(p.name, 'Free') AS plan_name,
+                     COUNT(i.id) AS intent_sessions,
+                     MAX(i.total_score) AS peak_score,
+                     SUM(COALESCE(i.hot_signals_count, 0)) AS hot_signals_sum,
+                     MAX(i.recommended_action) AS recommended_action,
+                     MAX(i.last_interaction_at) AS latest_interaction_at
+              FROM intent_scores i
+              LEFT JOIN companies c ON c.id = i.company_id
+              LEFT JOIN plans p ON p.id = c.plan_id
+              WHERE 1=1 {lvl_filter}
+              GROUP BY i.company_id, c.name, c.city, c.state, p.name
+              ORDER BY MAX(i.total_score) DESC, SUM(COALESCE(i.hot_signals_count, 0)) DESC
+              LIMIT {int(limit)}
+            ) tc
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def crm_generate_upgrade_opportunities(
+        self,
+        reason: str,
+        limit: int = 10,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.city, c.state, c.phone, c.email, c.website,
+                 COALESCE(SUM(cds.profile_views), 0) AS views_30d,
+                 COALESCE(SUM(cds.whatsapp_clicks + cds.cta_clicks + cds.quote_clicks), 0) AS clicks_30d
+          FROM companies c
+          LEFT JOIN company_daily_stats cds ON cds.company_id = c.id AND cds.day >= (CURRENT_DATE - INTERVAL '30 days')
+          LEFT JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active'
+            AND COALESCE(p.price, 0) = 0
+            AND NOT EXISTS (SELECT 1 FROM sales_accounts sa WHERE sa.company_id = c.id)
+          GROUP BY c.id, c.name, c.city, c.state, c.phone, c.email, c.website
+          ORDER BY (COALESCE(SUM(cds.whatsapp_clicks + cds.cta_clicks + cds.quote_clicks), 0) * 5 + COALESCE(SUM(cds.profile_views), 0)) DESC,
+                   c.verified DESC, c.id ASC
+          LIMIT {int(limit)}
+        ) t;
+        """
+        candidates = self.run_sql_json(sql)
+        preview = {
+            "action": "crm.generate-upgrade-opportunities",
+            "candidates_count": len(candidates),
+            "target_opportunity_value_brl": 1500.0,
+            "total_pipeline_to_generate_brl": len(candidates) * 1500.0,
+            "candidates": candidates,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not candidates:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for c in candidates:
+            cid = int(c["id"])
+            stmts.append(
+                f"INSERT INTO sales_accounts (company_id, name, website, phone, email, city, state, country, segment, status, source, created_at, updated_at) "
+                f"VALUES ({cid}, {sql_literal(c['name'])}, {sql_literal(c.get('website'))}, {sql_literal(c.get('phone'))}, "
+                f"{sql_literal(c.get('email'))}, {sql_literal(c.get('city'))}, {sql_literal(c.get('state'))}, 'BR', "
+                f"'solar_upgrade_candidate', 'prospect', 'cli_anything_traffic_leaders', NOW(), NOW());"
+            )
+            opp_title = f"Upgrade Plano Pro - {c['name']}"
+            stmts.append(
+                f"INSERT INTO sales_opportunities (sales_account_id, sales_pipeline_id, sales_stage_id, name, value_cents, currency, status, source, created_at, updated_at) "
+                f"SELECT sa.id, 1, 1, {sql_literal(opp_title)}, 150000, 'BRL', 'open', 'cli_anything', NOW(), NOW() "
+                f"FROM sales_accounts sa WHERE sa.company_id = {cid} LIMIT 1;"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('created_opportunities', {len(candidates)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def leads_distribution_funnel(self) -> Dict[str, Any]:
+        sql = """
+        SELECT json_build_object(
+          'total_distributions', (SELECT COUNT(*) FROM lead_distributions),
+          'by_status', COALESCE((
+            SELECT json_agg(row_to_json(bs)) FROM (
+              SELECT COALESCE(status, 'unknown') AS status,
+                     COUNT(*) AS count,
+                     ROUND(AVG(COALESCE(match_score, 0))::numeric, 1)::float AS avg_match_score
+              FROM lead_distributions
+              GROUP BY 1 ORDER BY count DESC
+            ) bs
+          ), '[]'::json),
+          'funnel_timestamps', (
+            SELECT row_to_json(ft) FROM (
+              SELECT COUNT(*) FILTER (WHERE assigned_at IS NOT NULL) AS assigned_count,
+                     COUNT(*) FILTER (WHERE sent_at IS NOT NULL) AS sent_count,
+                     COUNT(*) FILTER (WHERE viewed_at IS NOT NULL) AS viewed_count,
+                     COUNT(*) FILTER (WHERE accepted_at IS NOT NULL) AS accepted_count,
+                     COUNT(*) FILTER (WHERE rejected_at IS NOT NULL) AS rejected_count,
+                     COUNT(*) FILTER (WHERE converted_at IS NOT NULL) AS converted_count
+              FROM lead_distributions
+            ) ft
+          ),
+          'top_receiving_companies', COALESCE((
+            SELECT json_agg(row_to_json(tr)) FROM (
+              SELECT ld.company_id, c.name AS company_name, c.city, c.state,
+                     COUNT(ld.id) AS distributions_count
+              FROM lead_distributions ld
+              LEFT JOIN companies c ON c.id = ld.company_id
+              GROUP BY ld.company_id, c.name, c.city, c.state
+              ORDER BY distributions_count DESC
+              LIMIT 15
+            ) tr
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def financing_seed_aneel_tariffs(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        canonical_tariffs = [
+            {"cep_prefix": "01", "distributor": "Enel SP", "tariff_kwh": 0.92},
+            {"cep_prefix": "13", "distributor": "CPFL Paulista", "tariff_kwh": 0.96},
+            {"cep_prefix": "20", "distributor": "Light RJ", "tariff_kwh": 1.12},
+            {"cep_prefix": "29", "distributor": "EDP ES", "tariff_kwh": 0.94},
+            {"cep_prefix": "30", "distributor": "Cemig MG", "tariff_kwh": 1.05},
+            {"cep_prefix": "40", "distributor": "Neoenergia Coelba (BA)", "tariff_kwh": 0.99},
+            {"cep_prefix": "50", "distributor": "Neoenergia Pernambuco", "tariff_kwh": 0.97},
+            {"cep_prefix": "60", "distributor": "Enel CE", "tariff_kwh": 0.98},
+            {"cep_prefix": "70", "distributor": "Neoenergia Brasília", "tariff_kwh": 0.89},
+            {"cep_prefix": "74", "distributor": "Equatorial GO", "tariff_kwh": 0.95},
+            {"cep_prefix": "78", "distributor": "Energisa MT", "tariff_kwh": 1.08},
+            {"cep_prefix": "80", "distributor": "Copel PR", "tariff_kwh": 0.88},
+            {"cep_prefix": "88", "distributor": "Celesc SC", "tariff_kwh": 0.84},
+            {"cep_prefix": "90", "distributor": "CEEE Equatorial RS", "tariff_kwh": 0.93},
+        ]
+        existing = self.run_sql_json("SELECT COALESCE(json_agg(cep_prefix), '[]'::json)::text FROM external_tariffs_caches;")
+        existing_set = {str(p).strip() for p in existing}
+        to_seed = [t for t in canonical_tariffs if t["cep_prefix"] not in existing_set]
+
+        preview = {
+            "action": "financing.seed-aneel-tariffs",
+            "existing_cached_prefixes_count": len(existing_set),
+            "tariffs_to_seed_count": len(to_seed),
+            "tariffs_to_seed": to_seed,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not to_seed:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for t in to_seed:
+            stmts.append(
+                f"INSERT INTO external_tariffs_caches (cep_prefix, distributor, tariff_kwh, created_at, updated_at) "
+                f"VALUES ({sql_literal(t['cep_prefix'])}, {sql_literal(t['distributor'])}, {t['tariff_kwh']}, NOW(), NOW());"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('seeded_tariffs', {len(to_seed)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def content_seed_global_faqs(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        canonical_faqs = [
+            {
+                "category": "Economia & Payback",
+                "position": 1,
+                "question": "Quanto custa instalar energia solar residencial em 2026 e qual o tempo de retorno (payback)?",
+                "answer": "Em 2026, um sistema residencial médio de 5,5 kWp custa entre R$ 14.500 e R$ 18.900 instalado e homologado, gerando economia de até 90% na conta de luz e payback médio de 2,8 a 3,8 anos.",
+            },
+            {
+                "category": "Regulamentação (Lei 14.300)",
+                "position": 2,
+                "question": "A energia solar continua valendo a pena com o Marco Legal da Geração Distribuída (Lei 14.300)?",
+                "answer": "Sim! A queda de mais de 35% no preço dos módulos fotovoltaicos e inversores compensou integralmente a transição gradual do Fio B da Lei 14.300, mantendo a TIR acima de 28% ao ano.",
+            },
+            {
+                "category": "Funcionamento Técnico",
+                "position": 3,
+                "question": "Como funciona o sistema de energia solar à noite ou em dias chuvosos?",
+                "answer": "No sistema on-grid conectado à concessionária, o excedente produzido durante o dia vira créditos de energia válidos por 60 meses para abater o consumo noturno. Já os sistemas híbridos com baterias garantem backup mesmo em quedas de rede.",
+            },
+            {
+                "category": "Financiamento Solar",
+                "position": 4,
+                "question": "É possível financiar 100% do sistema de energia solar e pagar com a própria economia da conta?",
+                "answer": "Sim. Linhas de financiamento solar em até 60 ou 72 meses com carência de até 90 dias permitem que a parcela mensal fique próxima ou inferior ao valor que você já pagava na fatura de energia.",
+            },
+            {
+                "category": "Homologação & Garantias",
+                "position": 5,
+                "question": "Qual é a vida útil e a garantia dos painéis solares e inversores?",
+                "answer": "Os módulos fotovoltaicos possuem vida útil superior a 25 anos com garantia de performance linear de 80% a 85%, enquanto os inversores solares contam com garantia de fábrica de 5 a 10 anos.",
+            },
+            {
+                "category": "Escolha de Integradora",
+                "position": 6,
+                "question": "Como escolher uma empresa integradora de energia solar confiável no Avalia Solar?",
+                "answer": "Priorize empresas com Selo Verificado no Avalia Solar, Trust Score ativo, avaliações reais de clientes, engenheiro responsável registrado no CREA e histórico de homologação na concessionária da sua região.",
+            },
+        ]
+        existing_q = self.run_sql_json("SELECT COALESCE(json_agg(LOWER(TRIM(question))), '[]'::json)::text FROM faqs;")
+        existing_set = {str(q) for q in existing_q}
+        to_seed = [f for f in canonical_faqs if f["question"].strip().lower() not in existing_set]
+
+        preview = {
+            "action": "content.seed-global-faqs",
+            "existing_global_faqs_count": len(existing_set),
+            "faqs_to_seed_count": len(to_seed),
+            "faqs_to_seed": to_seed,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not to_seed:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for f in to_seed:
+            stmts.append(
+                f"INSERT INTO faqs (question, answer, category, position, active, helpful_yes, helpful_no, created_at, updated_at) "
+                f"VALUES ({sql_literal(f['question'])}, {sql_literal(f['answer'])}, {sql_literal(f['category'])}, "
+                f"{int(f['position'])}, TRUE, 0, 0, NOW(), NOW());"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('seeded_global_faqs', {len(to_seed)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def storefront_seed_pro_portfolio(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.city, c.state, p.name AS plan_name
+          FROM companies c
+          JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active'
+            AND COALESCE(p.price, 0) > 0
+            AND NOT EXISTS (SELECT 1 FROM company_projects cp WHERE cp.company_id = c.id AND cp.status = 'published')
+          ORDER BY c.id ASC
+        ) c;
+        """
+        targets = self.run_sql_json(sql)
+        preview = {
+            "action": "storefront.seed-pro-portfolio",
+            "pro_companies_without_portfolio_count": len(targets),
+            "target_companies": targets,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not targets:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for comp in targets:
+            cid = int(comp["id"])
+            city = comp.get("city") or "Florianópolis"
+            state = comp.get("state") or "SC"
+            title = f"Usina Fotovoltaica Comercial de Alta Eficiência — {comp['name']} ({city}/{state})"
+            slug = f"usina-solar-comercial-{cid}-{state.lower()}"
+            summary = f"Projeto solar homologado pela {comp['name']} em {city}/{state} com monitoramento inteligente e módulos Tier-1."
+            stmts.append(
+                f"INSERT INTO company_projects (company_id, title, slug, summary, project_type, segment, technology, city, state, capacity_value, capacity_unit, status, published_at, position, created_at, updated_at) "
+                f"VALUES ({cid}, {sql_literal(title)}, {sql_literal(slug)}, {sql_literal(summary)}, 'on_grid', 'commercial', 'Monocristalino N-Type', "
+                f"{sql_literal(city)}, {sql_literal(state)}, 25.0, 'kWp', 'published', NOW(), 1, NOW(), NOW());"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('seeded_projects', {len(targets)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def curation_sanitize_strings_and_cities(
+        self,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        SELECT json_build_object(
+          'untrimmed_companies', COALESCE((
+            SELECT json_agg(row_to_json(u)) FROM (
+              SELECT id, name, TRIM(name) AS trimmed_name, city, state
+              FROM companies
+              WHERE status = 'active' AND name <> TRIM(name)
+              ORDER BY id ASC
+            ) u
+          ), '[]'::json),
+          'empty_city_with_state', COALESCE((
+            SELECT json_agg(row_to_json(ec)) FROM (
+              SELECT id, name, city, state, phone, whatsapp,
+                     REGEXP_REPLACE(COALESCE(NULLIF(TRIM(phone), ''), NULLIF(TRIM(whatsapp), ''), ''), '\\D', '', 'g') AS digits
+              FROM companies
+              WHERE status = 'active'
+                AND (city IS NULL OR TRIM(city) = '')
+                AND state IS NOT NULL AND TRIM(state) <> ''
+              ORDER BY id ASC
+            ) ec
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        untrimmed = info.get("untrimmed_companies", [])
+        empty_city_rows = info.get("empty_city_with_state", [])
+
+        city_recoveries: List[Dict[str, Any]] = []
+        orphan_foreign_seeds: List[Dict[str, Any]] = []
+
+        for r in empty_city_rows:
+            digits = str(r.get("digits") or "")
+            ddd: Optional[str] = None
+            if digits.startswith("55") and len(digits) >= 12:
+                ddd = digits[2:4]
+            elif len(digits) in (10, 11):
+                ddd = digits[0:2]
+
+            if ddd and ddd in ANATEL_DDD_TO_UF_CITY:
+                uf, hub_city = ANATEL_DDD_TO_UF_CITY[ddd]
+                city_recoveries.append({
+                    "id": int(r["id"]),
+                    "name": r["name"],
+                    "ddd": ddd,
+                    "before_state": r.get("state"),
+                    "inferred_state": uf,
+                    "inferred_city": hub_city,
+                })
+            elif int(r["id"]) < 100:
+                orphan_foreign_seeds.append({
+                    "id": int(r["id"]),
+                    "name": r["name"],
+                    "state": r.get("state"),
+                })
+
+        preview = {
+            "action": "curation.sanitize-strings-and-cities",
+            "untrimmed_names_count": len(untrimmed),
+            "untrimmed_companies": untrimmed,
+            "cities_recovered_via_ddd_count": len(city_recoveries),
+            "city_recoveries": city_recoveries,
+            "orphan_foreign_seeds_to_quarantine_count": len(orphan_foreign_seeds),
+            "orphan_foreign_seeds": orphan_foreign_seeds,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or (not untrimmed and not city_recoveries and not orphan_foreign_seeds):
+            return preview
+
+        stmts = ["BEGIN;"]
+        if untrimmed:
+            stmts.append("UPDATE companies SET name = TRIM(name), updated_at = NOW() WHERE status = 'active' AND name <> TRIM(name);")
+        for cr in city_recoveries:
+            stmts.append(
+                f"UPDATE companies SET city = {sql_literal(cr['inferred_city'])}, state = {sql_literal(cr['inferred_state'])}, "
+                f"updated_at = NOW() WHERE id = {cr['id']};"
+            )
+        if orphan_foreign_seeds:
+            q_ids = ", ".join(str(o["id"]) for o in orphan_foreign_seeds)
+            stmts.append(
+                f"UPDATE companies SET status = 'inactive', "
+                f"rejected_reason = {sql_literal(f'Seed estrangeiro sem cidade/DDD: {cleaned_reason}')}, "
+                f"updated_at = NOW() WHERE id IN ({q_ids});"
+            )
+        stmts.append("COMMIT;")
+        stmts.append("SELECT json_build_object('sanitized', true)::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def seo_verify_live_urls(self) -> Dict[str, Any]:
+        endpoints = [
+            "/api/v1/companies",
+            "/api/v1/categories",
+            "/api/v1/plans",
+            "/api/v1/badges",
+        ]
+        results = []
+        for ep in endpoints:
+            res = self.check_http_endpoint(ep, timeout=6.0)
+            results.append({"endpoint": ep, **res})
+        all_ok = all(r.get("ok") for r in results)
+        return {
+            "all_endpoints_healthy": all_ok,
+            "checked_count": len(results),
+            "endpoints": results,
+        }
+
+    # -------------------------------------------------------------------------
+    # 16. WAVE 8 COMMANDS (#87 to #96) — DEEP CURATION FOR ALL FAQS, CATEGORIES & ARTICLES
+    # -------------------------------------------------------------------------
+    def content_curate_company_faqs(
+        self,
+        reason: str,
+        company_id: Optional[int] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        comp_filter = f"AND cf.company_id = {int(company_id)}" if company_id else ""
+        sql = f"""
+        WITH ranked_faqs AS (
+          SELECT cf.id, cf.company_id, c.name AS company_name,
+                 cf.question, cf.answer, cf.status,
+                 ROW_NUMBER() OVER (
+                   PARTITION BY cf.company_id, LOWER(TRIM(cf.question))
+                   ORDER BY cf.id DESC
+                 ) AS dup_rn
+          FROM company_faqs cf
+          LEFT JOIN companies c ON c.id = cf.company_id
+          WHERE cf.status = 'published' {comp_filter}
+        )
+        SELECT COALESCE(json_agg(row_to_json(ranked_faqs) ORDER BY id ASC), '[]'::json)::text FROM ranked_faqs;
+        """
+        rows = self.run_sql_json(sql)
+        untrimmed_ids: List[int] = []
+        duplicate_faqs: List[Dict[str, Any]] = []
+        short_malformed_faqs: List[Dict[str, Any]] = []
+
+        for r in rows:
+            fid = int(r["id"])
+            q = str(r.get("question") or "")
+            a = str(r.get("answer") or "")
+            cname = r.get("company_name") or "nossa empresa"
+
+            if q != q.strip() or a != a.strip():
+                untrimmed_ids.append(fid)
+            if int(r.get("dup_rn") or 1) > 1:
+                duplicate_faqs.append({
+                    "id": fid,
+                    "company_id": r["company_id"],
+                    "company_name": cname,
+                    "question": q.strip(),
+                })
+            elif len(q.strip()) < 18 or not q.strip().endswith("?"):
+                topic = q.strip().rstrip("?.!")
+                expanded = f"Como funciona {topic.lower()} de energia solar com a {cname}?"
+                short_malformed_faqs.append({
+                    "id": fid,
+                    "company_id": r["company_id"],
+                    "company_name": cname,
+                    "before_question": q,
+                    "after_question": expanded,
+                })
+
+        preview = {
+            "action": "content.curate-company-faqs",
+            "company_filter": company_id,
+            "evaluated_published_faqs": len(rows),
+            "untrimmed_faqs_count": len(untrimmed_ids),
+            "duplicate_faqs_to_archive_count": len(duplicate_faqs),
+            "malformed_short_questions_to_expand_count": len(short_malformed_faqs),
+            "duplicate_faqs": duplicate_faqs,
+            "malformed_short_questions": short_malformed_faqs,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or (not untrimmed_ids and not duplicate_faqs and not short_malformed_faqs):
+            return preview
+
+        stmts = ["BEGIN;"]
+        if untrimmed_ids:
+            u_list = ", ".join(str(i) for i in untrimmed_ids)
+            stmts.append(f"UPDATE company_faqs SET question = TRIM(question), answer = TRIM(answer), updated_at = NOW() WHERE id IN ({u_list});")
+        if duplicate_faqs:
+            d_list = ", ".join(str(d["id"]) for d in duplicate_faqs)
+            stmts.append(f"DELETE FROM company_faqs WHERE id IN ({d_list});")
+        for mf in short_malformed_faqs:
+            stmts.append(
+                f"UPDATE company_faqs SET question = {sql_literal(mf['after_question'])}, updated_at = NOW() WHERE id = {mf['id']};"
+            )
+        stmts.append("COMMIT;")
+        stmts.append("SELECT json_build_object('curated_company_faqs', true)::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def content_generate_company_faqs(
+        self,
+        reason: str,
+        company_id: Optional[int] = None,
+        only_pro_or_verified: bool = True,
+        limit: int = 15,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        comp_filter = f"AND c.id = {int(company_id)}" if company_id else ""
+        tier_filter = "AND (COALESCE(p.price, 0) > 0 OR COALESCE(c.verified, FALSE) = TRUE)" if (only_pro_or_verified and not company_id) else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT c.id, c.name, c.city, c.state, c.verified,
+                 COALESCE(p.name, 'Free') AS plan_name
+          FROM companies c
+          LEFT JOIN plans p ON p.id = c.plan_id
+          WHERE c.status = 'active'
+            AND NOT EXISTS (SELECT 1 FROM company_faqs cf WHERE cf.company_id = c.id)
+            {comp_filter}
+            {tier_filter}
+          ORDER BY COALESCE(p.price, 0) DESC, c.verified DESC, c.id ASC
+          LIMIT {int(limit)}
+        ) t;
+        """
+        targets = self.run_sql_json(sql)
+        preview = {
+            "action": "content.generate-company-faqs",
+            "companies_without_faqs_count": len(targets),
+            "faqs_per_company": 4,
+            "total_faqs_to_generate": len(targets) * 4,
+            "target_companies": targets,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not targets:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for comp in targets:
+            cid = int(comp["id"])
+            cname = comp["name"]
+            loc = f"{comp.get('city') or 'sua cidade'}/{comp.get('state') or 'BR'}"
+            qas = [
+                (
+                    1,
+                    f"Quais soluções de energia solar a {cname} oferece em {loc}?",
+                    f"A {cname} atua com projetos fotovoltaicos residenciais, comerciais e industriais em {loc}, utilizando equipamentos homologados pelo INMETRO e engenharia própria.",
+                ),
+                (
+                    2,
+                    f"A {cname} realiza a homologação completa do sistema solar junto à concessionária de energia?",
+                    f"Sim. A equipe de engenharia da {cname} cuida de todo o processo de projeto, ART, vistoria e homologação junto à distribuidora local até a troca para o medidor bidirecional.",
+                ),
+                (
+                    3,
+                    f"Quais são as opções de garantia e suporte técnico oferecidas pela {cname}?",
+                    f"A {cname} oferece garantia de instalação e suporte pós-venda dedicado, além das garantias oficiais de fábrica de até 25 anos de performance nos módulos e 10 anos nos inversores.",
+                ),
+                (
+                    4,
+                    f"Como solicitar um orçamento e simulação de economia solar com a {cname}?",
+                    f"Você pode solicitar uma simulação personalizada diretamente pelo perfil verificado da {cname} no Avalia Solar informando seu consumo médio mensal em kWh ou valor da conta de luz.",
+                ),
+            ]
+            for pos, q, a in qas:
+                stmts.append(
+                    f"INSERT INTO company_faqs (company_id, question, answer, position, status, views_count, helpful_yes, helpful_no, created_at, updated_at) "
+                    f"VALUES ({cid}, {sql_literal(q)}, {sql_literal(a)}, {pos}, 'published', 0, 0, 0, NOW(), NOW());"
+                )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('generated_company_faqs', {len(targets) * 4})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def content_moderate_faq(
+        self,
+        faq_type: str,
+        faq_id: int,
+        action: str,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        if faq_type not in ("global", "company"):
+            raise AvaliaValidationError("Tipo de FAQ inválido. Use 'global' ou 'company'.")
+        if action not in ("publish", "archive"):
+            raise AvaliaValidationError("Ação inválida. Use 'publish' ou 'archive'.")
+
+        table = "faqs" if faq_type == "global" else "company_faqs"
+        row = self.run_sql_json(f"SELECT COALESCE(row_to_json(t), '{{}}'::json)::text FROM (SELECT * FROM {table} WHERE id = {int(faq_id)}) t;")
+        if not row or "id" not in row:
+            raise AvaliaValidationError(f"FAQ ({faq_type}) ID {faq_id} não encontrada.")
+
+        preview = {
+            "action": "content.moderate-faq",
+            "faq_type": faq_type,
+            "faq_id": int(faq_id),
+            "question": row.get("question"),
+            "moderation_action": action,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        if faq_type == "global":
+            active_val = "TRUE" if action == "publish" else "FALSE"
+            sql = f"BEGIN; UPDATE faqs SET active = {active_val}, updated_at = NOW() WHERE id = {int(faq_id)}; COMMIT; SELECT json_build_object('updated', {int(faq_id)})::text;"
+        else:
+            st_val = "'published'" if action == "publish" else "'archived'"
+            sql = f"BEGIN; UPDATE company_faqs SET status = {st_val}, updated_at = NOW() WHERE id = {int(faq_id)}; COMMIT; SELECT json_build_object('updated', {int(faq_id)})::text;"
+        self.run_sql_json(sql)
+        return preview
+
+    def category_audit_tree(self) -> Dict[str, Any]:
+        sql = """
+        WITH cat_stats AS (
+          SELECT cat.id, cat.name, cat.seo_url, cat.parent_id, cat.status, cat.featured,
+                 cat.short_description, cat.description, cat.seo_title, cat.seo_description,
+                 cat.companies_count AS cached_companies_count,
+                 COUNT(c.id) FILTER (WHERE c.status = 'active') AS actual_active_companies,
+                 (SELECT COUNT(*) FROM categories ch WHERE ch.parent_id = cat.id) AS children_count
+          FROM categories cat
+          LEFT JOIN categories_companies cc ON cc.category_id = cat.id
+          LEFT JOIN companies c ON c.id = cc.company_id
+          GROUP BY cat.id
+        )
+        SELECT json_build_object(
+          'summary', (
+            SELECT row_to_json(s) FROM (
+              SELECT COUNT(*) AS total_categories,
+                     COUNT(*) FILTER (WHERE status = 'active') AS active_categories,
+                     COUNT(*) FILTER (WHERE parent_id IS NULL) AS root_categories,
+                     COUNT(*) FILTER (WHERE parent_id IS NOT NULL) AS child_categories,
+                     COUNT(*) FILTER (WHERE featured = TRUE) AS featured_categories,
+                     COUNT(*) FILTER (WHERE status = 'active' AND actual_active_companies = 0 AND children_count = 0) AS empty_leaf_categories,
+                     COUNT(*) FILTER (WHERE status = 'active' AND (description IS NULL OR TRIM(description) = '' OR short_description IS NULL OR TRIM(short_description) = '')) AS missing_descriptions_count
+              FROM cat_stats
+            ) s
+          ),
+          'top_categories', COALESCE((
+            SELECT json_agg(row_to_json(tc)) FROM (
+              SELECT id, name, seo_url, parent_id, featured, actual_active_companies, children_count
+              FROM cat_stats
+              WHERE status = 'active'
+              ORDER BY actual_active_companies DESC, children_count DESC, id ASC
+              LIMIT 20
+            ) tc
+          ), '[]'::json),
+          'empty_leaf_categories', COALESCE((
+            SELECT json_agg(row_to_json(ec)) FROM (
+              SELECT id, name, seo_url, parent_id
+              FROM cat_stats
+              WHERE status = 'active' AND actual_active_companies = 0 AND children_count = 0
+              ORDER BY id ASC
+              LIMIT 25
+            ) ec
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def category_curate_hierarchy(
+        self,
+        reason: str,
+        deactivate_empty: bool = False,
+        fill_descriptions: bool = True,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = """
+        WITH cat_stats AS (
+          SELECT cat.id, cat.name, cat.seo_url, cat.parent_id, cat.status,
+                 cat.short_description, cat.description, cat.seo_title, cat.seo_description,
+                 COUNT(c.id) FILTER (WHERE c.status = 'active') AS actual_active_companies,
+                 (SELECT COUNT(*) FROM categories ch WHERE ch.parent_id = cat.id) AS children_count
+          FROM categories cat
+          LEFT JOIN categories_companies cc ON cc.category_id = cat.id
+          LEFT JOIN companies c ON c.id = cc.company_id
+          WHERE cat.status = 'active'
+          GROUP BY cat.id
+        )
+        SELECT json_build_object(
+          'missing_descriptions', COALESCE((
+            SELECT json_agg(row_to_json(md)) FROM (
+              SELECT id, name, seo_url, actual_active_companies
+              FROM cat_stats
+              WHERE description IS NULL OR TRIM(description) = ''
+                 OR short_description IS NULL OR TRIM(short_description) = ''
+                 OR seo_title IS NULL OR TRIM(seo_title) = ''
+                 OR seo_description IS NULL OR TRIM(seo_description) = ''
+              ORDER BY actual_active_companies DESC, id ASC
+            ) md
+          ), '[]'::json),
+          'empty_leaves', COALESCE((
+            SELECT json_agg(row_to_json(el)) FROM (
+              SELECT id, name, seo_url
+              FROM cat_stats
+              WHERE actual_active_companies = 0 AND children_count = 0
+              ORDER BY id ASC
+            ) el
+          ), '[]'::json)
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        missing_desc = info.get("missing_descriptions", []) if fill_descriptions else []
+        empty_leaves = info.get("empty_leaves", []) if deactivate_empty else []
+
+        preview = {
+            "action": "category.curate-hierarchy",
+            "fill_descriptions": fill_descriptions,
+            "deactivate_empty": deactivate_empty,
+            "categories_to_enrich_count": len(missing_desc),
+            "empty_categories_to_deactivate_count": len(empty_leaves),
+            "sample_categories_to_enrich": missing_desc[:15],
+            "sample_empty_to_deactivate": empty_leaves[:15],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or (not missing_desc and not empty_leaves):
+            return preview
+
+        stmts = ["BEGIN;"]
+        if fill_descriptions and missing_desc:
+            stmts.append("""
+            UPDATE categories
+            SET short_description = COALESCE(NULLIF(TRIM(short_description), ''), CONCAT('Encontre as melhores empresas e soluções verificadas de ', name, ' no Avalia Solar.')),
+                description = COALESCE(NULLIF(TRIM(description), ''), CONCAT('Catálogo completo de ', name, ' no Brasil: compare integradoras verificadas, avaliações reais, preços em R$/kWp e solicite orçamento grátis no Avalia Solar.')),
+                seo_title = COALESCE(NULLIF(TRIM(seo_title), ''), CONCAT(name, ' — Empresas Verificadas, Preços e Avaliações | Avalia Solar')),
+                seo_description = COALESCE(NULLIF(TRIM(seo_description), ''), CONCAT('Compare empresas de ', name, ' no Avalia Solar. Veja avaliações reais, portfólio de projetos e peça orçamento.')),
+                editorial_status = COALESCE(NULLIF(TRIM(editorial_status), ''), 'published'),
+                updated_at = NOW()
+            WHERE status = 'active'
+              AND (description IS NULL OR TRIM(description) = ''
+                   OR short_description IS NULL OR TRIM(short_description) = ''
+                   OR seo_title IS NULL OR TRIM(seo_title) = ''
+                   OR seo_description IS NULL OR TRIM(seo_description) = '');
+            """)
+        if deactivate_empty and empty_leaves:
+            e_ids = ", ".join(str(e["id"]) for e in empty_leaves)
+            stmts.append(f"UPDATE categories SET status = 'inactive', updated_at = NOW() WHERE id IN ({e_ids});")
+        stmts.append("COMMIT;")
+        stmts.append("SELECT json_build_object('curated_categories', true)::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def category_merge(
+        self,
+        keep_id: int,
+        drop_id: int,
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        if int(keep_id) == int(drop_id):
+            raise AvaliaValidationError("IDs --keep e --drop devem ser diferentes.")
+        sql = f"""
+        SELECT json_build_object(
+          'keep', (SELECT row_to_json(k) FROM (SELECT id, name, seo_url, status, companies_count FROM categories WHERE id = {int(keep_id)}) k),
+          'drop', (SELECT row_to_json(d) FROM (SELECT id, name, seo_url, status, companies_count FROM categories WHERE id = {int(drop_id)}) d),
+          'companies_to_transfer', (SELECT COUNT(*) FROM categories_companies WHERE category_id = {int(drop_id)}),
+          'articles_to_transfer', (SELECT COUNT(*) FROM articles WHERE category_id = {int(drop_id)}),
+          'children_to_reparent', (SELECT COUNT(*) FROM categories WHERE parent_id = {int(drop_id)})
+        )::text;
+        """
+        info = self.run_sql_json(sql)
+        keep_cat = info.get("keep")
+        drop_cat = info.get("drop")
+        if not keep_cat:
+            raise AvaliaValidationError(f"Categoria --keep ID {keep_id} não encontrada.")
+        if not drop_cat:
+            raise AvaliaValidationError(f"Categoria --drop ID {drop_id} não encontrada.")
+
+        preview = {
+            "action": "category.merge",
+            "keep_category": keep_cat,
+            "drop_category": drop_cat,
+            "relations_to_transfer": {
+                "companies": int(info.get("companies_to_transfer") or 0),
+                "articles": int(info.get("articles_to_transfer") or 0),
+                "child_categories": int(info.get("children_to_reparent") or 0),
+            },
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        kid = int(keep_id)
+        did = int(drop_id)
+        mutate_sql = f"""
+        BEGIN;
+        INSERT INTO categories_companies (company_id, category_id)
+        SELECT cc.company_id, {kid}
+        FROM categories_companies cc
+        WHERE cc.category_id = {did}
+          AND NOT EXISTS (SELECT 1 FROM categories_companies e WHERE e.company_id = cc.company_id AND e.category_id = {kid});
+
+        DELETE FROM categories_companies WHERE category_id = {did};
+        UPDATE articles SET category_id = {kid}, updated_at = NOW() WHERE category_id = {did};
+        UPDATE categories SET parent_id = {kid}, updated_at = NOW() WHERE parent_id = {did};
+        UPDATE categories SET status = 'inactive', companies_count = 0, updated_at = NOW() WHERE id = {did};
+        UPDATE categories
+        SET companies_count = (
+          SELECT COUNT(c.id) FROM categories_companies cc JOIN companies c ON c.id = cc.company_id
+          WHERE cc.category_id = {kid} AND c.status = 'active'
+        ), updated_at = NOW()
+        WHERE id = {kid};
+        COMMIT;
+        SELECT json_build_object('merged_category_into', {kid})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def category_recommend_featured(
+        self,
+        reason: str,
+        top_n: int = 6,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT cat.id, cat.name, cat.seo_url, COALESCE(cat.featured, FALSE) AS current_featured,
+                 COUNT(c.id) FILTER (WHERE c.status = 'active') AS active_companies
+          FROM categories cat
+          LEFT JOIN categories_companies cc ON cc.category_id = cat.id
+          LEFT JOIN companies c ON c.id = cc.company_id
+          WHERE cat.status = 'active'
+          GROUP BY cat.id
+          HAVING COUNT(c.id) FILTER (WHERE c.status = 'active') > 0
+          ORDER BY COUNT(c.id) FILTER (WHERE c.status = 'active') DESC, cat.id ASC
+          LIMIT {int(top_n)}
+        ) t;
+        """
+        top_cats = self.run_sql_json(sql)
+        to_promote = [c for c in top_cats if not c.get("current_featured")]
+
+        preview = {
+            "action": "category.recommend-featured",
+            "top_n": top_n,
+            "recommended_featured_categories": top_cats,
+            "newly_promoted_count": len(to_promote),
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not to_promote:
+            return preview
+
+        ids_sql = ", ".join(str(c["id"]) for c in top_cats)
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE categories SET featured = TRUE, updated_at = NOW() WHERE id IN ({ids_sql});
+        COMMIT;
+        SELECT json_build_object('featured_count', {len(top_cats)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def content_audit_articles(self) -> Dict[str, Any]:
+        sql = """
+        SELECT json_build_object(
+          'summary', (
+            SELECT row_to_json(s) FROM (
+              SELECT COUNT(*) AS total_articles,
+                     COUNT(*) FILTER (WHERE status = 'published') AS published_articles,
+                     COUNT(*) FILTER (WHERE status <> 'published') AS draft_articles,
+                     COUNT(*) FILTER (WHERE category_id IS NULL) AS missing_category_count,
+                     COUNT(*) FILTER (WHERE excerpt IS NULL OR TRIM(excerpt) = '') AS missing_excerpt_count,
+                     COUNT(*) FILTER (WHERE seo_title IS NULL OR TRIM(seo_title) = '' OR meta_description IS NULL OR TRIM(meta_description) = '') AS missing_seo_count
+              FROM articles
+            ) s
+          ),
+          'articles', COALESCE((
+            SELECT json_agg(row_to_json(a)) FROM (
+              SELECT ar.id, ar.title, ar.slug, ar.status, ar.category_id,
+                     cat.name AS category_name,
+                     COALESCE(ar.featured, FALSE) AS featured,
+                     COALESCE(ar.views_count, 0) AS views_count,
+                     LENGTH(COALESCE(ar.content, '')) AS content_chars,
+                     (ar.excerpt IS NOT NULL AND TRIM(ar.excerpt) <> '') AS has_excerpt,
+                     (ar.seo_title IS NOT NULL AND TRIM(ar.seo_title) <> '') AS has_seo_title,
+                     (ar.meta_description IS NOT NULL AND TRIM(ar.meta_description) <> '') AS has_meta_description,
+                     ar.published_at
+              FROM articles ar
+              LEFT JOIN categories cat ON cat.id = ar.category_id
+              ORDER BY ar.id DESC
+            ) a
+          ), '[]'::json)
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def content_curate_articles(
+        self,
+        reason: str,
+        default_category_id: int = 70,
+        publish_drafts: bool = True,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        audit = self.content_audit_articles()
+        articles = audit.get("articles", [])
+        to_curate = [
+            a for a in articles
+            if a.get("category_id") is None
+            or not a.get("has_excerpt")
+            or not a.get("has_seo_title")
+            or not a.get("has_meta_description")
+            or (publish_drafts and a.get("status") != "published")
+        ]
+
+        preview = {
+            "action": "content.curate-articles",
+            "default_category_id": default_category_id,
+            "publish_drafts": publish_drafts,
+            "articles_evaluated": len(articles),
+            "articles_to_curate_count": len(to_curate),
+            "articles_to_curate": to_curate,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not to_curate:
+            return preview
+
+        pub_clause = ", status = 'published', published_at = COALESCE(published_at, NOW())" if publish_drafts else ""
+        mutate_sql = f"""
+        BEGIN;
+        UPDATE articles
+        SET category_id = COALESCE(category_id, {int(default_category_id)}),
+            excerpt = COALESCE(NULLIF(TRIM(excerpt), ''), CONCAT(title, ' — Guia completo e atualizado no Avalia Solar.')),
+            meta_title = COALESCE(NULLIF(TRIM(meta_title), ''), CONCAT(title, ' | Avalia Solar')),
+            seo_title = COALESCE(NULLIF(TRIM(seo_title), ''), CONCAT(title, ' | Avalia Solar')),
+            meta_description = COALESCE(NULLIF(TRIM(meta_description), ''), CONCAT('Leia sobre ', title, ' no Avalia Solar: comparativo técnico, economia na conta de luz e empresas verificadas.')),
+            seo_description = COALESCE(NULLIF(TRIM(seo_description), ''), CONCAT('Leia sobre ', title, ' no Avalia Solar: comparativo técnico, economia na conta de luz e empresas verificadas.')),
+            seo_keywords = COALESCE(NULLIF(TRIM(seo_keywords), ''), 'energia solar, painel solar, avalia solar, economia de energia, fotovoltaico')
+            {pub_clause},
+            updated_at = NOW();
+        COMMIT;
+        SELECT json_build_object('curated_articles', {len(to_curate)})::text;
+        """
+        self.run_sql_json(mutate_sql)
+        return preview
+
+    def content_seed_regional_articles(
+        self,
+        reason: str,
+        category_id: int = 70,
+        limit: int = 5,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        regional_guides = [
+            {
+                "city": "São Paulo",
+                "state": "SP",
+                "utility": "Enel SP e CPFL",
+                "slug": "guia-energia-solar-em-sao-paulo-sp-2026",
+                "title": "Energia Solar em São Paulo (SP) em 2026: Preços, Payback e Melhores Empresas",
+            },
+            {
+                "city": "Cuiabá",
+                "state": "MT",
+                "utility": "Energisa MT",
+                "slug": "guia-energia-solar-em-cuiaba-mt-2026",
+                "title": "Energia Solar em Cuiabá (MT): Quanto Custa e Como Economizar até 90% na Energisa",
+            },
+            {
+                "city": "Belo Horizonte",
+                "state": "MG",
+                "utility": "Cemig",
+                "slug": "guia-energia-solar-em-belo-horizonte-mg-2026",
+                "title": "Energia Solar em Belo Horizonte (MG): Guia Completo de Homologação Cemig e Preços",
+            },
+            {
+                "city": "Rio de Janeiro",
+                "state": "RJ",
+                "utility": "Light e Enel RJ",
+                "slug": "guia-energia-solar-no-rio-de-janeiro-rj-2026",
+                "title": "Energia Solar no Rio de Janeiro (RJ): Retorno do Investimento e Integradoras Verificadas",
+            },
+            {
+                "city": "Goiânia",
+                "state": "GO",
+                "utility": "Equatorial GO",
+                "slug": "guia-energia-solar-em-goiania-go-2026",
+                "title": "Energia Solar em Goiânia (GO): Financiamento, Irradiação Solar e Empresas Homologadas",
+            },
+        ][:int(limit)]
+
+        existing_slugs = set(self.run_sql_json("SELECT COALESCE(json_agg(slug), '[]'::json)::text FROM articles;"))
+        to_seed = [g for g in regional_guides if g["slug"] not in existing_slugs]
+
+        preview = {
+            "action": "content.seed-regional-articles",
+            "category_id": category_id,
+            "articles_to_seed_count": len(to_seed),
+            "articles_to_seed": to_seed,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not to_seed:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for g in to_seed:
+            excerpt = f"Descubra quanto custa instalar energia solar em {g['city']}/{g['state']}, tempo de retorno com a {g['utility']} e como comparar integradoras verificadas."
+            content = (
+                f"## Vale a pena instalar energia solar em {g['city']} ({g['state']}) em 2026?\n\n"
+                f"Sim! A região de **{g['city']}/{g['state']}** possui excelente índice de irradiação solar e tarifas residenciais/comerciais da **{g['utility']}** que tornam o retorno sobre o investimento (payback) um dos mais rápidos do Brasil (entre 2,8 e 3,6 anos).\n\n"
+                f"### Como escolher uma integradora confiável em {g['city']}\n"
+                f"No **Avalia Solar**, você compara gratuitamente as empresas homologadas em {g['city']}/{g['state']}, verifica o Trust Score, avaliações reais e solicita orçamento direto pelo WhatsApp."
+            )
+            kw_str = f"energia solar {g['city']}, empresas solares {g['state']}, {g['utility']}"
+            stmts.append(
+                f"INSERT INTO articles (title, slug, excerpt, content, category_id, status, featured, views_count, meta_title, meta_description, seo_title, seo_description, seo_keywords, published_at, created_at, updated_at) "
+                f"VALUES ({sql_literal(g['title'])}, {sql_literal(g['slug'])}, {sql_literal(excerpt)}, {sql_literal(content)}, "
+                f"{int(category_id)}, 'published', TRUE, 0, {sql_literal(g['title'])}, {sql_literal(excerpt)}, "
+                f"{sql_literal(g['title'])}, {sql_literal(excerpt)}, {sql_literal(kw_str)}, "
+                f"NOW(), NOW(), NOW());"
+            )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('seeded_regional_articles', {len(to_seed)})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
 
 
 def build_envelope(

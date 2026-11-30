@@ -2348,6 +2348,530 @@ def founder_execute_launch_plan_cmd(ctx: CliContext, reason: str, dry_run: bool)
     )
 
 
+# =============================================================================
+# 15. WAVE 7 COMMANDS (#77 to #86) — REVENUE INTELLIGENCE, ANEEL TARIFFS & LIVE VERIFY
+# =============================================================================
+@revenue_group.command("traffic-leaders")
+@click.option("--days", type=int, default=30, show_default=True)
+@click.option("--only-free/--all-plans", default=True, show_default=True)
+@click.option("--limit", type=int, default=20, show_default=True)
+@pass_ctx
+def revenue_traffic_leaders_cmd(ctx: CliContext, days: int, only_free: bool, limit: int) -> None:
+    """Ranqueia empresas Free com maior tráfego e cliques reais em company_daily_stats [R1]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Traffic & Click Leaders ({days}d)")
+        rows = [
+            [
+                str(r["id"]),
+                r["name"],
+                f"{r.get('city') or '-'}/{r.get('state') or '-'}",
+                str(r["profile_views"]),
+                str(r["whatsapp_clicks"]),
+                str(r["cta_clicks"]),
+                str(r["quote_clicks"]),
+            ]
+            for r in data.get("leaders", [])
+        ]
+        skin.table(["ID", "Empresa", "Cidade/UF", "Views", "WhatsApp", "CTA", "Orçamento"], rows)
+
+    execute_command(
+        ctx,
+        "revenue.traffic-leaders",
+        "R1",
+        lambda: ctx.backend.revenue_traffic_leaders(days=days, only_free=only_free, limit=limit),
+        render,
+    )
+
+
+@revenue_group.command("generate-roi-pitch")
+@click.argument("company_id", type=int)
+@click.option("--days", type=int, default=30, show_default=True)
+@pass_ctx
+def revenue_generate_roi_pitch_cmd(ctx: CliContext, company_id: int, days: int) -> None:
+    """Gera dossiê comercial e pitch de Outbound para upgrade Pro com métricas reais [R1]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        c = data["company"]
+        tr = data["traffic_metrics"]
+        skin.section(f"B2B Outbound ROI Dossier: {c['name']} (ID {c['id']})")
+        skin.status("Views / WhatsApp / CTA (30d)", f"{tr.get('profile_views', 0)} / {tr.get('whatsapp_clicks', 0)} / {tr.get('cta_clicks', 0)}")
+        skin.status("Leads Abertos na UF", str(data.get("regional_leads_in_state", 0)))
+        skin.info(data["outbound_whatsapp_pitch"])
+
+    execute_command(
+        ctx,
+        "revenue.generate-roi-pitch",
+        "R1",
+        lambda: ctx.backend.revenue_generate_roi_pitch(company_id=company_id, days=days),
+        render,
+    )
+
+
+@revenue_group.command("intent-radar")
+@click.option("--level", type=str, default=None, help="Filtra por intent_level (hot, warm, etc.).")
+@click.option("--limit", type=int, default=25, show_default=True)
+@pass_ctx
+def revenue_intent_radar_cmd(ctx: CliContext, level: Optional[str], limit: int) -> None:
+    """Audita sinais quentes de intenção de compra em intent_scores [R1]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Buyer Intent Radar (intent_scores)")
+        skin.status("Total de Sessões Pontuadas", str(data.get("total_intent_records", 0)))
+        rows = [
+            [
+                str(r.get("company_id") or "-"),
+                str(r.get("company_name") or "Sem Empresa"),
+                str(r.get("intent_sessions", 0)),
+                str(r.get("peak_score", 0)),
+                str(r.get("hot_signals_sum", 0)),
+                str(r.get("recommended_action") or "-"),
+            ]
+            for r in data.get("top_companies_by_intent", [])
+        ]
+        if rows:
+            skin.table(["Company ID", "Empresa", "Sessões", "Peak Score", "Hot Signals", "Ação Recomendada"], rows)
+
+    execute_command(
+        ctx,
+        "revenue.intent-radar",
+        "R1",
+        lambda: ctx.backend.revenue_intent_radar(level=level, limit=limit),
+        render,
+    )
+
+
+@crm_group.command("generate-upgrade-opportunities")
+@click.option("--limit", type=int, default=10, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def crm_generate_upgrade_opportunities_cmd(ctx: CliContext, limit: int, reason: str, dry_run: bool) -> None:
+    """Cria sales_accounts e sales_opportunities (R$ 1.500) para líderes de tráfego Free [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Generate CRM Upgrade Opportunities ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Oportunidades a Gerar", str(data.get("candidates_count", 0)))
+        skin.status("Pipeline Adicional Estimado", f"R$ {data.get('total_pipeline_to_generate_brl', 0.0):.2f}")
+
+    execute_command(
+        ctx,
+        "crm.generate-upgrade-opportunities",
+        "R2",
+        lambda: ctx.backend.crm_generate_upgrade_opportunities(reason=reason, limit=limit, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@leads_group.command("distribution-funnel")
+@pass_ctx
+def leads_distribution_funnel_cmd(ctx: CliContext) -> None:
+    """Audita o funil de distribuição de leads (lead_distributions) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Lead Distribution Funnel")
+        skin.status("Total de Distribuições", str(data.get("total_distributions", 0)))
+        ft = data.get("funnel_timestamps") or {}
+        skin.status(
+            "Assigned / Sent / Viewed / Accepted / Converted",
+            f"{ft.get('assigned_count', 0)} / {ft.get('sent_count', 0)} / {ft.get('viewed_count', 0)} / {ft.get('accepted_count', 0)} / {ft.get('converted_count', 0)}",
+        )
+
+    execute_command(ctx, "leads.distribution-funnel", "R0", ctx.backend.leads_distribution_funnel, render)
+
+
+@financing_group.command("seed-aneel-tariffs")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def financing_seed_aneel_tariffs_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Popula external_tariffs_caches com tarifas B1 residenciais da ANEEL por faixa de CEP [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Seed ANEEL Solar Tariffs Cache ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Prefixos de CEP já em Cache", str(data.get("existing_cached_prefixes_count", 0)))
+        skin.status("Novas Tarifas ANEEL a Inserir", str(data.get("tariffs_to_seed_count", 0)))
+
+    execute_command(
+        ctx,
+        "financing.seed-aneel-tariffs",
+        "R2",
+        lambda: ctx.backend.financing_seed_aneel_tariffs(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("seed-global-faqs")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def content_seed_global_faqs_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Popula a tabela faqs com as Perguntas Frequentes Globais Canônicas (Lei 14.300/AEO) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Seed Global Solar FAQs ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("FAQs Globais Existentes", str(data.get("existing_global_faqs_count", 0)))
+        skin.status("FAQs Canônicas a Inserir", str(data.get("faqs_to_seed_count", 0)))
+
+    execute_command(
+        ctx,
+        "content.seed-global-faqs",
+        "R2",
+        lambda: ctx.backend.content_seed_global_faqs(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@storefront_group.command("seed-pro-portfolio")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def storefront_seed_pro_portfolio_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Gera projetos solares de engenharia (company_projects) para clientes Pro sem portfólio [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Seed Pro Engineering Portfolio ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas Pro Sem Projetos Publicados", str(data.get("pro_companies_without_portfolio_count", 0)))
+
+    execute_command(
+        ctx,
+        "storefront.seed-pro-portfolio",
+        "R2",
+        lambda: ctx.backend.storefront_seed_pro_portfolio(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@curation_group.command("sanitize-strings-and-cities")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def curation_sanitize_strings_and_cities_cmd(ctx: CliContext, reason: str, dry_run: bool) -> None:
+    """Remove espaços nas bordas dos nomes, recupera cidades via DDD e isola seeds órfãos [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Sanitize Strings & Empty Cities ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Nomes com Espaços nas Bordas (TRIM)", str(data.get("untrimmed_names_count", 0)))
+        skin.status("Cidades Recuperadas via DDD ANATEL", str(data.get("cities_recovered_via_ddd_count", 0)))
+        skin.status("Seeds Estrangeiros Órfãos em Quarentena", str(data.get("orphan_foreign_seeds_to_quarantine_count", 0)))
+
+    execute_command(
+        ctx,
+        "curation.sanitize-strings-and-cities",
+        "R2",
+        lambda: ctx.backend.curation_sanitize_strings_and_cities(reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@seo_group.command("verify-live-urls")
+@pass_ctx
+def seo_verify_live_urls_cmd(ctx: CliContext) -> None:
+    """Executa smoke test HTTP ao vivo nos endpoints públicos da API/Storefront [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Live Storefront & API Endpoint Verification")
+        skin.status("Todos os Endpoints Saudáveis", "SIM" if data.get("all_endpoints_healthy") else "NÃO")
+        rows = [
+            [
+                r["endpoint"],
+                "OK" if r.get("ok") else "FAIL",
+                str(r.get("status_code") or "-"),
+                f"{r.get('latency_ms', 0)} ms",
+            ]
+            for r in data.get("endpoints", [])
+        ]
+        skin.table(["Endpoint", "Status", "HTTP Code", "Latência"], rows)
+
+    execute_command(ctx, "seo.verify-live-urls", "R0", ctx.backend.seo_verify_live_urls, render)
+
+
+# =============================================================================
+# 16. WAVE 8 COMMANDS (#87 to #96) — DEEP CURATION FOR ALL FAQS, CATEGORIES & ARTICLES
+# =============================================================================
+@content_group.command("curate-company-faqs")
+@click.option("--company", "company_id", type=int, default=None, help="Filtra por ID de empresa.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def content_curate_company_faqs_cmd(ctx: CliContext, company_id: Optional[str], reason: str, dry_run: bool) -> None:
+    """Higieniza company_faqs: remove duplicatas, espaços sobrando e expande perguntas truncadas [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Curate Company FAQs ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("FAQs Publicadas Avaliadas", str(data.get("evaluated_published_faqs", 0)))
+        skin.status("FAQs com Espaços nas Bordas (TRIM)", str(data.get("untrimmed_faqs_count", 0)))
+        skin.status("FAQs Duplicadas na Mesma Empresa", str(data.get("duplicate_faqs_to_archive_count", 0)))
+        skin.status("Perguntas Curtas/Truncadas Expandidas", str(data.get("malformed_short_questions_to_expand_count", 0)))
+
+    execute_command(
+        ctx,
+        "content.curate-company-faqs",
+        "R2",
+        lambda: ctx.backend.content_curate_company_faqs(reason=reason, company_id=company_id, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("generate-company-faqs")
+@click.option("--company", "company_id", type=int, default=None, help="ID específico de empresa.")
+@click.option("--only-pro-or-verified/--all-active", default=True, show_default=True)
+@click.option("--limit", type=int, default=15, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def content_generate_company_faqs_cmd(
+    ctx: CliContext,
+    company_id: Optional[int],
+    only_pro_or_verified: bool,
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Gera 4 FAQs AEO localizadas para empresas Pro/Verificadas que estão sem FAQs [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Generate Localized Company FAQs ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Empresas Alvo Sem FAQs", str(data.get("companies_without_faqs_count", 0)))
+        skin.status("Total de FAQs a Gerar", str(data.get("total_faqs_to_generate", 0)))
+
+    execute_command(
+        ctx,
+        "content.generate-company-faqs",
+        "R2",
+        lambda: ctx.backend.content_generate_company_faqs(
+            reason=reason,
+            company_id=company_id,
+            only_pro_or_verified=only_pro_or_verified,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("moderate-faq")
+@click.option("--type", "faq_type", type=click.Choice(["global", "company"]), required=True)
+@click.option("--id", "faq_id", type=int, required=True)
+@click.option("--action", type=click.Choice(["publish", "archive"]), required=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def content_moderate_faq_cmd(ctx: CliContext, faq_type: str, faq_id: int, action: str, reason: str, dry_run: bool) -> None:
+    """Publica ou arquiva qualquer FAQ global (faqs) ou de empresa (company_faqs) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Moderate FAQ ({faq_type} #{faq_id}) ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Pergunta", str(data.get("question")))
+        skin.status("Ação", action.upper())
+
+    execute_command(
+        ctx,
+        "content.moderate-faq",
+        "R2",
+        lambda: ctx.backend.content_moderate_faq(
+            faq_type=faq_type,
+            faq_id=faq_id,
+            action=action,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@category_group.command("audit-tree")
+@pass_ctx
+def category_audit_tree_cmd(ctx: CliContext) -> None:
+    """Audita a árvore hierárquica de categorias (raízes, filhas, vazias e descrições) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        s = data.get("summary") or {}
+        skin.section("Category Hierarchy & Quality Tree Audit")
+        skin.status("Total / Ativas / Featured", f"{s.get('total_categories', 0)} / {s.get('active_categories', 0)} / {s.get('featured_categories', 0)}")
+        skin.status("Raízes / Subcategorias", f"{s.get('root_categories', 0)} / {s.get('child_categories', 0)}")
+        skin.status("Categorias Folha Vazias (0 empresas)", str(s.get("empty_leaf_categories", 0)))
+        skin.status("Categorias Sem Descrição Completa", str(s.get("missing_descriptions_count", 0)))
+
+    execute_command(ctx, "category.audit-tree", "R0", ctx.backend.category_audit_tree, render)
+
+
+@category_group.command("curate-hierarchy")
+@click.option("--fill-descriptions/--no-fill-descriptions", default=True, show_default=True)
+@click.option("--deactivate-empty/--keep-empty", default=False, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def category_curate_hierarchy_cmd(
+    ctx: CliContext,
+    fill_descriptions: bool,
+    deactivate_empty: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Enriquece descrições/SEO de todas as categorias ativas e higieniza categorias vazias [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Curate Category Hierarchy ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Categorias a Enriquecer (Descrição/SEO)", str(data.get("categories_to_enrich_count", 0)))
+        skin.status("Categorias Vazias a Desativar", str(data.get("empty_categories_to_deactivate_count", 0)))
+
+    execute_command(
+        ctx,
+        "category.curate-hierarchy",
+        "R2",
+        lambda: ctx.backend.category_curate_hierarchy(
+            reason=reason,
+            deactivate_empty=deactivate_empty,
+            fill_descriptions=fill_descriptions,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@category_group.command("merge")
+@click.option("--keep", "keep_id", type=int, required=True, help="ID da categoria canônica a manter.")
+@click.option("--drop", "drop_id", type=int, required=True, help="ID da categoria redundante a fundir/desativar.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def category_merge_cmd(ctx: CliContext, keep_id: int, drop_id: int, reason: str, dry_run: bool) -> None:
+    """Funde duas categorias transferindo empresas, artigos e subcategorias com segurança [R3]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        k = data["keep_category"]
+        d = data["drop_category"]
+        rel = data["relations_to_transfer"]
+        skin.section(f"Merge Category #{drop_id} -> #{keep_id} ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Manter", f"{k['name']} (ID {k['id']})")
+        skin.status("Desativar", f"{d['name']} (ID {d['id']})")
+        skin.status("Vínculos a Transferir", f"Empresas: {rel['companies']} | Artigos: {rel['articles']} | Subcategorias: {rel['child_categories']}")
+
+    execute_command(
+        ctx,
+        "category.merge",
+        "R3",
+        lambda: ctx.backend.category_merge(keep_id=keep_id, drop_id=drop_id, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@category_group.command("recommend-featured")
+@click.option("--top", "top_n", type=int, default=6, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def category_recommend_featured_cmd(ctx: CliContext, top_n: int, reason: str, dry_run: bool) -> None:
+    """Destaca (featured = true) as Top N categorias com maior densidade de empresas ativas [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Recommend & Promote Featured Categories ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Novas Categorias a Destacar", str(data.get("newly_promoted_count", 0)))
+
+    execute_command(
+        ctx,
+        "category.recommend-featured",
+        "R2",
+        lambda: ctx.backend.category_recommend_featured(reason=reason, top_n=top_n, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("audit-articles")
+@pass_ctx
+def content_audit_articles_cmd(ctx: CliContext) -> None:
+    """Audita todos os artigos do blog: categoria, SEO, excerpt, tamanho e views [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        s = data.get("summary") or {}
+        skin.section("Blog Articles Editorial & SEO Audit")
+        skin.status("Total / Publicados / Rascunhos", f"{s.get('total_articles', 0)} / {s.get('published_articles', 0)} / {s.get('draft_articles', 0)}")
+        skin.status("Sem Categoria / Sem Excerpt / Sem SEO", f"{s.get('missing_category_count', 0)} / {s.get('missing_excerpt_count', 0)} / {s.get('missing_seo_count', 0)}")
+
+    execute_command(ctx, "content.audit-articles", "R0", ctx.backend.content_audit_articles, render)
+
+
+@content_group.command("curate-articles")
+@click.option("--category", "default_category_id", type=int, default=70, show_default=True)
+@click.option("--publish-drafts/--keep-drafts", default=True, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def content_curate_articles_cmd(
+    ctx: CliContext,
+    default_category_id: int,
+    publish_drafts: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Preenche categoria, excerpt, meta_title, seo_title e meta_description nos artigos [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Curate Blog Articles ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Artigos Avaliados", str(data.get("articles_evaluated", 0)))
+        skin.status("Artigos a Enriquecer/Publicar", str(data.get("articles_to_curate_count", 0)))
+
+    execute_command(
+        ctx,
+        "content.curate-articles",
+        "R2",
+        lambda: ctx.backend.content_curate_articles(
+            reason=reason,
+            default_category_id=default_category_id,
+            publish_drafts=publish_drafts,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@content_group.command("seed-regional-articles")
+@click.option("--category", "category_id", type=int, default=70, show_default=True)
+@click.option("--limit", type=int, default=5, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def content_seed_regional_articles_cmd(
+    ctx: CliContext,
+    category_id: int,
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Gera guias regionais de energia solar otimizados para SEO/AEO nos principais polos [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Seed Regional Solar Guide Articles ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Novos Guias Regionais a Publicar", str(data.get("articles_to_seed_count", 0)))
+
+    execute_command(
+        ctx,
+        "content.seed-regional-articles",
+        "R2",
+        lambda: ctx.backend.content_seed_regional_articles(
+            reason=reason,
+            category_id=category_id,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")
