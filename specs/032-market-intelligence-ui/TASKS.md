@@ -97,3 +97,19 @@ Baseline MI: 40 tasks T001–T040 preservadas. Extensão CD: 24 tasks T041–T06
 - [ ] T073 P0 gates G16–G19 em CI; 9 larguras, temas, zoom, teclado, touch, screenshot e fragmentação numérica medida; host real quando autorizado.
 - [ ] T074 P0 publicar relatório de cobertura nominal 152 e superfícies reais, evidências por SHA, budget, segurança e rollback; bloqueios explícitos; sem auto-release.
 Total v0.4: 74 tasks T001–T074. Todos continuam TODO/NOT_RUN neste PR documental.
+
+## PC-W0 Discovery (read-only)
+- [ ] T075 P0 auditar sete PC, dados públicos, policies, registry e dedup com MI/CD/EI; mapear fontes/SKUs e gaps com evidência.
+- [ ] T076 P0 threat model de orçamento privado por sessão, upload quando suportado, consentimento, minimização, retenção, prompt injection, autorização e fallback manual; aprovação antes de implementação.
+## PC-W1 Discovery e trust
+- [ ] T077 P0 SmartCompanyMatch: critérios, cobertura, busca e ordenação explicável, reutilizar ferramentas existentes.
+- [ ] T078 P0 AlternativeBrandsExplorer: equivalência, filtros, avatares, perfil e compare existentes, sem patrocínio interferir.
+- [ ] T079 P0 CompanyDueDiligence: checklist e evidências públicas, distinção de verificação e certificação.
+## PC-W2 Product intelligence
+- [ ] T080 P0 ProductPassport: SKU, fotos/logos, documentos, fontes e deep link QR/NFC público sem dados de proprietário.
+- [ ] T081 P0 ProductCompatibilityChecker: documentação de modelo/firmware, condições, unknown e tabela responsiva.
+- [ ] T082 P0 WarrantyIntelligence: termos versionados e mercado, exclusões e comparação sem quebra numérica.
+## PC-W3 Quote e certificação
+- [ ] T083 P0 SolarQuoteAnalyzer: sessão privada, entrada manual/upload seguro autorizado, revisão de extração, cálculo, checklist e sem compartilhamento.
+- [ ] T084 P0 validar 159/159 matriz, 7 PC e G20–G23, UI v2, testes de segurança/contrato/visual, host real autorizado e relatório por SHA; sem auto-release.
+Total v0.5: 84 tasks T001–T084, todos TODO/NOT_RUN neste adendo. G01–G23 aplicáveis por superfície.
