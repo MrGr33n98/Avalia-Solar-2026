@@ -16,3 +16,6 @@ O escopo estratégico agora incorpora [COMPANY_DASHBOARD_PRD.md](COMPANY_DASHBOA
 Specs existentes 018 (MCP UI), 020 (evidências), 021 (registry), 026 (storefront). Specs 029/030/031 são propostas discutidas; não pressupor que existam no repositório. Reutilizar packages/mcp-ui, packages/ui-registry e Rails MCP; não criar segundo registry. Docs existentes: docs/mcp/UI-CATALOG-ROADMAP.md e specs/021-agent-native-ui-registry/IMPLEMENTATION_STATUS.md.
 ## Limites
 Nenhum dado demo publicado como real. Nenhuma posição comprada ou patrocinada. Sem venda de leads. Nenhuma alteração runtime, deploy, merge ou flag autorizada por este pacote. O primeiro passo do agente é discovery read-only e plano verificável. Implementação incremental após aprovação de escopo.
+
+## v0.4 — Redesign global Premium Compact UI v2
+Leitura obrigatória: [PREMIUM_COMPACT_UI_V2.md](PREMIUM_COMPACT_UI_V2.md), [ENTERPRISE_INTELLIGENCE_PRD.md](ENTERPRISE_INTELLIGENCE_PRD.md) e [UI_V2_COVERAGE_MATRIX.md](UI_V2_COVERAGE_MATRIX.md). Escopo nominal: 152 candidatos (12 MI + 90 CD + 50 EI), 35 blueprints prioritários contando variantes/reuso, 74 tasks. O padrão é transversal a componentes existentes e futuros. Corrigir quebra de números e desalinhamento de colunas com gates G16–G19. Nenhum runtime alterado; discovery e aprovação obrigatórios.
