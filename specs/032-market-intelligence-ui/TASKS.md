@@ -14,6 +14,8 @@ Todos itens inicialmente TODO. Não marcar concluído sem evidência SHA/arquivo
 - [ ] T010 P0 schemas de envelope/versionamento/unknown; contracts tests Rails/Zod; policy/public-private/entitlement negative tests.
 - [ ] T011 P0 gate bundle 120KiB e payload; profiling para ext-apps/Zod, sem relaxar orçamento.
 - [ ] T012 P0 playground isolado, fixtures sintéticas, screenshot matrix, axe e visual regression CI.
+- [ ] T038 P0 ASWidgetBrandHeader: localizar e validar asset oficial Avalia Solar, contrato geométrico e fallback; revisar regras do host, sem nova dependência pesada; ASCompanyAvatar separado.
+- [ ] T039 P0 integrar header único e ASEvidenceFooter ao frame compartilhado, mapear moduleLabel MI01–MI12; preservar estados loading/empty/error/denied/stale/insufficient, responsividade e compatibilidade.
 ## W2 Public factual slice
 - [ ] T013 P0 MI03 CompetitiveBattlecard usando compare_integrators existente; preservar contrato, 2–3 IDs, nota nula e cobertura declarada.
 - [ ] T014 P0 seleção/legendas/evidência e links permitidos; e2e search -> compare -> detalhe -> perfil.
@@ -43,5 +45,8 @@ Todos itens inicialmente TODO. Não marcar concluído sem evidência SHA/arquivo
 - [ ] T035 P0 piloto usabilidade e host real web/iOS/Android quando autorizado; registrar n, task success e falhas.
 - [ ] T036 P0 revisão segurança/privacidade/metodologia, rollback drill, feature flags e runbook; aprovação explícita antes de release.
 - [ ] T037 P1 backlog pós-MVP: distribuição, Customer Decision Matrix, SWOT, forecast, product BCG, technology radar, mapas e outros componentes da família Intelligence. Deduplicar antes de estimar.
+- [ ] T040 P0 gate G11/G12: matriz 12 widgets × temas × larguras/zoom e estados; screenshots, teste logo failure, identidade institucional e empresarial, sem duplicação; validar inline/fullscreen e fallback textual no host real quando autorizado.
 ## Definition of done
-PR com diff pequeno, evidência por SHA, teste falhando antes do fix quando aplicável, resultado verde ou blocker honesto; critérios G01–G10; documentação e fallback. Checklists de cada widget: dados, visual, comportamento, a11y, segurança, performance, host. Sem dados inventados, sem merge/deploy/flag ON sem autorização.
+PR com diff pequeno, evidência por SHA, teste falhando antes do fix quando aplicável, resultado verde ou blocker honesto; critérios G01–G12; documentação e fallback. Checklists de cada widget: dados, visual, comportamento, a11y, segurança, performance, host. Sem dados inventados, sem merge/deploy/flag ON sem autorização.
+
+Total revisado: 40 tasks (T001–T040). IDs anteriores preservados; T038–T039 são dependências W1, T040 gate W5. Nenhuma tarefa foi executada neste adendo documental.
