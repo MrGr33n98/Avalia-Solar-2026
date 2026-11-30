@@ -163,7 +163,32 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.8.0" in res_ver.output
+    assert "0.9.0" in res_ver.output
+
+
+def test_category_curate_faqs_fixes_broken_start_and_duplicates() -> None:
+    mock_rows = [
+        {"id": 1, "category_id": 90, "category_name": "Mercado Livre", "question": "O que é ACL?", "answer": "     o ambiente em que empresas compram energia.", "position": 0, "status": "published", "dup_rn": 1},
+        {"id": 31, "category_id": 78, "category_name": "Painéis Solares", "question": "Quais são os tipos?", "answer": "Monocristalino.", "position": 2, "status": "published", "dup_rn": 2},
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_rows))
+    res = backend.category_curate_faqs(reason="Curadoria category_faqs", dry_run=True)
+    assert res["applied"] is False
+    assert res["text_fixes_count"] == 1
+    assert res["duplicates_to_remove_count"] == 1
+    assert res["text_fixes"][0]["after_answer_start"].startswith("É o ambiente")
+
+
+def test_category_generate_faqs_uses_bespoke_solar_bank() -> None:
+    mock_cats = [
+        {"id": 73, "name": "Energia Solar Comercial e Industrial", "seo_url": "energia-solar-comercial-industrial", "active_companies": 242}
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_cats))
+    res = backend.category_generate_faqs(reason="Popular FAQs comerciais", category_id=73, dry_run=True)
+    assert res["applied"] is False
+    assert res["categories_to_populate_count"] == 1
+    assert res["total_faqs_to_insert"] == 4
+    assert "Média Tensão" in " ".join(res["categories"][0]["questions"])
 
 
 def test_content_curate_company_faqs_detects_duplicates_and_short_questions() -> None:

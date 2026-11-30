@@ -2872,6 +2872,152 @@ def content_seed_regional_articles_cmd(
     )
 
 
+# =============================================================================
+# 17. WAVE 9 COMMANDS (#97 to #100) — CATEGORY FAQS (category_faqs) AUDIT, CURATION & CRUD
+# =============================================================================
+@category_group.command("faqs-audit")
+@click.option("--category", "category_id", type=int, default=None, help="Filtra por ID de categoria.")
+@pass_ctx
+def category_faqs_audit_cmd(ctx: CliContext, category_id: Optional[int]) -> None:
+    """Audita as FAQs de Categorias (category_faqs): cobertura, lacunas e anomalias [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Category FAQs (category_faqs) Audit")
+        skin.status("Total / Publicadas", f"{data.get('total_category_faqs', 0)} / {data.get('published_category_faqs', 0)}")
+        skin.status("Categorias com FAQs Cadastradas", str(data.get("categories_with_faqs_count", 0)))
+        anom = data.get("anomalies") or {}
+        skin.status(
+            "Anomalias (Espaços/Início Truncado | Duplicadas)",
+            f"{len(anom.get('untrimmed_or_broken_start', []))} | {len(anom.get('duplicate_questions', []))}",
+        )
+        rows = [
+            [
+                str(c["category_id"]),
+                str(c.get("category_name") or "-"),
+                str(c.get("seo_url") or "-"),
+                f"{c.get('published_count', 0)}/{c.get('faqs_count', 0)}",
+            ]
+            for c in data.get("by_category", [])
+        ]
+        if rows:
+            skin.table(["Cat ID", "Categoria", "Slug", "FAQs (Pub/Total)"], rows)
+
+    execute_command(
+        ctx,
+        "category.faqs-audit",
+        "R0",
+        lambda: ctx.backend.category_faqs_audit(category_id=category_id),
+        render,
+    )
+
+
+@category_group.command("curate-faqs")
+@click.option("--category", "category_id", type=int, default=None, help="Filtra por ID de categoria.")
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def category_curate_faqs_cmd(ctx: CliContext, category_id: Optional[int], reason: str, dry_run: bool) -> None:
+    """Higieniza category_faqs: corrige respostas truncadas, TRIM, duplicatas e reordena position [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Curate Category FAQs ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("FAQs Avaliadas", str(data.get("evaluated_faqs_count", 0)))
+        skin.status("Correções de Texto/TRIM/Capitalização", str(data.get("text_fixes_count", 0)))
+        skin.status("FAQs Duplicadas na Mesma Categoria", str(data.get("duplicates_to_remove_count", 0)))
+
+    execute_command(
+        ctx,
+        "category.curate-faqs",
+        "R2",
+        lambda: ctx.backend.category_curate_faqs(reason=reason, category_id=category_id, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@category_group.command("generate-faqs")
+@click.option("--category", "category_id", type=int, default=None, help="ID específico de categoria.")
+@click.option("--limit", type=int, default=10, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def category_generate_faqs_cmd(
+    ctx: CliContext,
+    category_id: Optional[int],
+    limit: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Gera 4 FAQs técnicas AEO em category_faqs para as categorias principais sem FAQ [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Generate Category Technical FAQs ({'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Categorias sem FAQ a Popular", str(data.get("categories_to_populate_count", 0)))
+        skin.status("Total de category_faqs a Inserir", str(data.get("total_faqs_to_insert", 0)))
+
+    execute_command(
+        ctx,
+        "category.generate-faqs",
+        "R2",
+        lambda: ctx.backend.category_generate_faqs(
+            reason=reason,
+            category_id=category_id,
+            limit=limit,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@category_group.command("upsert-faq")
+@click.option("--id", "faq_id", type=int, default=None, help="ID da category_faq existente (para atualizar).")
+@click.option("--category", "category_id", type=int, required=True, help="ID da categoria.")
+@click.option("--question", type=str, required=True, help="Texto da pergunta.")
+@click.option("--answer", type=str, required=True, help="Texto da resposta.")
+@click.option("--status", type=click.Choice(["published", "draft", "archived"]), default="published", show_default=True)
+@click.option("--position", type=int, default=1, show_default=True)
+@click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
+@click.option("--dry-run/--apply", default=True, show_default=True)
+@pass_ctx
+def category_upsert_faq_cmd(
+    ctx: CliContext,
+    faq_id: Optional[int],
+    category_id: int,
+    question: str,
+    answer: str,
+    status: str,
+    position: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Cria ou atualiza uma FAQ de categoria (category_faqs) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Upsert Category FAQ ({data['operation'].upper()} — {'DRY-RUN' if dry_run else 'APLICADO'})")
+        skin.status("Categoria", f"{data['category_name']} (ID {data['category_id']})")
+        skin.status("Pergunta", data["question"])
+        skin.status("Status / Position", f"{data['status']} / #{data['position']}")
+
+    execute_command(
+        ctx,
+        "category.upsert-faq",
+        "R2",
+        lambda: ctx.backend.category_upsert_faq(
+            category_id=category_id,
+            question=question,
+            answer=answer,
+            reason=reason,
+            faq_id=faq_id,
+            status=status,
+            position=position,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")

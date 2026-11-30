@@ -15,10 +15,10 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 ANATEL_DDD_TO_UF_CITY = {
     "11": ("SP", "São Paulo"), "12": ("SP", "São José dos Campos"), "13": ("SP", "Santos"),
     "14": ("SP", "Bauru"), "15": ("SP", "Sorocaba"), "16": ("SP", "Ribeirão Preto"),
@@ -5011,6 +5011,362 @@ class AvaliaBackend:
         stmts.append("COMMIT;")
         stmts.append(f"SELECT json_build_object('seeded_regional_articles', {len(to_seed)})::text;")
         self.run_sql_json("\n".join(stmts))
+        return preview
+
+    # -------------------------------------------------------------------------
+    # 17. WAVE 9 COMMANDS (#97 to #100) — CATEGORY FAQS (category_faqs) AUDIT, CURATION & CRUD
+    # -------------------------------------------------------------------------
+    def category_faqs_audit(self, category_id: Optional[int] = None) -> Dict[str, Any]:
+        cat_filter = f"WHERE cf.category_id = {int(category_id)}" if category_id else ""
+        sql = f"""
+        SELECT json_build_object(
+          'total_category_faqs', (SELECT COUNT(*) FROM category_faqs cf {cat_filter}),
+          'published_category_faqs', (
+            SELECT COUNT(*) FROM category_faqs cf
+            WHERE cf.status = 'published' {f"AND cf.category_id = {int(category_id)}" if category_id else ""}
+          ),
+          'categories_with_faqs_count', (SELECT COUNT(DISTINCT category_id) FROM category_faqs),
+          'by_category', COALESCE((
+            SELECT json_agg(row_to_json(bc)) FROM (
+              SELECT cf.category_id, cat.name AS category_name, cat.seo_url,
+                     COUNT(cf.id) AS faqs_count,
+                     COUNT(cf.id) FILTER (WHERE cf.status = 'published') AS published_count
+              FROM category_faqs cf
+              LEFT JOIN categories cat ON cat.id = cf.category_id
+              {cat_filter}
+              GROUP BY cf.category_id, cat.name, cat.seo_url
+              ORDER BY faqs_count DESC, cf.category_id ASC
+            ) bc
+          ), '[]'::json),
+          'top_categories_missing_faqs', COALESCE((
+            SELECT json_agg(row_to_json(mc)) FROM (
+              SELECT cat.id, cat.name, cat.seo_url,
+                     COUNT(c.id) FILTER (WHERE c.status = 'active') AS active_companies
+              FROM categories cat
+              LEFT JOIN categories_companies cc ON cc.category_id = cat.id
+              LEFT JOIN companies c ON c.id = cc.company_id
+              WHERE cat.status = 'active'
+                AND NOT EXISTS (SELECT 1 FROM category_faqs cf WHERE cf.category_id = cat.id)
+              GROUP BY cat.id
+              HAVING COUNT(c.id) FILTER (WHERE c.status = 'active') > 0
+              ORDER BY COUNT(c.id) FILTER (WHERE c.status = 'active') DESC, cat.id ASC
+              LIMIT 15
+            ) mc
+          ), '[]'::json),
+          'anomalies', json_build_object(
+            'untrimmed_or_broken_start', COALESCE((
+              SELECT json_agg(row_to_json(ub)) FROM (
+                SELECT cf.id, cf.category_id, cat.name AS category_name, cf.question,
+                       LEFT(cf.answer, 90) AS answer_preview
+                FROM category_faqs cf
+                LEFT JOIN categories cat ON cat.id = cf.category_id
+                WHERE cf.question <> TRIM(cf.question)
+                   OR cf.answer <> TRIM(cf.answer)
+                   OR LEFT(TRIM(cf.answer), 1) ~ '^[a-z]'
+                ORDER BY cf.id ASC
+              ) ub
+            ), '[]'::json),
+            'duplicate_questions', COALESCE((
+              SELECT json_agg(row_to_json(dq)) FROM (
+                SELECT cf.category_id, cat.name AS category_name,
+                       LOWER(TRIM(cf.question)) AS norm_question,
+                       COUNT(*) AS count,
+                       json_agg(cf.id ORDER BY cf.id ASC) AS faq_ids
+                FROM category_faqs cf
+                LEFT JOIN categories cat ON cat.id = cf.category_id
+                GROUP BY cf.category_id, cat.name, LOWER(TRIM(cf.question))
+                HAVING COUNT(*) > 1
+              ) dq
+            ), '[]'::json)
+          )
+        )::text;
+        """
+        return self.run_sql_json(sql)
+
+    def category_curate_faqs(
+        self,
+        reason: str,
+        category_id: Optional[int] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        cat_filter = f"AND cf.category_id = {int(category_id)}" if category_id else ""
+        sql = f"""
+        WITH ranked AS (
+          SELECT cf.id, cf.category_id, cat.name AS category_name,
+                 cf.question, cf.answer, cf.position, cf.status,
+                 ROW_NUMBER() OVER (
+                   PARTITION BY cf.category_id, LOWER(TRIM(cf.question))
+                   ORDER BY cf.id ASC
+                 ) AS dup_rn
+          FROM category_faqs cf
+          LEFT JOIN categories cat ON cat.id = cf.category_id
+          WHERE 1=1 {cat_filter}
+        )
+        SELECT COALESCE(json_agg(row_to_json(ranked) ORDER BY id ASC), '[]'::json)::text FROM ranked;
+        """
+        rows = self.run_sql_json(sql)
+        text_fixes: List[Dict[str, Any]] = []
+        duplicates_to_delete: List[Dict[str, Any]] = []
+
+        for r in rows:
+            fid = int(r["id"])
+            q = str(r.get("question") or "")
+            a = str(r.get("answer") or "")
+            if int(r.get("dup_rn") or 1) > 1:
+                duplicates_to_delete.append({
+                    "id": fid,
+                    "category_id": r["category_id"],
+                    "category_name": r.get("category_name"),
+                    "question": q.strip(),
+                })
+                continue
+
+            new_q = q.strip()
+            new_a = a.strip()
+            if new_a.startswith("o ambiente em que"):
+                new_a = "É " + new_a
+            elif new_a and new_a[0].islower():
+                new_a = new_a[0].upper() + new_a[1:]
+
+            if new_q != q or new_a != a:
+                text_fixes.append({
+                    "id": fid,
+                    "category_id": r["category_id"],
+                    "category_name": r.get("category_name"),
+                    "before_question": q,
+                    "after_question": new_q,
+                    "before_answer_start": a[:60],
+                    "after_answer_start": new_a[:60],
+                })
+
+        preview = {
+            "action": "category.curate-faqs",
+            "category_filter": category_id,
+            "evaluated_faqs_count": len(rows),
+            "text_fixes_count": len(text_fixes),
+            "duplicates_to_remove_count": len(duplicates_to_delete),
+            "reindex_positions": True,
+            "text_fixes": text_fixes,
+            "duplicates_to_remove": duplicates_to_delete,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for tf in text_fixes:
+            row_match = next(x for x in rows if int(x["id"]) == tf["id"])
+            full_a = str(row_match.get("answer") or "").strip()
+            if full_a.startswith("o ambiente em que"):
+                full_a = "É " + full_a
+            elif full_a and full_a[0].islower():
+                full_a = full_a[0].upper() + full_a[1:]
+            stmts.append(
+                f"UPDATE category_faqs SET question = {sql_literal(tf['after_question'])}, "
+                f"answer = {sql_literal(full_a)}, updated_at = NOW() WHERE id = {tf['id']};"
+            )
+        if duplicates_to_delete:
+            d_ids = ", ".join(str(d["id"]) for d in duplicates_to_delete)
+            stmts.append(f"DELETE FROM category_faqs WHERE id IN ({d_ids});")
+
+        pos_where = f"WHERE category_id = {int(category_id)}" if category_id else ""
+        stmts.append(f"""
+        WITH ordered AS (
+          SELECT id, ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY position ASC, id ASC) AS new_pos
+          FROM category_faqs {pos_where}
+        )
+        UPDATE category_faqs cf
+        SET position = ordered.new_pos, updated_at = NOW()
+        FROM ordered
+        WHERE cf.id = ordered.id AND cf.position <> ordered.new_pos;
+        """)
+        stmts.append("COMMIT;")
+        stmts.append("SELECT json_build_object('curated_category_faqs', true)::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def category_generate_faqs(
+        self,
+        reason: str,
+        category_id: Optional[int] = None,
+        limit: int = 10,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        cat_filter = f"AND cat.id = {int(category_id)}" if category_id else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
+          SELECT cat.id, cat.name, cat.seo_url,
+                 COUNT(c.id) FILTER (WHERE c.status = 'active') AS active_companies
+          FROM categories cat
+          LEFT JOIN categories_companies cc ON cc.category_id = cat.id
+          LEFT JOIN companies c ON c.id = cc.company_id
+          WHERE cat.status = 'active'
+            AND NOT EXISTS (SELECT 1 FROM category_faqs cf WHERE cf.category_id = cat.id)
+            {cat_filter}
+          GROUP BY cat.id
+          HAVING COUNT(c.id) FILTER (WHERE c.status = 'active') > 0 OR { "TRUE" if category_id else "FALSE" }
+          ORDER BY COUNT(c.id) FILTER (WHERE c.status = 'active') DESC, cat.id ASC
+          LIMIT {int(limit)}
+        ) t;
+        """
+        targets = self.run_sql_json(sql)
+        bespoke_faq_bank: Dict[int, List[Tuple[str, str]]] = {
+            70: [
+                ("Como funciona a energia solar fotovoltaica conectada à rede (on-grid)?", "Os painéis solares convertem a luz do sol em corrente contínua e o inversor a transforma em corrente alternada sincronizada com a concessionária. O excedente injetado na rede gera créditos de energia válidos por 60 meses."),
+                ("Quanto custa instalar energia solar em 2026 e qual o payback médio?", "Sistemas residenciais partem de R$ 12.500 a R$ 18.900 (4 a 6 kWp) e sistemas comerciais/industriais têm custo por kWp ainda menor, com retorno do investimento (payback) médio entre 2,5 e 3,8 anos."),
+                ("Como a Lei 14.300 (Marco Legal da Geração Distribuída) impacta a economia?", "Mesmo com a cobrança gradual do Fio B sobre a energia injetada, o autoconsumo simultâneo é 100% isento e a queda no preço dos equipamentos manteve a rentabilidade acima de 28% ao ano."),
+                ("Como comparar e escolher uma empresa de energia solar no Avalia Solar?", "No Avalia Solar você compara gratuitamente integradoras verificadas na sua cidade, analisa o Trust Score, avaliações reais de clientes, marcas utilizadas e solicita até 3 orçamentos sem compromisso."),
+            ],
+            71: [
+                ("O que faz um instalador/integrador de energia solar homologado?", "O integrador realiza o dimensionamento técnico, projeto elétrico com ART assinada por engenheiro no CREA, fornecimento dos kits, instalação física no telhado ou solo e homologação completa junto à concessionária."),
+                ("Quais certificações exigir ao contratar um instalador de energia solar?", "Verifique o registro ativo da empresa e do engenheiro responsável no CREA/CFT, certificação NR-10 e NR-35 da equipe de instalação em altura e uso de módulos/inversores com selo INMETRO."),
+                ("Qual a diferença entre garantia de instalação e garantia dos equipamentos?", "A garantia de serviço e vedação do telhado é fornecida pelo instalador (geralmente 1 a 5 anos), enquanto os fabricantes oferecem 10 anos nos inversores e 25 anos de performance nos módulos solares."),
+                ("Quanto tempo leva a instalação e homologação de um sistema solar?", "A instalação física em residências leva de 1 a 3 dias úteis, e o prazo regulamentar da ANEEL para vistoria e troca do medidor bidirecional pela distribuidora é de até 30 dias após o protocolo."),
+            ],
+            72: [
+                ("Qual o tamanho ideal de sistema solar residencial para minha conta de luz?", "Para faturas de R$ 350 a R$ 500/mês (400 a 550 kWh), um kit de 4,0 a 5,5 kWp com 8 a 10 painéis de 550W+ ocupa cerca de 22 m² de telhado e reduz a conta em até 90%."),
+                ("Qualquer tipo de telhado residencial suporta painéis solares?", "Sim. Existem estruturas de alumínio anodizado e inox específicas para telhados cerâmicos, fibrocimento, metálicos, shingle e lajes impermeabilizadas, com peso adicional de apenas ~12 kg/m²."),
+                ("Posso abater a conta de luz de outra casa ou apartamento do mesmo titular?", "Sim! Pela modalidade de Autoconsumo Remoto da ANEEL, o excedente gerado na sua residência ou casa de campo pode abater a fatura de outro imóvel de mesmo CPF/CNPJ na área da mesma concessionária."),
+                ("O sistema residencial valoriza o imóvel e funciona com carro elétrico?", "Sim. Estudos apontam valorização imobiliária de 4% a 8%, e o sistema pode ser dimensionado com folga para abastecer um carregador residencial (Wallbox) para veículo elétrico."),
+            ],
+            73: [
+                ("Quais as vantagens da energia solar para comércios e indústrias?", "Empresas consomem grande parte da energia durante o horário comercial (9h às 17h), aproveitando o autoconsumo instantâneo sem incidência de Fio B e obtendo payback acelerado de 2,0 a 3,2 anos."),
+                ("Como funciona para empresas atendidas em Média Tensão (Grupo A / Demanda Contratada)?", "No Grupo A, o projeto é dimensionado considerando a tarifa horossazonal (Ponta e Fora Ponta) e o fator de ajuste entre tarifas, podendo ser combinado com armazenamento em baterias (BESS) para peak shaving."),
+                ("Condomínios e galerias comerciais podem compartilhar a geração solar?", "Sim, através da Geração Compartilhada (consórcio ou cooperativa) ou Empreendimento com Múltiplas Unidades Consumidoras (EMUC), abatendo tanto a energia das áreas comuns quanto das salas/lojas."),
+                ("Quais linhas de financiamento PJ existem para energia solar empresarial?", "Empresas contam com BNDES Finame, FCO/FNE/FNO, Proger e linhas bancárias verdes com carência de até 6 meses e prazos de 60 a 96 meses, permitindo fluxo de caixa positivo desde o primeiro mês."),
+            ],
+            74: [
+                ("Quais aplicações do agronegócio mais economizam com energia solar rural?", "Pivôs de irrigação, bombeamento solar de água, aviários, suinocultura, resfriadores de leite, silos de secagem de grãos e agroindústrias reduzem em até 90% o custo energético da propriedade."),
+                ("Quais linhas de crédito rural financiam energia solar com juros subsidiados?", "Produtores rurais podem acessar o Pronaf Eco / Mais Alimentos, Pronamp, Inovagro e FCO/FNE/FNO Rural com taxas prefixadas reduzidas e parcelas anuais alinhadas ao ciclo da safra."),
+                ("É possível instalar bombeamento solar em áreas rurais sem rede elétrica?", "Sim. Sistemas off-grid com inversores de bombeamento solar (drive solar) acionam bombas submersas ou de superfície diretamente com a luz do sol, armazenando água em reservatórios elevados sem precisar de baterias."),
+                ("Usinas solares de solo na fazenda exigem licenciamento ambiental?", "Para micro e minigeração distribuída em áreas rurais já antropizadas, a maioria dos estados oferece dispensa ou licenciamento simplificado, exigindo apenas reserva de área cercada e estudo de conexão."),
+            ],
+            81: [
+                ("Como funciona o financiamento de energia solar sem entrada?", "Os principais bancos e fintechs solares financiam até 100% dos equipamentos e da mão de obra de instalação, liberando o pagamento diretamente ao integrador após a entrega e confirmação do cliente."),
+                ("Qual a taxa de juros média e o prazo do financiamento solar em 2026?", "As taxas variam conforme o score de crédito e modalidade (PF, PJ ou Rural), partindo de 1,29% a 1,89% ao mês em prazos de 24 a 84 meses, com carência de até 90 ou 120 dias para a primeira parcela."),
+                ("Vale a pena financiar se eu não tiver o valor à vista?", "Sim. Como a carência cobre o prazo de instalação e homologação, quando a primeira prestação vence você já está economizando na conta de luz, trocando um gasto vitalício por um patrimônio próprio."),
+                ("Quais documentos são necessários para aprovar o financiamento solar?", "Para Pessoa Física: RG/CNH, comprovante de renda e última conta de luz. Para Pessoa Jurídica: CNPJ, contrato social, faturamento dos últimos 12 meses e fatura de energia da empresa."),
+            ],
+        }
+
+        generated_plan: List[Dict[str, Any]] = []
+        for cat in targets:
+            cid = int(cat["id"])
+            cname = cat["name"]
+            qas = bespoke_faq_bank.get(cid) or [
+                (f"O que é e como funciona a categoria de {cname}?", f"A categoria {cname} reúne empresas, equipamentos e integradoras homologadas no Brasil para projetos de energia limpa, eficiência energética e redução de custos."),
+                (f"Quanto custa contratar soluções de {cname} em 2026?", f"Os valores variam conforme o porte do projeto residencial, comercial ou industrial. No Avalia Solar você compara orçamentos gratuitos de empresas verificadas em {cname}."),
+                (f"Quais garantias e certificações exigir em {cname}?", f"Verifique sempre a homologação técnica, registro no CREA/INMETRO, histórico de projetos entregues e avaliações reais de clientes no Avalia Solar."),
+                (f"Como escolher a melhor empresa de {cname} na minha região?", f"Utilize os filtros por estado e cidade no Avalia Solar, compare o Trust Score e solicite atendimento direto pelo WhatsApp das empresas verificadas."),
+            ]
+            generated_plan.append({
+                "category_id": cid,
+                "category_name": cname,
+                "seo_url": cat.get("seo_url"),
+                "active_companies": cat.get("active_companies", 0),
+                "faqs_count": len(qas),
+                "questions": [q for q, _a in qas],
+                "_qas": qas,
+            })
+
+        preview = {
+            "action": "category.generate-faqs",
+            "categories_to_populate_count": len(generated_plan),
+            "total_faqs_to_insert": sum(g["faqs_count"] for g in generated_plan),
+            "categories": [
+                {k: v for k, v in g.items() if k != "_qas"}
+                for g in generated_plan
+            ],
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run or not generated_plan:
+            return preview
+
+        stmts = ["BEGIN;"]
+        for g in generated_plan:
+            cid = g["category_id"]
+            for idx, (q, a) in enumerate(g["_qas"], start=1):
+                stmts.append(
+                    f"INSERT INTO category_faqs (category_id, question, answer, position, status, created_at, updated_at) "
+                    f"VALUES ({cid}, {sql_literal(q)}, {sql_literal(a)}, {idx}, 'published', NOW(), NOW());"
+                )
+        stmts.append("COMMIT;")
+        stmts.append(f"SELECT json_build_object('inserted_category_faqs', {preview['total_faqs_to_insert']})::text;")
+        self.run_sql_json("\n".join(stmts))
+        return preview
+
+    def category_upsert_faq(
+        self,
+        category_id: int,
+        question: str,
+        answer: str,
+        reason: str,
+        faq_id: Optional[int] = None,
+        status: str = "published",
+        position: int = 1,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        cleaned_reason = validate_reason(reason)
+        if status not in ("published", "draft", "archived"):
+            raise AvaliaValidationError("Status inválido. Use 'published', 'draft' ou 'archived'.")
+        q_clean = (question or "").strip()
+        a_clean = (answer or "").strip()
+        if len(q_clean) < 10 or len(a_clean) < 10:
+            raise AvaliaValidationError("Pergunta e resposta devem ter pelo menos 10 caracteres.")
+
+        cat = self.run_sql_json(f"SELECT COALESCE(row_to_json(c), '{{}}'::json)::text FROM (SELECT id, name, seo_url FROM categories WHERE id = {int(category_id)}) c;")
+        if not cat or "id" not in cat:
+            raise AvaliaValidationError(f"Categoria ID {category_id} não encontrada.")
+
+        existing = None
+        if faq_id is not None:
+            existing = self.run_sql_json(f"SELECT COALESCE(row_to_json(cf), '{{}}'::json)::text FROM (SELECT * FROM category_faqs WHERE id = {int(faq_id)}) cf;")
+            if not existing or "id" not in existing:
+                raise AvaliaValidationError(f"CategoryFaq ID {faq_id} não encontrada.")
+
+        preview = {
+            "action": "category.upsert-faq",
+            "operation": "update" if faq_id else "create",
+            "faq_id": faq_id,
+            "category_id": int(category_id),
+            "category_name": cat["name"],
+            "question": q_clean,
+            "answer": a_clean,
+            "status": status,
+            "position": int(position),
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        if faq_id:
+            sql = f"""
+            BEGIN;
+            UPDATE category_faqs
+            SET category_id = {int(category_id)},
+                question = {sql_literal(q_clean)},
+                answer = {sql_literal(a_clean)},
+                status = {sql_literal(status)},
+                position = {int(position)},
+                updated_at = NOW()
+            WHERE id = {int(faq_id)};
+            COMMIT;
+            SELECT json_build_object('updated_faq_id', {int(faq_id)})::text;
+            """
+        else:
+            sql = f"""
+            BEGIN;
+            INSERT INTO category_faqs (category_id, question, answer, status, position, created_at, updated_at)
+            VALUES ({int(category_id)}, {sql_literal(q_clean)}, {sql_literal(a_clean)}, {sql_literal(status)}, {int(position)}, NOW(), NOW());
+            COMMIT;
+            SELECT json_build_object('created_for_category_id', {int(category_id)})::text;
+            """
+        self.run_sql_json(sql)
         return preview
 
 
