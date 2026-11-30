@@ -63,3 +63,6 @@ G13: testes cross-tenant, troca de empresa, cache, entitlement revogado, flag OF
 
 ## 11. Redesign transversal v0.4
 PREMIUM_COMPACT_UI_V2.md prevalece em conflitos de geometria dos blueprints anteriores. Obrigatório para todos os 152 candidatos e componentes existentes/futuros quando alterados: colunas numéricas com mínimo baseado em conteúdo (44px para score simples), nowrap de valor/sinal/unidade, tabular-nums, header e linhas na mesma grade; stack ou scroll interno acessível quando não couber. Linhas naturais, não alturas rígidas. Dois KPIs por linha mobile por padrão; três apenas se legíveis. Aplicar G16–G19, screenshot e asserções DOM/CSS nos viewports/temas/zoom, sem alegar teste host real se indisponível. Usar UI_V2_COVERAGE_MATRIX.md e ENTERPRISE_INTELLIGENCE_PRD.md para rastreabilidade.
+
+## 12. Public Commerce v0.5
+Aplicar PREMIUM_COMPACT_UI_V2.md e blueprints PUBLIC_COMMERCE_PRD.md aos sete PC. Comparação de garantias/compatibilidade com grade compartilhada e fallback por critério; passaporte SKU com mídia oficial; quote analyzer com revisão de campos, status privado e sem CTA de envio automático. G20–G23 obrigatórios quando aplicáveis.
