@@ -7,9 +7,14 @@ and enforces Plan/Apply (--dry-run + mandatory --reason + audit records) for R2/
 
 from __future__ import annotations
 
+import base64
 import datetime
+import hashlib
+import hmac
 import json
+import mimetypes
 import os
+import secrets
 import shlex
 import subprocess
 import time
@@ -18,7 +23,15 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
+SPACES_DEFAULT_ENDPOINT = os.getenv("SPACES_ENDPOINT", "https://nyc3.digitaloceanspaces.com")
+SPACES_DEFAULT_BUCKET = os.getenv("SPACES_BUCKET", "avalia-backups")
+SPACES_DEFAULT_REGION = os.getenv("SPACES_REGION", "nyc3")
+SPACES_DEFAULT_KEY_ID = os.getenv("SPACES_ACCESS_KEY_ID", "")
+SPACES_DEFAULT_SECRET = os.getenv("SPACES_SECRET_ACCESS_KEY", "")
+ALLOWED_IMAGE_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
+IMAGE_MAX_SIZE = 5 * 1024 * 1024  # 5MB
+IMAGE_TIER_LIMITS = {"free": 1, "pro": 5, "enterprise": 10, "canonical": 20}
 ANATEL_DDD_TO_UF_CITY = {
     "11": ("SP", "São Paulo"), "12": ("SP", "São José dos Campos"), "13": ("SP", "Santos"),
     "14": ("SP", "Bauru"), "15": ("SP", "Sorocaba"), "16": ("SP", "Ribeirão Preto"),
@@ -114,6 +127,151 @@ def sql_literal(val: Any) -> str:
         return str(val)
     text = str(val).replace("'", "''")
     return f"'{text}'"
+
+
+def sign_s3_v4(key: bytes, msg: str) -> bytes:
+    return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
+
+
+def get_signature_key(key: str, date_stamp: str, region_name: str, service_name: str) -> bytes:
+    k_date = sign_s3_v4(("AWS4" + key).encode("utf-8"), date_stamp)
+    k_region = sign_s3_v4(k_date, region_name)
+    k_service = sign_s3_v4(k_region, service_name)
+    k_signing = sign_s3_v4(k_service, "aws4_request")
+    return k_signing
+
+
+def get_spaces_url(key: str) -> str:
+    bucket = os.getenv("SPACES_BUCKET", SPACES_DEFAULT_BUCKET)
+    region = os.getenv("SPACES_REGION", SPACES_DEFAULT_REGION)
+    return f"https://{bucket}.{region}.digitaloceanspaces.com/{key}"
+
+
+def upload_spaces_object(
+    key: str,
+    content_bytes: bytes,
+    content_type: str = "image/png",
+    bucket: Optional[str] = None,
+    region: Optional[str] = None,
+    access_key: Optional[str] = None,
+    secret_key: Optional[str] = None,
+) -> bool:
+    bucket = bucket or os.getenv("SPACES_BUCKET", SPACES_DEFAULT_BUCKET)
+    region = region or os.getenv("SPACES_REGION", SPACES_DEFAULT_REGION)
+    access_key = access_key or os.getenv("SPACES_ACCESS_KEY_ID", SPACES_DEFAULT_KEY_ID)
+    secret_key = secret_key or os.getenv("SPACES_SECRET_ACCESS_KEY", SPACES_DEFAULT_SECRET)
+    endpoint = f"{region}.digitaloceanspaces.com"
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+    date_stamp = now.strftime("%Y%m%d")
+
+    payload_hash = hashlib.sha256(content_bytes).hexdigest()
+    host = f"{bucket}.{endpoint}"
+    canonical_uri = f"/{key}"
+    canonical_querystring = ""
+    canonical_headers = (
+        f"content-type:{content_type}\n"
+        f"host:{host}\n"
+        f"x-amz-acl:public-read\n"
+        f"x-amz-content-sha256:{payload_hash}\n"
+        f"x-amz-date:{amz_date}\n"
+    )
+    signed_headers = "content-type;host;x-amz-acl;x-amz-content-sha256;x-amz-date"
+    canonical_request = (
+        f"PUT\n{canonical_uri}\n{canonical_querystring}\n"
+        f"{canonical_headers}\n{signed_headers}\n{payload_hash}"
+    )
+
+    algorithm = "AWS4-HMAC-SHA256"
+    credential_scope = f"{date_stamp}/{region}/s3/aws4_request"
+    string_to_sign = (
+        f"{algorithm}\n{amz_date}\n{credential_scope}\n"
+        f"{hashlib.sha256(canonical_request.encode('utf-8')).hexdigest()}"
+    )
+
+    signing_key = get_signature_key(secret_key, date_stamp, region, "s3")
+    signature = hmac.new(signing_key, string_to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+    auth_header = (
+        f"{algorithm} Credential={access_key}/{credential_scope}, "
+        f"SignedHeaders={signed_headers}, Signature={signature}"
+    )
+
+    url = f"https://{host}{canonical_uri}"
+    req = urllib.request.Request(url, data=content_bytes, method="PUT")
+    req.add_header("Host", host)
+    req.add_header("Content-Type", content_type)
+    req.add_header("x-amz-acl", "public-read")
+    req.add_header("x-amz-date", amz_date)
+    req.add_header("x-amz-content-sha256", payload_hash)
+    req.add_header("Authorization", auth_header)
+
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            return resp.status in (200, 201)
+    except Exception as e:
+        raise AvaliaBackendError(f"Falha ao enviar arquivo para DigitalOcean Spaces: {e}")
+
+
+def delete_spaces_object(
+    key: str,
+    bucket: Optional[str] = None,
+    region: Optional[str] = None,
+    access_key: Optional[str] = None,
+    secret_key: Optional[str] = None,
+) -> bool:
+    bucket = bucket or os.getenv("SPACES_BUCKET", SPACES_DEFAULT_BUCKET)
+    region = region or os.getenv("SPACES_REGION", SPACES_DEFAULT_REGION)
+    access_key = access_key or os.getenv("SPACES_ACCESS_KEY_ID", SPACES_DEFAULT_KEY_ID)
+    secret_key = secret_key or os.getenv("SPACES_SECRET_ACCESS_KEY", SPACES_DEFAULT_SECRET)
+    endpoint = f"{region}.digitaloceanspaces.com"
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+    date_stamp = now.strftime("%Y%m%d")
+
+    payload_hash = hashlib.sha256(b"").hexdigest()
+    host = f"{bucket}.{endpoint}"
+    canonical_uri = f"/{key}"
+    canonical_querystring = ""
+    canonical_headers = (
+        f"host:{host}\n"
+        f"x-amz-content-sha256:{payload_hash}\n"
+        f"x-amz-date:{amz_date}\n"
+    )
+    signed_headers = "host;x-amz-content-sha256;x-amz-date"
+    canonical_request = (
+        f"DELETE\n{canonical_uri}\n{canonical_querystring}\n"
+        f"{canonical_headers}\n{signed_headers}\n{payload_hash}"
+    )
+
+    algorithm = "AWS4-HMAC-SHA256"
+    credential_scope = f"{date_stamp}/{region}/s3/aws4_request"
+    string_to_sign = (
+        f"{algorithm}\n{amz_date}\n{credential_scope}\n"
+        f"{hashlib.sha256(canonical_request.encode('utf-8')).hexdigest()}"
+    )
+
+    signing_key = get_signature_key(secret_key, date_stamp, region, "s3")
+    signature = hmac.new(signing_key, string_to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+    auth_header = (
+        f"{algorithm} Credential={access_key}/{credential_scope}, "
+        f"SignedHeaders={signed_headers}, Signature={signature}"
+    )
+
+    url = f"https://{host}{canonical_uri}"
+    req = urllib.request.Request(url, method="DELETE")
+    req.add_header("Host", host)
+    req.add_header("x-amz-date", amz_date)
+    req.add_header("x-amz-content-sha256", payload_hash)
+    req.add_header("Authorization", auth_header)
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status in (200, 204)
+    except Exception as e:
+        raise AvaliaBackendError(f"Falha ao remover arquivo do DigitalOcean Spaces: {e}")
+
 
 
 class AvaliaBackend:
@@ -6729,6 +6887,718 @@ class AvaliaBackend:
 
         else:
             raise AvaliaBackendError(f"Ação desconhecida '{action}'. Válidas: list, create, archive.")
+
+    # -------------------------------------------------------------------------
+    # ENTERPRISE MEDIA & ACTIVESTORAGE SUBSYSTEM (R0 / R2)
+    # -------------------------------------------------------------------------
+    def admin_products_media_list(self, product_id: Optional[int] = None) -> Dict[str, Any]:
+        """List active storage attachments and blobs for products [R0]."""
+        filter_clause = f"AND p.id = {int(product_id)}" if product_id else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+          SELECT 
+            att.id as attachment_id,
+            p.id as product_id,
+            p.name as product_name,
+            p.sku as product_sku,
+            p.image_url as product_image_url,
+            b.id as blob_id,
+            b.key as blob_key,
+            b.filename,
+            b.content_type,
+            b.byte_size,
+            b.service_name,
+            att.created_at,
+            CASE WHEN p.image_url ILIKE '%' || b.key || '%' OR p.image_url ILIKE '%' || b.filename || '%' THEN TRUE ELSE FALSE END as is_primary
+          FROM active_storage_attachments att
+          JOIN active_storage_blobs b ON att.blob_id = b.id
+          JOIN products p ON att.record_id = p.id
+          WHERE att.record_type = 'Product' AND att.name = 'images'
+          {filter_clause}
+          ORDER BY p.id ASC, att.created_at ASC
+        ) t;
+        """
+        raw = self.run_sql_json(sql)
+        items = raw if isinstance(raw, list) else []
+        for item in items:
+            key = item.get("blob_key") or ""
+            item["direct_url"] = get_spaces_url(key)
+            byte_size = item.get("byte_size") or 0
+            if byte_size > 1024 * 1024:
+                item["formatted_size"] = f"{byte_size / (1024 * 1024):.2f} MB"
+            else:
+                item["formatted_size"] = f"{byte_size / 1024:.1f} KB"
+
+        return {
+            "product_id": product_id,
+            "total_attachments": len(items),
+            "attachments": items,
+        }
+
+    def admin_products_media_get(self, attachment_id: int) -> Dict[str, Any]:
+        """Inspect detailed ActiveStorage metadata for a specific product attachment [R0]."""
+        sql = f"""
+        SELECT row_to_json(t) FROM (
+          SELECT 
+            att.id as attachment_id,
+            att.name as attachment_name,
+            att.record_type,
+            att.record_id as product_id,
+            att.created_at as attached_at,
+            p.name as product_name,
+            p.sku as product_sku,
+            p.status as product_status,
+            p.image_url as current_product_image_url,
+            b.id as blob_id,
+            b.key as blob_key,
+            b.filename,
+            b.content_type,
+            b.byte_size,
+            b.checksum,
+            b.service_name,
+            b.metadata,
+            b.created_at as blob_created_at
+          FROM active_storage_attachments att
+          JOIN active_storage_blobs b ON att.blob_id = b.id
+          JOIN products p ON att.record_id = p.id
+          WHERE att.id = {int(attachment_id)}
+        ) t;
+        """
+        record = self.run_sql_json(sql)
+        if not record or not isinstance(record, dict) or not record.get("attachment_id"):
+            raise AvaliaBackendError(f"Anexo de mídia ID {attachment_id} não encontrado no ActiveStorage.")
+
+        key = record.get("blob_key") or ""
+        record["direct_url"] = get_spaces_url(key)
+        byte_size = record.get("byte_size") or 0
+        if byte_size > 1024 * 1024:
+            record["formatted_size"] = f"{byte_size / (1024 * 1024):.2f} MB"
+        else:
+            record["formatted_size"] = f"{byte_size / 1024:.1f} KB"
+
+        curr_url = record.get("current_product_image_url") or ""
+        record["is_primary"] = bool(curr_url and (key in curr_url or record.get("filename") in curr_url))
+        return record
+
+    def admin_products_media_upload(
+        self,
+        product_id: int,
+        file_path: str,
+        set_primary: bool = False,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Upload a local image file to ActiveStorage/Spaces and attach to product [R2]."""
+        if not dry_run:
+            validate_reason(reason)
+
+        if not os.path.isfile(file_path):
+            raise AvaliaValidationError(f"Arquivo local não encontrado: {file_path}")
+
+        try:
+            with open(file_path, "rb") as f:
+                content_bytes = f.read()
+        except Exception as e:
+            raise AvaliaBackendError(f"Não foi possível ler o arquivo local {file_path}: {e}")
+
+        byte_size = len(content_bytes)
+        if byte_size > IMAGE_MAX_SIZE:
+            raise AvaliaValidationError(
+                f"Arquivo excede o limite máximo de 5MB ({byte_size / (1024*1024):.2f}MB)."
+            )
+
+        filename = os.path.basename(file_path)
+        guessed_type, _ = mimetypes.guess_type(filename)
+        mime_type = guessed_type or "image/jpeg"
+        if mime_type not in ALLOWED_IMAGE_CONTENT_TYPES:
+            raise AvaliaValidationError(
+                f"Tipo MIME '{mime_type}' inválido. Permitidos: {', '.join(sorted(ALLOWED_IMAGE_CONTENT_TYPES))}."
+            )
+
+        sql_check = f"""
+        SELECT row_to_json(t) FROM (
+          SELECT 
+            p.id, p.name, p.sku, p.company_id, p.image_url,
+            c.name as company_name,
+            pl.name as plan_name,
+            CASE WHEN pl.name ILIKE '%enterprise%' THEN 'enterprise' WHEN pl.name ILIKE '%pro%' THEN 'pro' ELSE 'free' END as plan_tier,
+            (SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'Product' AND record_id = p.id AND name = 'images') as current_image_count
+          FROM products p
+          LEFT JOIN companies c ON p.company_id = c.id
+          LEFT JOIN plans pl ON c.plan_id = pl.id
+          WHERE p.id = {int(product_id)}
+        ) t;
+        """
+        record = self.run_sql_json(sql_check)
+        if not record or not isinstance(record, dict) or not record.get("id"):
+            raise AvaliaBackendError(f"Produto ID {product_id} não encontrado no catálogo.")
+
+        company_id = record.get("company_id")
+        plan_tier = (record.get("plan_tier") or "free").lower()
+        limit = IMAGE_TIER_LIMITS.get(plan_tier, 1) if company_id else IMAGE_TIER_LIMITS["canonical"]
+        current_count = int(record.get("current_image_count") or 0)
+
+        if current_count >= limit:
+            raise AvaliaValidationError(
+                f"Produto já atingiu o limite de {limit} imagens para o plano '{record.get('plan_name') or plan_tier}'. Upgrade necessário."
+            )
+
+        key = "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(28))
+        checksum = base64.b64encode(hashlib.md5(content_bytes).digest()).decode("ascii")
+        direct_url = get_spaces_url(key)
+
+        preview = {
+            "product_id": int(product_id),
+            "product_name": record.get("name"),
+            "product_sku": record.get("sku"),
+            "filename": filename,
+            "byte_size": byte_size,
+            "formatted_size": f"{byte_size / 1024:.1f} KB",
+            "content_type": mime_type,
+            "key": key,
+            "checksum": checksum,
+            "direct_url": direct_url,
+            "set_primary": set_primary,
+            "current_image_count": current_count,
+            "max_allowed": limit,
+            "slots_remaining": max(0, limit - current_count - 1),
+            "applied": not dry_run,
+        }
+
+        if dry_run:
+            return preview
+
+        # Upload binary to DigitalOcean Spaces
+        upload_spaces_object(key, content_bytes, content_type=mime_type)
+
+        # Insert ActiveStorage DB records
+        safe_fn = sql_literal(filename)
+        primary_sql = f"UPDATE products SET image_url = '{direct_url}', updated_at = NOW() WHERE id = {int(product_id)};" if (set_primary or not record.get("image_url")) else ""
+        sql_insert = f"""
+        BEGIN;
+        INSERT INTO active_storage_blobs (key, filename, content_type, metadata, byte_size, checksum, service_name, created_at)
+        VALUES ('{key}', {safe_fn}, '{mime_type}', '{{"identified":true}}', {byte_size}, '{checksum}', 'spaces', NOW());
+
+        INSERT INTO active_storage_attachments (name, record_type, record_id, blob_id, created_at)
+        VALUES ('images', 'Product', {int(product_id)}, (SELECT id FROM active_storage_blobs WHERE key = '{key}'), NOW());
+
+        {primary_sql}
+        COMMIT;
+        SELECT json_build_object('success', TRUE, 'key', '{key}')::text;
+        """
+        self.run_sql_json(sql_insert)
+        return preview
+
+    def admin_products_media_import_url(
+        self,
+        product_id: int,
+        url: str,
+        set_primary: bool = True,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Download remote image URL and attach to ActiveStorage product [R2]."""
+        if not dry_run:
+            validate_reason(reason)
+
+        clean_url = (url or "").strip()
+        if not (clean_url.startswith("http://") or clean_url.startswith("https://")):
+            raise AvaliaValidationError("URL deve iniciar com http:// ou https://.")
+
+        sql_check = f"""
+        SELECT row_to_json(t) FROM (
+          SELECT 
+            p.id, p.name, p.sku, p.company_id, p.image_url,
+            CASE WHEN pl.name ILIKE '%enterprise%' THEN 'enterprise' WHEN pl.name ILIKE '%pro%' THEN 'pro' ELSE 'free' END as plan_tier,
+            (SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'Product' AND record_id = p.id AND name = 'images') as current_image_count
+          FROM products p
+          LEFT JOIN companies c ON p.company_id = c.id
+          LEFT JOIN plans pl ON c.plan_id = pl.id
+          WHERE p.id = {int(product_id)}
+        ) t;
+        """
+        record = self.run_sql_json(sql_check)
+        if not record or not isinstance(record, dict) or not record.get("id"):
+            raise AvaliaBackendError(f"Produto ID {product_id} não encontrado no catálogo.")
+
+        company_id = record.get("company_id")
+        plan_tier = (record.get("plan_tier") or "free").lower()
+        limit = IMAGE_TIER_LIMITS.get(plan_tier, 1) if company_id else IMAGE_TIER_LIMITS["canonical"]
+        current_count = int(record.get("current_image_count") or 0)
+
+        if current_count >= limit:
+            raise AvaliaValidationError(
+                f"Produto já atingiu o limite de {limit} imagens. Upgrade de plano necessário."
+            )
+
+        url_path = urllib.parse.urlparse(clean_url).path
+        inferred_filename = os.path.basename(url_path) or f"product_{product_id}_imported.jpg"
+        guessed_type, _ = mimetypes.guess_type(inferred_filename)
+        mime_type = guessed_type or "image/jpeg"
+
+        preview = {
+            "product_id": int(product_id),
+            "product_name": record.get("name"),
+            "product_sku": record.get("sku"),
+            "source_url": clean_url,
+            "inferred_filename": inferred_filename,
+            "content_type": mime_type,
+            "set_primary": set_primary,
+            "current_image_count": current_count,
+            "max_allowed": limit,
+            "slots_remaining": max(0, limit - current_count - 1),
+            "applied": not dry_run,
+        }
+
+        if dry_run:
+            return preview
+
+        req = urllib.request.Request(clean_url, headers={"User-Agent": "AvaliaSolar-EnterpriseMedia/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                content_bytes = resp.read()
+                header_type = resp.headers.get("Content-Type")
+                if header_type and header_type.split(";")[0].strip() in ALLOWED_IMAGE_CONTENT_TYPES:
+                    mime_type = header_type.split(";")[0].strip()
+        except Exception as e:
+            raise AvaliaBackendError(f"Falha ao descarregar imagem da URL '{clean_url}': {e}")
+
+        byte_size = len(content_bytes)
+        if byte_size > IMAGE_MAX_SIZE:
+            raise AvaliaValidationError(f"Imagem descarregada excede 5MB ({byte_size / (1024*1024):.2f}MB).")
+
+        key = "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(28))
+        checksum = base64.b64encode(hashlib.md5(content_bytes).digest()).decode("ascii")
+        direct_url = get_spaces_url(key)
+
+        upload_spaces_object(key, content_bytes, content_type=mime_type)
+
+        safe_fn = sql_literal(inferred_filename)
+        primary_sql = f"UPDATE products SET image_url = '{direct_url}', updated_at = NOW() WHERE id = {int(product_id)};" if (set_primary or not record.get("image_url")) else ""
+        sql_insert = f"""
+        BEGIN;
+        INSERT INTO active_storage_blobs (key, filename, content_type, metadata, byte_size, checksum, service_name, created_at)
+        VALUES ('{key}', {safe_fn}, '{mime_type}', '{{"identified":true,"imported_from_url":true}}', {byte_size}, '{checksum}', 'spaces', NOW());
+
+        INSERT INTO active_storage_attachments (name, record_type, record_id, blob_id, created_at)
+        VALUES ('images', 'Product', {int(product_id)}, (SELECT id FROM active_storage_blobs WHERE key = '{key}'), NOW());
+
+        {primary_sql}
+        COMMIT;
+        SELECT json_build_object('success', TRUE, 'key', '{key}')::text;
+        """
+        self.run_sql_json(sql_insert)
+        preview["key"] = key
+        preview["checksum"] = checksum
+        preview["direct_url"] = direct_url
+        preview["byte_size"] = byte_size
+        return preview
+
+    def admin_products_media_bulk_upload(
+        self,
+        dir_path: str,
+        match_by: str = "sku",
+        set_primary: bool = False,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Scan directory, match files to products by SKU or ID, and batch upload [R2]."""
+        if not dry_run:
+            validate_reason(reason)
+
+        if not os.path.isdir(dir_path):
+            raise AvaliaValidationError(f"Diretório não encontrado: {dir_path}")
+
+        valid_exts = {".jpg", ".jpeg", ".png", ".webp"}
+        files_found = [
+            f for f in os.listdir(dir_path)
+            if os.path.isfile(os.path.join(dir_path, f)) and os.path.splitext(f)[1].lower() in valid_exts
+        ]
+
+        # Fetch products map
+        sql_prods = """
+        SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+          SELECT p.id, p.sku, p.name, p.company_id,
+            COALESCE(CASE WHEN pl.name ILIKE '%enterprise%' THEN 'enterprise' WHEN pl.name ILIKE '%pro%' THEN 'pro' ELSE 'free' END, 'free') as plan_tier,
+            (SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'Product' AND record_id = p.id AND name = 'images') as current_count
+          FROM products p
+          LEFT JOIN companies c ON p.company_id = c.id
+          LEFT JOIN plans pl ON c.plan_id = pl.id
+        ) t;
+        """
+        prods_list = self.run_sql_json(sql_prods) or []
+        sku_map = {str(p.get("sku", "")).upper(): p for p in prods_list if p.get("sku")}
+        id_map = {int(p["id"]): p for p in prods_list if p.get("id")}
+
+        matches = []
+        unmatched = []
+
+        for f in sorted(files_found):
+            full_path = os.path.join(dir_path, f)
+            stem, ext = os.path.splitext(f)
+            matched_prod = None
+
+            if match_by == "sku":
+                clean_stem = stem.upper().split("_")[0]
+                matched_prod = sku_map.get(clean_stem) or sku_map.get(stem.upper())
+            else:
+                digits = "".join([c for c in stem if c.isdigit()])
+                if digits and int(digits) in id_map:
+                    matched_prod = id_map[int(digits)]
+
+            if not matched_prod:
+                unmatched.append({"filename": f, "path": full_path, "reason": "Produto não encontrado"})
+                continue
+
+            tier = matched_prod.get("plan_tier", "free").lower()
+            limit = IMAGE_TIER_LIMITS.get(tier, 1) if matched_prod.get("company_id") else IMAGE_TIER_LIMITS["canonical"]
+            current_c = int(matched_prod.get("current_count") or 0)
+            eligible = current_c < limit
+
+            matches.append({
+                "filename": f,
+                "file_path": full_path,
+                "product_id": matched_prod["id"],
+                "product_sku": matched_prod.get("sku"),
+                "product_name": matched_prod.get("name"),
+                "eligible": eligible,
+                "current_count": current_c,
+                "limit": limit,
+            })
+
+        summary = {
+            "dir_path": dir_path,
+            "match_by": match_by,
+            "total_files_found": len(files_found),
+            "matched_files": len(matches),
+            "eligible_for_upload": sum(1 for m in matches if m["eligible"]),
+            "unmatched_files": len(unmatched),
+            "applied": not dry_run,
+            "matches": matches,
+            "unmatched": unmatched,
+        }
+
+        if dry_run:
+            return summary
+
+        # In apply mode, upload eligible items
+        uploaded = 0
+        for m in matches:
+            if not m["eligible"]:
+                continue
+            self.admin_products_media_upload(
+                product_id=m["product_id"],
+                file_path=m["file_path"],
+                set_primary=set_primary,
+                reason=reason,
+                dry_run=False,
+            )
+            uploaded += 1
+
+        summary["uploaded_count"] = uploaded
+        return summary
+
+    def admin_products_media_remove(
+        self,
+        attachment_id: int,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Remove a product ActiveStorage attachment and purge orphan blob [R2]."""
+        if not dry_run:
+            validate_reason(reason)
+
+        sql_check = f"""
+        SELECT row_to_json(t) FROM (
+          SELECT att.id as attachment_id, att.record_id as product_id, att.blob_id,
+                 b.key as blob_key, b.filename, p.name as product_name, p.sku as product_sku, p.image_url,
+                 (SELECT COUNT(*) FROM active_storage_attachments WHERE blob_id = att.blob_id) as total_blob_references
+          FROM active_storage_attachments att
+          JOIN active_storage_blobs b ON att.blob_id = b.id
+          JOIN products p ON att.record_id = p.id
+          WHERE att.id = {int(attachment_id)}
+        ) t;
+        """
+        record = self.run_sql_json(sql_check)
+        if not record or not isinstance(record, dict) or not record.get("attachment_id"):
+            raise AvaliaBackendError(f"Anexo de mídia ID {attachment_id} não encontrado.")
+
+        blob_key = record.get("blob_key") or ""
+        is_orphan = int(record.get("total_blob_references") or 1) <= 1
+
+        preview = {
+            "attachment_id": int(attachment_id),
+            "product_id": record.get("product_id"),
+            "product_name": record.get("product_name"),
+            "product_sku": record.get("product_sku"),
+            "filename": record.get("filename"),
+            "blob_key": blob_key,
+            "is_orphan_after_delete": is_orphan,
+            "applied": not dry_run,
+        }
+
+        if dry_run:
+            return preview
+
+        # Delete from DB
+        sql_delete = f"""
+        BEGIN;
+        DELETE FROM active_storage_attachments WHERE id = {int(attachment_id)};
+        {f"DELETE FROM active_storage_blobs WHERE id = {int(record['blob_id'])};" if is_orphan else ""}
+        COMMIT;
+        SELECT json_build_object('success', TRUE, 'deleted_attachment_id', {int(attachment_id)})::text;
+        """
+        self.run_sql_json(sql_delete)
+
+        # If orphan, delete from Spaces
+        if is_orphan and blob_key:
+            try:
+                delete_spaces_object(blob_key)
+            except Exception:
+                pass
+
+        return preview
+
+    def admin_products_media_primary(
+        self,
+        product_id: int,
+        attachment_id: int,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Set a specific attachment as the primary display image for the product [R2]."""
+        if not dry_run:
+            validate_reason(reason)
+
+        sql_check = f"""
+        SELECT row_to_json(t) FROM (
+          SELECT att.id, b.key, b.filename, p.name as product_name, p.sku as product_sku, p.image_url as current_image_url
+          FROM active_storage_attachments att
+          JOIN active_storage_blobs b ON att.blob_id = b.id
+          JOIN products p ON att.record_id = p.id
+          WHERE att.id = {int(attachment_id)} AND p.id = {int(product_id)}
+        ) t;
+        """
+        record = self.run_sql_json(sql_check)
+        if not record or not isinstance(record, dict) or not record.get("id"):
+            raise AvaliaBackendError(
+                f"Anexo ID {attachment_id} não pertence ao produto ID {product_id}."
+            )
+
+        new_url = get_spaces_url(record["key"])
+        preview = {
+            "product_id": int(product_id),
+            "attachment_id": int(attachment_id),
+            "filename": record.get("filename"),
+            "old_image_url": record.get("current_image_url"),
+            "new_image_url": new_url,
+            "applied": not dry_run,
+        }
+
+        if dry_run:
+            return preview
+
+        sql_update = f"""
+        UPDATE products SET image_url = '{new_url}', updated_at = NOW() WHERE id = {int(product_id)};
+        SELECT json_build_object('success', TRUE, 'product_id', {int(product_id)})::text;
+        """
+        self.run_sql_json(sql_update)
+        return preview
+
+    def admin_products_media_optimize(self, product_id: Optional[int] = None) -> Dict[str, Any]:
+        """Audit product images and calculate optimization potential (WebP conversion, resize) [R0]."""
+        filter_clause = f"AND p.id = {int(product_id)}" if product_id else ""
+        sql = f"""
+        SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+          SELECT 
+            att.id as attachment_id,
+            p.id as product_id,
+            p.name as product_name,
+            p.sku as product_sku,
+            b.id as blob_id,
+            b.key as blob_key,
+            b.filename,
+            b.content_type,
+            b.byte_size
+          FROM active_storage_attachments att
+          JOIN active_storage_blobs b ON att.blob_id = b.id
+          JOIN products p ON att.record_id = p.id
+          WHERE att.record_type = 'Product' AND att.name = 'images'
+          {filter_clause}
+          ORDER BY b.byte_size DESC
+        ) t;
+        """
+        raw = self.run_sql_json(sql)
+        items = raw if isinstance(raw, list) else []
+
+        candidates = []
+        total_wasted_bytes = 0
+
+        for it in items:
+            ctype = (it.get("content_type") or "").lower()
+            size = it.get("byte_size") or 0
+            fn = it.get("filename") or ""
+
+            issues = []
+            est_saving = 0
+
+            if "png" in ctype and size > 200 * 1024:
+                issues.append("PNG pesado: converter para WebP")
+                est_saving = int(size * 0.70)
+            elif ("jpeg" in ctype or "jpg" in ctype) and size > 400 * 1024:
+                issues.append("JPEG pesado: comprimir ou converter para WebP")
+                est_saving = int(size * 0.50)
+
+            if " " in fn or "%20" in fn:
+                issues.append("Espaços no nome do arquivo")
+
+            if issues:
+                total_wasted_bytes += est_saving
+                candidates.append({
+                    "attachment_id": it["attachment_id"],
+                    "product_id": it["product_id"],
+                    "product_name": it["product_name"],
+                    "product_sku": it["product_sku"],
+                    "filename": fn,
+                    "content_type": ctype,
+                    "byte_size": size,
+                    "formatted_size": f"{size / 1024:.1f} KB",
+                    "issues": issues,
+                    "estimated_savings_kb": round(est_saving / 1024, 1),
+                })
+
+        return {
+            "total_images_scanned": len(items),
+            "optimization_candidates_count": len(candidates),
+            "potential_storage_saved_mb": round(total_wasted_bytes / (1024 * 1024), 2),
+            "candidates": candidates,
+        }
+
+    def admin_products_media_duplicates(self) -> Dict[str, Any]:
+        """Detect duplicate product images by identical MD5 checksum [R0]."""
+        sql = """
+        SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+          SELECT 
+            b.checksum,
+            b.byte_size,
+            b.filename,
+            COUNT(DISTINCT att.id) as attachment_count,
+            COUNT(DISTINCT p.id) as product_count,
+            json_agg(json_build_object(
+              'attachment_id', att.id,
+              'product_id', p.id,
+              'product_name', p.name,
+              'product_sku', p.sku
+            )) as appearances
+          FROM active_storage_attachments att
+          JOIN active_storage_blobs b ON att.blob_id = b.id
+          JOIN products p ON att.record_id = p.id
+          WHERE att.record_type = 'Product' AND att.name = 'images'
+          GROUP BY b.checksum, b.byte_size, b.filename
+          HAVING COUNT(DISTINCT att.id) > 1
+          ORDER BY b.byte_size DESC
+        ) t;
+        """
+        raw = self.run_sql_json(sql)
+        clusters = raw if isinstance(raw, list) else []
+
+        wasted_bytes = sum((c.get("attachment_count", 1) - 1) * c.get("byte_size", 0) for c in clusters)
+        return {
+            "duplicate_clusters_count": len(clusters),
+            "wasted_storage_mb": round(wasted_bytes / (1024 * 1024), 2),
+            "clusters": clusters,
+        }
+
+    def admin_products_media_missing(self) -> Dict[str, Any]:
+        """List products lacking ActiveStorage images and valid image_url [R0]."""
+        sql = """
+        SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+          SELECT 
+            p.id, p.name, p.sku, p.status, p.company_id, c.name as company_name, p.image_url,
+            (SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'Product' AND record_id = p.id AND name = 'images') as attachment_count
+          FROM products p
+          LEFT JOIN companies c ON p.company_id = c.id
+          ORDER BY p.status = 'active' DESC, p.id ASC
+        ) t;
+        """
+        prods = self.run_sql_json(sql) or []
+        missing = []
+        covered = []
+
+        for p in prods:
+            has_attach = int(p.get("attachment_count") or 0) > 0
+            has_url = bool(p.get("image_url") and not "placeholder" in p.get("image_url"))
+            if has_attach or has_url:
+                covered.append(p)
+            else:
+                missing.append({
+                    "id": p["id"],
+                    "name": p["name"],
+                    "sku": p["sku"],
+                    "status": p["status"],
+                    "company_name": p.get("company_name") or "Canonical (Plataforma)",
+                })
+
+        total = len(prods)
+        coverage_pct = round((len(covered) / total * 100), 1) if total > 0 else 0.0
+
+        return {
+            "total_products": total,
+            "covered_products": len(covered),
+            "missing_products": len(missing),
+            "coverage_percentage": coverage_pct,
+            "missing": missing,
+        }
+
+    def admin_products_media_doctor(self) -> Dict[str, Any]:
+        """System diagnostic of ActiveStorage, Spaces storage health and media coverage [R0]."""
+        sql = """
+        SELECT json_build_object(
+          'total_blobs', (SELECT COUNT(*) FROM active_storage_blobs),
+          'total_attachments', (SELECT COUNT(*) FROM active_storage_attachments),
+          'orphan_blobs', (SELECT COUNT(*) FROM active_storage_blobs b WHERE NOT EXISTS (SELECT 1 FROM active_storage_attachments WHERE blob_id = b.id)),
+          'total_storage_bytes', COALESCE((SELECT SUM(byte_size) FROM active_storage_blobs), 0),
+          'services', (SELECT COALESCE(json_agg(s), '[]'::json) FROM (SELECT service_name, COUNT(*) as count, SUM(byte_size) as bytes FROM active_storage_blobs GROUP BY service_name) s),
+          'records', (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT record_type, name, COUNT(*) as count FROM active_storage_attachments GROUP BY record_type, name) r),
+          'products_total', (SELECT COUNT(*) FROM products),
+          'products_with_media', (SELECT COUNT(DISTINCT record_id) FROM active_storage_attachments WHERE record_type = 'Product' AND name = 'images'),
+          'companies_total', (SELECT COUNT(*) FROM companies),
+          'companies_with_logo', (SELECT COUNT(DISTINCT record_id) FROM active_storage_attachments WHERE record_type = 'Company' AND name = 'logo')
+        );
+        """
+        raw = self.run_sql_json(sql)
+        data = raw if isinstance(raw, dict) else {}
+
+        orphan_count = data.get("orphan_blobs") or 0
+        p_total = data.get("products_total") or 0
+        p_with = data.get("products_with_media") or 0
+        p_pct = round(p_with / p_total * 100, 1) if p_total > 0 else 0.0
+
+        c_total = data.get("companies_total") or 0
+        c_with = data.get("companies_with_logo") or 0
+        c_pct = round(c_with / c_total * 100, 1) if c_total > 0 else 0.0
+
+        status = "HEALTHY"
+        recommendations = []
+
+        if orphan_count > 100:
+            status = "WARN"
+            recommendations.append(f"{orphan_count} blobs órfãos detectados. Executar expurgo periódico.")
+
+        if p_pct < 80.0:
+            recommendations.append(f"Cobertura de mídia em produtos é {p_pct}%. Preencher com bulk-upload.")
+
+        if c_pct < 60.0:
+            recommendations.append(f"Cobertura de logos de empresas é {c_pct}%. Incentivar upload no onboarding.")
+
+        data["status"] = status
+        data["product_media_coverage_pct"] = p_pct
+        data["company_logo_coverage_pct"] = c_pct
+        data["recommendations"] = recommendations
+        data["spaces_bucket"] = os.getenv("SPACES_BUCKET", SPACES_DEFAULT_BUCKET)
+        data["spaces_region"] = os.getenv("SPACES_REGION", SPACES_DEFAULT_REGION)
+        return data
+
 
 
 def build_envelope(

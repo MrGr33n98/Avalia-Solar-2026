@@ -3964,7 +3964,456 @@ def admin_products_offers_cmd(
         dry_run=dry_run,
     )
 
-# Cross-register into company_group, category_group, and catalog_group for seamless ergonomics
+
+# -------------------------------------------------------------------------
+# ADMIN PRODUCTS MEDIA SUBCOMMANDS (Enterprise Media / ActiveStorage)
+# -------------------------------------------------------------------------
+
+@admin_products_group.group("media")
+def admin_products_media_group() -> None:
+    """Enterprise Media & ActiveStorage digital asset management for products [R0/R2]."""
+    pass
+
+
+@admin_products_media_group.command("list")
+@click.option("--product-id", default=None, type=int, help="Filtrar anexos por ID do produto.")
+@pass_ctx
+def admin_products_media_list_cmd(ctx: CliContext, product_id: Optional[int]) -> None:
+    """Listar anexos do ActiveStorage e URLs dos produtos [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media: Anexos ActiveStorage de Produtos")
+        skin.status("Total de Anexos", str(data.get("total_attachments", 0)))
+        if data.get("product_id"):
+            skin.status("Filtro Produto", f"ID #{data.get('product_id')}")
+
+        atts = data.get("attachments", [])
+        if not atts:
+            skin.warning("Nenhum anexo de imagem encontrado no ActiveStorage para os critérios.")
+        else:
+            headers = ["ID Anexo", "ID Prod", "Produto", "SKU", "Arquivo", "Tamanho", "Principal?", "Criado em"]
+            rows = [
+                [
+                    str(a.get("attachment_id")),
+                    str(a.get("product_id")),
+                    (a.get("product_name") or "—")[:20],
+                    a.get("product_sku") or "—",
+                    (a.get("filename") or "—")[:25],
+                    a.get("formatted_size") or "—",
+                    "★ SIM" if a.get("is_primary") else "Não",
+                    str(a.get("created_at") or "")[:10],
+                ]
+                for a in atts
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.list",
+        "R0",
+        lambda: ctx.backend.admin_products_media_list(product_id=product_id),
+        render,
+    )
+
+
+@admin_products_media_group.command("get")
+@click.option("--attachment-id", required=True, type=int, help="ID do anexo em active_storage_attachments.")
+@pass_ctx
+def admin_products_media_get_cmd(ctx: CliContext, attachment_id: int) -> None:
+    """Inspecionar metadados detalhados de blob e anexo do ActiveStorage [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Enterprise Media Inspector: Anexo #{data.get('attachment_id')}")
+        skin.status("Produto", f"#{data.get('product_id')} — {data.get('product_name')} (SKU: {data.get('product_sku')})")
+        skin.status("Arquivo", f"{data.get('filename')} ({data.get('formatted_size')})")
+        skin.status("MIME Type", data.get("content_type") or "—")
+        skin.status("Serviço de Storage", data.get("service_name") or "—")
+        skin.status("Spaces Key", data.get("blob_key") or "—")
+        skin.status("URL Direta Spaces", data.get("direct_url") or "—")
+        skin.status("Imagem Principal?", "★ SIM" if data.get("is_primary") else "Não")
+        skin.status("Checksum (MD5)", data.get("checksum") or "—")
+        skin.status("Data de Criação", str(data.get("attached_at") or "—"))
+
+    execute_command(
+        ctx,
+        "admin.products.media.get",
+        "R0",
+        lambda: ctx.backend.admin_products_media_get(attachment_id=attachment_id),
+        render,
+    )
+
+
+@admin_products_media_group.command("upload")
+@click.option("--product-id", required=True, type=int, help="ID do produto.")
+@click.option("--file", "file_path", required=True, type=click.Path(exists=True), help="Caminho do arquivo local (JPG, PNG, WEBP).")
+@click.option("--set-primary", is_flag=True, default=False, help="Definir como imagem principal (image_url).")
+@click.option("--reason", default="", help="Motivo da alteração (obrigatório em modo --apply, min 10 chars).")
+@click.option("--dry-run/--apply", default=True, help="Simular (--dry-run) ou aplicar alteração (--apply).")
+@pass_ctx
+def admin_products_media_upload_cmd(
+    ctx: CliContext,
+    product_id: int,
+    file_path: str,
+    set_primary: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Upload de imagem local para DigitalOcean Spaces e anexo no ActiveStorage [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Enterprise Media Upload: Produto #{data.get('product_id')} — {data.get('product_name')}")
+        skin.status("Arquivo", f"{data.get('filename')} ({data.get('formatted_size')})")
+        skin.status("MIME Type", data.get("content_type") or "—")
+        skin.status("Slots Disponíveis", f"{data.get('current_image_count')}/{data.get('max_allowed')} (Restantes: {data.get('slots_remaining')})")
+        skin.status("Definir Primária?", "SIM" if data.get("set_primary") else "Não")
+        skin.status("Spaces Key", data.get("key") or "—")
+        skin.status("URL Direta", data.get("direct_url") or "—")
+        skin.status("Execução", "DRY-RUN (Simulação)" if dry_run else "APLICADO COM SUCESSO")
+        if not dry_run:
+            skin.success("Upload concluído e anexo ActiveStorage registrado.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.upload",
+        "R2",
+        lambda: ctx.backend.admin_products_media_upload(
+            product_id=product_id,
+            file_path=file_path,
+            set_primary=set_primary,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("import-url")
+@click.option("--product-id", required=True, type=int, help="ID do produto.")
+@click.option("--url", required=True, type=str, help="URL pública da imagem.")
+@click.option("--set-primary/--no-set-primary", default=True, help="Definir como imagem principal do produto.")
+@click.option("--reason", default="", help="Motivo da importação (obrigatório em modo --apply, min 10 chars).")
+@click.option("--dry-run/--apply", default=True, help="Simular (--dry-run) ou aplicar importação (--apply).")
+@pass_ctx
+def admin_products_media_import_url_cmd(
+    ctx: CliContext,
+    product_id: int,
+    url: str,
+    set_primary: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Baixar imagem de URL externa, persistir no Spaces e vincular ao produto [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Enterprise Media Import URL: Produto #{data.get('product_id')} — {data.get('product_name')}")
+        skin.status("URL Origem", data.get("source_url") or "—")
+        skin.status("Arquivo Inferido", data.get("inferred_filename") or "—")
+        skin.status("Definir Primária?", "SIM" if data.get("set_primary") else "Não")
+        skin.status("Slots Disponíveis", f"{data.get('current_image_count')}/{data.get('max_allowed')} (Restantes: {data.get('slots_remaining')})")
+        skin.status("Execução", "DRY-RUN (Simulação)" if dry_run else "APLICADO COM SUCESSO")
+        if not dry_run:
+            skin.success(f"Imagem baixada, gravada no Spaces ({data.get('key')}) e anexada ao produto.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.import-url",
+        "R2",
+        lambda: ctx.backend.admin_products_media_import_url(
+            product_id=product_id,
+            url=url,
+            set_primary=set_primary,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("bulk-upload")
+@click.option("--dir", "dir_path", required=True, type=click.Path(exists=True, file_okay=False, dir_okay=True), help="Diretório com imagens locais.")
+@click.option("--match-by", type=click.Choice(["sku", "id"], case_sensitive=False), default="sku", show_default=True, help="Método de correspondência com o catálogo.")
+@click.option("--set-primary", is_flag=True, default=False, help="Definir imagens carregadas como primárias.")
+@click.option("--reason", default="", help="Motivo do upload em massa (obrigatório em modo --apply).")
+@click.option("--dry-run/--apply", default=True, help="Simular correspondências (--dry-run) ou enviar (--apply).")
+@pass_ctx
+def admin_products_media_bulk_upload_cmd(
+    ctx: CliContext,
+    dir_path: str,
+    match_by: str,
+    set_primary: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Varredura de pasta, matching por SKU/ID e upload em lote de imagens [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Enterprise Media Bulk Upload: {data.get('dir_path')}")
+        skin.status("Arquivos Encontrados", str(data.get("total_files_found", 0)))
+        skin.status("Correspondências Encontradas", str(data.get("matched_files", 0)))
+        skin.status("Elegíveis para Upload", str(data.get("eligible_for_upload", 0)))
+        skin.status("Não Identificados", str(data.get("unmatched_files", 0)))
+        skin.status("Modo", "DRY-RUN (Simulação)" if dry_run else f"APLICADO ({data.get('uploaded_count', 0)} enviados)")
+
+        matches = data.get("matches", [])
+        if matches:
+            headers = ["Arquivo", "ID Prod", "SKU", "Produto", "Slots", "Elegível?"]
+            rows = [
+                [
+                    m.get("filename")[:25],
+                    str(m.get("product_id")),
+                    m.get("product_sku") or "—",
+                    (m.get("product_name") or "—")[:20],
+                    f"{m.get('current_count')}/{m.get('limit')}",
+                    "✓ SIM" if m.get("eligible") else "BLOQUEADO",
+                ]
+                for m in matches
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.bulk-upload",
+        "R2",
+        lambda: ctx.backend.admin_products_media_bulk_upload(
+            dir_path=dir_path,
+            match_by=match_by,
+            set_primary=set_primary,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("remove")
+@click.option("--attachment-id", required=True, type=int, help="ID do anexo a remover.")
+@click.option("--reason", default="", help="Motivo da remoção (obrigatório em modo --apply).")
+@click.option("--dry-run/--apply", default=True, help="Simular (--dry-run) ou remover anexo (--apply).")
+@pass_ctx
+def admin_products_media_remove_cmd(
+    ctx: CliContext,
+    attachment_id: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Remover anexo de imagem do produto e purgar blob órfão do Spaces [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Enterprise Media Removal: Anexo #{data.get('attachment_id')}")
+        skin.status("Produto", f"#{data.get('product_id')} — {data.get('product_name')}")
+        skin.status("Arquivo", data.get("filename") or "—")
+        skin.status("Spaces Key", data.get("blob_key") or "—")
+        skin.status("Blob Órfão (Expurgar do Spaces)?", "SIM" if data.get("is_orphan_after_delete") else "NÃO (compartilhado)")
+        skin.status("Execução", "DRY-RUN (Simulação)" if dry_run else "REMOVIDO COM SUCESSO")
+        if not dry_run:
+            skin.success("Anexo ActiveStorage removido com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.remove",
+        "R2",
+        lambda: ctx.backend.admin_products_media_remove(
+            attachment_id=attachment_id,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("primary")
+@click.option("--product-id", required=True, type=int, help="ID do produto.")
+@click.option("--attachment-id", required=True, type=int, help="ID do anexo a promover como principal.")
+@click.option("--reason", default="", help="Motivo da definição da imagem principal.")
+@click.option("--dry-run/--apply", default=True, help="Simular (--dry-run) ou aplicar (--apply).")
+@pass_ctx
+def admin_products_media_primary_cmd(
+    ctx: CliContext,
+    product_id: int,
+    attachment_id: int,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Definir imagem anexa específica como imagem principal (image_url) do produto [R2]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Enterprise Media Primary Image: Produto #{data.get('product_id')}")
+        skin.status("Anexo Promovido", f"#{data.get('attachment_id')} — {data.get('filename')}")
+        skin.status("URL Anterior", (data.get("old_image_url") or "—")[:40])
+        skin.status("Nova URL Principal", data.get("new_image_url") or "—")
+        skin.status("Execução", "DRY-RUN (Simulação)" if dry_run else "APLICADO COM SUCESSO")
+        if not dry_run:
+            skin.success("Coluna image_url do produto atualizada com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.primary",
+        "R2",
+        lambda: ctx.backend.admin_products_media_primary(
+            product_id=product_id,
+            attachment_id=attachment_id,
+            reason=reason,
+            dry_run=dry_run,
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_media_group.command("optimize")
+@click.option("--product-id", default=None, type=int, help="Filtrar por ID do produto ou auditar todo o catálogo.")
+@pass_ctx
+def admin_products_media_optimize_cmd(ctx: CliContext, product_id: Optional[int]) -> None:
+    """Auditar imagens e calcular economia potencial de conversão WebP e compressão [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media Optimizer: Auditoria de Compressão e Formato")
+        skin.status("Imagens Analisadas", str(data.get("total_images_scanned", 0)))
+        skin.status("Candidatas à Otimização", str(data.get("optimization_candidates_count", 0)))
+        skin.status("Economia Potencial de Armazenamento", f"{data.get('potential_storage_saved_mb', 0)} MB")
+
+        cands = data.get("candidates", [])
+        if not cands:
+            skin.success("Todas as imagens analisadas estão em formatos otimizados.")
+        else:
+            headers = ["ID Anexo", "ID Prod", "Produto", "Arquivo", "Tamanho", "Economia Est.", "Diagnóstico"]
+            rows = [
+                [
+                    str(c.get("attachment_id")),
+                    str(c.get("product_id")),
+                    (c.get("product_name") or "—")[:18],
+                    (c.get("filename") or "—")[:20],
+                    c.get("formatted_size") or "—",
+                    f"{c.get('estimated_savings_kb')} KB",
+                    "; ".join(c.get("issues", [])),
+                ]
+                for c in cands
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.optimize",
+        "R0",
+        lambda: ctx.backend.admin_products_media_optimize(product_id=product_id),
+        render,
+    )
+
+
+@admin_products_media_group.command("duplicates")
+@pass_ctx
+def admin_products_media_duplicates_cmd(ctx: CliContext) -> None:
+    """Detectar imagens idênticas em produtos por checksum MD5 no ActiveStorage [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media Duplicates: Detecção por Checksum MD5")
+        skin.status("Clusters Duplicados", str(data.get("duplicate_clusters_count", 0)))
+        skin.status("Armazenamento Desperdiçado", f"{data.get('wasted_storage_mb', 0)} MB")
+
+        clusters = data.get("clusters", [])
+        if not clusters:
+            skin.success("Nenhuma duplicidade de imagem encontrada no ActiveStorage de produtos.")
+        else:
+            headers = ["MD5 Checksum", "Arquivo", "Tamanho", "Ocorrências", "Produtos"]
+            rows = []
+            for cl in clusters:
+                apps = cl.get("appearances", [])
+                prods_summary = ", ".join([f"#{a.get('product_id')} ({a.get('sku') or 'sem sku'})" for a in apps[:3]])
+                rows.append([
+                    (cl.get("checksum") or "—")[:16],
+                    (cl.get("filename") or "—")[:22],
+                    f"{cl.get('byte_size', 0) / 1024:.1f} KB",
+                    str(cl.get("attachment_count", 0)),
+                    prods_summary,
+                ])
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.duplicates",
+        "R0",
+        lambda: ctx.backend.admin_products_media_duplicates(),
+        render,
+    )
+
+
+@admin_products_media_group.command("missing")
+@pass_ctx
+def admin_products_media_missing_cmd(ctx: CliContext) -> None:
+    """Auditar produtos sem nenhuma imagem cadastrada (ActiveStorage ou URL) [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media Missing Audit: Catálogo de Produtos")
+        skin.status("Total de Produtos", str(data.get("total_products", 0)))
+        skin.status("Com Mídia", str(data.get("covered_products", 0)))
+        skin.status("Sem Mídia", str(data.get("missing_products", 0)))
+        skin.status("Taxa de Cobertura Visual", f"{data.get('coverage_percentage', 0)}%")
+
+        missing = data.get("missing", [])
+        if not missing:
+            skin.success("Excelente! 100% dos produtos do catálogo possuem imagens cadastradas.")
+        else:
+            headers = ["ID Prod", "Nome do Produto", "SKU", "Status", "Empresa"]
+            rows = [
+                [
+                    str(m.get("id")),
+                    (m.get("name") or "—")[:30],
+                    m.get("sku") or "—",
+                    m.get("status") or "—",
+                    (m.get("company_name") or "—")[:20],
+                ]
+                for m in missing
+            ]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.media.missing",
+        "R0",
+        lambda: ctx.backend.admin_products_media_missing(),
+        render,
+    )
+
+
+@admin_products_media_group.command("doctor")
+@pass_ctx
+def admin_products_media_doctor_cmd(ctx: CliContext) -> None:
+    """Diagnóstico de saúde da infraestrutura ActiveStorage, Spaces e cobertura [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Enterprise Media Doctor: ActiveStorage & Spaces Infrastructure")
+        skin.status("Status Geral", data.get("status", "HEALTHY"))
+        skin.status("Bucket Spaces", f"{data.get('spaces_bucket')} ({data.get('spaces_region')})")
+        skin.status("Total de Blobs", str(data.get("total_blobs", 0)))
+        skin.status("Total de Anexos", str(data.get("total_attachments", 0)))
+        skin.status("Blobs Órfãos", str(data.get("orphan_blobs", 0)))
+        skin.status("Cobertura Produtos", f"{data.get('product_media_coverage_pct', 0)}% ({data.get('products_with_media')}/{data.get('products_total')})")
+        skin.status("Cobertura Logos Empresas", f"{data.get('company_logo_coverage_pct', 0)}% ({data.get('companies_with_logo')}/{data.get('companies_total')})")
+
+        services = data.get("services", [])
+        if services:
+            headers = ["Serviço", "Blobs", "Armazenamento"]
+            rows = [
+                [
+                    s.get("service_name") or "—",
+                    str(s.get("count", 0)),
+                    f"{(s.get('bytes') or 0) / (1024*1024):.2f} MB",
+                ]
+                for s in services
+            ]
+            skin.table(headers, rows)
+
+        recs = data.get("recommendations", [])
+        if recs:
+            skin.status("Recomendações", "")
+            for r in recs:
+                skin.warning(f"• {r}")
+        else:
+            skin.success("Nenhuma anomalia de mídia ou ActiveStorage detectada.")
+
+    execute_command(
+        ctx,
+        "admin.products.media.doctor",
+        "R0",
+        lambda: ctx.backend.admin_products_media_doctor(),
+        render,
+    )
+
+
+# Cross-register into company_group, category_group, catalog_group, and top-level products_group
 company_group.add_command(admin_companies_moderation_queue_cmd, "moderation-queue")
 company_group.add_command(admin_companies_moderate_cmd, "moderate")
 company_group.add_command(admin_companies_show_cmd, "show")
@@ -3988,6 +4437,23 @@ catalog_group.add_command(admin_products_update_cmd, "update")
 catalog_group.add_command(admin_products_archive_cmd, "archive")
 catalog_group.add_command(admin_products_overview_360_cmd, "overview-360")
 catalog_group.add_command(admin_products_offers_cmd, "offers")
+catalog_group.add_command(admin_products_media_group, "media")
+
+# Root alias group: `avalia products ...`
+@cli.group("products")
+def root_products_group() -> None:
+    """Atalho de alto nível para produtos e catálogo (paridade admin products) [R0/R2]."""
+    pass
+
+root_products_group.add_command(admin_products_list_cmd, "list")
+root_products_group.add_command(admin_products_get_cmd, "get")
+root_products_group.add_command(admin_products_create_cmd, "create")
+root_products_group.add_command(admin_products_update_cmd, "update")
+root_products_group.add_command(admin_products_archive_cmd, "archive")
+root_products_group.add_command(admin_products_overview_360_cmd, "overview-360")
+root_products_group.add_command(admin_products_offers_cmd, "offers")
+root_products_group.add_command(admin_products_media_group, "media")
+
 
 
 def main() -> None:

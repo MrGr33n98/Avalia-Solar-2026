@@ -1,11 +1,11 @@
 ---
 name: cli-anything-avalia
-description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (121 commands across 20 groups: admin, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, market, catalog, ads, badge, financing, ai, content, crm, ops).
+description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (132 commands across 21 groups: admin, products, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, market, catalog, ads, badge, financing, ai, content, crm, ops).
 ---
 
-# cli-anything-avalia (v0.10.0)
+# cli-anything-avalia (v0.11.0)
 
-Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all 11 backoffice domains (`R0..R3` risk tiers, 121 commands across 20 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
+Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all backoffice domains (`R0..R3` risk tiers, 132 unique commands across 21 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
 
 ## Comandos Principais por Domínio
 
@@ -26,7 +26,7 @@ Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, buil
   - `solution-types`: Tipos de soluções técnicas (`category_solution_types`), com `seed_defaults` para desbloqueio de SEO.
   - `wizard-audit`: Auditoria de Lead Wizard legado e versões normalizadas.
   - `editorial-revisions`: Histórico editorial, publicação e rollback de revisões.
-- **Products (`avalia admin products ...`):**
+- **Products & Enterprise Media (`avalia admin products ...` ou `avalia products ...`):**
   - `list`: Listagem com filtros por status, categoria e marca.
   - `get`: Ficha técnica e especificações do produto.
   - `create`: Cadastro no catálogo mestre.
@@ -34,6 +34,17 @@ Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, buil
   - `archive`: Arquivamento seguro de produto.
   - `overview-360`: Visão agregada 360° de produtos, ofertas e empresas.
   - `offers`: Gestão de ofertas comerciais (`product_offers`).
+  - `media list`: Listagem de anexos ActiveStorage e blobs de produtos com URLs diretas DigitalOcean Spaces.
+  - `media get`: Ficha técnica detalhada de anexo e blob (checksum MD5, key Spaces, MIME type, tamanho formatado).
+  - `media upload`: Upload de imagem local para DigitalOcean Spaces e ActiveStorage com validação MIME/5MB e quotas de plano.
+  - `media import-url`: Download de imagem de URL remota, gravação no Spaces e vinculação automática ao produto.
+  - `media bulk-upload`: Varredura de pasta com matching por SKU ou ID e envio em lote com governança de slots.
+  - `media remove`: Remoção de anexo de produto e purga atômica de blob órfão no Spaces.
+  - `media primary`: Promoção de anexo para a coluna `image_url` principal do produto.
+  - `media optimize`: Auditoria de catálogo para identificar PNGs pesados (>200KB) e JPEGs (>400KB) candidatos a WebP.
+  - `media duplicates`: Detecção de imagens duplicadas por checksum MD5 no ActiveStorage com cálculo de MB desperdiçados.
+  - `media missing`: Auditoria de produtos sem imagem cadastrada e taxa de cobertura visual do catálogo.
+  - `media doctor`: Diagnóstico geral de saúde da infraestrutura ActiveStorage, DigitalOcean Spaces e blobs órfãos.
 
 ### 2. Rotinas de Founder e Operações (`avalia founder ...`, `avalia system ...`)
 - `founder briefing`: Painel diário do Founder com métricas vitais e alertas de gargalo.

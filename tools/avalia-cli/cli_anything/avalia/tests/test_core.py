@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from typing import Any
 from click.testing import CliRunner
 import pytest
@@ -164,7 +166,7 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.10.0" in res_ver.output
+    assert "0.11.0" in res_ver.output
 
 
 def test_category_curate_faqs_fixes_broken_start_and_duplicates() -> None:
@@ -729,3 +731,313 @@ def test_admin_products_create_and_archive_dry_run() -> None:
     archive_res = backend.admin_products_archive(10, reason="Produto descontinuado pelo fabricante", dry_run=True)
     assert archive_res["applied"] is False
     assert archive_res["new_status"] == "archived"
+
+
+# -------------------------------------------------------------------------
+# ENTERPRISE MEDIA & ACTIVESTORAGE TESTS (Phase 5)
+# -------------------------------------------------------------------------
+
+def test_admin_products_media_list_and_get() -> None:
+    mock_list = [
+        {
+            "attachment_id": 465,
+            "product_id": 6,
+            "product_name": "Bateria Lynx",
+            "product_sku": "LYNX-AG3",
+            "product_image_url": "https://avalia-backups.nyc3.digitaloceanspaces.com/l686yyzh3rn3atvwlpdnpnzeeknk",
+            "blob_id": 957,
+            "blob_key": "l686yyzh3rn3atvwlpdnpnzeeknk",
+            "filename": "LynxAG3.png",
+            "content_type": "image/png",
+            "byte_size": 165485,
+            "service_name": "spaces",
+            "created_at": "2026-07-20T20:08:31",
+            "is_primary": True,
+        }
+    ]
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_list))
+    res = backend.admin_products_media_list(product_id=6)
+    assert res["total_attachments"] == 1
+    assert res["attachments"][0]["formatted_size"] == "161.6 KB"
+    assert res["attachments"][0]["is_primary"] is True
+    assert "https://" in res["attachments"][0]["direct_url"]
+
+    mock_get = {
+        "attachment_id": 465,
+        "attachment_name": "images",
+        "record_type": "Product",
+        "product_id": 6,
+        "product_name": "Bateria Lynx",
+        "product_sku": "LYNX-AG3",
+        "product_status": "active",
+        "current_product_image_url": "https://avalia-backups.nyc3.digitaloceanspaces.com/l686yyzh3rn3atvwlpdnpnzeeknk",
+        "blob_id": 957,
+        "blob_key": "l686yyzh3rn3atvwlpdnpnzeeknk",
+        "filename": "LynxAG3.png",
+        "content_type": "image/png",
+        "byte_size": 165485,
+        "checksum": "8f3f89ede53a9a58dc7562d006384b51",
+        "service_name": "spaces",
+        "metadata": '{"identified":true}',
+        "blob_created_at": "2026-07-20T20:08:31",
+        "attached_at": "2026-07-20T20:08:31",
+    }
+    backend_get = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_get))
+    get_res = backend_get.admin_products_media_get(attachment_id=465)
+    assert get_res["product_id"] == 6
+    assert get_res["blob_key"] == "l686yyzh3rn3atvwlpdnpnzeeknk"
+    assert get_res["is_primary"] is True
+
+
+def test_admin_products_media_upload_validation_and_dry_run() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: "{}")
+
+    # 1. Non-existent file
+    with pytest.raises(AvaliaValidationError) as exc:
+        backend.admin_products_media_upload(product_id=6, file_path="/tmp/non_existent_file.png", dry_run=True)
+    assert "não encontrado" in str(exc.value)
+
+    # Create dummy temp file
+    with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as tf:
+        tf.write(b"invalid format content")
+        txt_path = tf.name
+
+    try:
+        # 2. Invalid mime type
+        with pytest.raises(AvaliaValidationError) as exc_mime:
+            backend.admin_products_media_upload(product_id=6, file_path=txt_path, dry_run=True)
+        assert "Tipo MIME" in str(exc_mime.value)
+    finally:
+        if os.path.exists(txt_path):
+            os.remove(txt_path)
+
+    # 3. Plan limit exceeded
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as pf:
+        pf.write(b"\x89PNG\r\n\x1a\n" + b"\x00" * 1024)
+        png_path = pf.name
+
+    try:
+        mock_prod_full = {
+            "id": 6,
+            "name": "Bateria Lynx",
+            "sku": "LYNX-AG3",
+            "company_id": 372,
+            "plan_name": "Plano Free",
+            "plan_tier": "free",
+            "current_image_count": 1,  # Free plan allows 1
+        }
+        backend_limit = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_prod_full))
+        with pytest.raises(AvaliaValidationError) as exc_limit:
+            backend_limit.admin_products_media_upload(product_id=6, file_path=png_path, dry_run=True)
+        assert "limite de 1 imagens" in str(exc_limit.value)
+
+        # 4. Valid upload dry-run
+        mock_prod_ok = {
+            "id": 6,
+            "name": "Bateria Lynx",
+            "sku": "LYNX-AG3",
+            "company_id": 372,
+            "plan_name": "Plano Pro",
+            "plan_tier": "pro",
+            "current_image_count": 1,  # Pro allows 5
+        }
+        backend_ok = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_prod_ok))
+        upload_res = backend_ok.admin_products_media_upload(
+            product_id=6,
+            file_path=png_path,
+            set_primary=True,
+            reason="Adicionar foto em perspectiva do inversor",
+            dry_run=True,
+        )
+        assert upload_res["applied"] is False
+        assert len(upload_res["key"]) == 28
+        assert upload_res["content_type"] == "image/png"
+        assert upload_res["slots_remaining"] == 3
+        assert upload_res["set_primary"] is True
+    finally:
+        if os.path.exists(png_path):
+            os.remove(png_path)
+
+
+def test_admin_products_media_import_url_dry_run() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: "{}")
+
+    # Invalid URL syntax
+    with pytest.raises(AvaliaValidationError):
+        backend.admin_products_media_import_url(product_id=6, url="ftp://invalid.com/img.jpg", dry_run=True)
+
+    # Valid URL dry run
+    mock_prod = {
+        "id": 6,
+        "name": "Bateria Lynx",
+        "sku": "LYNX-AG3",
+        "company_id": None,
+        "plan_tier": "canonical",
+        "current_image_count": 2,
+    }
+    backend_import = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_prod))
+    import_res = backend_import.admin_products_media_import_url(
+        product_id=6,
+        url="https://fabricante.com.br/inversores/lynx-high-res.webp",
+        set_primary=True,
+        reason="Importar foto oficial do portal técnico do fabricante",
+        dry_run=True,
+    )
+    assert import_res["applied"] is False
+    assert import_res["inferred_filename"] == "lynx-high-res.webp"
+    assert import_res["content_type"] == "image/webp"
+    assert import_res["set_primary"] is True
+
+
+def test_admin_products_media_bulk_upload_matching() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        f1 = os.path.join(tmp_dir, "GW5000-DNS-30_frontal.png")
+        f2 = os.path.join(tmp_dir, "UNKNOWN-SKU-999.webp")
+        with open(f1, "wb") as fh1:
+            fh1.write(b"dummy")
+        with open(f2, "wb") as fh2:
+            fh2.write(b"dummy")
+
+        mock_prods = [
+            {
+                "id": 10,
+                "sku": "GW5000-DNS-30",
+                "name": "Inversor GoodWe 5kW",
+                "company_id": None,
+                "plan_tier": "canonical",
+                "current_count": 0,
+            }
+        ]
+        backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_prods))
+        res = backend.admin_products_media_bulk_upload(dir_path=tmp_dir, match_by="sku", dry_run=True)
+
+        assert res["total_files_found"] == 2
+        assert res["matched_files"] == 1
+        assert res["unmatched_files"] == 1
+        assert res["eligible_for_upload"] == 1
+        assert res["applied"] is False
+        assert res["matches"][0]["product_sku"] == "GW5000-DNS-30"
+
+
+def test_admin_products_media_remove_and_primary_dry_run() -> None:
+    mock_remove = {
+        "attachment_id": 465,
+        "product_id": 6,
+        "blob_id": 957,
+        "blob_key": "l686yyzh3rn3atvwlpdnpnzeeknk",
+        "filename": "LynxAG3.png",
+        "product_name": "Bateria Lynx",
+        "product_sku": "LYNX-AG3",
+        "image_url": "https://avalia-backups.nyc3.digitaloceanspaces.com/l686yyzh3rn3atvwlpdnpnzeeknk",
+        "total_blob_references": 1,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_remove))
+    rem_res = backend.admin_products_media_remove(attachment_id=465, reason="Substituição por nova foto 4K", dry_run=True)
+    assert rem_res["applied"] is False
+    assert rem_res["is_orphan_after_delete"] is True
+    assert rem_res["blob_key"] == "l686yyzh3rn3atvwlpdnpnzeeknk"
+
+    mock_primary = {
+        "id": 465,
+        "key": "l686yyzh3rn3atvwlpdnpnzeeknk",
+        "filename": "LynxAG3.png",
+        "product_name": "Bateria Lynx",
+        "product_sku": "LYNX-AG3",
+        "current_image_url": "https://example.com/old.jpg",
+    }
+    backend_primary = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_primary))
+    prim_res = backend_primary.admin_products_media_primary(
+        product_id=6,
+        attachment_id=465,
+        reason="Definir foto master oficial no catálogo",
+        dry_run=True,
+    )
+    assert prim_res["applied"] is False
+    assert prim_res["product_id"] == 6
+    assert "https://" in prim_res["new_image_url"]
+
+
+def test_admin_products_media_optimize_duplicates_missing_and_doctor() -> None:
+    # 1. Optimize
+    mock_opt_items = [
+        {
+            "attachment_id": 1,
+            "product_id": 5,
+            "product_name": "Inversor WEG",
+            "product_sku": "WEG-5K",
+            "blob_id": 827,
+            "blob_key": "hw5rng8w1y40w2clv6fprwyxa9nc",
+            "filename": "inversor weg com espaco.PNG",
+            "content_type": "image/png",
+            "byte_size": 350000,
+        }
+    ]
+    backend_opt = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_opt_items))
+    opt_res = backend_opt.admin_products_media_optimize()
+    assert opt_res["total_images_scanned"] == 1
+    assert opt_res["optimization_candidates_count"] == 1
+    assert opt_res["candidates"][0]["estimated_savings_kb"] == 239.3
+
+    # 2. Duplicates
+    mock_dups = [
+        {
+            "checksum": "8f3f89ede53a9a58dc7562d006384b51",
+            "byte_size": 200000,
+            "filename": "painel.jpg",
+            "attachment_count": 3,
+            "product_count": 2,
+            "appearances": [{"attachment_id": 1, "product_id": 5}, {"attachment_id": 2, "product_id": 6}],
+        }
+    ]
+    backend_dup = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_dups))
+    dup_res = backend_dup.admin_products_media_duplicates()
+    assert dup_res["duplicate_clusters_count"] == 1
+    assert dup_res["wasted_storage_mb"] == 0.38
+
+    # 3. Missing
+    mock_prods_missing = [
+        {"id": 5, "name": "Inversor WEG", "sku": "WEG-5K", "status": "active", "company_id": None, "image_url": "https://img.com/a.jpg", "attachment_count": 1},
+        {"id": 7, "name": "Módulo Trina 500W", "sku": "TRINA-500", "status": "active", "company_id": None, "image_url": None, "attachment_count": 0},
+    ]
+    backend_mis = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_prods_missing))
+    mis_res = backend_mis.admin_products_media_missing()
+    assert mis_res["total_products"] == 2
+    assert mis_res["covered_products"] == 1
+    assert mis_res["missing_products"] == 1
+    assert mis_res["coverage_percentage"] == 50.0
+
+    # 4. Doctor
+    mock_doc = {
+        "total_blobs": 954,
+        "total_attachments": 442,
+        "orphan_blobs": 12,
+        "total_storage_bytes": 104857600,
+        "services": [{"service_name": "spaces", "count": 949, "bytes": 100000000}],
+        "records": [{"record_type": "Product", "name": "images", "count": 2}],
+        "products_total": 3,
+        "products_with_media": 2,
+        "companies_total": 472,
+        "companies_with_logo": 223,
+    }
+    backend_doc = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_doc))
+    doc_res = backend_doc.admin_products_media_doctor()
+    assert doc_res["status"] == "HEALTHY"
+    assert doc_res["product_media_coverage_pct"] == 66.7
+
+
+def test_cli_products_media_e2e_invocations() -> None:
+    runner = CliRunner()
+    res1 = runner.invoke(cli, ["admin", "products", "media", "--help"])
+    assert res1.exit_code == 0
+    assert "Enterprise Media" in res1.output
+
+    res2 = runner.invoke(cli, ["products", "media", "--help"])
+    assert res2.exit_code == 0
+    assert "bulk-upload" in res2.output
+    assert "doctor" in res2.output
+    assert "upload" in res2.output
+
+    res3 = runner.invoke(cli, ["catalog", "media", "--help"])
+    assert res3.exit_code == 0
+    assert "duplicates" in res3.output
+

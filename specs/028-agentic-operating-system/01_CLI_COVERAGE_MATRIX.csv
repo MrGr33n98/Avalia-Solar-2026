@@ -46,4 +46,16 @@ Products,Catalog Overview & Health,Dashboard Metrics,avalia catalog overview,cat
 Products,Seed Solar Brands Catalog,Vendor Catalog Seed,avalia catalog seed-solar-brands,catalog,R2,brands,Implemented Wave 6,Unit + E2E
 Products,Sync Review Brands,Review System Integration,avalia catalog sync-review-brands,catalog,R2,brands;reviews,Implemented Wave 6,Unit + E2E
 Products,Seed Company Products,Distributor Linkage,avalia catalog seed-company-products,catalog,R2,company_products,Implemented Wave 6,Unit + E2E
+Products,ActiveStorage Attachments List,ActiveStorage Index,avalia admin products media list,admin.products.media,R0,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Blob & Attachment Inspector,ActiveStorage Show,avalia admin products media get,admin.products.media,R0,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Upload Local Image to Spaces,ActiveStorage Upload,avalia admin products media upload,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Import Image from Public URL,ActiveStorage Import,avalia admin products media import-url,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Bulk Directory Upload,Batch Upload,avalia admin products media bulk-upload,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Remove Attachment & Purge Blob,ActiveStorage Purge,avalia admin products media remove,admin.products.media,R2,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Promote Primary Image,ActiveStorage Primary,avalia admin products media primary,admin.products.media,R2,products;active_storage_attachments;active_storage_blobs,Implemented Wave 11,Unit + E2E
+Products,Optimize Catalog Media,Image Compression Audit,avalia admin products media optimize,admin.products.media,R0,active_storage_attachments;active_storage_blobs;products,Implemented Wave 11,Unit + E2E
+Products,Detect Duplicate Images,MD5 Checksum Audit,avalia admin products media duplicates,admin.products.media,R0,active_storage_blobs;active_storage_attachments,Implemented Wave 11,Unit + E2E
+Products,Missing Catalog Media Audit,Coverage Audit,avalia admin products media missing,admin.products.media,R0,products;active_storage_attachments,Implemented Wave 11,Unit + E2E
+Products,ActiveStorage System Doctor,Infrastructure Health,avalia admin products media doctor,admin.products.media,R0,active_storage_blobs;active_storage_attachments;products;companies,Implemented Wave 11,Unit + E2E
+
 

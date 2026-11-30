@@ -1,6 +1,6 @@
 # Spec 028 — Avalia Solar Agentic Operating System (`cli-anything-avalia`)
 
-**Status:** Implementado (Waves 1 a 10 — `v0.10.0`, 121 Comandos Operacionais em 20 Grupos)  
+**Status:** Implementado (Waves 1 a 11 — `v0.11.0`, 132 Comandos Operacionais em 21 Grupos)  
 **Branch:** `feat/spec-028-avalia-cli-anything`  
 **Metodologia:** [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) (7-Phase Agent-Native CLI Pipeline)  
 **Documentos de Referência:**
@@ -11,11 +11,11 @@
 
 ## 1. Objetivo Estratégico
 
-Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domínios) e os motores de inteligência existentes em `AB0-1-back/app/services/` em uma infraestrutura **Agent-Native**, operável em milissegundos tanto pelo Founder no terminal quanto por agentes de IA (Antigravity, Claude Code, Hermes Agent) via saída JSON determinística e modelo de governança **Plan/Apply (`R0..R3`)**.
+Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domínios), os motores de inteligência existentes em `AB0-1-back/app/services/` e a infraestrutura de mídia ActiveStorage/DigitalOcean Spaces em uma arquitetura **Agent-Native**, operável em milissegundos tanto pelo Founder no terminal quanto por agentes de IA (Antigravity, Claude Code, Hermes Agent) via saída JSON determinística e modelo de governança **Plan/Apply (`R0..R3`)**.
 
 ---
 
-## 2. Catálogo Completo de 121 Comandos (`cli-anything-avalia` v0.10.0)
+## 2. Catálogo Completo de 132 Comandos (`cli-anything-avalia` v0.11.0)
 
 ### Waves Implementadas
 - **Wave 1 (`#1 a #22` — v0.1.0):** Core Founder Quick Wins (`founder briefing`, `system doctor`, `billing drift-audit/plans-list/grant-plan`, `company health/claims-list/approve-claim`, `reputation queue/moderate`, `revenue upgrade-candidates`, `leads stuck`, `curation audit/pending-changes/resolve-change/deactivate-duplicate`, `category list/sync-counters/uncategorized-companies/assign`, `aeo validate-storefront`).
@@ -28,27 +28,18 @@ Transformar o backoffice administrativo (102 recursos do ActiveAdmin em 11 domí
 - **Wave 8 (`#87 a #96` — v0.8.0):** Curadoria de `company_faqs`, Árvore de Categorias (`categories`) e Artigos do Blog (`articles`) (`content curate-company-faqs`, `content generate-company-faqs`, `content moderate-faq`, `category audit-tree`, `category curate-hierarchy`, `category merge`, `category recommend-featured`, `content audit-articles`, `content curate-articles`, `content seed-regional-articles`).
 - **Wave 9 (`#97 a #100` — v0.9.0):** Auditoria, Curadoria, Geração Automática e CRUD de FAQs de Categorias (`category_faqs`) (`category faqs-audit`, `category curate-faqs`, `category generate-faqs`, `category upsert-faq`).
 - **Wave 10 (`#101 a #121` — v0.10.0):** **100% de Paridade ActiveAdmin para Companies, Products e Categories (`avalia admin ...`):**
-  - **Admin Companies (`avalia admin companies` / `avalia company`):**
-    - `moderation-queue`: Fila de moderação de empresas (`scope :pending_review`).
-    - `moderate`: Moderação individual e em lote (`approve`, `reject`, `suspend`, `reinstate`) com justificativa obrigatória.
-    - `show`: Visão 360° com 14 painéis (Identidade, Operações, Comparador, SEO, Scores, ICP, Categorias, Botões CTA, Produtos, Membros, Reviews).
-    - `update`: Atualização em lote de atributos do perfil cadastral (116 colunas).
-    - `sync-primary-category`: Saneamento de empresas ativas sem categoria primária (`primary_category_id = NULL`).
-    - `sync-score-tables`: Sincronização entre os read-models de scores (`company_trust_score`, `company_ranking_score`) e as colunas principais de `companies`.
-    - `icp`: Inspeção e configuração do Perfil de Cliente Ideal (`company_icp_profiles`).
-    - `buttons`: Gestão de botões de conversão e CTAs (`company_buttons`).
-  - **Admin Categories (`avalia admin categories` / `avalia category`):**
-    - `show`: Categoria 360° + Avaliação algorítmica de indexabilidade (`CategoryDiscovery::IndexabilityPolicy`), word count, FAQs publicadas, tipos de solução e preview SERP.
-    - `upsert`: Criação e atualização de categorias com gravação automática de redirects em `category_slug_redirects`.
-    - `unassign`: Desvinculação de empresas de categorias na tabela HABTM (`categories_companies`).
-    - `solution-types`: Gestão e seed padrão de tipos de soluções técnicas (`category_solution_types`), curando o gap de SEO.
-    - `wizard-audit`: Auditoria de versões normalizadas do Lead Wizard (`lead_wizard_versions`) e wizard legado (`category_lead_wizards`).
-    - `editorial-revisions`: Histórico e publicação/rollback de revisões editoriais (`category_editorial_revisions`).
-  - **Admin Products (`avalia admin products` / `avalia catalog`):**
-    - `list`: Listagem mestre com filtros ActiveAdmin (categoria, marca, status).
-    - `get`: Inspeção detalhada de especificações do produto, SKU, preço e marca.
-    - `create`: Cadastro de novos produtos no catálogo com vínculo de categorias.
-    - `update`: Atualização de preço, estoque, status e metadados.
-    - `archive`: Ciclo de vida e arquivamento seguro de produtos.
-    - `overview-360`: Visão agregada 360° equivalente a `app/admin/product_360.rb` (preço de referência, empresas vinculadas, ofertas e histórico de preços).
-    - `offers`: Gestão de ofertas comerciais (`product_offers`) e termos de instalação.
+  - **Admin Companies (`avalia admin companies` / `avalia company`):** `moderation-queue`, `moderate`, `show`, `update`, `sync-primary-category`, `sync-score-tables`, `icp`, `buttons`.
+  - **Admin Categories (`avalia admin categories` / `avalia category`):** `show`, `upsert`, `unassign`, `solution-types`, `wizard-audit`, `editorial-revisions`.
+  - **Admin Products (`avalia admin products` / `avalia catalog`):** `list`, `get`, `create`, `update`, `archive`, `overview-360`, `offers`.
+- **Wave 11 (`#122 a #132` — v0.11.0):** **Enterprise Media & ActiveStorage Suite (`avalia admin products media` / `avalia products media` / `avalia catalog media`):**
+  - `list`: Listagem mestre de anexos ActiveStorage e blobs de produtos com links diretos DigitalOcean Spaces e detecção de imagem principal.
+  - `get`: Inspecionador técnico de anexo e blob (key Spaces, checksum MD5 Base64, MIME type, tamanho, metadados e data).
+  - `upload`: Upload de foto local diretamente para o bucket DigitalOcean Spaces (`avalia-backups`) via AWS SigV4 puro (sem OOM de boot Rails) com validação MIME (JPG/PNG/WEBP), tamanho máximo 5MB e quotas do plano da empresa (`free: 1`, `pro: 5`, `enterprise: 10`, `canonical: 20`).
+  - `import-url`: Download de imagem de URL pública, validação de cabeçalhos/bytes, persistência no Spaces e atualização de `products.image_url`.
+  - `bulk-upload`: Varredura recursiva de pasta local com matching por SKU ou ID e envio em lote com governança atômica de slots.
+  - `remove`: Remoção de anexo de produto e expurgo atômico de blob órfão no Spaces.
+  - `primary`: Promoção de imagem anexa para a coluna principal `image_url` do produto.
+  - `optimize`: Auditoria de imagens de catálogo para identificar PNGs pesados (>200KB) e JPEGs (>400KB) candidatos a WebP, calculando economia em MB.
+  - `duplicates`: Detecção de imagens duplicadas por checksum MD5 no ActiveStorage com cálculo de MB desperdiçados e agrupamento de produtos.
+  - `missing`: Auditoria de produtos sem imagem cadastrada e taxa de cobertura visual do catálogo.
+  - `doctor`: Diagnóstico geral de saúde da infraestrutura ActiveStorage, DigitalOcean Spaces, serviços (`spaces`, `voice_reviews`) e blobs órfãos.
