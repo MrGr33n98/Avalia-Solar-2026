@@ -47,6 +47,37 @@ Todos itens inicialmente TODO. Não marcar concluído sem evidência SHA/arquivo
 - [ ] T037 P1 backlog pós-MVP: distribuição, Customer Decision Matrix, SWOT, forecast, product BCG, technology radar, mapas e outros componentes da família Intelligence. Deduplicar antes de estimar.
 - [ ] T040 P0 gate G11/G12: matriz 12 widgets × temas × larguras/zoom e estados; screenshots, teste logo failure, identidade institucional e empresarial, sem duplicação; validar inline/fullscreen e fallback textual no host real quando autorizado.
 ## Definition of done
-PR com diff pequeno, evidência por SHA, teste falhando antes do fix quando aplicável, resultado verde ou blocker honesto; critérios G01–G12; documentação e fallback. Checklists de cada widget: dados, visual, comportamento, a11y, segurança, performance, host. Sem dados inventados, sem merge/deploy/flag ON sem autorização.
+PR com diff pequeno, evidência por SHA, teste falhando antes do fix quando aplicável, resultado verde ou blocker honesto; critérios G01–G15; documentação e fallback. Checklists de cada widget: dados, visual, comportamento, a11y, segurança, performance, host. Sem dados inventados, sem merge/deploy/flag ON sem autorização.
 
-Total revisado: 40 tasks (T001–T040). IDs anteriores preservados; T038–T039 são dependências W1, T040 gate W5. Nenhuma tarefa foi executada neste adendo documental.
+Baseline MI: 40 tasks T001–T040 preservadas. Extensão CD: 24 tasks T041–T064 abaixo. Total revisado 64 tasks. Nenhuma tarefa executada neste adendo documental.
+
+## CD-W0 Discovery privado (read-only, gate antes de implementação)
+- [ ] T041 P0 inventariar os 29 IDs de navegação e feature flags, mapear rotas reais, serviços, contratos, policies, entitlements e fontes.
+- [ ] T042 P0 classificar 90 candidatos nominais (89 + Copilot) existing/partial/new/blocked e aliases MI; GAP_MATRIX com evidência e teste, sem estimar lacuna não comprovada.
+- [ ] T043 P0 auditar private MCP, OAuth/membership/RBAC, EntitlementService, data readiness e tracking consentido; threat model cross-tenant, cache e revogação.
+- [ ] T044 P0 auditar dashboard mobile, UI Registry e host; baseline e prioridades; entregar plano e parar para aprovação.
+## CD-W1 Foundation e Customer Success
+- [ ] T045 P0 reutilizar ASWidgetBrandHeader/ASCompanyAvatar/ASEvidenceFooter; validar header e avatar em estados e contextos.
+- [ ] T046 P0 company context server-side, schemas, entitlement real, cache isolado, cancelamento de requests e testes negativos.
+- [ ] T047 P0 CompanySuccessScore, CompanyDailyBriefing e CompanyActionCenter; score de adoção explicável.
+- [ ] T048 P0 CompanyCopilot: registry de consultas, route keys e recursos elegíveis, sem mutações.
+- [ ] T049 P0 PlanEntitlement, FeatureAdoption e SubscriptionValueReport; quotas reais e estado locked.
+## CD-W2 Performance e Reputação
+- [ ] T050 P0 Analytics/SaaSROIIntelligence, ConversionAnalytics, ChannelPerformance, AudienceAnalytics; distinguir receita atribuída de ROI.
+- [ ] T051 P0 Buyer Intent e Track Your Prospects: todos candidatos das duas abas, métricas, dedup/consentimento, coortes, reuso MI04.
+- [ ] T052 P0 RankingIntelligence, RankingHistory e RankingGapAnalysis; método e snapshots.
+- [ ] T053 P0 ReputationActionCenter, ReviewResponseAssistant, ReviewSentimentExplorer; rascunhos somente.
+- [ ] T054 P0 ReviewCollectionCenter, QRPerformance, NFCDeviceManager, ReviewCampaignBuilder; gates de readiness e canal, não inventar NFC.
+- [ ] T055 P1 Widgets de Reputação, Trust Widget e Selos: todos candidatos, preview e evidências.
+## CD-W3 Oportunidades
+- [ ] T056 P0 Leads: matriz, pipeline, qualificação e SLA próprios.
+- [ ] T057 P0 Mensagens: CompanyInbox, ConversationSummary, ResponseDraft e UnreadDigest; privacidade, sem envio.
+- [ ] T058 P0 Propostas: ProposalIntelligence, Pipeline, HealthScore, Followup com estados reais e versões.
+- [ ] T059 P1 Assistente IA condicional e Formulário de Orçamento: todos candidatos, avaliação/preview sem publicação.
+## CD-W4 Perfil, Divulgação e Conta
+- [ ] T060 P0 Informações Gerais, Categorias e Produtos/Serviços: todos candidatos, qualidade, catálogo e preview de editor.
+- [ ] T061 P1 Projetos, Materiais, Fotos/Vídeos e Perguntas: todos candidatos, permissões e métricas.
+- [ ] T062 P1 Publicidade, Descrição Patrocinada, Integrações, Equipe, Configurações, Suporte/Treinamento: todos candidatos; ações somente leitura/preview e segregação patrocinada.
+## CD-W5 Certificação
+- [ ] T063 P0 verificar 29 abas/90 candidatos na matriz, 13 blueprints + Copilot, dedup/reuse, G01–G15, screenshots e testes host real quando autorizados.
+- [ ] T064 P0 segurança, piloto, métricas, CI/budget e rollback; relatório PASS/FAIL/BLOCKED/NOT_RUN por SHA; revisão antes de liberar, sem auto-merge/deploy.
