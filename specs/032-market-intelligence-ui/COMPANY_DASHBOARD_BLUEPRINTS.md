@@ -22,3 +22,6 @@ Cada componente listado no COMPANY_DASHBOARD_PRD.md herda header/avatares/footer
 Header 24–32 px logo, alvo 40–48 px altura natural, nome 14/20 600, módulo 12/16, gap 8. Avatar 24 tabela/32 plot/40–48 card/64 scorecard. 4 px grid, padding 12–16 mobile e 20–24 amplo, métricas em duas colunas mobile quando legíveis, alvo 44px touch, tabela com labels intactos. Gráficos inline 220–320 px quando adequado, sem compressão de eixos. Fullscreen opcional por host. Não duplicar chrome; header único. Header permanece em erro/denied/empty sem mostrar empresa não autorizada.
 ## Aceite
 Matriz por candidato e por superfície realmente entregue: contrato, estado, evidência, segurança, avatar/logo, visual em 9 larguras e temas/zoom, teclado/touch, bundle/payload, fallback e host real. Cada um precisa de dados verificáveis ou bloqueio explícito. Usar fixtures sintéticas apenas no playground. Sem expandir score composto para dados insuficientes; sem vincular marca a valores simulados em produção.
+
+## v0.4 — Redesign global
+Os 14 blueprints CD e demais candidatos seguem PREMIUM_COMPACT_UI_V2.md. Densidade compacta, header único, valores indivisíveis, tracks compartilhadas, labels legíveis, duas colunas KPI padrão mobile, fallback stack acessível e testes G16–G19. Não substituir funções reais por decoração ou dados simulados.
