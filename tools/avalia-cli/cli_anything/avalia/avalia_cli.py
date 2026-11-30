@@ -3018,6 +3018,978 @@ def category_upsert_faq_cmd(
     )
 
 
+
+# -------------------------------------------------------------------------
+# ACTIVEADMIN PARITY: ADMIN GROUP (WAVE 10)
+# -------------------------------------------------------------------------
+
+@cli.group("admin")
+def admin_group() -> None:
+    """ActiveAdmin 100% parity operations for Companies, Products, and Categories."""
+    pass
+
+
+@admin_group.group("companies")
+def admin_companies_group() -> None:
+    """ActiveAdmin Companies administration (app/admin/companies.rb parity)."""
+    pass
+
+
+@admin_group.group("categories")
+def admin_categories_group() -> None:
+    """ActiveAdmin Categories administration (app/admin/categories.rb parity)."""
+    pass
+
+
+@admin_group.group("products")
+def admin_products_group() -> None:
+    """ActiveAdmin Products & Catalog administration (app/admin/products.rb parity)."""
+    pass
+
+
+# -------------------------------------------------------------------------
+# ADMIN COMPANIES COMMANDS
+# -------------------------------------------------------------------------
+
+@admin_companies_group.command("moderation-queue")
+@click.option("--limit", default=50, show_default=True, type=int, help="Limite de empresas na fila.")
+@click.option("--state", default=None, type=str, help="Filtrar por UF (ex: SP, SC).")
+@pass_ctx
+def admin_companies_moderation_queue_cmd(ctx: CliContext, limit: int, state: Optional[str]) -> None:
+    """Fila de moderação de empresas (ActiveAdmin scope :pending_review) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Fila de Moderação de Empresas (Total: {data.get('pending_count', 0)})")
+        companies = data.get("companies", [])
+        if not companies:
+            skin.success("Nenhuma empresa pendente de moderação na fila.")
+            return
+
+        headers = ["ID", "Nome da Empresa", "UF", "Cidade", "Segmento", "Contatos", "Reivindicações"]
+        rows = []
+        for c in companies:
+            contacts = c.get("phone") or c.get("email") or "—"
+            rows.append([
+                str(c["id"]),
+                c["name"][:28],
+                c.get("state") or "—",
+                (c.get("city") or "—")[:15],
+                c.get("segment") or "integrador",
+                contacts[:20],
+                f"{c.get('pending_claims_count', 0)} pendente(s)",
+            ])
+        skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.companies.moderation-queue",
+        "R0",
+        lambda: ctx.backend.admin_companies_moderation_queue(limit=limit, state=state),
+        render,
+    )
+
+
+@admin_companies_group.command("moderate")
+@click.option("--id", "company_id", required=True, type=int, help="ID da empresa.")
+@click.option(
+    "--action",
+    "action",
+    required=True,
+    type=click.Choice(["approve", "reject", "suspend", "reinstate"]),
+    help="Ação de moderação.",
+)
+@click.option("--reason", default=None, type=str, help="Justificativa (obrigatória para reject/suspend).")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_companies_moderate_cmd(
+    ctx: CliContext, company_id: int, action: str, reason: Optional[str], dry_run: bool
+) -> None:
+    """Modera empresa (approve, reject, suspend, reinstate) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        title = f"Moderação de Empresa ({data['action'].upper()} — {'DRY-RUN' if dry_run else 'APLICADO'})"
+        skin.section(title)
+        skin.status("Empresa", f"{data['company_name']} (ID {data['company_id']})")
+        skin.status("Ação Executada", data["action"])
+        skin.status("Status Anterior", f"mod={data.get('previous_moderation_status')} / st={data.get('previous_status')}")
+        if data.get("reason"):
+            skin.status("Justificativa", data["reason"])
+        if not dry_run:
+            skin.success(f"Empresa {data['company_id']} atualizada com sucesso no banco de dados.")
+
+    execute_command(
+        ctx,
+        "admin.companies.moderate",
+        "R2",
+        lambda: ctx.backend.admin_companies_moderate(
+            company_id=company_id, action=action, reason=reason, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_companies_group.command("show")
+@click.option("--id", "company_id", default=None, type=int, help="ID da empresa.")
+@click.option("--slug", "slug", default=None, type=str, help="Slug da empresa.")
+@pass_ctx
+def admin_companies_show_cmd(ctx: CliContext, company_id: Optional[int], slug: Optional[str]) -> None:
+    """Visão 360° integral da empresa (ActiveAdmin Empresa 360: 14 painéis) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        ident = data.get("identity", {})
+        skin.section(f"Empresa 360: {ident.get('name')} (ID {ident.get('id')})")
+        skin.status("Slug / CNPJ", f"{ident.get('slug')} / {ident.get('cnpj') or '—'}")
+        skin.status(
+            "Status / Moderação",
+            f"{ident.get('status')} / {ident.get('moderation_status')}",
+        )
+        skin.status(
+            "Badges & Flags",
+            f"Verificada={ident.get('verified')} | Destaque={ident.get('featured')} | Patrocinada={ident.get('sponsored')}",
+        )
+        skin.status(
+            "Scores",
+            f"Trust Score={ident.get('trust_score') or 0} | Priority={ident.get('priority_score') or 0}",
+        )
+
+        ops = data.get("operations", {})
+        skin.section("Resumo Operacional & Localização")
+        skin.status("Contatos", f"Email: {ops.get('email') or '—'} | Tel: {ops.get('phone') or '—'} | WhatsApp: {ops.get('whatsapp') or '—'}")
+        skin.status("Endereço", f"{ops.get('city') or '—'}/{ops.get('state') or '—'} — {ops.get('address') or '—'}")
+        skin.status("Geolocalização", f"Lat={ops.get('latitude') or '—'}, Lng={ops.get('longitude') or '—'} (Status: {ops.get('geocoding_status') or '—'})")
+
+        comp = data.get("comparator_profile", {})
+        skin.section("Perfil Comercial & Comparador Solar")
+        skin.status("Garantia & Seguro", f"{comp.get('warranty_years') or '—'} anos (Instalação: {comp.get('installation_warranty_years') or '—'} anos) | Seguro Eng: {comp.get('engineering_insurance') or '—'}")
+        skin.status("Ticket Comercial", f"Min: R$ {comp.get('minimum_ticket') or 0} | Max: R$ {comp.get('maximum_ticket') or 0}")
+        skin.status("Instalação & Suporte", f"Financiamento: {comp.get('financing_enabled')} | Pós-venda: {comp.get('post_sales_support') or '—'}")
+
+        cats = [c["name"] for c in data.get("categories", [])]
+        skin.status("Categorias Vinculadas", ", ".join(cats) if cats else "Nenhuma categoria")
+        skin.status("Associações", f"FAQs: {data.get('faqs_count', 0)} | Botões CTA: {len(data.get('buttons', []))} | Produtos: {len(data.get('products', []))} | Membros: {data.get('members_count', 0)}")
+
+    execute_command(
+        ctx,
+        "admin.companies.show",
+        "R0",
+        lambda: ctx.backend.admin_companies_show(company_id=company_id, slug=slug),
+        render,
+    )
+
+
+@admin_companies_group.command("update")
+@click.option("--id", "company_id", required=True, type=int, help="ID da empresa.")
+@click.option("--name", default=None, type=str, help="Nome da empresa.")
+@click.option("--slug", default=None, type=str, help="Slug canônico.")
+@click.option("--email", default=None, type=str, help="Email institucional.")
+@click.option("--phone", default=None, type=str, help="Telefone.")
+@click.option("--whatsapp", default=None, type=str, help="WhatsApp.")
+@click.option("--website", default=None, type=str, help="Website.")
+@click.option("--city", default=None, type=str, help="Cidade.")
+@click.option("--state", default=None, type=str, help="UF.")
+@click.option("--status", default=None, type=click.Choice(["active", "inactive", "blocked", "suspended"]), help="Status.")
+@click.option("--verified", default=None, type=bool, help="Selo Verificada.")
+@click.option("--featured", default=None, type=bool, help="Destaque.")
+@click.option("--primary-category-id", default=None, type=int, help="ID da categoria primária.")
+@click.option("--reason", required=True, type=str, help="Justificativa da alteração.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_companies_update_cmd(
+    ctx: CliContext,
+    company_id: int,
+    name: Optional[str],
+    slug: Optional[str],
+    email: Optional[str],
+    phone: Optional[str],
+    whatsapp: Optional[str],
+    website: Optional[str],
+    city: Optional[str],
+    state: Optional[str],
+    status: Optional[str],
+    verified: Optional[bool],
+    featured: Optional[bool],
+    primary_category_id: Optional[int],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Atualiza campos de perfil da empresa (paridade com formulário ActiveAdmin) [R2]."""
+    fields: Dict[str, Any] = {}
+    if name: fields["name"] = name
+    if slug: fields["slug"] = slug
+    if email: fields["email"] = email
+    if phone: fields["phone"] = phone
+    if whatsapp: fields["whatsapp"] = whatsapp
+    if website: fields["website"] = website
+    if city: fields["city"] = city
+    if state: fields["state"] = state
+    if status: fields["status"] = status
+    if verified is not None: fields["verified"] = verified
+    if featured is not None: fields["featured"] = featured
+    if primary_category_id is not None: fields["primary_category_id"] = primary_category_id
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        title = f"Atualização de Empresa ({DRY-RUN if dry_run else APLICADO})"
+        skin.section(title)
+        skin.status("Empresa", f"{data[company_name]} (ID {data[company_id]})")
+        skin.status("Campos Atualizados", json.dumps(data["fields_to_update"], ensure_ascii=False))
+        skin.status("Justificativa", data["reason"])
+        if not dry_run:
+            skin.success("Campos atualizados com sucesso no banco de dados.")
+
+    execute_command(
+        ctx,
+        "admin.companies.update",
+        "R2",
+        lambda: ctx.backend.admin_companies_update(
+            company_id=company_id, fields=fields, reason=reason, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_companies_group.command("sync-primary-category")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_companies_sync_primary_category_cmd(ctx: CliContext, dry_run: bool) -> None:
+    """Preenche primary_category_id em empresas a partir de categories_companies [R1]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        title = f"Sincronização de Categoria Primária ({DRY-RUN if dry_run else APLICADO})"
+        skin.section(title)
+        skin.status("Empresas Elegíveis", str(data.get("candidates_count", 0)))
+        sample = data.get("sample_mappings", [])
+        if sample:
+            headers = ["ID", "Nome da Empresa", "Categoria Atribuída"]
+            rows = [[str(s["id"]), s["name"][:30], str(s["assigned_category_id"])] for s in sample[:10]]
+            skin.table(headers, rows)
+        if not dry_run:
+            skin.success("Categorias primárias sincronizadas com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.companies.sync-primary-category",
+        "R1",
+        lambda: ctx.backend.admin_companies_sync_primary_category(dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_companies_group.command("sync-score-tables")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_companies_sync_score_tables_cmd(ctx: CliContext, dry_run: bool) -> None:
+    """Sincroniza read-models de trust_score e ranking_score para tabela companies [R1]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        title = f"Sincronização de Tabelas de Score ({DRY-RUN if dry_run else APLICADO})"
+        skin.section(title)
+        skin.status("Empresas com Desvio de Score", str(data.get("drift_count", 0)))
+        sample = data.get("sample", [])
+        if sample:
+            headers = ["ID", "Nome", "Trust Atual -> Alvo", "Priority Atual -> Alvo"]
+            rows = [
+                [
+                    str(s["id"]),
+                    s["name"][:25],
+                    f"{s.get('current_trust_score') or 0} -> {s.get('target_trust_score') or 0}",
+                    f"{s.get('current_priority_score') or 0} -> {s.get('target_priority_score') or 0}",
+                ]
+                for s in sample[:10]
+            ]
+            skin.table(headers, rows)
+        if not dry_run:
+            skin.success("Scores sincronizados na tabela companies com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.companies.sync-score-tables",
+        "R1",
+        lambda: ctx.backend.admin_companies_sync_score_tables(dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_companies_group.command("icp")
+@click.option("--id", "company_id", required=True, type=int, help="ID da empresa.")
+@click.option("--min-bill", default=None, type=float, help="Fatura mensal mínima (R$).")
+@click.option("--max-bill", default=None, type=float, help="Fatura mensal máxima (R$).")
+@click.option("--min-kwp", default=None, type=float, help="Potência mínima do sistema (kWp).")
+@click.option("--strictness", default=None, type=click.Choice(["flexible", "moderate", "strict"]), help="Rigor.")
+@click.option("--nationwide/--regional", default=None, help="Atende nacionalmente ou regionalmente.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_companies_icp_cmd(
+    ctx: CliContext,
+    company_id: int,
+    min_bill: Optional[float],
+    max_bill: Optional[float],
+    min_kwp: Optional[float],
+    strictness: Optional[str],
+    nationwide: Optional[bool],
+    dry_run: bool,
+) -> None:
+    """Gerencia configuração de ICP (Ideal Customer Profile) da empresa [R2]."""
+    icp_data: Optional[Dict[str, Any]] = None
+    if any(x is not None for x in [min_bill, max_bill, min_kwp, strictness, nationwide]):
+        icp_data = {}
+        if min_bill is not None: icp_data["min_monthly_bill"] = min_bill
+        if max_bill is not None: icp_data["max_monthly_bill"] = max_bill
+        if min_kwp is not None: icp_data["min_system_kwp"] = min_kwp
+        if strictness is not None: icp_data["strictness_level"] = strictness
+        if nationwide is not None: icp_data["nationwide"] = nationwide
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"ICP Profile: {data['company_name']} (ID {data['company_id']})")
+        if "icp" in data:
+            icp = data["icp"]
+            skin.status("Fatura Mensal Alvo", f"R$ {icp.get('min_monthly_bill') or 0} até R$ {icp.get('max_monthly_bill') or 0}")
+            skin.status("Potência Mínima", f"{icp.get('min_system_kwp') or 0} kWp")
+            skin.status("Nível de Rigor", icp.get("strictness_level") or "flexible")
+            skin.status("Abrangência", "Nacional" if icp.get("nationwide") else "Regional")
+        else:
+            skin.status("Dados Aplicados", json.dumps(data.get("icp_data", {}), ensure_ascii=False))
+            if not dry_run:
+                skin.success("ICP salvo com sucesso no banco de dados.")
+
+    execute_command(
+        ctx,
+        "admin.companies.icp",
+        "R2" if icp_data else "R0",
+        lambda: ctx.backend.admin_companies_icp(company_id=company_id, icp_data=icp_data, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_companies_group.command("buttons")
+@click.option("--id", "company_id", required=True, type=int, help="ID da empresa.")
+@click.option("--action", default="list", type=click.Choice(["list", "add", "remove"]), help="Ação.")
+@click.option("--label", default=None, type=str, help="Texto do botão CTA.")
+@click.option("--url", default=None, type=str, help="Link do botão.")
+@click.option("--button-type", default="whatsapp", type=str, help="Tipo do botão (whatsapp, quote, custom).")
+@click.option("--button-id", default=None, type=int, help="ID do botão (para remoção).")
+@click.option("--position", default=1, type=int, help="Posição visual.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_companies_buttons_cmd(
+    ctx: CliContext,
+    company_id: int,
+    action: str,
+    label: Optional[str],
+    url: Optional[str],
+    button_type: Optional[str],
+    button_id: Optional[int],
+    position: int,
+    dry_run: bool,
+) -> None:
+    """Gerencia botões CTA da empresa (company_buttons) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Botões CTA da Empresa ID {company_id}")
+        buttons = data.get("buttons", [])
+        if buttons:
+            headers = ["ID", "Label", "Tipo", "URL", "Posição", "Ativo"]
+            rows = [[str(b["id"]), b["label"], b["button_type"], b["url"][:30], str(b["position"]), "Sim" if b["active"] else "Não"] for b in buttons]
+            skin.table(headers, rows)
+        else:
+            skin.status("Ação / Status", f"{data.get('action')} — {'DRY-RUN' if dry_run else 'APLICADO'}")
+
+    execute_command(
+        ctx,
+        "admin.companies.buttons",
+        "R2" if action != "list" else "R0",
+        lambda: ctx.backend.admin_companies_buttons(
+            company_id=company_id, action=action, button_id=button_id, label=label,
+            url=url, button_type=button_type, position=position, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+# -------------------------------------------------------------------------
+# ADMIN CATEGORIES COMMANDS
+# -------------------------------------------------------------------------
+
+@admin_categories_group.command("show")
+@click.option("--id", "category_id", default=None, type=int, help="ID da categoria.")
+@click.option("--slug", "slug", default=None, type=str, help="Slug ou seo_url.")
+@pass_ctx
+def admin_categories_show_cmd(ctx: CliContext, category_id: Optional[int], slug: Optional[str]) -> None:
+    """Visão 360° da categoria + SEO Health Advisory (Indexability Policy) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        det = data.get("details", {})
+        skin.section(f"Categoria 360: {det.get('name')} (ID {det.get('id')})")
+        skin.status("Slug / SEO URL", f"{det.get('slug')} / {det.get('seo_url')}")
+        skin.status("Kind / Status", f"{det.get('kind')} / {det.get('status')} (Destaque: {det.get('featured')})")
+        skin.status("Métricas", f"Empresas: {det.get('companies_count', 0)} | Produtos: {det.get('products_count', 0)} | Views: {det.get('views_count', 0)}")
+
+        seo = data.get("seo_advisory", {})
+        skin.section("SEO Health Advisory & Preview SERP (Shadow Mode)")
+        idx_status = "Indexable (Elegível)" if seo.get("indexable") else "Hold / Thin (Bloqueada)"
+        skin.status("Decisão de Indexação", idx_status)
+        skin.status("Reason Codes", ", ".join(seo.get("reason_codes", [])))
+        skin.status("Palavras na Descrição", str(seo.get("word_count", 0)))
+        skin.status("FAQs Publicadas", str(seo.get("published_faqs_count", 0)))
+        skin.status("Tipos de Soluções Ativos", str(seo.get("active_solution_types_count", 0)))
+        skin.status("Empresas Ativas Elegíveis", str(seo.get("eligible_companies_count", 0)))
+        skin.status("SERP Canonical URL", seo.get("serp_url_canonical") or "—")
+
+        sols = data.get("solution_types", [])
+        skin.section(f"Tipos de Soluções Cadastrados ({len(sols)})")
+        if sols:
+            headers = ["ID", "Nome", "Slug", "Família", "Ativo", "Destaque"]
+            rows = [[str(s["id"]), s["name"][:30], s["slug"], s.get("technology_family") or "—", "Sim" if s["active"] else "Não", "Sim" if s["featured"] else "Não"] for s in sols]
+            skin.table(headers, rows)
+        else:
+            skin.warning("Nenhum tipo de solução cadastrado. Use 'avalia admin categories solution-types --action seed_defaults' para popular.")
+
+    execute_command(
+        ctx,
+        "admin.categories.show",
+        "R0",
+        lambda: ctx.backend.admin_categories_show(category_id=category_id, slug=slug),
+        render,
+    )
+
+
+@admin_categories_group.command("upsert")
+@click.option("--id", "category_id", default=None, type=int, help="ID da categoria (omitir para criar).")
+@click.option("--name", default=None, type=str, help="Nome da categoria.")
+@click.option("--slug", default=None, type=str, help="Slug canônico.")
+@click.option("--description", default=None, type=str, help="Descrição longa SEO.")
+@click.option("--short-desc", default=None, type=str, help="Descrição curta.")
+@click.option("--kind", default="service", type=str, help="Tipo (service, product, financial).")
+@click.option("--parent-id", default=None, type=int, help="ID da categoria pai.")
+@click.option("--status", default="active", type=click.Choice(["active", "inactive", "archived"]), help="Status.")
+@click.option("--featured/--not-featured", default=False, help="Destaque na home.")
+@click.option("--reason", required=True, type=str, help="Justificativa da alteração.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_categories_upsert_cmd(
+    ctx: CliContext,
+    category_id: Optional[int],
+    name: Optional[str],
+    slug: Optional[str],
+    description: Optional[str],
+    short_desc: Optional[str],
+    kind: str,
+    parent_id: Optional[int],
+    status: str,
+    featured: bool,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Cria ou atualiza categoria com redirecionamento automático de SEO [R2]."""
+    data = {
+        "name": name,
+        "slug": slug,
+        "description": description,
+        "short_description": short_desc,
+        "kind": kind,
+        "parent_id": parent_id,
+        "status": status,
+        "featured": featured,
+    }
+
+    def render(res: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Upsert Categoria ({DRY-RUN if dry_run else APLICADO})")
+        skin.status("Nome / Slug", f"{res['name']} / {res['slug']}")
+        skin.status("Status / Kind", f"{res['status']} / {res['kind']}")
+        if not dry_run:
+            skin.success("Categoria gravada com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.categories.upsert",
+        "R2",
+        lambda: ctx.backend.admin_categories_upsert(
+            category_id=category_id, data=data, reason=reason, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_categories_group.command("unassign")
+@click.option("--company-id", required=True, type=int, help="ID da empresa.")
+@click.option("--category-id", required=True, type=int, help="ID da categoria.")
+@click.option("--reason", required=True, type=str, help="Justificativa da desvinculação.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_categories_unassign_cmd(
+    ctx: CliContext, company_id: int, category_id: int, reason: str, dry_run: bool
+) -> None:
+    """Desvincula empresa de uma categoria em categories_companies [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Desvinculação Categoria-Empresa ({DRY-RUN if dry_run else APLICADO})")
+        skin.status("Empresa ID", str(data["company_id"]))
+        skin.status("Categoria ID", str(data["category_id"]))
+        skin.status("Justificativa", data["reason"])
+        if not dry_run:
+            skin.success("Desvinculação concluída e contador atualizado.")
+
+    execute_command(
+        ctx,
+        "admin.categories.unassign",
+        "R2",
+        lambda: ctx.backend.admin_categories_unassign(
+            company_id=company_id, category_id=category_id, reason=reason, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_categories_group.command("solution-types")
+@click.option("--category-id", required=True, type=int, help="ID da categoria.")
+@click.option("--action", default="list", type=click.Choice(["list", "seed_defaults", "create", "delete"]), help="Ação.")
+@click.option("--name", default=None, type=str, help="Nome do tipo de solução.")
+@click.option("--slug", default=None, type=str, help="Slug da solução.")
+@click.option("--family", default=None, type=str, help="Família tecnológica.")
+@click.option("--solution-id", default=None, type=int, help="ID da solução (para delete).")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_categories_solution_types_cmd(
+    ctx: CliContext,
+    category_id: int,
+    action: str,
+    name: Optional[str],
+    slug: Optional[str],
+    family: Optional[str],
+    solution_id: Optional[int],
+    dry_run: bool,
+) -> None:
+    """Gerencia tipos de soluções da categoria (category_solution_types) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Tipos de Soluções da Categoria ID {category_id}")
+        solutions = data.get("solutions", [])
+        if solutions:
+            headers = ["ID", "Nome", "Slug", "Família", "Ativo", "Destaque"]
+            rows = [[str(s["id"]), s["name"][:30], s["slug"], s.get("technology_family") or "—", "Sim" if s["active"] else "Não", "Sim" if s["featured"] else "Não"] for s in solutions]
+            skin.table(headers, rows)
+        else:
+            skin.status("Ação Executada", f"{data.get('action')} — {'DRY-RUN' if dry_run else 'APLICADO'}")
+            if not dry_run:
+                skin.success("Operação de tipos de soluções concluída.")
+
+    execute_command(
+        ctx,
+        "admin.categories.solution-types",
+        "R2" if action != "list" else "R0",
+        lambda: ctx.backend.admin_categories_solution_types(
+            category_id=category_id, action=action, name=name, slug=slug,
+            technology_family=family, solution_id=solution_id, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_categories_group.command("wizard-audit")
+@click.option("--category-id", required=True, type=int, help="ID da categoria.")
+@pass_ctx
+def admin_categories_wizard_audit_cmd(ctx: CliContext, category_id: int) -> None:
+    """Audita Lead Wizard e Lead Wizard Versions da categoria [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Lead Wizard Audit: Categoria {data.get('category_name')} (ID {data.get('category_id')})")
+        lw = data.get("legacy_wizard")
+        skin.status("Wizard Legado JSON", "Presente" if lw else "Ausente (usa padrão global)")
+        vers = data.get("wizard_versions", [])
+        skin.status("Versões Normalizadas", f"{len(vers)} versão(ões) registrada(s)")
+        if vers:
+            headers = ["ID", "Versão", "Template", "Status", "Escopo", "Atualizado"]
+            rows = [[str(v["id"]), str(v["version_number"]), f"{v['template_key']}@{v['template_version']}", v["status"], v.get("scope_label") or "—", str(v.get("updated_at") or "")[:16]] for v in vers]
+            skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.categories.wizard-audit",
+        "R0",
+        lambda: ctx.backend.admin_categories_wizard_audit(category_id=category_id),
+        render,
+    )
+
+
+@admin_categories_group.command("editorial-revisions")
+@click.option("--category-id", required=True, type=int, help="ID da categoria.")
+@click.option("--action", default="list", type=click.Choice(["list", "publish", "rollback"]), help="Ação.")
+@click.option("--revision-id", default=None, type=int, help="ID da revisão.")
+@click.option("--reason", default="", type=str, help="Justificativa da ação editorial.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_categories_editorial_revisions_cmd(
+    ctx: CliContext,
+    category_id: int,
+    action: str,
+    revision_id: Optional[int],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Gerencia revisões editoriais da categoria (publicação e rollback) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Revisões Editoriais da Categoria ID {category_id}")
+        revs = data.get("revisions", [])
+        if revs:
+            headers = ["ID", "Versão", "Status", "Motivo", "Publicado Em", "Data"]
+            rows = [[str(r["id"]), str(r["version_number"]), r["status"], (r.get("change_reason") or "—")[:25], str(r.get("published_at") or "—")[:16], str(r.get("updated_at") or "")[:16]] for r in revs]
+            skin.table(headers, rows)
+        else:
+            skin.status("Ação Executada", f"{data.get('action')} — {'DRY-RUN' if dry_run else 'APLICADO'}")
+            if not dry_run:
+                skin.success("Revisão editorial atualizada com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.categories.editorial-revisions",
+        "R2" if action != "list" else "R0",
+        lambda: ctx.backend.admin_categories_editorial_revisions(
+            category_id=category_id, action=action, revision_id=revision_id, reason=reason, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+# -------------------------------------------------------------------------
+# ADMIN PRODUCTS COMMANDS
+# -------------------------------------------------------------------------
+
+@admin_products_group.command("list")
+@click.option("--category-id", default=None, type=int, help="Filtrar por categoria.")
+@click.option("--status", default=None, type=str, help="Filtrar por status.")
+@click.option("--brand-id", default=None, type=int, help="Filtrar por marca.")
+@click.option("--limit", default=50, show_default=True, type=int, help="Limite de produtos.")
+@pass_ctx
+def admin_products_list_cmd(
+    ctx: CliContext,
+    category_id: Optional[int],
+    status: Optional[str],
+    brand_id: Optional[int],
+    limit: int,
+) -> None:
+    """Listagem de produtos do catálogo mestre com filtros ActiveAdmin [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Produtos do Catálogo (Total: {data.get('total_count', 0)})")
+        products = data.get("products", [])
+        if not products:
+            skin.warning("Nenhum produto encontrado com os filtros selecionados.")
+            return
+
+        headers = ["ID", "Nome do Produto", "SKU", "Preço Ref.", "Status", "Marca", "Empresas", "Ofertas"]
+        rows = []
+        for p in products:
+            price_str = f"R$ {float(p.get('price') or 0):,.2f}"
+            rows.append([
+                str(p["id"]),
+                p["name"][:30],
+                p.get("sku") or "—",
+                price_str,
+                p.get("status") or "active",
+                p.get("brand_name") or "—",
+                str(p.get("linked_companies_count", 0)),
+                str(p.get("offers_count", 0)),
+            ])
+        skin.table(headers, rows)
+
+    execute_command(
+        ctx,
+        "admin.products.list",
+        "R0",
+        lambda: ctx.backend.admin_products_list(
+            category_id=category_id, status=status, brand_id=brand_id, limit=limit
+        ),
+        render,
+    )
+
+
+@admin_products_group.command("get")
+@click.option("--id", "product_id", default=None, type=int, help="ID do produto.")
+@click.option("--sku", default=None, type=str, help="SKU do produto.")
+@pass_ctx
+def admin_products_get_cmd(ctx: CliContext, product_id: Optional[int], sku: Optional[str]) -> None:
+    """Detalhes completos do produto do catálogo [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Produto: {data.get('name')} (ID {data.get('id')})")
+        skin.status("SKU / Marca", f"{data.get('sku') or '—'} / {data.get('brand_name') or '—'}")
+        skin.status("Preço de Referência", f"R$ {float(data.get('price') or 0):,.2f} ({data.get('price_mode') or 'fixed'})")
+        skin.status("Estoque / Status", f"{data.get('stock') or 0} unidades / {data.get('status')} (Destaque={data.get('featured')})")
+        cats = [c["name"] for c in data.get("categories", [])]
+        skin.status("Categorias", ", ".join(cats) if cats else "Nenhuma")
+        if data.get("short_description"):
+            skin.status("Descrição Curta", data["short_description"])
+
+    execute_command(
+        ctx,
+        "admin.products.get",
+        "R0",
+        lambda: ctx.backend.admin_products_get(product_id=product_id, sku=sku),
+        render,
+    )
+
+
+@admin_products_group.command("create")
+@click.option("--name", required=True, type=str, help="Nome comercial do produto.")
+@click.option("--sku", required=True, type=str, help="Código SKU único.")
+@click.option("--price", default=0.0, type=float, help="Preço de referência.")
+@click.option("--stock", default=0, type=int, help="Estoque inicial.")
+@click.option("--status", default="active", type=click.Choice(["active", "inactive", "draft"]), help="Status.")
+@click.option("--price-mode", default="fixed", type=str, help="Modo de preço (fixed, quote, range).")
+@click.option("--image-url", default=None, type=str, help="URL da imagem principal.")
+@click.option("--brand-id", default=None, type=int, help="ID da marca fabricante.")
+@click.option("--category-ids", default="", type=str, help="IDs de categorias separados por vírgula.")
+@click.option("--reason", required=True, type=str, help="Justificativa da criação.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_products_create_cmd(
+    ctx: CliContext,
+    name: str,
+    sku: str,
+    price: float,
+    stock: int,
+    status: str,
+    price_mode: str,
+    image_url: Optional[str],
+    brand_id: Optional[int],
+    category_ids: str,
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Cria produto no catálogo mestre (ActiveAdmin form parity) [R2]."""
+    cat_id_list = [int(c.strip()) for c in category_ids.split(",") if c.strip().isdigit()]
+    data = {
+        "name": name,
+        "sku": sku,
+        "price": price,
+        "stock": stock,
+        "status": status,
+        "price_mode": price_mode,
+        "image_url": image_url,
+        "brand_id": brand_id,
+        "category_ids": cat_id_list,
+    }
+
+    def render(res: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Criação de Produto ({DRY-RUN if dry_run else APLICADO})")
+        skin.status("Nome / SKU", f"{res['name']} / {res['sku']}")
+        skin.status("Preço / Estoque", f"R$ {res['price']:,.2f} / {res['stock']} un")
+        if not dry_run:
+            skin.success("Produto criado no catálogo com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.products.create",
+        "R2",
+        lambda: ctx.backend.admin_products_create(data=data, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_group.command("update")
+@click.option("--id", "product_id", required=True, type=int, help="ID do produto.")
+@click.option("--name", default=None, type=str, help="Nome do produto.")
+@click.option("--sku", default=None, type=str, help="SKU.")
+@click.option("--price", default=None, type=float, help="Preço de referência.")
+@click.option("--stock", default=None, type=int, help="Estoque.")
+@click.option("--status", default=None, type=click.Choice(["active", "inactive", "archived"]), help="Status.")
+@click.option("--featured/--not-featured", default=None, help="Destaque.")
+@click.option("--reason", required=True, type=str, help="Justificativa da alteração.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_products_update_cmd(
+    ctx: CliContext,
+    product_id: int,
+    name: Optional[str],
+    sku: Optional[str],
+    price: Optional[float],
+    stock: Optional[int],
+    status: Optional[str],
+    featured: Optional[bool],
+    reason: str,
+    dry_run: bool,
+) -> None:
+    """Atualiza campos do produto no catálogo [R2]."""
+    data: Dict[str, Any] = {}
+    if name: data["name"] = name
+    if sku: data["sku"] = sku
+    if price is not None: data["price"] = price
+    if stock is not None: data["stock"] = stock
+    if status: data["status"] = status
+    if featured is not None: data["featured"] = featured
+
+    def render(res: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Atualização de Produto ({DRY-RUN if dry_run else APLICADO})")
+        skin.status("Produto", f"{res['product_name']} (ID {res['product_id']})")
+        skin.status("Campos Atualizados", json.dumps(res["fields_to_update"], ensure_ascii=False))
+        if not dry_run:
+            skin.success("Produto atualizado com sucesso no catálogo.")
+
+    execute_command(
+        ctx,
+        "admin.products.update",
+        "R2",
+        lambda: ctx.backend.admin_products_update(
+            product_id=product_id, data=data, reason=reason, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_group.command("archive")
+@click.option("--id", "product_id", required=True, type=int, help="ID do produto.")
+@click.option("--reason", required=True, type=str, help="Justificativa do arquivamento.")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_products_archive_cmd(
+    ctx: CliContext, product_id: int, reason: str, dry_run: bool
+) -> None:
+    """Arquiva produto do catálogo [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Arquivamento de Produto ({DRY-RUN if dry_run else APLICADO})")
+        skin.status("Produto", f"{data['product_name']} (ID {data['product_id']})")
+        skin.status("Novo Status", data["new_status"])
+        if not dry_run:
+            skin.success("Produto arquivado com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.products.archive",
+        "R2",
+        lambda: ctx.backend.admin_products_archive(product_id=product_id, reason=reason, dry_run=dry_run),
+        render,
+        dry_run=dry_run,
+    )
+
+
+@admin_products_group.command("overview-360")
+@click.option("--id", "product_id", required=True, type=int, help="ID do produto.")
+@pass_ctx
+def admin_products_overview_360_cmd(ctx: CliContext, product_id: int) -> None:
+    """Visão agregada de Produto 360 (ActiveAdmin app/admin/product_360.rb) [R0]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        p = data.get("product", {})
+        skin.section(f"Produto 360: {p.get('name')} (ID {p.get('id')})")
+        skin.status("SKU / Marca", f"{p.get('sku') or '—'} / {p.get('brand_name') or '—'}")
+        skin.status("Preço de Referência", f"R$ {float(p.get('price') or 0):,.2f}")
+
+        comps = data.get("linked_companies", [])
+        skin.section(f"Empresas Vinculadas ({len(comps)})")
+        if comps:
+            headers = ["ID", "Empresa", "UF/Cidade", "Papel", "Autorizada", "Status"]
+            rows = [[str(c["company_id"]), c["company_name"][:25], f"{c.get('state') or '—'}/{c.get('city') or '—'}", c["relationship_type"], "Sim" if c["authorized"] else "Não", c["status"]] for c in comps]
+            skin.table(headers, rows)
+        else:
+            skin.warning("Nenhuma empresa comercial vinculada a este produto.")
+
+        offers = data.get("offers", [])
+        skin.section(f"Ofertas Comerciais Ativas ({len(offers)})")
+        if offers:
+            headers = ["ID", "Empresa", "Preço Oferta", "Estoque", "Prazo (Dias)", "Instalação"]
+            rows = [[str(o["id"]), o["company_name"][:25], f"R$ {float(o['price']):,.2f}", str(o["stock"]), str(o.get("lead_time_days") or "—"), "Sim" if o["installation_available"] else "Não"] for o in offers]
+            skin.table(headers, rows)
+        else:
+            skin.warning("Nenhuma oferta comercial registrada para este produto.")
+
+    execute_command(
+        ctx,
+        "admin.products.overview-360",
+        "R0",
+        lambda: ctx.backend.admin_products_overview_360(product_id=product_id),
+        render,
+    )
+
+
+@admin_products_group.command("offers")
+@click.option("--product-id", required=True, type=int, help="ID do produto.")
+@click.option("--action", default="list", type=click.Choice(["list", "create", "archive"]), help="Ação.")
+@click.option("--company-id", default=None, type=int, help="ID da empresa.")
+@click.option("--price", default=None, type=float, help="Preço ofertado.")
+@click.option("--stock", default=None, type=int, help="Estoque disponível.")
+@click.option("--lead-time", default=None, type=int, help="Prazo de entrega em dias.")
+@click.option("--installation/--no-installation", default=False, help="Instalação inclusa.")
+@click.option("--offer-id", default=None, type=int, help="ID da oferta (para archive).")
+@click.option("--dry-run/--apply", default=True, help="Executar em modo preview ou aplicar mutação.")
+@pass_ctx
+def admin_products_offers_cmd(
+    ctx: CliContext,
+    product_id: int,
+    action: str,
+    company_id: Optional[int],
+    price: Optional[float],
+    stock: Optional[int],
+    lead_time: Optional[int],
+    installation: bool,
+    offer_id: Optional[int],
+    dry_run: bool,
+) -> None:
+    """Gerencia ofertas comerciais do produto (app/admin/product_offers.rb) [R2]."""
+
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section(f"Ofertas Comerciais do Produto ID {product_id}")
+        offers = data.get("offers", [])
+        if offers:
+            headers = ["ID", "Empresa", "Preço", "Estoque", "Prazo", "Instalação", "Status"]
+            rows = [[str(o["id"]), o["company_name"][:25], f"R$ {float(o['price']):,.2f}", str(o["stock"]), f"{o.get('lead_time_days') or '—'} d", "Sim" if o["installation_available"] else "Não", o["status"]] for o in offers]
+            skin.table(headers, rows)
+        else:
+            skin.status("Ação Executada", f"{data.get('action')} — {'DRY-RUN' if dry_run else 'APLICADO'}")
+            if not dry_run:
+                skin.success("Oferta comercial salva com sucesso.")
+
+    execute_command(
+        ctx,
+        "admin.products.offers",
+        "R2" if action != "list" else "R0",
+        lambda: ctx.backend.admin_products_offers(
+            product_id=product_id, action=action, company_id=company_id, price=price,
+            stock=stock, lead_time_days=lead_time, installation_available=installation,
+            offer_id=offer_id, dry_run=dry_run
+        ),
+        render,
+        dry_run=dry_run,
+    )
+
+# Cross-register into company_group, category_group, and catalog_group for seamless ergonomics
+company_group.add_command(admin_companies_moderation_queue_cmd, "moderation-queue")
+company_group.add_command(admin_companies_moderate_cmd, "moderate")
+company_group.add_command(admin_companies_show_cmd, "show")
+company_group.add_command(admin_companies_update_cmd, "update")
+company_group.add_command(admin_companies_sync_primary_category_cmd, "sync-primary-category")
+company_group.add_command(admin_companies_sync_score_tables_cmd, "sync-score-tables")
+company_group.add_command(admin_companies_icp_cmd, "icp")
+company_group.add_command(admin_companies_buttons_cmd, "buttons")
+
+category_group.add_command(admin_categories_show_cmd, "show")
+category_group.add_command(admin_categories_upsert_cmd, "upsert")
+category_group.add_command(admin_categories_unassign_cmd, "unassign")
+category_group.add_command(admin_categories_solution_types_cmd, "solution-types")
+category_group.add_command(admin_categories_wizard_audit_cmd, "wizard-audit")
+category_group.add_command(admin_categories_editorial_revisions_cmd, "editorial-revisions")
+
+catalog_group.add_command(admin_products_list_cmd, "list")
+catalog_group.add_command(admin_products_get_cmd, "get")
+catalog_group.add_command(admin_products_create_cmd, "create")
+catalog_group.add_command(admin_products_update_cmd, "update")
+catalog_group.add_command(admin_products_archive_cmd, "archive")
+catalog_group.add_command(admin_products_overview_360_cmd, "overview-360")
+catalog_group.add_command(admin_products_offers_cmd, "offers")
+
+
 def main() -> None:
     """Main console_scripts entrypoint."""
     cli(prog_name="avalia")

@@ -10,6 +10,7 @@ import pytest
 from cli_anything.avalia.avalia_cli import cli
 from cli_anything.avalia.utils.avalia_backend import (
     AvaliaBackend,
+    AvaliaBackendError,
     AvaliaValidationError,
     build_envelope,
     sql_literal,
@@ -163,7 +164,7 @@ def test_cli_help_and_version() -> None:
 
     res_ver = runner.invoke(cli, ["--version"])
     assert res_ver.exit_code == 0
-    assert "0.9.0" in res_ver.output
+    assert "0.10.0" in res_ver.output
 
 
 def test_category_curate_faqs_fixes_broken_start_and_duplicates() -> None:
@@ -557,3 +558,174 @@ def test_curation_deactivate_duplicate_rejects_same_id() -> None:
         backend.curation_deactivate_duplicate(485, 485, reason="Duplicata Mococa", dry_run=True)
 
 
+
+
+# -------------------------------------------------------------------------
+# ACTIVEADMIN PARITY UNIT TESTS (WAVE 10)
+# -------------------------------------------------------------------------
+
+def test_admin_companies_moderation_queue() -> None:
+    mock_data = {
+        "pending_count": 2,
+        "companies": [
+            {"id": 1198, "name": "AGIL SOLAR", "state": "SP", "city": "São José do Rio Preto", "moderation_status": "pending_review", "pending_claims_count": 1},
+            {"id": 1200, "name": "SOUL ENERGY", "state": "SC", "city": "Joinville", "moderation_status": "pending_review", "pending_claims_count": 0},
+        ],
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_data))
+    res = backend.admin_companies_moderation_queue(limit=10, state="SP")
+    assert res["pending_count"] == 2
+    assert len(res["companies"]) == 2
+    assert res["companies"][0]["id"] == 1198
+
+
+def test_admin_companies_moderate_actions_and_validation() -> None:
+    mock_company = {"id": 1198, "name": "AGIL SOLAR", "moderation_status": "pending_review", "status": "pending_review", "rejected_reason": None}
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_company))
+
+    # Reject without reason must fail
+    with pytest.raises(AvaliaBackendError):
+        backend.admin_companies_moderate(1198, action="reject", reason=None, dry_run=True)
+
+    # Reject with short reason (< 10 chars) must fail
+    with pytest.raises(AvaliaBackendError):
+        backend.admin_companies_moderate(1198, action="reject", reason="curto", dry_run=True)
+
+    # Approve preview
+    preview = backend.admin_companies_moderate(1198, action="approve", reason="Empresa analisada e aprovada", dry_run=True)
+    assert preview["company_id"] == 1198
+    assert preview["action"] == "approve"
+    assert preview["applied"] is False
+
+
+def test_admin_companies_show_inspector() -> None:
+    mock_360 = {
+        "identity": {"id": 372, "name": "WEG", "slug": "weg", "cnpj": "84.429.695/0001-11", "status": "active", "trust_score": 85},
+        "operations": {"email": "contato@weg.net", "state": "SC", "city": "Jaraguá do Sul"},
+        "comparator_profile": {"warranty_years": 25, "warranty_confirmed": True, "minimum_ticket": 15000},
+        "seo_and_flags": {"seo_title": "WEG Solar", "verified": True},
+        "scores": {"read_model_trust_score": 85.5, "read_model_ranking_score": 92.0},
+        "categories": [{"id": 70, "name": "Instaladores Solares"}],
+        "buttons": [{"id": 1, "label": "Falar no WhatsApp", "button_type": "whatsapp"}],
+        "products": [],
+        "faqs_count": 5,
+        "members_count": 2,
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_360))
+    res = backend.admin_companies_show(company_id=372)
+    assert res["identity"]["name"] == "WEG"
+    assert res["comparator_profile"]["warranty_years"] == 25
+    assert len(res["categories"]) == 1
+
+
+def test_admin_companies_update_validates_fields_and_reason() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps({"id": 372, "name": "WEG"}))
+
+    # Short reason fails
+    with pytest.raises(AvaliaValidationError):
+        backend.admin_companies_update(372, fields={"name": "WEG Solar"}, reason="abc", dry_run=True)
+
+    # Empty/invalid fields fails
+    with pytest.raises(AvaliaBackendError):
+        backend.admin_companies_update(372, fields={"campo_invalido": 123}, reason="Atualização válida de teste", dry_run=True)
+
+    # Valid update preview
+    res = backend.admin_companies_update(372, fields={"city": "Blumenau", "state": "SC"}, reason="Atualização cadastral de filial", dry_run=True)
+    assert res["applied"] is False
+    assert res["fields_to_update"]["city"] == "Blumenau"
+
+
+def test_admin_companies_sync_primary_category_dry_run() -> None:
+    mock_analysis = {
+        "candidates_count": 464,
+        "sample": [{"id": 1, "name": "Solar A", "assigned_category_id": 70}],
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_analysis))
+    res = backend.admin_companies_sync_primary_category(dry_run=True)
+    assert res["candidates_count"] == 464
+    assert res["applied"] is False
+    assert len(res["sample_mappings"]) == 1
+
+
+def test_admin_companies_sync_score_tables_dry_run() -> None:
+    mock_res = {
+        "drift_count": 18,
+        "sample": [{"id": 372, "name": "WEG", "current_trust_score": 0, "target_trust_score": 85}],
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_res))
+    res = backend.admin_companies_sync_score_tables(dry_run=True)
+    assert res["drift_count"] == 18
+    assert res["applied"] is False
+
+
+def test_admin_categories_show_evaluates_indexability() -> None:
+    mock_cat = {
+        "details": {"id": 70, "name": "Instaladores Solares", "slug": "instaladores-solares", "companies_count": 10},
+        "seo_advisory": {
+            "description": "Texto curto",
+            "word_count": 2,
+            "published_faqs_count": 0,
+            "active_solution_types_count": 0,
+            "eligible_companies_count": 5,
+        },
+        "lead_wizard": {"versions_count": 1},
+        "faqs": [],
+        "solution_types": [],
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_cat))
+    res = backend.admin_categories_show(category_id=70)
+    assert res["details"]["id"] == 70
+    seo = res["seo_advisory"]
+    assert seo["indexable"] is False
+    assert "LOW_DESCRIPTION_WORD_COUNT" in seo["reason_codes"]
+    assert "INSUFFICIENT_PUBLISHED_FAQS" in seo["reason_codes"]
+    assert "NO_ACTIVE_SOLUTION_TYPES" in seo["reason_codes"]
+
+
+def test_admin_categories_solution_types_seed_defaults_preview() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps({"id": 70, "name": "Instaladores Solares"}))
+    res = backend.admin_categories_solution_types(category_id=70, action="seed_defaults", dry_run=True)
+    assert res["applied"] is False
+    assert res["action"] == "seed_defaults"
+    assert len(res["solutions_to_seed"]) == 4
+
+
+def test_admin_products_list_and_overview_360() -> None:
+    mock_list = {
+        "total_count": 1,
+        "products": [
+            {"id": 10, "name": "Inversor GoodWe 5kW", "sku": "GW5000-DNS-30", "price": 4500.0, "status": "active", "brand_name": "GoodWe"}
+        ],
+    }
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_list))
+    res = backend.admin_products_list()
+    assert res["total_count"] == 1
+    assert res["products"][0]["sku"] == "GW5000-DNS-30"
+
+    mock_360 = {
+        "product": {"id": 10, "name": "Inversor GoodWe 5kW", "sku": "GW5000-DNS-30", "price": 4500.0},
+        "linked_companies": [{"company_id": 372, "company_name": "WEG", "relationship_type": "distributor"}],
+        "offers": [{"id": 1, "company_name": "WEG", "price": 4400.0, "stock": 10, "installation_available": True}],
+        "price_history": [],
+    }
+    backend_360 = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps(mock_360))
+    res_360 = backend_360.admin_products_overview_360(product_id=10)
+    assert res_360["product"]["name"] == "Inversor GoodWe 5kW"
+    assert len(res_360["linked_companies"]) == 1
+    assert len(res_360["offers"]) == 1
+
+
+def test_admin_products_create_and_archive_dry_run() -> None:
+    backend = AvaliaBackend(env="local", runner=lambda _e, _s: json.dumps({"id": 10, "name": "Inversor GoodWe 5kW", "status": "active"}))
+
+    create_res = backend.admin_products_create(
+        data={"name": "Módulo Canadian 550W", "sku": "CS6W-550MS", "price": 850.0, "stock": 50},
+        reason="Novo módulo Tier 1 no catálogo",
+        dry_run=True,
+    )
+    assert create_res["applied"] is False
+    assert create_res["sku"] == "CS6W-550MS"
+
+    archive_res = backend.admin_products_archive(10, reason="Produto descontinuado pelo fabricante", dry_run=True)
+    assert archive_res["applied"] is False
+    assert archive_res["new_status"] == "archived"

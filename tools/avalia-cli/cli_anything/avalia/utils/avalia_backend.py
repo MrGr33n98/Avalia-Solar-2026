@@ -18,7 +18,7 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 ANATEL_DDD_TO_UF_CITY = {
     "11": ("SP", "São Paulo"), "12": ("SP", "São José dos Campos"), "13": ("SP", "Santos"),
     "14": ("SP", "Bauru"), "15": ("SP", "Sorocaba"), "16": ("SP", "Ribeirão Preto"),
@@ -166,12 +166,21 @@ class AvaliaBackend:
             err = (proc.stderr or proc.stdout or "").strip()
             raise AvaliaBackendError(f"Falha ao executar SQL no ambiente '{self.env}': {err}")
 
-        lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
-        if not lines:
+        raw_out = (proc.stdout or "").strip()
+        if not raw_out:
             return {}
+        try:
+            return json.loads(raw_out)
+        except Exception:
+            pass
+
+        lines = [line.strip() for line in raw_out.splitlines() if line.strip()]
         for line in reversed(lines):
             if line.startswith("{") or line.startswith("["):
-                return json.loads(line)
+                try:
+                    return json.loads(line)
+                except Exception:
+                    continue
         return json.loads(lines[-1])
 
     # -------------------------------------------------------------------------
@@ -5368,6 +5377,1358 @@ class AvaliaBackend:
             """
         self.run_sql_json(sql)
         return preview
+
+
+
+    # -------------------------------------------------------------------------
+    # 20. ACTIVEADMIN PARITY — COMPANIES, PRODUCTS & CATEGORIES (WAVE 10)
+    # -------------------------------------------------------------------------
+
+    def admin_companies_moderation_queue(
+        self, limit: int = 50, state: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """ActiveAdmin scope :pending_review equivalent for Companies."""
+        where_conds = ["(moderation_status = 'pending_review' OR status = 'pending_review')"]
+        if state:
+            where_conds.append(f"UPPER(state) = {sql_literal(state.upper())}")
+        where_clause = " AND ".join(where_conds)
+        sql = f"""
+        SELECT json_build_object(
+            'pending_count', (SELECT count(*) FROM companies WHERE {where_clause}),
+            'companies', COALESCE((
+                SELECT json_agg(c) FROM (
+                    SELECT 
+                        id, name, slug, cnpj, state, city, segment, email, phone,
+                        moderation_status, status, created_at,
+                        (SELECT count(*) FROM company_access_requests WHERE company_id = companies.id AND status = 'pending') as pending_claims_count
+                    FROM companies
+                    WHERE {where_clause}
+                    ORDER BY created_at ASC
+                    LIMIT {int(limit)}
+                ) c
+            ), '[]'::json)
+        );
+        """
+        return self.run_sql_json(sql)
+
+    def admin_companies_moderate(
+        self,
+        company_id: int,
+        action: str,
+        reason: Optional[str] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """ActiveAdmin member_action (:approve, :reject, :suspend) and batch_action (:ativar)."""
+        valid_actions = ["approve", "reject", "suspend", "reinstate"]
+        if action not in valid_actions:
+            raise AvaliaBackendError(f"Ação de moderação inválida '{action}'. Válidas: {valid_actions}")
+
+        cleaned_reason = reason.strip() if reason else None
+        if action in ["reject", "suspend"]:
+            if not cleaned_reason or len(cleaned_reason) < 10:
+                raise AvaliaBackendError(f"Ação '{action}' exige justificativa (--reason) com no mínimo 10 caracteres.")
+
+        check_sql = f"""
+        SELECT row_to_json(c) FROM (
+            SELECT id, name, slug, moderation_status, status, rejected_reason
+            FROM companies WHERE id = {int(company_id)}
+        ) c;
+        """
+        company = self.run_sql_json(check_sql)
+        if not company:
+            raise AvaliaBackendError(f"Empresa id {company_id} não encontrada.")
+
+        preview = {
+            "company_id": int(company_id),
+            "company_name": company["name"],
+            "previous_moderation_status": company["moderation_status"],
+            "previous_status": company["status"],
+            "action": action,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        if action == "approve":
+            sql = f"""
+            BEGIN;
+            UPDATE companies
+            SET moderation_status = 'approved',
+                status = 'active',
+                rejected_reason = NULL,
+                updated_at = NOW()
+            WHERE id = {int(company_id)};
+            UPDATE company_access_requests
+            SET status = 'approved',
+                reviewed_at = NOW()
+            WHERE company_id = {int(company_id)} AND status = 'pending';
+            COMMIT;
+            SELECT json_build_object('moderated_company_id', {int(company_id)}, 'new_status', 'active')::text;
+            """
+        elif action == "reject":
+            sql = f"""
+            BEGIN;
+            UPDATE companies
+            SET moderation_status = 'rejected',
+                status = 'blocked',
+                rejected_reason = {sql_literal(cleaned_reason)},
+                updated_at = NOW()
+            WHERE id = {int(company_id)};
+            UPDATE company_access_requests
+            SET status = 'rejected',
+                rejection_reason = {sql_literal(cleaned_reason)}
+            WHERE company_id = {int(company_id)} AND status = 'pending';
+            COMMIT;
+            SELECT json_build_object('moderated_company_id', {int(company_id)}, 'new_status', 'blocked')::text;
+            """
+        elif action == "suspend":
+            sql = f"""
+            BEGIN;
+            UPDATE companies
+            SET moderation_status = 'suspended',
+                status = 'suspended',
+                rejected_reason = {sql_literal(cleaned_reason)},
+                updated_at = NOW()
+            WHERE id = {int(company_id)};
+            COMMIT;
+            SELECT json_build_object('moderated_company_id', {int(company_id)}, 'new_status', 'suspended')::text;
+            """
+        elif action == "reinstate":
+            sql = f"""
+            BEGIN;
+            UPDATE companies
+            SET moderation_status = 'approved',
+                status = 'active',
+                rejected_reason = NULL,
+                updated_at = NOW()
+            WHERE id = {int(company_id)};
+            COMMIT;
+            SELECT json_build_object('moderated_company_id', {int(company_id)}, 'new_status', 'active')::text;
+            """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_companies_show(
+        self, company_id: Optional[int] = None, slug: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """ActiveAdmin Empresa 360 Full Inspector (covers all 14 panels)."""
+        if not company_id and not slug:
+            raise AvaliaBackendError("Informe --id ou --slug da empresa.")
+        where = f"id = {int(company_id)}" if company_id else f"slug = {sql_literal(slug)}"
+        sql = f"""
+        SELECT json_build_object(
+            'identity', (
+                SELECT row_to_json(i) FROM (
+                    SELECT id, name, slug, cnpj, segment, primary_category_id,
+                           status, moderation_status, rejected_reason,
+                           verified, featured, sponsored, priority_score, trust_score,
+                           plan_id, created_at, updated_at
+                    FROM companies WHERE {where}
+                ) i
+            ),
+            'operations', (
+                SELECT row_to_json(o) FROM (
+                    SELECT email, email_public, phone, phone_alt, whatsapp,
+                           address, state, city, latitude, longitude, geocoding_status,
+                           founded_year, employees_count, working_hours, response_time_sla, languages
+                    FROM companies WHERE {where}
+                ) o
+            ),
+            'comparator_profile', (
+                SELECT row_to_json(cp) FROM (
+                    SELECT warranty_years, installation_warranty_years, minimum_ticket, maximum_ticket,
+                           engineering_insurance, post_sales_support, post_sales_capacity,
+                           financing_enabled, financing_tab_visible, payment_methods,
+                           project_types, niche_tags, services_offered
+                    FROM companies WHERE {where}
+                ) cp
+            ),
+            'seo_and_flags', (
+                SELECT row_to_json(sf) FROM (
+                    SELECT seo_title, seo_description, meta_description, seo_keywords,
+                           active_admin, p2p_chat_enabled, effect
+                    FROM companies WHERE {where}
+                ) sf
+            ),
+            'scores', (
+                SELECT row_to_json(sc) FROM (
+                    SELECT 
+                        (SELECT score FROM company_trust_score WHERE company_id = companies.id) as read_model_trust_score,
+                        (SELECT score FROM company_ranking_score WHERE company_id = companies.id) as read_model_ranking_score
+                    FROM companies WHERE {where}
+                ) sc
+            ),
+            'icp_profile', (
+                SELECT row_to_json(icp) FROM (
+                    SELECT min_monthly_bill, max_monthly_bill, min_system_kwp, min_ev_chargers_count,
+                           target_audiences, preferred_roof_types, target_states, target_cities,
+                           nationwide, strictness_level, auto_reject_out_of_icp, notify_only_high_match
+                    FROM company_icp_profiles WHERE company_id = (SELECT id FROM companies WHERE {where})
+                ) icp
+            ),
+            'categories', COALESCE((
+                SELECT json_agg(cat) FROM (
+                    SELECT c.id, c.name, c.seo_url as slug, c.kind
+                    FROM categories c
+                    JOIN categories_companies cc ON cc.category_id = c.id
+                    WHERE cc.company_id = (SELECT id FROM companies WHERE {where})
+                ) cat
+            ), '[]'::json),
+            'buttons', COALESCE((
+                SELECT json_agg(b) FROM (
+                    SELECT id, label, url, button_type, position, active
+                    FROM company_buttons
+                    WHERE company_id = (SELECT id FROM companies WHERE {where})
+                    ORDER BY position ASC
+                ) b
+            ), '[]'::json),
+            'products', COALESCE((
+                SELECT json_agg(p) FROM (
+                    SELECT cp.id as company_product_id, cp.relationship_type, cp.authorized, cp.status,
+                           pr.id as product_id, pr.name as product_name, pr.sku, pr.price
+                    FROM company_products cp
+                    JOIN products pr ON pr.id = cp.product_id
+                    WHERE cp.company_id = (SELECT id FROM companies WHERE {where})
+                ) p
+            ), '[]'::json),
+            'faqs_count', (
+                SELECT count(*) FROM company_faqs WHERE company_id = (SELECT id FROM companies WHERE {where})
+            ),
+            'members_count', (
+                SELECT count(*) FROM company_members WHERE company_id = (SELECT id FROM companies WHERE {where})
+            ),
+            'reviews_summary', (
+                SELECT row_to_json(r) FROM (
+                    SELECT count(*) as total_reviews, COALESCE(ROUND(AVG(rating), 2), 0) as average_rating
+                    FROM reviews WHERE company_id = (SELECT id FROM companies WHERE {where})
+                ) r
+            )
+        );
+        """
+        res = self.run_sql_json(sql)
+        if not res or not res.get("identity"):
+            raise AvaliaBackendError(f"Empresa '{company_id or slug}' não encontrada.")
+        return res
+
+    def admin_companies_update(
+        self,
+        company_id: int,
+        fields: Dict[str, Any],
+        reason: str,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Update editable company profile fields (activeadmin form parity)."""
+        cleaned_reason = validate_reason(reason)
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM companies WHERE id = {int(company_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Empresa id {company_id} não encontrada.")
+
+        allowed_fields = [
+            "name", "slug", "email", "email_public", "phone", "phone_alt", "whatsapp",
+            "website", "address", "city", "state", "cnpj", "status", "moderation_status",
+            "verified", "featured", "sponsored", "segment", "priority_score", "trust_score",
+            "minimum_ticket", "maximum_ticket", "warranty_years", "warranty_confirmed",
+            "seo_title", "seo_description", "primary_category_id", "working_hours", "languages",
+        ]
+        set_clauses = []
+        applied_fields = {}
+        for k, v in fields.items():
+            if k in allowed_fields and v is not None:
+                applied_fields[k] = v
+                set_clauses.append(f"{k} = {sql_literal(v)}")
+
+        if not set_clauses:
+            raise AvaliaBackendError(f"Nenhum campo válido para atualização. Permitidos: {allowed_fields}")
+
+        preview = {
+            "company_id": int(company_id),
+            "company_name": check["name"],
+            "fields_to_update": applied_fields,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        set_expr = ", ".join(set_clauses)
+        sql = f"""
+        BEGIN;
+        UPDATE companies
+        SET {set_expr}, updated_at = NOW()
+        WHERE id = {int(company_id)};
+        COMMIT;
+        SELECT json_build_object('updated_company_id', {int(company_id)})::text;
+        """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_companies_sync_primary_category(self, dry_run: bool = True) -> Dict[str, Any]:
+        """Fill primary_category_id for active companies missing it from categories_companies."""
+        find_sql = """
+        SELECT json_build_object(
+            'candidates_count', (
+                SELECT count(*) FROM companies c
+                WHERE c.primary_category_id IS NULL
+                  AND EXISTS (SELECT 1 FROM categories_companies cc WHERE cc.company_id = c.id)
+            ),
+            'sample', COALESCE((
+                SELECT json_agg(s) FROM (
+                    SELECT c.id, c.name, (
+                        SELECT cc.category_id 
+                        FROM categories_companies cc 
+                        WHERE cc.company_id = c.id 
+                        ORDER BY cc.category_id ASC 
+                        LIMIT 1
+                    ) as assigned_category_id
+                    FROM companies c
+                    WHERE c.primary_category_id IS NULL
+                      AND EXISTS (SELECT 1 FROM categories_companies cc WHERE cc.company_id = c.id)
+                    LIMIT 20
+                ) s
+            ), '[]'::json)
+        );
+        """
+        analysis = self.run_sql_json(find_sql)
+        count = analysis.get("candidates_count", 0)
+        preview = {
+            "candidates_count": count,
+            "sample_mappings": analysis.get("sample", []),
+            "applied": not dry_run,
+        }
+        if dry_run or count == 0:
+            return preview
+
+        update_sql = """
+        BEGIN;
+        UPDATE companies c
+        SET primary_category_id = sub.first_category_id,
+            updated_at = NOW()
+        FROM (
+            SELECT cc.company_id, MIN(cc.category_id) as first_category_id
+            FROM categories_companies cc
+            GROUP BY cc.company_id
+        ) sub
+        WHERE c.id = sub.company_id
+          AND c.primary_category_id IS NULL;
+        COMMIT;
+        SELECT json_build_object('synced_count', (
+            SELECT count(*) FROM companies WHERE primary_category_id IS NOT NULL
+        ))::text;
+        """
+        self.run_sql_json(update_sql)
+        return preview
+
+    def admin_companies_sync_score_tables(self, dry_run: bool = True) -> Dict[str, Any]:
+        """Sync read-model trust and ranking scores into companies.trust_score & priority_score."""
+        drift_sql = """
+        SELECT json_build_object(
+            'drift_count', (
+                SELECT count(*) FROM companies c
+                JOIN company_trust_score cts ON cts.company_id = c.id
+                WHERE c.trust_score IS NULL OR c.trust_score != ROUND(cts.score)
+            ),
+            'sample', COALESCE((
+                SELECT json_agg(s) FROM (
+                    SELECT c.id, c.name, c.trust_score as current_trust_score,
+                           ROUND(cts.score) as target_trust_score,
+                           c.priority_score as current_priority_score,
+                           ROUND(crs.score) as target_priority_score
+                    FROM companies c
+                    JOIN company_trust_score cts ON cts.company_id = c.id
+                    LEFT JOIN company_ranking_score crs ON crs.company_id = c.id
+                    WHERE c.trust_score IS NULL OR c.trust_score != ROUND(cts.score)
+                    LIMIT 20
+                ) s
+            ), '[]'::json)
+        );
+        """
+        res = self.run_sql_json(drift_sql)
+        count = res.get("drift_count", 0)
+        preview = {
+            "drift_count": count,
+            "sample": res.get("sample", []),
+            "applied": not dry_run,
+        }
+        if dry_run or count == 0:
+            return preview
+
+        sync_sql = """
+        BEGIN;
+        UPDATE companies c
+        SET trust_score = ROUND(cts.score),
+            priority_score = COALESCE(ROUND(crs.score), c.priority_score),
+            updated_at = NOW()
+        FROM company_trust_score cts
+        LEFT JOIN company_ranking_score crs ON crs.company_id = cts.company_id
+        WHERE c.id = cts.company_id
+          AND (c.trust_score IS NULL OR c.trust_score != ROUND(cts.score));
+        COMMIT;
+        SELECT json_build_object('synced_scores', TRUE)::text;
+        """
+        self.run_sql_json(sync_sql)
+        return preview
+
+    def admin_companies_icp(
+        self,
+        company_id: int,
+        icp_data: Optional[Dict[str, Any]] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Get or upsert company_icp_profiles configuration."""
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM companies WHERE id = {int(company_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Empresa id {company_id} não encontrada.")
+
+        if icp_data is None:
+            sql = f"""
+            SELECT row_to_json(icp) FROM (
+                SELECT id, company_id, min_monthly_bill, max_monthly_bill, min_system_kwp,
+                       min_ev_chargers_count, target_audiences, preferred_roof_types,
+                       ev_charger_types, target_cities, target_states, nationwide,
+                       strictness_level, auto_reject_out_of_icp, notify_only_high_match,
+                       updated_at
+                FROM company_icp_profiles
+                WHERE company_id = {int(company_id)}
+            ) icp;
+            """
+            data = self.run_sql_json(sql)
+            return {
+                "company_id": int(company_id),
+                "company_name": check["name"],
+                "has_icp": data is not None and bool(data),
+                "icp": data or {},
+            }
+
+        preview = {
+            "company_id": int(company_id),
+            "company_name": check["name"],
+            "icp_data": icp_data,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        min_bill = icp_data.get("min_monthly_bill", 0)
+        max_bill = icp_data.get("max_monthly_bill", 100000)
+        min_kwp = icp_data.get("min_system_kwp", 0)
+        strictness = icp_data.get("strictness_level", "flexible")
+        nationwide = bool(icp_data.get("nationwide", False))
+        auto_reject = bool(icp_data.get("auto_reject_out_of_icp", False))
+        notify_high = bool(icp_data.get("notify_only_high_match", False))
+        target_states = json.dumps(icp_data.get("target_states", []))
+        preferred_roofs = json.dumps(icp_data.get("preferred_roof_types", []))
+        target_audiences = json.dumps(icp_data.get("target_audiences", ["residential", "commercial"]))
+
+        sql = f"""
+        BEGIN;
+        INSERT INTO company_icp_profiles (
+            company_id, min_monthly_bill, max_monthly_bill, min_system_kwp,
+            strictness_level, nationwide, auto_reject_out_of_icp, notify_only_high_match,
+            target_states, preferred_roof_types, target_audiences, created_at, updated_at
+        ) VALUES (
+            {int(company_id)}, {float(min_bill)}, {float(max_bill)}, {float(min_kwp)},
+            {sql_literal(strictness)}, {nationwide}, {auto_reject}, {notify_high},
+            {sql_literal(target_states)}::jsonb, {sql_literal(preferred_roofs)}::jsonb, {sql_literal(target_audiences)}::jsonb,
+            NOW(), NOW()
+        )
+        ON CONFLICT (company_id) DO UPDATE SET
+            min_monthly_bill = EXCLUDED.min_monthly_bill,
+            max_monthly_bill = EXCLUDED.max_monthly_bill,
+            min_system_kwp = EXCLUDED.min_system_kwp,
+            strictness_level = EXCLUDED.strictness_level,
+            nationwide = EXCLUDED.nationwide,
+            auto_reject_out_of_icp = EXCLUDED.auto_reject_out_of_icp,
+            notify_only_high_match = EXCLUDED.notify_only_high_match,
+            target_states = EXCLUDED.target_states,
+            preferred_roof_types = EXCLUDED.preferred_roof_types,
+            target_audiences = EXCLUDED.target_audiences,
+            updated_at = NOW();
+        COMMIT;
+        SELECT json_build_object('upserted_icp_for_company_id', {int(company_id)})::text;
+        """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_companies_buttons(
+        self,
+        company_id: int,
+        action: str = "list",
+        button_id: Optional[int] = None,
+        label: Optional[str] = None,
+        url: Optional[str] = None,
+        button_type: Optional[str] = None,
+        position: int = 1,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """ActiveAdmin company_buttons association manager."""
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM companies WHERE id = {int(company_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Empresa id {company_id} não encontrada.")
+
+        if action == "list":
+            sql = f"""
+            SELECT json_build_object(
+                'company_id', {int(company_id)},
+                'company_name', {sql_literal(check['name'])},
+                'buttons', COALESCE((
+                    SELECT json_agg(b) FROM (
+                        SELECT id, label, url, button_type, position, active, created_at, updated_at
+                        FROM company_buttons
+                        WHERE company_id = {int(company_id)}
+                        ORDER BY position ASC
+                    ) b
+                ), '[]'::json)
+            );
+            """
+            return self.run_sql_json(sql)
+        elif action == "add":
+            if not label or not url:
+                raise AvaliaBackendError("Ação 'add' exige --label e --url.")
+            btype = button_type or "whatsapp"
+            preview = {
+                "company_id": int(company_id),
+                "action": "add",
+                "label": label,
+                "url": url,
+                "button_type": btype,
+                "position": int(position),
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+            sql = f"""
+            BEGIN;
+            INSERT INTO company_buttons (company_id, label, url, button_type, position, active, created_at, updated_at)
+            VALUES ({int(company_id)}, {sql_literal(label)}, {sql_literal(url)}, {sql_literal(btype)}, {int(position)}, TRUE, NOW(), NOW());
+            COMMIT;
+            SELECT json_build_object('created_button_for', {int(company_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+        elif action == "remove":
+            if not button_id:
+                raise AvaliaBackendError("Ação 'remove' exige --button-id.")
+            preview = {
+                "company_id": int(company_id),
+                "action": "remove",
+                "button_id": int(button_id),
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+            sql = f"""
+            BEGIN;
+            DELETE FROM company_buttons WHERE id = {int(button_id)} AND company_id = {int(company_id)};
+            COMMIT;
+            SELECT json_build_object('removed_button_id', {int(button_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+        else:
+            raise AvaliaBackendError(f"Ação desconhecida '{action}'. Válidas: list, add, remove.")
+
+    # -------------------------------------------------------------------------
+    # CATEGORIES PARITY METHODS
+    # -------------------------------------------------------------------------
+
+    def admin_categories_show(
+        self, category_id: Optional[int] = None, slug: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """ActiveAdmin Category 360 & SEO Health Advisory (IndexabilityPolicy)."""
+        if not category_id and not slug:
+            raise AvaliaBackendError("Informe --id ou --slug da categoria.")
+        where = f"id = {int(category_id)}" if category_id else f"seo_url = {sql_literal(slug)}"
+        sql = f"""
+        SELECT json_build_object(
+            'details', (
+                SELECT row_to_json(d) FROM (
+                    SELECT id, name, seo_url as slug, seo_url, kind, parent_id, status, featured,
+                           companies_count, products_count, views_count,
+                           created_at, updated_at
+                    FROM categories WHERE {where}
+                ) d
+            ),
+            'seo_advisory', (
+                SELECT row_to_json(seo) FROM (
+                    SELECT 
+                        description,
+                        short_description,
+                        LENGTH(COALESCE(description, '')) - LENGTH(REPLACE(COALESCE(description, ''), ' ', '')) + 1 as word_count,
+                        (SELECT count(*) FROM category_faqs WHERE category_id = categories.id AND status = 'published') as published_faqs_count,
+                        (SELECT count(*) FROM category_solution_types WHERE category_id = categories.id AND active = TRUE) as active_solution_types_count,
+                        (SELECT count(*) FROM categories_companies cc JOIN companies comp ON comp.id = cc.company_id WHERE cc.category_id = categories.id AND comp.status = 'active') as eligible_companies_count,
+                        seo_title,
+                        seo_description,
+                        COALESCE(seo_title, name || ' — Empresas, Avaliações e Orçamento | Avalia Solar') as serp_title_preview,
+                        'https://www.avaliasolar.com.br/categories/' || COALESCE(seo_url, id::text) as serp_url_canonical,
+                        COALESCE(seo_description, short_description, 'Sem descrição definida') as serp_description_preview
+                    FROM categories WHERE {where}
+                ) seo
+            ),
+            'lead_wizard', (
+                SELECT row_to_json(lw) FROM (
+                    SELECT 
+                        (SELECT count(*) FROM lead_wizard_versions WHERE category_id = categories.id) as versions_count,
+                        (SELECT row_to_json(latest) FROM (
+                            SELECT id, version_number, template_key, template_version, status,
+                                   CASE WHEN company_id IS NOT NULL THEN 'Company' WHEN category_id IS NOT NULL THEN 'Category' ELSE 'Global' END as scope_label,
+                                   updated_at
+                            FROM lead_wizard_versions
+                            WHERE category_id = categories.id
+                            ORDER BY version_number DESC LIMIT 1
+                        ) latest) as latest_version,
+                        EXISTS(SELECT 1 FROM category_lead_wizards WHERE category_id = categories.id AND enabled = TRUE) as has_legacy_wizard
+                    FROM categories WHERE {where}
+                ) lw
+            ),
+            'editorial_revisions', COALESCE((
+                SELECT json_agg(r) FROM (
+                    SELECT id, version_number, status, change_reason, published_at, updated_at
+                    FROM category_editorial_revisions
+                    WHERE category_id = (SELECT id FROM categories WHERE {where})
+                    ORDER BY version_number DESC
+                    LIMIT 10
+                ) r
+            ), '[]'::json),
+            'faqs', COALESCE((
+                SELECT json_agg(f) FROM (
+                    SELECT id, position, question, status
+                    FROM category_faqs
+                    WHERE category_id = (SELECT id FROM categories WHERE {where})
+                    ORDER BY position ASC
+                ) f
+            ), '[]'::json),
+            'solution_types', COALESCE((
+                SELECT json_agg(st) FROM (
+                    SELECT id, position, name, slug, technology_family, speed_class, active, featured
+                    FROM category_solution_types
+                    WHERE category_id = (SELECT id FROM categories WHERE {where})
+                    ORDER BY position ASC
+                ) st
+            ), '[]'::json)
+        );
+        """
+        res = self.run_sql_json(sql)
+        if not res or not res.get("details"):
+            raise AvaliaBackendError(f"Categoria '{category_id or slug}' não encontrada.")
+        seo = res.get("seo_advisory", {}) or {}
+        reasons = []
+        if (seo.get("word_count") or 0) < 50:
+            reasons.append("LOW_DESCRIPTION_WORD_COUNT")
+        if (seo.get("published_faqs_count") or 0) < 3:
+            reasons.append("INSUFFICIENT_PUBLISHED_FAQS")
+        if (seo.get("active_solution_types_count") or 0) < 1:
+            reasons.append("NO_ACTIVE_SOLUTION_TYPES")
+        if (seo.get("eligible_companies_count") or 0) < 1:
+            reasons.append("NO_ELIGIBLE_COMPANIES")
+        seo["indexable"] = len(reasons) == 0
+        seo["reason_codes"] = reasons if reasons else ["ALL_SIGNALS_HEALTHY"]
+        return res
+
+    def admin_categories_upsert(
+        self,
+        category_id: Optional[int] = None,
+        data: Optional[Dict[str, Any]] = None,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Upsert category details with automated SEO redirect handling."""
+        cleaned_reason = validate_reason(reason)
+        if not data:
+            raise AvaliaBackendError("Nenhum dado informado para upsert da categoria.")
+
+        name = data.get("name", "").strip()
+        slug = data.get("slug", "").strip()
+        if not name:
+            raise AvaliaBackendError("Nome da categoria é obrigatório.")
+        if not slug:
+            slug = name.lower().replace(" ", "-").replace("/", "-")
+
+        description = data.get("description", "")
+        short_desc = data.get("short_description", "")
+        status = data.get("status", "active")
+        kind = data.get("kind", "service")
+        parent_id = data.get("parent_id")
+        featured = bool(data.get("featured", False))
+        seo_title = data.get("seo_title", f"{name} — Empresas, Avaliações e Orçamento | Avalia Solar")
+        seo_desc = data.get("seo_description", short_desc)
+
+        preview = {
+            "category_id": category_id,
+            "name": name,
+            "slug": slug,
+            "status": status,
+            "kind": kind,
+            "parent_id": parent_id,
+            "featured": featured,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        if category_id:
+            # Check old slug for redirect
+            old = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT seo_url FROM categories WHERE id = {int(category_id)}) c;")
+            old_slug = old.get("seo_url") if old else None
+            sql = f"""
+            BEGIN;
+            UPDATE categories
+            SET name = {sql_literal(name)},
+                seo_url = {sql_literal(slug)},
+                description = {sql_literal(description)},
+                short_description = {sql_literal(short_desc)},
+                status = {sql_literal(status)},
+                kind = {sql_literal(kind)},
+                parent_id = {int(parent_id) if parent_id else 'NULL'},
+                featured = {featured},
+                seo_title = {sql_literal(seo_title)},
+                seo_description = {sql_literal(seo_desc)},
+                updated_at = NOW()
+            WHERE id = {int(category_id)};
+            """
+            if old_slug and old_slug != slug:
+                sql += f"""
+                INSERT INTO category_slug_redirects (category_id, old_slug, new_slug, created_at, updated_at)
+                VALUES ({int(category_id)}, {sql_literal(old_slug)}, {sql_literal(slug)}, NOW(), NOW())
+                ON CONFLICT DO NOTHING;
+                """
+            sql += f"""
+            COMMIT;
+            SELECT json_build_object('updated_category_id', {int(category_id)})::text;
+            """
+        else:
+            sql = f"""
+            BEGIN;
+            INSERT INTO categories (
+                name, seo_url, description, short_description, status, kind, parent_id,
+                featured, seo_title, seo_description, created_at, updated_at
+            ) VALUES (
+                {sql_literal(name)}, {sql_literal(slug)}, {sql_literal(description)},
+                {sql_literal(short_desc)}, {sql_literal(status)}, {sql_literal(kind)},
+                {int(parent_id) if parent_id else 'NULL'}, {featured}, {sql_literal(seo_title)},
+                {sql_literal(seo_desc)}, NOW(), NOW()
+            );
+            COMMIT;
+            SELECT json_build_object('created_category_slug', {sql_literal(slug)})::text;
+            """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_categories_unassign(
+        self, company_id: int, category_id: int, reason: str, dry_run: bool = True
+    ) -> Dict[str, Any]:
+        """Unassign company from category in categories_companies and decrement counter."""
+        cleaned_reason = validate_reason(reason)
+        check = self.run_sql_json(
+            f"SELECT row_to_json(c) FROM (SELECT 1 as exists FROM categories_companies WHERE company_id = {int(company_id)} AND category_id = {int(category_id)}) c;"
+        )
+        if not check:
+            raise AvaliaBackendError(f"Vínculo entre empresa {company_id} e categoria {category_id} não existe.")
+
+        preview = {
+            "company_id": int(company_id),
+            "category_id": int(category_id),
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        sql = f"""
+        BEGIN;
+        DELETE FROM categories_companies WHERE company_id = {int(company_id)} AND category_id = {int(category_id)};
+        UPDATE categories SET companies_count = GREATEST(0, companies_count - 1), updated_at = NOW() WHERE id = {int(category_id)};
+        COMMIT;
+        SELECT json_build_object('unassigned', TRUE)::text;
+        """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_categories_solution_types(
+        self,
+        category_id: int,
+        action: str = "list",
+        name: Optional[str] = None,
+        slug: Optional[str] = None,
+        technology_family: Optional[str] = None,
+        speed_class: Optional[str] = None,
+        solution_id: Optional[int] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Manage category_solution_types (unblocks IndexabilityPolicy)."""
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM categories WHERE id = {int(category_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Categoria id {category_id} não encontrada.")
+
+        if action == "list":
+            sql = f"""
+            SELECT json_build_object(
+                'category_id', {int(category_id)},
+                'category_name', {sql_literal(check['name'])},
+                'solutions', COALESCE((
+                    SELECT json_agg(st) FROM (
+                        SELECT id, position, name, slug, technology_family, speed_class, active, featured, created_at
+                        FROM category_solution_types
+                        WHERE category_id = {int(category_id)}
+                        ORDER BY position ASC
+                    ) st
+                ), '[]'::json)
+            );
+            """
+            return self.run_sql_json(sql)
+
+        elif action == "seed_defaults":
+            # Seeds 4 standard solar solution types
+            defaults = [
+                ("Sistemas Fotovoltaicos On-Grid (Conectados à Rede)", "on-grid", "fotovoltaico", "standard", 1),
+                ("Sistemas Fotovoltaicos Off-Grid com Baterias", "off-grid", "fotovoltaico_baterias", "premium", 2),
+                ("Sistemas Solares Híbridos com Armazenamento Inteligente", "hibrido-storage", "hibrido", "premium", 3),
+                ("Sistemas de Bombeamento Solar e Irrigação Rural", "bombeamento-solar", "solar_rural", "standard", 4),
+            ]
+            preview = {
+                "category_id": int(category_id),
+                "category_name": check["name"],
+                "action": "seed_defaults",
+                "solutions_to_seed": [d[0] for d in defaults],
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+
+            insert_clauses = []
+            for sol_name, sol_slug, fam, spd, pos in defaults:
+                insert_clauses.append(
+                    f"({int(category_id)}, {sql_literal(sol_name)}, {sql_literal(sol_slug)}, {sql_literal(fam)}, {sql_literal(spd)}, {pos}, TRUE, TRUE, NOW(), NOW())"
+                )
+            values_str = ",\n".join(insert_clauses)
+            sql = f"""
+            BEGIN;
+            INSERT INTO category_solution_types (category_id, name, slug, technology_family, speed_class, position, active, featured, created_at, updated_at)
+            VALUES {values_str}
+            ON CONFLICT DO NOTHING;
+            COMMIT;
+            SELECT json_build_object('seeded_category_id', {int(category_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+
+        elif action == "create":
+            if not name:
+                raise AvaliaBackendError("Ação 'create' exige --name.")
+            s_slug = slug or name.lower().replace(" ", "-").replace("/", "-")
+            fam = technology_family or "fotovoltaico"
+            spd = speed_class or "standard"
+            preview = {
+                "category_id": int(category_id),
+                "name": name,
+                "slug": s_slug,
+                "technology_family": fam,
+                "speed_class": spd,
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+            sql = f"""
+            BEGIN;
+            INSERT INTO category_solution_types (category_id, name, slug, technology_family, speed_class, position, active, featured, created_at, updated_at)
+            VALUES ({int(category_id)}, {sql_literal(name)}, {sql_literal(s_slug)}, {sql_literal(fam)}, {sql_literal(spd)}, 1, TRUE, FALSE, NOW(), NOW());
+            COMMIT;
+            SELECT json_build_object('created_solution_for', {int(category_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+
+        elif action == "delete":
+            if not solution_id:
+                raise AvaliaBackendError("Ação 'delete' exige --solution-id.")
+            preview = {
+                "category_id": int(category_id),
+                "solution_id": int(solution_id),
+                "action": "delete",
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+            sql = f"""
+            BEGIN;
+            DELETE FROM category_solution_types WHERE id = {int(solution_id)} AND category_id = {int(category_id)};
+            COMMIT;
+            SELECT json_build_object('deleted_solution_id', {int(solution_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+
+        else:
+            raise AvaliaBackendError(f"Ação desconhecida '{action}'. Válidas: list, seed_defaults, create, delete.")
+
+    def admin_categories_wizard_audit(self, category_id: int) -> Dict[str, Any]:
+        """ActiveAdmin Lead Wizard inspector panel."""
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM categories WHERE id = {int(category_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Categoria id {category_id} não encontrada.")
+
+        sql = f"""
+        SELECT json_build_object(
+            'category_id', {int(category_id)},
+            'category_name', {sql_literal(check['name'])},
+            'legacy_wizard', (
+                SELECT row_to_json(lw) FROM (
+                    SELECT id, enabled, schema, created_at, updated_at
+                    FROM category_lead_wizards WHERE category_id = {int(category_id)}
+                ) lw
+            ),
+            'wizard_versions', COALESCE((
+                SELECT json_agg(v) FROM (
+                    SELECT id, version_number, template_key, template_version, status,
+                           CASE WHEN company_id IS NOT NULL THEN 'Company' WHEN category_id IS NOT NULL THEN 'Category' ELSE 'Global' END as scope_label,
+                           created_at, updated_at
+                    FROM lead_wizard_versions
+                    WHERE category_id = {int(category_id)}
+                    ORDER BY version_number DESC
+                ) v
+            ), '[]'::json)
+        );
+        """
+        return self.run_sql_json(sql)
+
+    def admin_categories_editorial_revisions(
+        self,
+        category_id: int,
+        action: str = "list",
+        revision_id: Optional[int] = None,
+        reason: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """ActiveAdmin panel :category_editorial_revisions and member actions."""
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM categories WHERE id = {int(category_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Categoria id {category_id} não encontrada.")
+
+        if action == "list":
+            sql = f"""
+            SELECT json_build_object(
+                'category_id', {int(category_id)},
+                'category_name', {sql_literal(check['name'])},
+                'revisions', COALESCE((
+                    SELECT json_agg(r) FROM (
+                        SELECT id, version_number, status, change_reason, published_at, created_at, updated_at
+                        FROM category_editorial_revisions
+                        WHERE category_id = {int(category_id)}
+                        ORDER BY version_number DESC
+                    ) r
+                ), '[]'::json)
+            );
+            """
+            return self.run_sql_json(sql)
+
+        elif action in ["publish", "rollback"]:
+            if not revision_id:
+                raise AvaliaBackendError(f"Ação '{action}' exige --revision-id.")
+            preview = {
+                "category_id": int(category_id),
+                "revision_id": int(revision_id),
+                "action": action,
+                "reason": reason,
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+
+            if action == "publish":
+                sql = f"""
+                BEGIN;
+                UPDATE category_editorial_revisions
+                SET status = 'published', published_at = NOW(), updated_at = NOW()
+                WHERE id = {int(revision_id)} AND category_id = {int(category_id)};
+                COMMIT;
+                SELECT json_build_object('published_revision_id', {int(revision_id)})::text;
+                """
+            else:
+                sql = f"""
+                BEGIN;
+                UPDATE category_editorial_revisions
+                SET status = 'rolled_back', updated_at = NOW()
+                WHERE id = {int(revision_id)} AND category_id = {int(category_id)};
+                COMMIT;
+                SELECT json_build_object('rolled_back_revision_id', {int(revision_id)})::text;
+                """
+            self.run_sql_json(sql)
+            return preview
+
+        else:
+            raise AvaliaBackendError(f"Ação desconhecida '{action}'. Válidas: list, publish, rollback.")
+
+    # -------------------------------------------------------------------------
+    # PRODUCTS PARITY METHODS
+    # -------------------------------------------------------------------------
+
+    def admin_products_list(
+        self,
+        category_id: Optional[int] = None,
+        status: Optional[str] = None,
+        brand_id: Optional[int] = None,
+        limit: int = 50,
+    ) -> Dict[str, Any]:
+        """ActiveAdmin Products index view with filtering."""
+        where_conds = ["1=1"]
+        if category_id:
+            where_conds.append(
+                f"EXISTS(SELECT 1 FROM categories_products cp WHERE cp.product_id = p.id AND cp.category_id = {int(category_id)})"
+            )
+        if status:
+            where_conds.append(f"p.status = {sql_literal(status)}")
+        if brand_id:
+            where_conds.append(f"p.brand_id = {int(brand_id)}")
+        where_clause = " AND ".join(where_conds)
+
+        sql = f"""
+        SELECT json_build_object(
+            'total_count', (SELECT count(*) FROM products p WHERE {where_clause}),
+            'products', COALESCE((
+                SELECT json_agg(pr) FROM (
+                    SELECT 
+                        p.id, p.name, p.sku, p.price, p.stock, p.status, p.featured, p.price_mode,
+                        p.image_url, p.created_at, p.updated_at,
+                        (SELECT b.name FROM brands b WHERE b.id = p.brand_id) as brand_name,
+                        (SELECT c.name FROM companies c WHERE c.id = p.company_id) as company_name,
+                        (SELECT count(*) FROM company_products cp WHERE cp.product_id = p.id) as linked_companies_count,
+                        (SELECT count(*) FROM product_offers po WHERE po.company_product_id IN (SELECT id FROM company_products WHERE product_id = p.id)) as offers_count,
+                        COALESCE((
+                            SELECT json_agg(cat.name) 
+                            FROM categories_products cp_link
+                            JOIN categories cat ON cat.id = cp_link.category_id
+                            WHERE cp_link.product_id = p.id
+                        ), '[]'::json) as categories
+                    FROM products p
+                    WHERE {where_clause}
+                    ORDER BY p.id ASC
+                    LIMIT {int(limit)}
+                ) pr
+            ), '[]'::json)
+        );
+        """
+        return self.run_sql_json(sql)
+
+    def admin_products_get(
+        self, product_id: Optional[int] = None, sku: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """ActiveAdmin Product show view details."""
+        if not product_id and not sku:
+            raise AvaliaBackendError("Informe --id ou --sku do produto.")
+        where = f"p.id = {int(product_id)}" if product_id else f"p.sku = {sql_literal(sku)}"
+        sql = f"""
+        SELECT row_to_json(pr) FROM (
+            SELECT 
+                p.id, p.name, p.sku, p.description, p.short_description, p.price, p.stock,
+                p.status, p.featured, p.price_mode, p.image_url, p.brand_id, p.company_id,
+                p.seo_title, p.seo_description, p.created_at, p.updated_at,
+                (SELECT b.name FROM brands b WHERE b.id = p.brand_id) as brand_name,
+                (SELECT c.name FROM companies c WHERE c.id = p.company_id) as company_name,
+                COALESCE((
+                    SELECT json_agg(row_to_json(cat)) FROM (
+                        SELECT cat.id, cat.name, cat.slug
+                        FROM categories_products cp
+                        JOIN categories cat ON cat.id = cp.category_id
+                        WHERE cp.product_id = p.id
+                    ) cat
+                ), '[]'::json) as categories
+            FROM products p
+            WHERE {where}
+        ) pr;
+        """
+        res = self.run_sql_json(sql)
+        if not res:
+            raise AvaliaBackendError(f"Produto '{product_id or sku}' não encontrado.")
+        return res
+
+    def admin_products_create(
+        self, data: Dict[str, Any], reason: str, dry_run: bool = True
+    ) -> Dict[str, Any]:
+        """Create catalog product (ActiveAdmin form parity)."""
+        cleaned_reason = validate_reason(reason)
+        name = data.get("name", "").strip()
+        sku = data.get("sku", "").strip()
+        if not name:
+            raise AvaliaBackendError("Nome do produto é obrigatório.")
+        price = float(data.get("price", 0))
+        stock = int(data.get("stock", 0))
+        status = data.get("status", "active")
+        featured = bool(data.get("featured", False))
+        price_mode = data.get("price_mode", "fixed")
+        image_url = data.get("image_url")
+        desc = data.get("description", "")
+        short_desc = data.get("short_description", "")
+        brand_id = data.get("brand_id")
+        company_id = data.get("company_id")
+        category_ids = data.get("category_ids", [])
+
+        preview = {
+            "name": name,
+            "sku": sku,
+            "price": price,
+            "stock": stock,
+            "status": status,
+            "featured": featured,
+            "category_ids": category_ids,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        sql = f"""
+        BEGIN;
+        INSERT INTO products (
+            name, sku, price, stock, status, featured, price_mode, image_url,
+            description, short_description, brand_id, company_id, created_at, updated_at
+        ) VALUES (
+            {sql_literal(name)}, {sql_literal(sku)}, {price}, {stock}, {sql_literal(status)},
+            {featured}, {sql_literal(price_mode)}, {sql_literal(image_url)},
+            {sql_literal(desc)}, {sql_literal(short_desc)},
+            {int(brand_id) if brand_id else NULL}, {int(company_id) if company_id else NULL},
+            NOW(), NOW()
+        );
+        """
+        for cat_id in category_ids:
+            sql += f"""
+            INSERT INTO categories_products (product_id, category_id)
+            SELECT currval(pg_get_serial_sequence('products', 'id')), {int(cat_id)}
+            ON CONFLICT DO NOTHING;
+            """
+        sql += """
+        COMMIT;
+        SELECT json_build_object('created_product_sku', """ + sql_literal(sku) + "):text;"""
+        # Fix string ending
+        sql = sql.replace(":text;", "::text;")
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_products_update(
+        self, product_id: int, data: Dict[str, Any], reason: str, dry_run: bool = True
+    ) -> Dict[str, Any]:
+        """Update catalog product fields."""
+        cleaned_reason = validate_reason(reason)
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM products WHERE id = {int(product_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Produto id {product_id} não encontrado.")
+
+        allowed = [
+            "name", "sku", "description", "short_description", "price", "stock",
+            "status", "featured", "price_mode", "image_url", "brand_id", "company_id",
+            "seo_title", "seo_description"
+        ]
+        set_clauses = []
+        applied_fields = {}
+        for k, v in data.items():
+            if k in allowed and v is not None:
+                applied_fields[k] = v
+                set_clauses.append(f"{k} = {sql_literal(v)}")
+
+        if not set_clauses:
+            raise AvaliaBackendError(f"Nenhum campo válido para atualização. Permitidos: {allowed}")
+
+        preview = {
+            "product_id": int(product_id),
+            "product_name": check["name"],
+            "fields_to_update": applied_fields,
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        set_expr = ", ".join(set_clauses)
+        sql = f"""
+        BEGIN;
+        UPDATE products
+        SET {set_expr}, updated_at = NOW()
+        WHERE id = {int(product_id)};
+        COMMIT;
+        SELECT json_build_object('updated_product_id', {int(product_id)})::text;
+        """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_products_archive(
+        self, product_id: int, reason: str, dry_run: bool = True
+    ) -> Dict[str, Any]:
+        """Archive catalog product."""
+        cleaned_reason = validate_reason(reason)
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name, status FROM products WHERE id = {int(product_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Produto id {product_id} não encontrado.")
+
+        preview = {
+            "product_id": int(product_id),
+            "product_name": check["name"],
+            "previous_status": check["status"],
+            "new_status": "archived",
+            "reason": cleaned_reason,
+            "applied": not dry_run,
+        }
+        if dry_run:
+            return preview
+
+        sql = f"""
+        BEGIN;
+        UPDATE products
+        SET status = 'archived', updated_at = NOW()
+        WHERE id = {int(product_id)};
+        COMMIT;
+        SELECT json_build_object('archived_product_id', {int(product_id)})::text;
+        """
+        self.run_sql_json(sql)
+        return preview
+
+    def admin_products_overview_360(self, product_id: int) -> Dict[str, Any]:
+        """ActiveAdmin app/admin/product_360.rb aggregated equivalent."""
+        sql = f"""
+        SELECT json_build_object(
+            'product', (
+                SELECT row_to_json(pr) FROM (
+                    SELECT id, name, sku, price, stock, status, featured, image_url, updated_at,
+                           (SELECT b.name FROM brands b WHERE b.id = products.brand_id) as brand_name
+                    FROM products WHERE id = {int(product_id)}
+                ) pr
+            ),
+            'linked_companies', COALESCE((
+                SELECT json_agg(cp) FROM (
+                    SELECT 
+                        c.id as company_id, c.name as company_name, c.state, c.city,
+                        cp_rel.relationship_type, cp_rel.authorized, cp_rel.status, cp_rel.territories
+                    FROM company_products cp_rel
+                    JOIN companies c ON c.id = cp_rel.company_id
+                    WHERE cp_rel.product_id = {int(product_id)}
+                ) cp
+            ), '[]'::json),
+            'offers', COALESCE((
+                SELECT json_agg(o) FROM (
+                    SELECT 
+                        po.id, po.price, po.stock, po.lead_time_days, po.installation_available, po.status,
+                        c.name as company_name
+                    FROM product_offers po
+                    JOIN company_products cp ON cp.id = po.company_product_id
+                    JOIN companies c ON c.id = cp.company_id
+                    WHERE cp.product_id = {int(product_id)}
+                ) o
+            ), '[]'::json),
+            'price_history', COALESCE((
+                SELECT json_agg(h) FROM (
+                    SELECT price, recorded_at, metadata
+                    FROM product_price_histories
+                    WHERE product_id = {int(product_id)}
+                    ORDER BY recorded_at DESC
+                    LIMIT 20
+                ) h
+            ), '[]'::json),
+            'reviews_summary', (
+                SELECT row_to_json(r) FROM (
+                    SELECT count(*) as total_reviews, COALESCE(ROUND(AVG(rating), 2), 0) as average_rating
+                    FROM reviews WHERE reviewable_type = 'Product' AND reviewable_id = {int(product_id)}
+                ) r
+            )
+        );
+        """
+        res = self.run_sql_json(sql)
+        if not res or not res.get("product"):
+            raise AvaliaBackendError(f"Produto id {product_id} não encontrado.")
+        return res
+
+    def admin_products_offers(
+        self,
+        product_id: int,
+        action: str = "list",
+        company_id: Optional[int] = None,
+        price: Optional[float] = None,
+        stock: Optional[int] = None,
+        lead_time_days: Optional[int] = None,
+        installation_available: bool = False,
+        offer_id: Optional[int] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Manage commercial offers for products (app/admin/product_offers.rb)."""
+        check = self.run_sql_json(f"SELECT row_to_json(c) FROM (SELECT id, name FROM products WHERE id = {int(product_id)}) c;")
+        if not check:
+            raise AvaliaBackendError(f"Produto id {product_id} não encontrado.")
+
+        if action == "list":
+            sql = f"""
+            SELECT json_build_object(
+                'product_id', {int(product_id)},
+                'product_name', {sql_literal(check['name'])},
+                'offers', COALESCE((
+                    SELECT json_agg(o) FROM (
+                        SELECT 
+                            po.id, po.price, po.stock, po.lead_time_days, po.installation_available,
+                            po.commercial_terms, po.status, c.id as company_id, c.name as company_name,
+                            po.created_at, po.updated_at
+                        FROM product_offers po
+                        JOIN company_products cp ON cp.id = po.company_product_id
+                        JOIN companies c ON c.id = cp.company_id
+                        WHERE cp.product_id = {int(product_id)}
+                    ) o
+                ), '[]'::json)
+            );
+            """
+            return self.run_sql_json(sql)
+
+        elif action == "create":
+            if not company_id or price is None:
+                raise AvaliaBackendError("Ação 'create' exige --company-id e --price.")
+            preview = {
+                "product_id": int(product_id),
+                "company_id": int(company_id),
+                "price": float(price),
+                "stock": int(stock or 0),
+                "lead_time_days": int(lead_time_days or 7),
+                "installation_available": bool(installation_available),
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+            # Find or create company_product linkage
+            sql = f"""
+            BEGIN;
+            INSERT INTO company_products (company_id, product_id, relationship_type, authorized, status, created_at, updated_at)
+            VALUES ({int(company_id)}, {int(product_id)}, 'distributor', TRUE, 'active', NOW(), NOW())
+            ON CONFLICT DO NOTHING;
+
+            INSERT INTO product_offers (
+                company_product_id, price, stock, lead_time_days, installation_available, status, created_at, updated_at
+            ) VALUES (
+                (SELECT id FROM company_products WHERE company_id = {int(company_id)} AND product_id = {int(product_id)} LIMIT 1),
+                {float(price)}, {int(stock or 0)}, {int(lead_time_days or 7)}, {bool(installation_available)}, 'active', NOW(), NOW()
+            );
+            COMMIT;
+            SELECT json_build_object('created_offer_for_product', {int(product_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+
+        elif action == "archive":
+            if not offer_id:
+                raise AvaliaBackendError("Ação 'archive' exige --offer-id.")
+            preview = {
+                "product_id": int(product_id),
+                "offer_id": int(offer_id),
+                "action": "archive",
+                "applied": not dry_run,
+            }
+            if dry_run:
+                return preview
+            sql = f"""
+            BEGIN;
+            UPDATE product_offers SET status = 'archived', updated_at = NOW() WHERE id = {int(offer_id)};
+            COMMIT;
+            SELECT json_build_object('archived_offer_id', {int(offer_id)})::text;
+            """
+            self.run_sql_json(sql)
+            return preview
+
+        else:
+            raise AvaliaBackendError(f"Ação desconhecida '{action}'. Válidas: list, create, archive.")
 
 
 def build_envelope(

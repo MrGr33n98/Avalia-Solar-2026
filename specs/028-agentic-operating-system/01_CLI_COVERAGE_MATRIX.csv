@@ -1,0 +1,49 @@
+Domain,ActiveAdmin_Feature,ActiveAdmin_Type,CLI_Command,CLI_Group,RBAC_Tier,DB_Tables_Touched,Status,Test_Coverage
+Companies,Pending Review Queue,Scope (pending_review),avalia admin companies moderation-queue,admin.companies,R0,companies,Implemented Wave 10,Unit + Mock
+Companies,Moderate Approve,Member Action (:approve),avalia admin companies moderate --action approve,admin.companies,R2,companies;company_access_requests,Implemented Wave 10,Unit + Mock
+Companies,Moderate Reject,Member Action (:reject),avalia admin companies moderate --action reject --reason "...",admin.companies,R2,companies,Implemented Wave 10,Unit + Mock
+Companies,Moderate Suspend,Member Action (:suspend),avalia admin companies moderate --action suspend --reason "...",admin.companies,R2,companies,Implemented Wave 10,Unit + Mock
+Companies,Moderate Reinstate,Batch Action (:ativar),avalia admin companies moderate --action reinstate,admin.companies,R2,companies,Implemented Wave 10,Unit + Mock
+Companies,Empresa 360 Full Inspector,Show View (14 panels),avalia admin companies show,admin.companies,R0,companies;company_icp_profiles;company_products;company_buttons;company_faqs,Implemented Wave 10,Unit + Mock
+Companies,Update Profile Attributes,Form Inputs (116 columns),avalia admin companies update,admin.companies,R2,companies,Implemented Wave 10,Unit + Mock
+Companies,Sync Primary Category,Data Quality Automation,avalia admin companies sync-primary-category,admin.companies,R1,companies;categories_companies,Implemented Wave 10,Unit + Mock
+Companies,Sync Score Read Models,Data Quality Automation,avalia admin companies sync-score-tables,admin.companies,R1,companies;company_trust_score;company_ranking_score,Implemented Wave 10,Unit + Mock
+Companies,ICP Profile Management,Nested Form (company_icp_profiles),avalia admin companies icp,admin.companies,R2,company_icp_profiles,Implemented Wave 10,Unit + Mock
+Companies,Custom CTA Buttons,Nested Form (company_buttons),avalia admin companies buttons,admin.companies,R2,company_buttons,Implemented Wave 10,Unit + Mock
+Companies,Company Health Audit,Show Metrics & Vitals,avalia company health,company,R0,companies;reviews;leads;company_members,Implemented Wave 1,Unit + E2E
+Companies,Claims List & Audit,Access Requests (:pending),avalia company claims-list,company,R0,company_access_requests,Implemented Wave 1,Unit + E2E
+Companies,Approve Claim,Member Action (claim approval),avalia company approve-claim,company,R2,company_access_requests;company_members;companies,Implemented Wave 1,Unit + E2E
+Companies,Sync Pro Flags & Entitlements,Plan Features Sync,avalia company sync-pro-flags,company,R2,companies;company_feature_daily,Implemented Wave 3,Unit + E2E
+Companies,Geocoding Audit,Member Action (:geocodificar),avalia company geo-audit,company,R0,companies,Implemented Wave 3,Unit + E2E
+Companies,Autofill Geocoordinates,Geocoding Pipeline,avalia company autofill-coords,company,R2,companies,Implemented Wave 3,Unit + E2E
+Companies,Fix Inverted Coordinates,Data Quality Pipeline,avalia company fix-corrupted-coords,company,R2,companies,Implemented Wave 3,Unit + E2E
+Categories,Category 360 & SEO Advisory,Show View (6 panels),avalia admin categories show,admin.categories,R0,categories;category_faqs;category_solution_types;categories_companies,Implemented Wave 10,Unit + Mock
+Categories,Upsert Category Metadata,Form Inputs (20 fields),avalia admin categories upsert,admin.categories,R2,categories,Implemented Wave 10,Unit + Mock
+Categories,Unassign Company from Category,HABTM Join Table,avalia admin categories unassign,admin.categories,R2,categories_companies;categories,Implemented Wave 10,Unit + Mock
+Categories,Solution Types Management,Panel (:category_solution_types),avalia admin categories solution-types,admin.categories,R2,category_solution_types,Implemented Wave 10,Unit + Mock
+Categories,Lead Wizard Audit,Panel (:lead_wizard_versions),avalia admin categories wizard-audit,admin.categories,R0,lead_wizard_versions;category_lead_wizards,Implemented Wave 10,Unit + Mock
+Categories,Editorial Revisions Management,Panel (:category_editorial_revisions),avalia admin categories editorial-revisions,admin.categories,R2,category_editorial_revisions,Implemented Wave 10,Unit + Mock
+Categories,Category List & Drift Audit,Index View,avalia category list,category,R0,categories,Implemented Wave 2,Unit + E2E
+Categories,Uncategorized Companies,Data Quality Scope,avalia category uncategorized-companies,category,R0,companies;categories_companies,Implemented Wave 2,Unit + E2E
+Categories,Assign Category,HABTM Join Table,avalia category assign,category,R2,categories_companies;categories,Implemented Wave 2,Unit + E2E
+Categories,Sync Category Counters,Counter Cache Maintenance,avalia category sync-counters,category,R1,categories;categories_companies,Implemented Wave 2,Unit + E2E
+Categories,Auto Classify Companies,AI/Keyword Classifier,avalia category auto-classify,category,R2,categories_companies;companies,Implemented Wave 2,Unit + E2E
+Categories,Audit Category Tree,Tree Hierarchy Analysis,avalia category audit-tree,category,R0,categories,Implemented Wave 4,Unit + E2E
+Categories,Curate Category Hierarchy,Parent-Child Reassignment,avalia category curate-hierarchy,category,R2,categories,Implemented Wave 4,Unit + E2E
+Categories,Merge Duplicate Categories,Taxonomy Maintenance,avalia category merge,category,R3,categories;categories_companies;category_faqs,Implemented Wave 4,Unit + E2E
+Categories,FAQs Audit by Category,Panel (:category_faqs),avalia category faqs-audit,category,R0,category_faqs;categories,Implemented Wave 9,Unit + E2E
+Categories,Curate Category FAQs,Data Sanitization,avalia category curate-faqs,category,R2,category_faqs,Implemented Wave 9,Unit + E2E
+Categories,Generate Bespoke Solar FAQs,Domain Content Generator,avalia category generate-faqs,category,R2,category_faqs,Implemented Wave 9,Unit + E2E
+Categories,Upsert Category FAQ,Form Inputs (:category_faqs),avalia category upsert-faq,category,R2,category_faqs,Implemented Wave 9,Unit + E2E
+Products,Catalog Products List,Index View (filters),avalia admin products list,admin.products,R0,products;categories_products;companies,Implemented Wave 10,Unit + Mock
+Products,Product Details Inspector,Show View,avalia admin products get,admin.products,R0,products;product_specifications;categories,Implemented Wave 10,Unit + Mock
+Products,Create Catalog Product,Form Create (15 fields),avalia admin products create,admin.products,R2,products;categories_products,Implemented Wave 10,Unit + Mock
+Products,Update Catalog Product,Form Edit (15 fields),avalia admin products update,admin.products,R2,products;categories_products,Implemented Wave 10,Unit + Mock
+Products,Archive Catalog Product,Lifecycle State Change,avalia admin products archive,admin.products,R2,products,Implemented Wave 10,Unit + Mock
+Products,Product 360 Aggregated Page,Page (app/admin/product_360.rb),avalia admin products overview-360,admin.products,R0,products;company_products;product_offers;product_price_histories,Implemented Wave 10,Unit + Mock
+Products,Commercial Offers Management,Resource (app/admin/product_offers.rb),avalia admin products offers,admin.products,R2,product_offers;company_products,Implemented Wave 10,Unit + Mock
+Products,Catalog Overview & Health,Dashboard Metrics,avalia catalog overview,catalog,R0,products;brands;categories_products,Implemented Wave 6,Unit + E2E
+Products,Seed Solar Brands Catalog,Vendor Catalog Seed,avalia catalog seed-solar-brands,catalog,R2,brands,Implemented Wave 6,Unit + E2E
+Products,Sync Review Brands,Review System Integration,avalia catalog sync-review-brands,catalog,R2,brands;reviews,Implemented Wave 6,Unit + E2E
+Products,Seed Company Products,Distributor Linkage,avalia catalog seed-company-products,catalog,R2,company_products,Implemented Wave 6,Unit + E2E
+
