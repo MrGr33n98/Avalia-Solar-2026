@@ -149,6 +149,46 @@ def get_spaces_url(key: str) -> str:
     return f"https://{bucket}.{region}.digitaloceanspaces.com/{key}"
 
 
+_SPACES_CRED_CACHE: Dict[str, str] = {}
+
+
+def resolve_spaces_credentials(
+    access_key: Optional[str] = None,
+    secret_key: Optional[str] = None,
+    allow_vm_lookup: bool = True,
+) -> Tuple[str, str]:
+    """Resolve DigitalOcean Spaces credentials from args, env, or ephemerally from prod VM in memory."""
+    ak = (access_key or os.getenv("SPACES_ACCESS_KEY_ID") or _SPACES_CRED_CACHE.get("key_id") or "").strip()
+    sk = (secret_key or os.getenv("SPACES_SECRET_ACCESS_KEY") or _SPACES_CRED_CACHE.get("secret") or "").strip()
+    if ak and sk:
+        return ak, sk
+
+    if allow_vm_lookup:
+        try:
+            proc = subprocess.run(
+                [
+                    "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
+                    DEFAULT_PROD_SSH_TARGET,
+                    "docker exec ab0-backend sh -c 'printf \"%s\\n%s\\n\" \"$SPACES_ACCESS_KEY_ID\" \"$SPACES_SECRET_ACCESS_KEY\"'",
+                ],
+                capture_output=True, text=True, timeout=12, check=False,
+            )
+            if proc.returncode == 0:
+                lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+                if len(lines) >= 2:
+                    ak, sk = lines[0], lines[1]
+                    _SPACES_CRED_CACHE["key_id"] = ak
+                    _SPACES_CRED_CACHE["secret"] = sk
+                    return ak, sk
+        except Exception:
+            pass
+
+    raise AvaliaValidationError(
+        "Credenciais DigitalOcean Spaces ausentes. Exporte SPACES_ACCESS_KEY_ID e SPACES_SECRET_ACCESS_KEY "
+        "ou execute com acesso SSH à VM de produção (ab0-backend)."
+    )
+
+
 def upload_spaces_object(
     key: str,
     content_bytes: bytes,
@@ -160,8 +200,7 @@ def upload_spaces_object(
 ) -> bool:
     bucket = bucket or os.getenv("SPACES_BUCKET", SPACES_DEFAULT_BUCKET)
     region = region or os.getenv("SPACES_REGION", SPACES_DEFAULT_REGION)
-    access_key = access_key or os.getenv("SPACES_ACCESS_KEY_ID", SPACES_DEFAULT_KEY_ID)
-    secret_key = secret_key or os.getenv("SPACES_SECRET_ACCESS_KEY", SPACES_DEFAULT_SECRET)
+    access_key, secret_key = resolve_spaces_credentials(access_key, secret_key)
     endpoint = f"{region}.digitaloceanspaces.com"
 
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -224,8 +263,7 @@ def delete_spaces_object(
 ) -> bool:
     bucket = bucket or os.getenv("SPACES_BUCKET", SPACES_DEFAULT_BUCKET)
     region = region or os.getenv("SPACES_REGION", SPACES_DEFAULT_REGION)
-    access_key = access_key or os.getenv("SPACES_ACCESS_KEY_ID", SPACES_DEFAULT_KEY_ID)
-    secret_key = secret_key or os.getenv("SPACES_SECRET_ACCESS_KEY", SPACES_DEFAULT_SECRET)
+    access_key, secret_key = resolve_spaces_credentials(access_key, secret_key)
     endpoint = f"{region}.digitaloceanspaces.com"
 
     now = datetime.datetime.now(datetime.timezone.utc)
