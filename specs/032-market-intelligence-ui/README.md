@@ -19,3 +19,6 @@ Nenhum dado demo publicado como real. Nenhuma posição comprada ou patrocinada.
 
 ## v0.4 — Redesign global Premium Compact UI v2
 Leitura obrigatória: [PREMIUM_COMPACT_UI_V2.md](PREMIUM_COMPACT_UI_V2.md), [ENTERPRISE_INTELLIGENCE_PRD.md](ENTERPRISE_INTELLIGENCE_PRD.md) e [UI_V2_COVERAGE_MATRIX.md](UI_V2_COVERAGE_MATRIX.md). Escopo nominal: 152 candidatos (12 MI + 90 CD + 50 EI), 35 blueprints prioritários contando variantes/reuso, 74 tasks. O padrão é transversal a componentes existentes e futuros. Corrigir quebra de números e desalinhamento de colunas com gates G16–G19. Nenhum runtime alterado; discovery e aprovação obrigatórios.
+
+## v0.5 — Seleção Public Commerce
+[PUBLIC_COMMERCE_PRD.md](PUBLIC_COMMERCE_PRD.md) formaliza somente os sete widgets públicos selecionados (1, 2, 4, 5, 6, 7, 10). Total bruto atualizado: 159 ocorrências, 42 blueprints contando variantes/reuso, 84 tasks e 23 gates. O analisador de orçamento usa sessão privada autorizada, não upload público irrestrito. Os demais 53 candidatos públicos não foram incluídos. Aplicar UI v2, dedup e discovery antes de implementar.
