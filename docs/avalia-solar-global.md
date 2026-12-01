@@ -174,3 +174,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - Seletor compacto já está entre busca e hambúrguer; usa alvo 44px no header público, globo sem sigla abaixo de sm e logo menor somente com flag ativa. Select nativo preserva teclado/leitor de tela. Preferência inicial considera variantes suportadas do navegador; localStorage e URL mantêm precedência. Preferência autenticada de interface ainda pendente.
 - Listagens e home preservam seção ao trocar idioma; detalhes internacionais registram idiomas aprovados do servidor e opções indisponíveis ficam desativadas. Sem URL inventada para detalhes ou área privada. Detalhe original mantém prévia inline. Navbar e bottom nav mantêm idioma de home/empresas/blog quando a rota já é internacional. Reset de cursor ao trocar idioma é intencional. Busca/menus ainda têm rotas originais.
 - Testes puros para destino e resolução de browser; validação visual de larguras, Astryx e E2E com flags ligadas continuam obrigatórios. Sem deploy.
+
+## PDR 027 — atalhos e rodapé
+- 70 chaves para ribbon, acessibilidade e footer. Tradução estática condicionada à flag de navegação; URLs, dados geográficos, horários locais, links legais e identidade preservados. Footer vira componente cliente para consumir contexto, ainda renderizado no servidor pelo Next; impacto de bundle deve ser medido no gate de produção. Menus e páginas de destino incompletos continuam originais.
+- Matriz rastreável de 20 EPICs em specs/027-global-i18n-platform/STATUS.md. Não equivale a homologação. CI do novo head ainda pendente.

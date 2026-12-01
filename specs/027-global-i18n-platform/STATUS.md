@@ -1,0 +1,28 @@
+# PDR-027 — execução e aceite
+
+Baseline: PR #267, fd5124e. Todos os checks executados desse SHA passaram (dois skipped). Não houve merge ou deploy. Este arquivo distingue implementação parcial de aceite em staging/produção.
+
+| EPIC | Entrega existente | Pendência mínima para aceite |
+|---|---|---|
+| 01 | Seletor, preferência local, navegação de prévia | Screenshots 320–1440, preferência autenticada, E2E com flags |
+| 02 | Navegação, ribbon e footer estáticos, pilotos de catálogo | Home integral, drawer, busca, favoritos, auth, erros, conversão |
+| 03 | Prévia empresa, FAQ, serviços | Paridade Brand Page, reputação, projetos, CTAs |
+| 04 | Produto/descrições piloto | Especificações, dados reais, paridade funcional |
+| 05 | Busca produto e MCP | Web geral, autocomplete, benchmark e chinês |
+| 06 | Workflow, hash, jobs, limites | Demais recursos, cancelamento, retries, segurança e escala |
+| 07 | Memória exata e reserva monetária | Métricas, reconciliação de fatura e glossário versionado |
+| 08 | Interface parcial | Política de privacidade, tradução elegível, original e revogação |
+| 09 | HTML manual piloto | Cobertura editorial, integração, XSS e E2E |
+| 10 | Navegação SaaS | Todas as telas internas e formatação |
+| 11 | Navegação CRM | Pipeline, campanhas e demais operações internas |
+| 12 | E-mails de conta e alguns fluxos | Leads, OTP, convites, onboarding, notificações dinâmicas |
+| 13 | ActiveAdmin e eventos | Painel consolidado, papéis e testes de autorização |
+| 14 | 16 comandos | Identidade autenticada, readiness, auditoria operacional |
+| 15 | 7 tools com locale, SDK principal | Blocos restantes, SDKs, E2E com todos os idiomas |
+| 16 | Rotas SSR noindex | Paridade, html lang, canonical, hreflang, sitemap |
+| 17 | Infraestrutura backfill | Inventário read-only real, orçamento, revisão e cobertura |
+| 18 | Infraestrutura analytics existente | Eventos e métricas i18n sem dados privados |
+| 19 | Gates CI dedicados | Matriz visual e E2E localizada, Astryx, performance real |
+| 20 | Docker/CD, schema, runbook | Staging, aprovação, backup, deploy e rollback |
+
+Nenhum EPIC é considerado integralmente homologado. Métricas de cobertura devem usar denominador de conteúdo elegível por idioma; não usar linhas ou commits como percentual. Flags de geração e indexação não serão habilitadas sem critérios e orçamento.

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { usePublicNavigationCopy } from '@/components/i18n/usePublicNavigationCopy';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
@@ -120,6 +121,7 @@ export interface HomeCategoryRibbonProps {
 }
 
 export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
+  const t = usePublicNavigationCopy();
   const pathname = usePathname();
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const megaMenuContainerRef = React.useRef<HTMLDivElement>(null);
@@ -210,7 +212,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
     >
       <nav
         role="region"
-        aria-label="Categorias principais"
+        aria-label={t("Categorias principais")}
         data-testid="home-category-ribbon-shell"
         className="relative mx-auto flex h-[76px] max-w-[1330px] items-center px-3 sm:h-[82px] sm:px-6 md:px-4"
       >
@@ -219,7 +221,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
           <button
             type="button"
             onClick={() => scroll('left')}
-            aria-label="Rolar categorias para esquerda"
+            aria-label={t("Rolar categorias para esquerda")}
             className="absolute left-4 z-20 hidden md:flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-all hover:bg-slate-50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -239,7 +241,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
           ref={scrollContainerRef}
           tabIndex={0}
           role="region"
-          aria-label="Trilho de categorias e atalhos"
+          aria-label={t("Trilho de categorias e atalhos")}
           className="flex w-full min-w-0 items-center gap-4 overflow-x-auto scroll-smooth py-1 no-scrollbar sm:gap-6 md:pr-10 lg:gap-7 focus-visible:rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
@@ -252,13 +254,13 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
             onFocus={prewarmMenu}
             aria-expanded={isMegaMenuOpen || isDrawerOpen}
             aria-haspopup="dialog"
-            aria-label="Abrir menu completo de categorias"
+            aria-label={t("Abrir menu completo de categorias")}
             className="group flex flex-col items-center justify-center shrink-0 min-w-[64px] sm:min-w-[70px] max-w-[92px] py-1 text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg transition-transform duration-150 hover:-translate-y-0.5"
           >
             <div className="relative h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center shrink-0">
               <Image
                 src="/icones/avalia-solar-categorias.webp"
-                alt="Ícone de Categorias"
+                alt={t("Ícone de Categorias")}
                 width={36}
                 height={36}
                 priority
@@ -266,7 +268,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
               />
             </div>
             <div className="mt-1 flex items-center text-[11px] sm:text-xs font-semibold leading-tight text-slate-700 group-hover:text-blue-700 transition-colors">
-              <span>Categorias</span>
+              <span>{t('Categorias')}</span>
               <ChevronDown
                 className={cn(
                   'ml-0.5 h-3.5 w-3.5 text-slate-500 transition-transform duration-200',
@@ -299,7 +301,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
                 isFavoritesActive && 'text-slate-950 font-bold'
               )}
             >
-              Favoritos
+              {t('Favoritos')}
             </span>
           </Link>
 
@@ -322,7 +324,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
                 <div className="relative h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center shrink-0">
                   <Image
                     src={item.iconSrc}
-                    alt={item.alt}
+                    alt={t(item.alt)}
                     width={36}
                     height={36}
                     priority={index < 5}
@@ -335,7 +337,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
                     isActive && 'text-slate-950 font-bold'
                   )}
                 >
-                  {item.name}
+                  {t(item.name)}
                 </span>
               </Link>
             );
@@ -355,7 +357,7 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
           <button
             type="button"
             onClick={() => scroll('right')}
-            aria-label="Rolar categorias para direita"
+            aria-label={t("Rolar categorias para direita")}
             className="absolute right-4 z-20 hidden md:flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-all hover:bg-slate-50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
