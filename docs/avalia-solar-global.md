@@ -73,3 +73,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - CLI coverage agora inclui companies/articles além de products/categories; articles exige publicação efetiva. avalia i18n audit produz matriz 4 recursos x 4 idiomas adicionais. Mede campos simples elegíveis, não tradução de toda a interface.
 - Metadata centralizada das prévias usa canonical absoluto original, noindex/nofollow explícito também para Googlebot e sem hreflang. Teste de regressão incluído na suíte SEO existente. Não alteramos sitemap-index nem anunciamos URLs incompletas.
 - Teste de integração de categoria aprovada e invalidação após mudança de origem; pendente CI com PostgreSQL real.
+
+## Interface do catálogo e Brand Pages
+- Dicionário tipado com 60 rótulos em cinco idiomas: filtros estáticos de produtos, ordenação, estados vazio/erro, alternador de visualização, abas de empresa e CTAs. Flag de conteúdo existente preservada, sem mudanças em valores de filtros, moeda BRL, IDs, permissões ou analytics.
+- Atributos técnicos dinâmicos, nomes de categorias sem tradução aprovada, conteúdo de abas, formulário de orçamento e outros componentes ainda requerem cobertura. Testes de dicionário adicionados.

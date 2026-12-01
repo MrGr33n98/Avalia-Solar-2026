@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useCatalogUi } from "@/components/i18n/useCatalogUi"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
@@ -68,6 +69,7 @@ export function ProductsFilters({
   totalProducts = 0,
   companiesCount = 0
 }: ProductsFiltersProps) {
+  const labels = useCatalogUi()
   const [techOpen, setTechOpen] = useState(false)
   const [brandSearch, setBrandSearch] = useState("")
   const [showAllBrands, setShowAllBrands] = useState(false)
@@ -130,7 +132,7 @@ export function ProductsFilters({
             onClick={() => handleSpecCheckbox(spec.key, isActive ? null : true)}
             className="h-8 px-2 text-xs"
           >
-            {isActive ? 'Sim' : 'Ativar'}
+            {isActive ? labels.yes : labels.activate}
             <Check className="w-3 h-3 ml-1" />
           </Button>
         </div>
@@ -146,10 +148,10 @@ export function ProductsFilters({
             onValueChange={(val) => handleSpecCheckbox(spec.key, val === 'all' ? null : val)}
           >
             <SelectTrigger className="h-9 text-xs border-slate-200">
-              <SelectValue placeholder="Qualquer" />
+              <SelectValue placeholder={labels.any} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Qualquer</SelectItem>
+              <SelectItem value="all">{labels.any}</SelectItem>
               {Array.isArray(spec.options) && spec.options.map((opt) => (
                 <SelectItem key={String(opt)} value={String(opt)}>{String(opt)}</SelectItem>
               ))}
@@ -192,13 +194,13 @@ export function ProductsFilters({
   return (
     <div className="space-y-5 text-left">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-slate-900 tracking-tight">Filtros</h3>
+        <h3 className="text-base font-extrabold text-slate-900 tracking-tight">{labels.filters}</h3>
         {hasActiveFilters && (
           <button
             onClick={onClearFilters}
             className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
           >
-            Limpar filtros
+            {labels.clear}
           </button>
         )}
       </div>
@@ -207,17 +209,17 @@ export function ProductsFilters({
         <div className="flex flex-wrap gap-1.5 pb-2">
           {filters.category !== 'all' && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('category', 'all')}>
-              {categoryById.get(filters.category)?.name || 'Categoria'} <X className="h-3 w-3" />
+              {categoryById.get(filters.category)?.name || labels.category} <X className="h-3 w-3" />
             </Badge>
           )}
           {filters.company !== 'all' && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('company', 'all')}>
-              {companyById.get(filters.company)?.name || 'Fornecedor'} <X className="h-3 w-3" />
+              {companyById.get(filters.company)?.name || labels.supplier} <X className="h-3 w-3" />
             </Badge>
           )}
           {filters.brand !== 'all' && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('brand', 'all')}>
-              {brandById.get(filters.brand)?.name || 'Marca'} <X className="h-3 w-3" />
+              {brandById.get(filters.brand)?.name || labels.brand} <X className="h-3 w-3" />
             </Badge>
           )}
           {(filters.priceRange[0] > 0 || (maxPrice > 0 && filters.priceRange[1] < maxPrice)) && (
@@ -232,12 +234,12 @@ export function ProductsFilters({
           )}
           {filters.onlyVerified && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('onlyVerified', false)}>
-              Verificados <X className="h-3 w-3" />
+              {labels.verified} <X className="h-3 w-3" />
             </Badge>
           )}
           {filters.onlyTested && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('onlyTested', false)}>
-              Testados <X className="h-3 w-3" />
+              {labels.tested} <X className="h-3 w-3" />
             </Badge>
           )}
           {Object.entries(activeSpecFilters || {}).map(([key, value]) => (
@@ -254,16 +256,16 @@ export function ProductsFilters({
         <>
           <Separator />
           <div className="space-y-2">
-            <Label className="font-bold text-slate-800 text-xs uppercase tracking-wider">Ordenar por</Label>
+            <Label className="font-bold text-slate-800 text-xs uppercase tracking-wider">{labels.sort}</Label>
             <Select value={filters.sort} onValueChange={(val) => onFilterChange('sort', val)}>
               <SelectTrigger className="h-10 rounded-none border-slate-300 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-blue-500/20">
-                <SelectValue placeholder="Selecione" />
+                <SelectValue placeholder={labels.select} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="relevance">Mais relevantes</SelectItem>
-                <SelectItem value="price_asc">Menor preço</SelectItem>
-                <SelectItem value="price_desc">Maior preço</SelectItem>
-                <SelectItem value="name_asc">Nome (A-Z)</SelectItem>
+                <SelectItem value="relevance">{labels.relevance}</SelectItem>
+                <SelectItem value="price_asc">{labels.priceAsc}</SelectItem>
+                <SelectItem value="price_desc">{labels.priceDesc}</SelectItem>
+                <SelectItem value="name_asc">{labels.nameAsc}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -275,11 +277,11 @@ export function ProductsFilters({
       {/* Tipo de Produto / Categorias */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label className="block text-sm font-extrabold text-slate-900">Tipo de produto</Label>
+          <Label className="block text-sm font-extrabold text-slate-900">{labels.productType}</Label>
           <ChevronUp className="h-4 w-4 text-slate-400" />
         </div>
         {categories.length === 0 ? (
-          <div className="py-2 text-xs text-slate-400">Nenhuma categoria de produto ativa.</div>
+          <div className="py-2 text-xs text-slate-400">{labels.noCategories}</div>
         ) : (
           <div className="max-h-60 space-y-2.5 overflow-y-auto pr-1">
             {categories.map((category) => {
@@ -310,18 +312,18 @@ export function ProductsFilters({
       {/* Marca / Brand com busca */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label className="block text-sm font-extrabold text-slate-900">Marca</Label>
+          <Label className="block text-sm font-extrabold text-slate-900">{labels.brand}</Label>
           <ChevronUp className="h-4 w-4 text-slate-400" />
         </div>
         
         {brands.length === 0 ? (
-          <div className="py-2 text-xs text-slate-400">Nenhuma marca de produto ativa.</div>
+          <div className="py-2 text-xs text-slate-400">{labels.noBrands}</div>
         ) : (
           <div className="space-y-2.5">
             {/* Input de busca de marcas */}
             <Input
               type="text"
-              placeholder="Buscar marca..."
+              placeholder={labels.searchBrand}
               value={brandSearch}
               onChange={(e) => setBrandSearch(e.target.value)}
               className="h-9 rounded-none border-slate-300 text-xs placeholder-slate-400 focus-visible:ring-blue-500/20"
@@ -354,7 +356,7 @@ export function ProductsFilters({
                 onClick={() => setShowAllBrands(!showAllBrands)}
                 className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
               >
-                {showAllBrands ? "Ver menos" : "Ver todos"}
+                {showAllBrands ? labels.less : labels.all}
               </button>
             )}
           </div>
@@ -366,7 +368,7 @@ export function ProductsFilters({
       {/* Faixa de Preço */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Label className="block text-sm font-extrabold text-slate-900">Faixa de preço</Label>
+          <Label className="block text-sm font-extrabold text-slate-900">{labels.priceRange}</Label>
           <ChevronUp className="h-4 w-4 text-slate-400" />
         </div>
         <div className="pt-2 px-1">
@@ -389,7 +391,7 @@ export function ProductsFilters({
 
       {/* Avaliação Mínima */}
       <div className="space-y-3">
-        <Label className="block text-sm font-extrabold text-slate-900">Avaliação mínima</Label>
+        <Label className="block text-sm font-extrabold text-slate-900">{labels.minimumRating}</Label>
         <div className="grid grid-cols-2 gap-2">
           {["5", "4", "3", "2"].map((val) => {
             const num = Number(val);
@@ -431,7 +433,7 @@ export function ProductsFilters({
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-0.5">
             <Label htmlFor="toggle-verified" className="cursor-pointer text-sm font-bold text-slate-800">
-              Mostrar apenas verificados
+              {labels.verifiedOnly}
             </Label>
           </div>
           <Switch
@@ -445,7 +447,7 @@ export function ProductsFilters({
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-0.5">
             <Label htmlFor="toggle-tested" className="cursor-pointer text-sm font-bold text-slate-800">
-              Produtos testados por especialistas
+              {labels.testedOnly}
             </Label>
           </div>
           <Switch
@@ -464,14 +466,14 @@ export function ProductsFilters({
           onClick={() => setTechOpen(!techOpen)}
           className="flex w-full items-center justify-between py-2 text-sm font-semibold text-slate-950 transition-colors hover:text-blue-700"
         >
-          <span>{techOpen ? "Ocultar filtros técnicos" : "Mostrar filtros técnicos"}</span>
+          <span>{techOpen ? labels.hideTechnical : labels.showTechnical}</span>
           {techOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {techOpen && (
           <div className="space-y-5 border-t border-slate-100 pt-2 animate-in fade-in duration-200">
             {specFiltersMeta.length === 0 ? (
-              <div className="py-2 text-xs text-slate-400">Nenhum atributo técnico carregado.</div>
+              <div className="py-2 text-xs text-slate-400">{labels.noTechnical}</div>
             ) : (
               specFiltersMeta.map(renderSpecFilter)
             )}

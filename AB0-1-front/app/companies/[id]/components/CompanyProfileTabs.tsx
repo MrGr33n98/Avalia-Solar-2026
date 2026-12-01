@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { ChevronDown } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -34,10 +35,19 @@ export default function CompanyProfileTabs({
   showGallery,
   showFaq,
 }: CompanyProfileTabsProps) {
+  const labels = useCatalogUi();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const tabs = useMemo(
-    () => getCompanyProfileTabs({ showFinancing, showGallery, showFaq }),
-    [showFaq, showFinancing, showGallery]
+    () => {
+      const tabLabels: Record<string, string> = {
+        overview: labels.overview, products: labels.productsServices, reviews: labels.reviews,
+        financing: labels.financing, projects: labels.projects, contact: labels.contact, faq: labels.faq, edit: labels.edit,
+      };
+      return getCompanyProfileTabs({ showFinancing, showGallery, showFaq }).map((tab) => ({
+        ...tab, label: tabLabels[tab.id] || tab.label,
+      }));
+    },
+    [showFaq, showFinancing, showGallery, labels]
   );
 
   const uniqueCategories = useMemo(
@@ -99,7 +109,7 @@ export default function CompanyProfileTabs({
   const renderMobileTab = (tab: (typeof mobileTabs)[number]) => {
     const isActive = activeTab === tab.id;
     const tabHasMenu = tab.id === 'products' && hasProductMenu;
-    const shortLabel = tab.id === 'products' ? 'Produtos' : tab.id === 'faq' ? 'FAQ' : tab.label;
+    const shortLabel = tab.id === 'products' ? labels.products : tab.id === 'faq' ? 'FAQ' : tab.label;
 
     return (
       <CompanyCompactChip
@@ -135,7 +145,7 @@ export default function CompanyProfileTabs({
       <div id="company-profile-tabs" className="relative z-30 mt-2 w-full min-w-0 max-w-full md:hidden">
         <div className="rounded-xl border border-slate-200/90 bg-white px-1.5 py-1 shadow-xs">
           <nav
-            aria-label="Seções do perfil da empresa"
+            aria-label={labels.profileSections}
             tabIndex={0}
             className="w-full max-w-full snap-x snap-proximity overflow-x-auto overscroll-x-contain scroll-smooth [scrollbar-width:none]"
           >
@@ -143,7 +153,7 @@ export default function CompanyProfileTabs({
               ref={mobileRailRef}
               role="tablist"
               aria-orientation="horizontal"
-              aria-label="Seções da empresa"
+              aria-label={labels.companySections}
               data-testid="company-mobile-tablist"
               className="relative flex w-max min-w-full flex-nowrap items-center gap-1"
             >
@@ -156,10 +166,10 @@ export default function CompanyProfileTabs({
           <SheetContent side="bottom" className="rounded-t-2xl pb-8">
             <SheetHeader className="text-left">
               <SheetTitle className="text-base font-bold text-[#0B1F4B]">
-                Categorias da empresa
+                {labels.companyCategories}
               </SheetTitle>
             </SheetHeader>
-            <nav aria-label="Categorias de produtos e serviços da empresa" className="mt-4">
+            <nav aria-label={labels.companyProductCategories} className="mt-4">
               <ul className="grid gap-1">
                 {uniqueCategories.map((category) => (
                   <li key={category.id}>
@@ -191,7 +201,7 @@ export default function CompanyProfileTabs({
       {/* Desktop tabs */}
       <div className="relative z-30 mt-2 md:mt-3 hidden w-full border-b border-slate-200 bg-transparent md:block">
         <div className="w-full overflow-x-auto md:overflow-visible">
-          <nav aria-label="Seções do perfil da empresa">
+          <nav aria-label={labels.profileSections}>
             <div className="flex h-auto min-w-full justify-start gap-6 lg:gap-8 text-slate-500">
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -256,9 +266,9 @@ export default function CompanyProfileTabs({
                         className="z-50 w-[340px] rounded-md border border-slate-300 bg-white p-2 shadow-[0_12px_30px_rgba(15,23,42,0.12)]"
                       >
                         <p className="border-b border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600">
-                          Categorias da empresa
+                          {labels.companyCategories}
                         </p>
-                        <ul className="py-1" aria-label="Categorias de produtos e serviços da empresa">
+                        <ul className="py-1" aria-label={labels.companyProductCategories}>
                           {uniqueCategories.map((category) => (
                             <li key={category.id}>
                               <DropdownMenu.Item asChild>
