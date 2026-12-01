@@ -37,6 +37,6 @@ Veja `SECURITY_PERFORMANCE.md`. O baseline está bloqueado (B-02) até haver ace
 
 | ID | Decisão | Opções |
 |---|---|---|
-| D-01 | Quando ligar `NEXT_PUBLIC_BUYER_PROPOSALS_ENABLED` em produção | Após a certificação W1 em staging |
+| D-01 | Quando ligar `NEXT_PUBLIC_BUYER_PROPOSALS_ENABLED` em produção | Após a certificação W1 em staging. É variável de build: exige `ARG` no `Dockerfile.frontend` e `--build-arg` no `cd-production.yml`, que ainda não estão ligados |
 | D-02 | Favoritar proposta: criar contrato de backend ou descartar a feature | Removido do front até a decisão |
 | D-03 | Visibilidade de avaliação (pública/privada) | Hoje não existe no backend; removido do front |

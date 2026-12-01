@@ -14,17 +14,17 @@
 
 | Task | Entrega | Gaps | Prio | Teste | Status |
 |---|---|---|---|---|---|
-| T-W1-01 | Capability `BUYER_PROPOSALS_ENABLED` separada de Creator/Social; registry MVP inclui Propostas e Chat quando ON | G-NAV-01 | P0 | `reviewerNavigation.test.ts` | IN_PROGRESS |
+| T-W1-01 | Capability `BUYER_PROPOSALS_ENABLED` separada de Creator/Social; registry MVP inclui Propostas e Chat quando ON | G-NAV-01 | P0 | `reviewerNavigation.test.ts` | DONE (994715231) |
 | T-W1-02 | Convergir `Navigation.tsx` e `ReviewerShell.tsx` para o registry único (ou remover se forem código morto) | G-NAV-02 | P1 | snapshot | TODO |
-| T-W1-03 | `resolveActiveNavId(pathname, searchParams)` + MobileNav e Sidebar com `useSearchParams` | G-NAV-03, G-NAV-04 | P0 | unit | IN_PROGRESS |
-| T-W1-04 | Oito abas normalizadas, `view=complete` como alias e `?section=` sincronizado | G-NAV-06, G-NAV-07 | P0 | `ProposalSummary.test.tsx` | IN_PROGRESS |
+| T-W1-03 | `resolveActiveNavId(pathname, searchParams)` + MobileNav e Sidebar com `useSearchParams` | G-NAV-03, G-NAV-04 | P0 | unit | DONE (994715231) |
+| T-W1-04 | Oito abas normalizadas, `view=complete` como alias e `?section=` sincronizado | G-NAV-06, G-NAV-07 | P0 | `ProposalSummary.test.tsx` | DONE (6539192c6) |
 | T-W1-05 | Filtro da lista derivado da URL | G-NAV-05 | P1 | unit | TODO |
 | T-W1-06 | Sem fallback silencioso para o primeiro projeto ou a primeira proposta | G-NAV-08, G-NAV-09 | P1 | unit | TODO |
 | T-W1-07 | Comparação com a URL como fonte única | G-PRO-01 | P1 | unit hook | TODO |
 | T-W1-08 | Preço ausente não é zero na ordenação | G-PRO-02 | P1 | unit | TODO |
-| T-W1-09 | Remover o favorito sem persistência | G-PRO-03 | P1 | unit | IN_PROGRESS |
-| T-W1-10 | Avaliação sem notas predefinidas; remover o toggle de visibilidade falso | G-REV-01, G-REV-02 | P0 | `ProposalReview.spec.tsx` | IN_PROGRESS |
-| T-W1-11 | Solicitação de orçamento sem defaults comerciais; sucesso do POST separado da falha de refresh | G-REQ-01, G-REQ-02 | P0 | `ProposalRequestModal.test.tsx` | IN_PROGRESS |
+| T-W1-09 | Remover o favorito sem persistência | G-PRO-03 | P1 | unit | DONE (6539192c6) |
+| T-W1-10 | Avaliação sem notas predefinidas; remover o toggle de visibilidade falso | G-REV-01, G-REV-02 | P0 | `ProposalReview.spec.tsx` | DONE (227fe636b) |
+| T-W1-11 | Solicitação de orçamento sem defaults comerciais; sucesso do POST separado da falha de refresh | G-REQ-01, G-REQ-02 | P0 | `ProposalRequestModal.test.tsx` | DONE (227fe636b) |
 
 ## W2 — Redesign global do workspace
 

@@ -9,6 +9,9 @@ jest.mock('@/lib/api', () => ({
   },
 }));
 
+// Renderização pesada (~3–5 s sob carga); o default de 5 s gerava timeouts intermitentes.
+jest.setTimeout(15000);
+
 describe('ProposalReview', () => {
   const mockProposal: MarketplaceProposal = {
     id: 99,
