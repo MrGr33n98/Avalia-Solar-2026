@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+module LocalizedContent
+  # Interface para operadores com acesso ao container Rails, não exposta por HTTP ou MCP.
+  module OperatorCommand
+    ACTIONS = %w[inspect generate batch publish revoke].freeze
+    module_function
+
+    def call(payload)
+      raise ArgumentError, 'Operação inválida' unless payload.is_a?(Hash) && ACTIONS.include?(payload['action'])
+      action = payload.fetch('action')
+      apply = payload.fetch('apply', false)
+      raise ArgumentError, 'apply inválido' unless [true, false].include?(apply)
+      raise ArgumentError, 'Inspeção é somente leitura' if action == 'inspect' && apply
+
+      operator = validate_operator!(payload) if apply
+      result = case action
+               when 'inspect' then snapshot(entry_for(payload))
+               when 'generate' then generate(payload, apply)
+               when 'batch' then batch(payload, apply)
+               when 'publish', 'revoke' then review(payload, apply, operator)
+               end
+      Rails.logger.info({ event: 'localized_content.operator', action: action, operator: operator,
+                          reason: payload['reason'], result_id: result[:id] }.to_json) if apply
+      result.merge(applied: apply, action: action)
+    end
+
+    def validate_operator!(payload)
+      raise ArgumentError, 'Escrita CLI desativada' unless ENV['LOCALIZED_CONTENT_CLI_WRITE_ENABLED'] == 'true'
+
+      operator = payload['operator']
+      reason = payload['reason']
+      unless operator.is_a?(String) && operator.match?(/\A[a-zA-Z0-9_.@-]{3,80}\z/) &&
+             reason.is_a?(String) && reason.strip.length.between?(10, 300) && !reason.match?(/[\r\n]/)
+        raise ArgumentError, 'Operador e motivo válidos são obrigatórios'
+      end
+      "cli:#{operator}"
+    end
+
+    def entry_for(payload)
+      LocalizedContentEntry.find(positive_integer(payload.fetch('entry_id')))
+    end
+
+    def positive_integer(value)
+      raise ArgumentError, 'ID inválido' unless value.is_a?(Integer) && value.positive? && value < 10**18
+
+      value
+    end
+
+    def snapshot(entry)
+      { id: entry.id, entity_type: entry.entity_type, entity_id: entry.entity_id,
+        field: entry.field, locale: entry.locale, status: entry.status,
+        source_digest: entry.source_digest, text_digest: Registry.digest(entry.translated_text) }
+    end
+
+    def generate(payload, apply)
+      type, field, locale = payload.values_at('type', 'field', 'locale')
+      raise ArgumentError, 'Tipo fora do piloto de IA' unless %w[Product Category].include?(type)
+      raise ArgumentError, 'Idioma inválido' unless Registry::LOCALES.include?(locale)
+
+      record = Registry.scope(type).find(positive_integer(payload.fetch('entity_id')))
+      source = Registry.source(record, field)
+      unless Registry.safe_plain_text?(source) && source.bytesize <= Generator::MAX_SOURCE_BYTES
+        raise ArgumentError, 'Origem fora dos limites da geração'
+      end
+      digest = Registry.digest(source)
+      return { entity_type: type, entity_id: record.id, field: field, locale: locale, source_digest: digest } unless apply
+
+      expected = payload['source_digest']
+      raise ArgumentError, 'Hash da origem divergente' unless expected == digest
+
+      snapshot(Generator.call(type: type, id: record.id, field: field, locale: locale, expected_digest: digest))
+    end
+
+    def batch(payload, apply)
+      plan = BatchPlan.call(type: payload['type'], locale: payload['locale'],
+                            after_id: payload.fetch('after_id', 0),
+                            record_limit: payload.fetch('record_limit', 25),
+                            job_limit: payload.fetch('job_limit', 25))
+      digest = Registry.digest(plan.to_json)
+      if apply
+        raise ArgumentError, 'Plano alterado; simule novamente' unless payload['plan_digest'] == digest
+        raise ArgumentError, 'Geração desativada' unless ENV['LOCALIZED_CONTENT_GENERATION_ENABLED'] == 'true'
+        raise ArgumentError, 'Limite diário não configurado' if AttemptBudget.limit.zero?
+
+        plan.fetch(:jobs).each { |args| LocalizedContentGenerateJob.perform_later(*args) }
+      end
+      plan.merge(plan_digest: digest)
+    end
+
+    def review(payload, apply, operator)
+      entry = entry_for(payload)
+      action = payload.fetch('action')
+      expected_status = action == 'publish' ? 'draft' : 'published'
+      raise ArgumentError, 'Status incompatível' unless entry.status == expected_status
+
+      if action == 'publish'
+        record = Registry.scope(entry.entity_type).find(entry.entity_id)
+        Workflow.validate_pair!(Registry.source(record, entry.field), entry.translated_text, entry.source_digest)
+      end
+      if apply
+        digest = payload['text_digest']
+        Workflow.verify_text_digest!(entry, digest)
+        if action == 'publish'
+          Workflow.publish!(entry, reviewer: operator, expected_text_digest: digest)
+        else
+          Workflow.revoke!(entry, reviewer: operator, expected_text_digest: digest)
+        end
+      end
+      snapshot(entry)
+    end
+  end
+end

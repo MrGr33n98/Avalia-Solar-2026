@@ -1,10 +1,13 @@
-"""Operações somente leitura para o catálogo multilíngue."""
+"""Auditoria e operações controladas de internacionalização."""
 
 from __future__ import annotations
 
 from typing import Any, Callable
 
 import click
+
+from cli_anything.avalia.modules.localization_transport import operator_call
+from cli_anything.avalia.utils.avalia_backend import AvaliaValidationError
 
 from cli_anything.avalia.modules.db_helpers import query_rows, render_generic
 
@@ -150,3 +153,73 @@ def register_localization_module(
             return {"items": rows, "total_attempts": sum(int(r["attempts"]) for r in rows)}
 
         execute_command(ctx, "i18n.attempts", "R0", run, render_generic("Tentativas de tradução"))
+
+
+    def run_operator(ctx: Any, action: str, dry_run: bool, operator: str, reason: str, **args: Any) -> None:
+        def run() -> dict:
+            if not dry_run and (not operator.strip() or len(reason.strip()) < 10):
+                raise AvaliaValidationError("--apply exige --operator e --reason (mínimo 10 caracteres)")
+            if not dry_run and not args.get({"generate": "source_digest", "batch": "plan_digest",
+                                            "publish": "text_digest", "revoke": "text_digest"}[action]):
+                raise AvaliaValidationError("Execute --dry-run e informe o digest retornado")
+            return operator_call(ctx.env, {"action": action, "apply": not dry_run,
+                                           "operator": operator, "reason": reason, **args})
+        execute_command(ctx, f"i18n.{action}", "R2" if action != "inspect" else "R0",
+                        run, render_generic("Workflow de tradução"), dry_run=dry_run)
+
+    @i18n_group.command("inspect")
+    @click.argument("entry_id", type=click.IntRange(1, 10**18 - 1))
+    @pass_ctx
+    def inspect_cmd(ctx: Any, entry_id: int) -> None:
+        """Exibe metadados e hashes da tradução [R0]."""
+        run_operator(ctx, "inspect", True, "", "", entry_id=entry_id)
+
+    @i18n_group.command("generate")
+    @click.option("--resource", type=click.Choice(["products", "categories"]), required=True)
+    @click.option("--id", "entity_id", type=click.IntRange(1, 10**18 - 1), required=True)
+    @click.option("--field", required=True)
+    @click.option("--locale", type=click.Choice(list(_LOCALES)), required=True)
+    @click.option("--source-digest")
+    @click.option("--operator", default="")
+    @click.option("--reason", default="")
+    @click.option("--dry-run/--apply", default=True)
+    @pass_ctx
+    def generate_cmd(ctx: Any, resource: str, entity_id: int, field: str, locale: str,
+                     source_digest: str | None, operator: str, reason: str, dry_run: bool) -> None:
+        """Gera rascunho via Rails, mediante confirmação do hash de origem [R2]."""
+        run_operator(ctx, "generate", dry_run, operator, reason, type=_CATALOG[resource][0],
+                     entity_id=entity_id, field=field, locale=locale, source_digest=source_digest)
+
+    @i18n_group.command("batch")
+    @click.option("--resource", type=click.Choice(["products", "categories"]), required=True)
+    @click.option("--locale", type=click.Choice(list(_LOCALES)), required=True)
+    @click.option("--after-id", type=click.IntRange(0, 10**18 - 1), default=0)
+    @click.option("--record-limit", type=click.IntRange(1, 100), default=25)
+    @click.option("--job-limit", type=click.IntRange(1, 50), default=25)
+    @click.option("--plan-digest")
+    @click.option("--operator", default="")
+    @click.option("--reason", default="")
+    @click.option("--dry-run/--apply", default=True)
+    @pass_ctx
+    def batch_cmd(ctx: Any, resource: str, locale: str, after_id: int, record_limit: int,
+                  job_limit: int, plan_digest: str | None, operator: str, reason: str, dry_run: bool) -> None:
+        """Planeja ou enfileira lote limitado, com digest de confirmação [R2]."""
+        run_operator(ctx, "batch", dry_run, operator, reason, type=_CATALOG[resource][0],
+                     locale=locale, after_id=after_id, record_limit=record_limit,
+                     job_limit=job_limit, plan_digest=plan_digest)
+
+    def register_review_action(action: str) -> None:
+        @i18n_group.command(action)
+        @click.argument("entry_id", type=click.IntRange(1, 10**18 - 1))
+        @click.option("--text-digest")
+        @click.option("--operator", default="")
+        @click.option("--reason", default="")
+        @click.option("--dry-run/--apply", default=True)
+        @pass_ctx
+        def review_cmd(ctx: Any, entry_id: int, text_digest: str | None, operator: str,
+                       reason: str, dry_run: bool) -> None:
+            """Publica ou revoga uma tradução revisada via workflow Rails [R2]."""
+            run_operator(ctx, action, dry_run, operator, reason, entry_id=entry_id, text_digest=text_digest)
+
+    register_review_action("publish")
+    register_review_action("revoke")

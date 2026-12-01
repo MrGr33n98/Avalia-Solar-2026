@@ -40,5 +40,36 @@ def test_cli_import_and_registration():
 
     result = CliRunner().invoke(cli, ["i18n", "--help"])
     assert result.exit_code == 0, result.output
-    for command in ("locales", "status", "coverage", "audit", "queue", "attempts"):
+    for command in ("locales", "status", "coverage", "audit", "queue", "attempts", "inspect", "generate", "batch", "publish", "revoke"):
         assert command in result.output
+
+
+def test_publish_defaults_to_dry_run(monkeypatch):
+    from click.testing import CliRunner
+    from cli_anything.avalia.avalia_cli import cli
+    from cli_anything.avalia.modules import localization
+
+    calls = []
+    def fake(env, payload):
+        calls.append(payload)
+        return {"action": payload["action"], "applied": payload["apply"]}
+    monkeypatch.setattr(localization, "operator_call", fake)
+    result = CliRunner().invoke(cli, ["--json", "i18n", "publish", "42"])
+    assert result.exit_code == 0, result.output
+    assert calls[0]["apply"] is False
+    denied = CliRunner().invoke(cli, ["--json", "i18n", "publish", "42", "--apply"])
+    assert denied.exit_code == 2
+    assert len(calls) == 1
+
+
+def test_transport_never_embeds_payload_in_shell(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from cli_anything.avalia.modules import localization_transport as transport
+
+    def fake(command, **kwargs):
+        assert "unsafe; command" not in " ".join(command)
+        assert json.loads(kwargs["input"])["reason"] == "unsafe; command"
+        return SimpleNamespace(returncode=0, stdout='I18N_RESULT={"action":"publish","applied":false}')
+    monkeypatch.setattr(transport.subprocess, "run", fake)
+    assert transport.operator_call("prod", {"action": "publish", "reason": "unsafe; command"})["applied"] is False

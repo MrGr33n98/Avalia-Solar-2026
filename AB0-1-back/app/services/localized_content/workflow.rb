@@ -38,13 +38,14 @@ module LocalizedContent
       entry
     end
 
-    def publish!(entry, reviewer:)
+    def publish!(entry, reviewer:, expected_text_digest: nil)
       raise ArgumentError, 'Revisor obrigatório' if reviewer.to_s.strip.blank?
 
       record = Registry.scope(entry.entity_type).find(entry.entity_id)
       record.with_lock do
         entry.with_lock do
           raise ArgumentError, 'Somente rascunhos podem ser publicados' unless entry.status == 'draft'
+          verify_text_digest!(entry, expected_text_digest) if expected_text_digest
 
           validate_pair!(Registry.source(record, entry.field), entry.translated_text, entry.source_digest)
           entry.update!(status: 'published', reviewed_by: reviewer, reviewed_at: Time.current)
@@ -53,13 +54,21 @@ module LocalizedContent
       entry
     end
 
-    def revoke!(entry, reviewer:)
+    def revoke!(entry, reviewer:, expected_text_digest: nil)
       raise ArgumentError, 'Revisor obrigatório' if reviewer.to_s.strip.blank?
 
       entry.with_lock do
+        if expected_text_digest
+          raise ArgumentError, 'Somente traduções publicadas podem ser revogadas' unless entry.status == 'published'
+          verify_text_digest!(entry, expected_text_digest)
+        end
         entry.update!(status: 'revoked', reviewed_by: reviewer, reviewed_at: Time.current)
       end
       entry
+    end
+
+    def verify_text_digest!(entry, expected_text_digest)
+      raise ArgumentError, 'Texto alterado desde a revisão' unless Registry.digest(entry.translated_text) == expected_text_digest
     end
 
     def validate_pair!(source, text, expected_digest)
