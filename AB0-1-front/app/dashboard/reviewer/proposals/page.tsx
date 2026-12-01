@@ -1,13 +1,14 @@
-import { ReviewerShell } from '@/components/reviewer/ReviewerShell';
-import { MarketplaceProposalsWorkspace } from '@/components/reviewer/MarketplaceProposalsWorkspace';
+import { redirect } from 'next/navigation';
+import { legacyProposalsDestination } from '@/lib/reviewer-legacy-routes';
 
-export default function ReviewerProposalsPage() {
-  return (
-    <ReviewerShell>
-      <Suspense fallback={<p role="status">Carregando propostas…</p>}>
-        <MarketplaceProposalsWorkspace />
-      </Suspense>
-    </ReviewerShell>
-  );
+/**
+ * Rota legada: renderizava o workspace dentro do ReviewerShell antigo, com outra navegação.
+ * Redireciona para o workspace canônico (Spec 034, G-NAV-02).
+ */
+export default function LegacyReviewerProposalsPage({
+  searchParams,
+}: {
+  searchParams?: Record<string, string | string[] | undefined>;
+}) {
+  redirect(legacyProposalsDestination(searchParams));
 }
-import { Suspense } from 'react';
