@@ -273,6 +273,8 @@ Devise.setup do |config|
   # up on your models and hooks.
   OmniAuth.config.allowed_request_methods = [:post, :get]
   OmniAuth.config.silence_get_warning = true
+  oauth_full_host = ENV['OAUTH_FULL_HOST'].presence || (Rails.env.production? ? 'https://auth.avaliasolar.com.br' : nil)
+  OmniAuth.config.full_host = oauth_full_host if oauth_full_host.present?
 
   config.omniauth :google_oauth2,
                   ENV.fetch('GOOGLE_CLIENT_ID', nil),

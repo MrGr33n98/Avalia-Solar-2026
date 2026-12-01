@@ -30,8 +30,48 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
   private
 
-  def frontend_url
+  ALLOWED_OAUTH_ORIGINS = %w[
+    https://www.avaliasolar.com.br
+    https://avaliasolar.com.br
+    https://app.avaliasolar.com.br
+    https://crm.avaliasolar.com.br
+  ].freeze
+
+  def default_frontend_url
     ENV.fetch('FRONTEND_ORIGIN', ENV.fetch('FRONTEND_URL', Rails.env.production? ? 'https://www.avaliasolar.com.br' : 'http://localhost:3000'))
+  end
+
+  def frontend_url
+    candidate = request.env['omniauth.params']&.dig('origin').presence || request.env['omniauth.origin'].presence
+    allowed_origin(candidate) || default_frontend_url
+  end
+
+  def allowed_origin(raw_url)
+    return nil if raw_url.blank?
+
+    uri = URI.parse(raw_url.to_s.strip)
+    return nil unless %w[http https].include?(uri.scheme) && uri.host.present?
+
+    normalized = "#{uri.scheme}://#{uri.host.downcase}"
+    normalized = "#{normalized}:#{uri.port}" if uri.port && ![80, 443].include?(uri.port)
+
+    allowed = ALLOWED_OAUTH_ORIGINS.dup
+    allowed << normalize_origin(default_frontend_url)
+    allowed.concat(%w[http://localhost:3000 http://127.0.0.1:3000]) unless Rails.env.production?
+
+    allowed.compact.include?(normalized) ? normalized : nil
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def normalize_origin(raw_url)
+    uri = URI.parse(raw_url.to_s.strip)
+    return nil unless %w[http https].include?(uri.scheme) && uri.host.present?
+
+    base = "#{uri.scheme}://#{uri.host.downcase}"
+    uri.port && ![80, 443].include?(uri.port) ? "#{base}:#{uri.port}" : base
+  rescue URI::InvalidURIError
+    nil
   end
 
   def handle_oauth(provider_name)

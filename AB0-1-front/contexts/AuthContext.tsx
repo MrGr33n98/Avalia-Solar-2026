@@ -16,6 +16,7 @@ import {
   getErrorStatus,
 } from '@/lib/api';
 import { getApiOrigin } from '@/lib/api-config';
+import { getSocialAuthOrigin } from '@/lib/routing/surface-origins';
 import { identify, track, reset, updateContext } from '@/lib/analytics/lazy';
 import { handleUserIdentified } from '@/lib/analytics/identity-stitch';
 import { getSessionId } from '@/lib/analytics/session';
@@ -432,19 +433,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const startSocialLogin = (provider: 'google_oauth2' | 'facebook' | 'linkedin') => {
+    const authOrigin = getSocialAuthOrigin() || getApiOrigin();
+    const returnOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const query = returnOrigin ? `?origin=${encodeURIComponent(returnOrigin)}` : '';
+    window.location.href = `${authOrigin}/users/auth/${provider}${query}`;
+  };
+
   const signInWithGoogle = async () => {
-    const railsOrigin = getApiOrigin();
-    window.location.href = `${railsOrigin}/users/auth/google_oauth2`;
+    startSocialLogin('google_oauth2');
   };
 
   const signInWithFacebook = async () => {
-    const railsOrigin = getApiOrigin();
-    window.location.href = `${railsOrigin}/users/auth/facebook`;
+    startSocialLogin('facebook');
   };
 
   const signInWithLinkedIn = async () => {
-    const railsOrigin = getApiOrigin();
-    window.location.href = `${railsOrigin}/users/auth/linkedin`;
+    startSocialLogin('linkedin');
   };
 
   const logout = async () => {

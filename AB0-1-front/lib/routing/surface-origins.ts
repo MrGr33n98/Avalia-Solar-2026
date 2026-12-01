@@ -4,8 +4,26 @@ export const SURFACE_ORIGINS = {
   public: process.env.NEXT_PUBLIC_PUBLIC_ORIGIN || 'https://www.avaliasolar.com.br',
   company: process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://app.avaliasolar.com.br',
   crm: process.env.NEXT_PUBLIC_CRM_ORIGIN || 'https://crm.avaliasolar.com.br',
+  auth: process.env.NEXT_PUBLIC_AUTH_ORIGIN || 'https://auth.avaliasolar.com.br',
   api: process.env.NEXT_PUBLIC_API_BASE_URL || 'https://api.avaliasolar.com.br',
 } as const;
+
+export function getSocialAuthOrigin(currentHost?: string | null): string {
+  const host =
+    currentHost ??
+    (typeof window !== 'undefined' ? window.location.host : undefined);
+
+  if (host && !isCanonicalSurfaceHost(host)) {
+    return '';
+  }
+
+  const configured = (process.env.NEXT_PUBLIC_AUTH_ORIGIN || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production' || (host && isCanonicalSurfaceHost(host))) {
+    return SURFACE_ORIGINS.auth.replace(/\/+$/, '');
+  }
+  return '';
+}
 
 const CANONICAL_SURFACE_HOSTS = new Set(
   [SURFACE_ORIGINS.public, SURFACE_ORIGINS.company, SURFACE_ORIGINS.crm]

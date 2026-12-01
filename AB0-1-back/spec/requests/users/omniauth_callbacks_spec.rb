@@ -90,4 +90,23 @@ RSpec.describe 'Users OmniAuth callbacks with Doorkeeper OAuth flow', type: :req
     get '/users/auth/google_oauth2/callback'
     expect(response).to redirect_to('https://www.avaliasolar.com.br/auth/callback?status=success')
   end
+
+  it 'redirects back to an allowlisted surface origin when provided during oauth request' do
+    get '/users/auth/google_oauth2', params: { origin: 'https://app.avaliasolar.com.br' }
+    expect(response).to have_http_status(:found)
+
+    follow_redirect!
+    expect(response).to redirect_to('https://app.avaliasolar.com.br/auth/callback?status=success')
+  end
+
+  it 'ignores untrusted external origins to prevent open redirect' do
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('FRONTEND_ORIGIN', anything).and_return('https://www.avaliasolar.com.br')
+
+    get '/users/auth/google_oauth2', params: { origin: 'https://evil.example.com' }
+    expect(response).to have_http_status(:found)
+
+    follow_redirect!
+    expect(response).to redirect_to('https://www.avaliasolar.com.br/auth/callback?status=success')
+  end
 end

@@ -1,5 +1,5 @@
 import { resolvePostAuthDestination } from '@/lib/auth/post-auth-destination';
-import { isCanonicalSurfaceHost } from '@/lib/routing/surface-origins';
+import { getSocialAuthOrigin, isCanonicalSurfaceHost } from '@/lib/routing/surface-origins';
 import type { User } from '@/lib/api';
 
 const makeUser = (role: User['role']): User => ({
@@ -85,6 +85,19 @@ describe('resolvePostAuthDestination origin isolation', () => {
         currentHost: 'www.avaliasolar.com.br',
       })
     ).toBe('https://crm.avaliasolar.com.br/dashboard/sales/leads');
+  });
+});
+
+describe('getSocialAuthOrigin', () => {
+  it('uses canonical auth.avaliasolar.com.br on production surfaces', () => {
+    expect(getSocialAuthOrigin('app.avaliasolar.com.br')).toBe('https://auth.avaliasolar.com.br');
+    expect(getSocialAuthOrigin('www.avaliasolar.com.br')).toBe('https://auth.avaliasolar.com.br');
+    expect(getSocialAuthOrigin('crm.avaliasolar.com.br')).toBe('https://auth.avaliasolar.com.br');
+  });
+
+  it('keeps relative paths on localhost for dev and E2E isolation', () => {
+    expect(getSocialAuthOrigin('localhost:3000')).toBe('');
+    expect(getSocialAuthOrigin('127.0.0.1:3000')).toBe('');
   });
 });
 
