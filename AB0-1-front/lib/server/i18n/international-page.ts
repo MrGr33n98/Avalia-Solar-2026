@@ -9,8 +9,9 @@ import { validInternationalSlug } from '@/lib/i18n/routes';
 import { readPublicSections } from '@/lib/i18n/public-sections';
 import { readCompanyProfile } from '@/lib/i18n/international-company-profile';
 import { readReviewPreviews } from '@/lib/i18n/international-reviews';
+import { readTechnicalSpecs, readCatalogProducts } from '@/lib/i18n/international-technical-catalog';
 
-type InternationalPage = { title: string; description: string; originalPath: string; articleBody: string | null; companyProfile: ReturnType<typeof readCompanyProfile>; reviews: ReturnType<typeof readReviewPreviews> } & ReturnType<typeof readPublicSections>;
+type InternationalPage = { title: string; description: string; originalPath: string; articleBody: string | null; companyProfile: ReturnType<typeof readCompanyProfile>; reviews: ReturnType<typeof readReviewPreviews>; specifications: ReturnType<typeof readTechnicalSpecs>; catalogProducts: ReturnType<typeof readCatalogProducts> } & ReturnType<typeof readPublicSections>;
 
 export const getInternationalPage = cache(async (
   locale: InternationalLocale, resource: InternationalResource, slug: string
@@ -37,5 +38,5 @@ export const getInternationalPage = cache(async (
   if (originalPath !== `/${resource}/${slug}`) return null;
   const articleBody = resource === 'blog' && typeof record.article_body === 'string' &&
     record.article_body.trim() && record.article_body.length <= 32000 ? record.article_body : null;
-  return { title: record.title, description: record.description, originalPath, articleBody, companyProfile: resource === 'companies' ? readCompanyProfile(record.company_profile) : null, reviews: resource === 'companies' ? readReviewPreviews(record.reviews) : [], ...readPublicSections(record) };
+  return { title: record.title, description: record.description, originalPath, articleBody, companyProfile: resource === 'companies' ? readCompanyProfile(record.company_profile) : null, reviews: resource === 'companies' ? readReviewPreviews(record.reviews) : [], specifications: resource === 'products' ? readTechnicalSpecs(record.specifications) : [], catalogProducts: resource === 'companies' ? readCatalogProducts(record.catalog_products) : [], ...readPublicSections(record) };
 });
