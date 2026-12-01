@@ -8,8 +8,9 @@ module MailerHelper
     @transactional_locale || 'pt-BR'
   end
 
-  def transactional_text(source)
-    LocalizedContent::TransactionalCopy.text(transactional_locale, source)
+  def transactional_text(source, **values)
+    template = LocalizedContent::TransactionalCopy.text(transactional_locale, source)
+    values.empty? ? template : format(template, values)
   end
 
   def mailer_public_origin

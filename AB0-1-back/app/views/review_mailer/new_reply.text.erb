@@ -1,7 +1,7 @@
-Sua avaliação recebeu uma resposta
+<%= transactional_text("Sua avaliação recebeu uma resposta") %>
 
-<%= @company.name %> respondeu:
+<%= transactional_text("%{company} respondeu:", company: @company.name) %>
 <%= @reply %>
 
-Ver avaliação e resposta:
+<%= transactional_text("Ver avaliação e resposta") %>:
 <%= @review_url %>

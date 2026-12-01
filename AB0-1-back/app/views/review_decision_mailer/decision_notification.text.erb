@@ -1,11 +1,11 @@
-Atualização da sua avaliação
+<%= transactional_text("Atualização da sua avaliação") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-O status da sua avaliação sobre <%= @company.name %> foi atualizado para: <%= @new_status %>.
+<%= transactional_text("O status da sua avaliação sobre %{company} foi atualizado para: %{status}.", company: @company.name, status: transactional_text(@new_status.to_s)) %>
 <% if @notes.present? %>
-Observação: <%= @notes %>
+<%= transactional_text("Observação:") %> <%= @notes %>
 <% end %>
 
-Ver página da empresa:
+<%= transactional_text("Ver página da empresa") %>:
 <%= @company_url %>

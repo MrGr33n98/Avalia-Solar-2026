@@ -1,8 +1,8 @@
-Acesso liberado
+<%= transactional_text("Acesso liberado") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-Seu acesso à empresa <%= @company.name %> foi aprovado.
+<%= transactional_text("Seu acesso à empresa %{company} foi aprovado.", company: @company.name) %>
 
-Acessar painel da empresa:
+<%= transactional_text("Acessar painel da empresa") %>:
 <%= @dashboard_url %>

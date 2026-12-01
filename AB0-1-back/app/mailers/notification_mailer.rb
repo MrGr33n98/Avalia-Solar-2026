@@ -27,6 +27,7 @@ class NotificationMailer < ApplicationMailer
   # System notification
   def system_notification(user, notification_type, data)
     @user = user
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
     @notification_type = notification_type
     @data = data
 
@@ -40,11 +41,11 @@ class NotificationMailer < ApplicationMailer
 
   def notification_subject(type)
     case type
-    when 'new_follower' then 'Você tem um novo seguidor!'
-    when 'new_comment' then 'Novo comentário na sua avaliação'
-    when 'review_helpful' then 'Sua avaliação foi marcada como útil'
-    when 'company_response' then 'A empresa respondeu sua avaliação'
-    else 'Nova notificação - Avalia Solar'
+    when 'new_follower' then transactional_text('Você tem um novo seguidor!')
+    when 'new_comment' then transactional_text('Novo comentário na sua avaliação')
+    when 'review_helpful' then transactional_text('Sua avaliação foi marcada como útil')
+    when 'company_response' then transactional_text('A empresa respondeu sua avaliação')
+    else transactional_text('Nova notificação - Avalia Solar')
     end
   end
 end

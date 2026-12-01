@@ -1,6 +1,6 @@
-Solicitação rejeitada
+<%= transactional_text("Solicitação rejeitada") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-Sua solicitação de acesso à empresa <%= @company.name %> não foi aprovada.
-Motivo: <%= @reason %>
+<%= transactional_text("Sua solicitação de acesso à empresa %{company} não foi aprovada.", company: @company.name) %>
+<%= transactional_text("Motivo:") %> <%= @reason %>

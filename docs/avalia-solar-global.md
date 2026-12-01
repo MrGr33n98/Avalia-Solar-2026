@@ -110,3 +110,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## E-mails de conta — ampliação
 - Todos os sete templates do UserMailer (confirmação, duas variantes de recuperação de senha, aprovação, rejeição, boas-vindas, alteração de dados) localizados em HTML e texto. Campos conhecidos de alteração de dados traduzidos; valores privados nunca incluídos pelo novo código. Preferência UI vinculada ao usuário autenticado para evitar reutilizar estado de outra conta. Ações iniciais de cadastro sem preferência persistida continuam em pt-BR.
 - Ainda faltam mailers de empresa, leads/OTP, avaliações, notificações genéricas e conteúdo dinâmico. CI anterior bd5bfbd passou nos três jobs dedicados; novo head ainda requer validação.
+
+## E-mails de acesso, avaliações e notificações
+- 37 novas chaves para CompanyAccessMailer (aprovação/rejeição), ReviewMailer (resposta), ReviewDecisionMailer (moderação) e NotificationMailer.system_notification. HTML/texto e assunto respeitam preferência persistida do destinatário. Identidade empresarial, respostas, motivos fornecidos e notas de moderação permanecem originais; interpolação usa strings escapadas normalmente pelo ERB. Sem chamadas externas.
+- E-mails enviados a endereço empresarial sem usuário explícito, convites, OTP de lead e múltiplos destinatários permanecem pt-BR até definir preferência do destinatário de forma segura. Onboarding que envia senha provisória é fluxo legado e requer revisão de segurança independente.
+- CI dedicado a9974e1 aprovado nos três jobs; novos testes de mailers aguardam execução.

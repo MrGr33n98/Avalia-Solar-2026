@@ -2,6 +2,7 @@ class ReviewDecisionMailer < ApplicationMailer
   def decision_notification
     @review = params[:review]
     @user = @review.user
+    @transactional_locale = UserLocalePreference.email_locale_for(@user)
     @new_status = params[:new_status]
     @previous_status = params[:previous_status]
     @notes = params[:notes]
@@ -20,11 +21,11 @@ class ReviewDecisionMailer < ApplicationMailer
   def email_subject
     case @new_status.to_s
     when 'approved'
-      'Sua avaliação foi aprovada'
+      transactional_text('Sua avaliação foi aprovada')
     when 'rejected'
-      'Sua avaliação foi rejeitada'
+      transactional_text('Sua avaliação foi rejeitada')
     else
-      'Atualização na sua avaliação'
+      transactional_text('Atualização na sua avaliação')
     end
   end
 end
