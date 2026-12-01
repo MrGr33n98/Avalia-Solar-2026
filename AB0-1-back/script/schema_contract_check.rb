@@ -242,8 +242,34 @@ required_phase_two_schema = {
 
 required_phase_two_migrations = %w[20260825120000 20260825120100].freeze
 
+required_i18n_schema = {
+  localized_content_entries: %i[entity_type entity_id field locale source_digest translated_text status provider reviewed_by reviewed_at],
+  localized_content_attempts: %i[attempted_on entity_type entity_id field locale source_digest reserved_usd_micros reported_tokens reported_model outcome],
+  localized_content_events: %i[localized_content_entry_id action actor reason before_status after_status before_text_digest after_text_digest created_at],
+  user_locale_preferences: %i[user_id email_locale]
+}.freeze
+required_i18n_migrations = %w[20261201090000 20261201090100 20261201090200 20261201090300 20261201090400 20261201090500].freeze
 connection = ActiveRecord::Base.connection
 errors = []
+
+required_i18n_schema.each do |table, columns|
+  unless connection.data_source_exists?(table)
+    errors << "tabela i18n ausente: #{table}"
+    next
+  end
+  columns.each do |column|
+    errors << "coluna i18n ausente: #{table}.#{column}" unless connection.column_exists?(table, column)
+  end
+end
+errors << 'extensão pgcrypto ausente para busca localizada' unless connection.extension_enabled?('pgcrypto')
+if connection.data_source_exists?(:localized_content_entries)
+  unless connection.index_exists?(:localized_content_entries, %i[entity_type entity_id field locale source_digest], unique: true, name: 'idx_localized_content_source')
+    errors << 'índice único de origem i18n ausente'
+  end
+end
+if connection.data_source_exists?(:user_locale_preferences)
+  errors << 'índice único de preferência ausente' unless connection.index_exists?(:user_locale_preferences, :user_id, unique: true)
+end
 
 required_schema.each do |table, columns|
   unless connection.data_source_exists?(table)
@@ -341,6 +367,9 @@ required_phase_two_schema.each do |table, columns|
 end
 
 applied_migrations = connection.select_values('SELECT version FROM schema_migrations')
+required_i18n_migrations.each do |version|
+  errors << "migration i18n não aplicada: #{version}" unless applied_migrations.include?(version)
+end
 required_migrations.each do |version|
   errors << "migration não aplicada: #{version}" unless applied_migrations.include?(version)
 end

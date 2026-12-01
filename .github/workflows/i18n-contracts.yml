@@ -8,6 +8,9 @@ on:
       - 'tools/avalia-cli/**'
       - 'packages/mcp-ui/**'
       - '.github/workflows/i18n-contracts.yml'
+      - '.github/workflows/cd-*.yml'
+      - 'Dockerfile.frontend'
+      - '.env.example'
   workflow_dispatch:
 
 permissions:
