@@ -1,5 +1,6 @@
 'use client';
 
+import { useConversionUi } from '@/components/i18n/useConversionUi';
 import React from 'react';
 import Image from 'next/image';
 import { Home, Building, Building2, Check } from 'lucide-react';
@@ -18,6 +19,15 @@ interface QuoteStepSolutionProps {
 }
 
 export function QuoteStepSolution({ form, onUpdate }: QuoteStepSolutionProps) {
+  const labels = useConversionUi();
+  const solutions: Record<string, { label: string; alt: string; tagline: string }> = {
+    'solar-residencial': { label: labels.solar, alt: labels.solarAlt, tagline: labels.solarTag },
+    'wallbox-residencial': { label: labels.ev, alt: labels.evAlt, tagline: labels.evTag },
+    baterias: { label: labels.battery, alt: labels.batteryAlt, tagline: labels.batteryTag },
+  };
+  const profiles: Record<string, string> = {
+    residential: labels.residential, condominium: labels.condominium, commercial: labels.commercial,
+  };
   const handleSelectSolution = (sol: SolutionOption) => {
     onUpdate({
       productVertical: sol.label,
@@ -36,11 +46,11 @@ export function QuoteStepSolution({ form, onUpdate }: QuoteStepSolutionProps) {
       {/* Grupo 1: Soluções com Ícones 3D Autênticos */}
       <fieldset className="space-y-2 border-none p-0 m-0">
         <legend className="text-xs font-black uppercase tracking-wider text-slate-700">
-          O que você deseja comparar?
+          {labels.chooseSolution}
         </legend>
         <div
           role="radiogroup"
-          aria-label="Solução desejada"
+          aria-label={labels.solutionAria}
           className="grid grid-cols-1 sm:grid-cols-3 gap-2"
         >
           {SOLUTION_OPTIONS.map((sol) => {
@@ -70,7 +80,7 @@ export function QuoteStepSolution({ form, onUpdate }: QuoteStepSolutionProps) {
                 <div className="relative h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100/80 p-0.5">
                   <Image
                     src={sol.iconAsset}
-                    alt={sol.alt}
+                    alt={solutions[sol.slug]?.alt || sol.alt}
                     width={40}
                     height={40}
                     className="h-full w-full object-contain"
@@ -80,10 +90,10 @@ export function QuoteStepSolution({ form, onUpdate }: QuoteStepSolutionProps) {
 
                 <div className="flex-1 min-w-0 pr-6 sm:pr-0">
                   <p className="text-xs font-bold text-slate-900 leading-tight">
-                    {sol.label}
+                    {solutions[sol.slug]?.label || sol.label}
                   </p>
                   <p className="text-[10px] text-slate-500 mt-0.5 hidden sm:block line-clamp-1">
-                    {sol.tagline}
+                    {solutions[sol.slug]?.tagline || sol.tagline}
                   </p>
                 </div>
 
@@ -107,11 +117,11 @@ export function QuoteStepSolution({ form, onUpdate }: QuoteStepSolutionProps) {
       {/* Grupo 2: Perfil do Projeto (Residencial, Condomínio, Comercial) */}
       <fieldset className="space-y-2 border-none p-0 m-0">
         <legend className="text-xs font-black uppercase tracking-wider text-slate-700">
-          Qual é o seu projeto?
+          {labels.chooseProject}
         </legend>
         <div
           role="radiogroup"
-          aria-label="Perfil do projeto"
+          aria-label={labels.projectAria}
           className="grid grid-cols-3 gap-2"
         >
           {PROJECT_PROFILE_OPTIONS.map((prof) => {
@@ -142,7 +152,7 @@ export function QuoteStepSolution({ form, onUpdate }: QuoteStepSolutionProps) {
                   {prof.iconName === 'Building2' && <Building2 className="h-4 w-4" />}
                 </div>
                 <span className="text-[11px] font-bold leading-tight">
-                  {prof.label}
+                  {profiles[prof.canonical] || prof.label}
                 </span>
               </div>
             );

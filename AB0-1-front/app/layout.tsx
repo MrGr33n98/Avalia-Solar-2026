@@ -175,17 +175,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           themes={['light', 'darkmodern', 'monokai']}
         >
           <UtmProvider>
-            <Providers>
-              <LocaleProvider>
+            <LocaleProvider>
+              <Providers>
                 <Navbar />
                 <NavbarBannerSlot />
                 <AppContentFrame>{children}</AppContentFrame>
                 <ConditionalFooter />
                 <MobileBottomNav />
-              </LocaleProvider>
-              <DeferredClientRuntime />
-              <ChunkLoadRecovery />
-            </Providers>
+                <DeferredClientRuntime />
+                <ChunkLoadRecovery />
+              </Providers>
+            </LocaleProvider>
           </UtmProvider>
         </ThemeProvider>
 

@@ -34,7 +34,6 @@ from cli_anything.avalia.ui.registry import (
     suggest,
 )
 from cli_anything.avalia.ui.theme import get_console, glyph, plain_mode
-from cli_anything.avalia.utils.repl_skin import ReplSkin
 
 SHELL_BUILTINS = {
     "help": "Exibir menu do contexto atual",
@@ -180,6 +179,9 @@ def run_smart_shell(cli_root: click.Group, version: str, initial_env: str = "loc
     tree = build_tree(cli_root)
     st = stats(tree)
     console = get_console()
+    # Import only when opening the shell; repl_skin imports ui.components.
+    from cli_anything.avalia.utils.repl_skin import ReplSkin
+
     skin = ReplSkin("avalia", version=version)
 
     console.print(ascli_banner(version=version, env=env, subtitle="Smart Shell · Autocomplete ao vivo"))

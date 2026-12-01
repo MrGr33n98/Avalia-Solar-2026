@@ -32,3 +32,13 @@ def test_company_coverage_does_not_include_private_fields():
     assert "src.status = 'active'" in sql
     assert "src.email" not in sql
     assert "src.cnpj" not in sql
+
+
+def test_cli_import_and_registration():
+    from click.testing import CliRunner
+    from cli_anything.avalia.avalia_cli import cli
+
+    result = CliRunner().invoke(cli, ["i18n", "--help"])
+    assert result.exit_code == 0, result.output
+    for command in ("locales", "status", "coverage", "audit"):
+        assert command in result.output

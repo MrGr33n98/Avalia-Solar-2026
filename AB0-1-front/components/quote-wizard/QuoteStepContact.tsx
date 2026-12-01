@@ -1,5 +1,6 @@
 'use client';
 
+import { useConversionUi } from '@/components/i18n/useConversionUi';
 import React from 'react';
 import Link from 'next/link';
 import { User, Phone, Mail, AlertCircle } from 'lucide-react';
@@ -21,6 +22,7 @@ export function QuoteStepContact({
   errors = {},
   onClearError,
 }: QuoteStepContactProps) {
+  const labels = useConversionUi();
   const handleConsentToggle = (checked: boolean) => {
     onUpdate({ consent: checked });
     if (checked && onClearError) {
@@ -36,7 +38,7 @@ export function QuoteStepContact({
           htmlFor="wizard-fullname"
           className="text-[11px] font-bold uppercase tracking-wider text-slate-600"
         >
-          Nome Completo
+          {labels.fullName}
         </Label>
         <div className="relative">
           <div className="absolute left-3 top-[11px] text-slate-400 pointer-events-none">
@@ -50,7 +52,7 @@ export function QuoteStepContact({
               onUpdate({ fullName: e.target.value });
               if (errors.fullName && onClearError) onClearError('fullName');
             }}
-            placeholder="Seu nome ou da sua empresa"
+            placeholder={labels.namePlaceholder}
             className="h-10 w-full rounded-xl border-slate-200 pl-9 text-xs font-medium focus:border-blue-500"
             aria-invalid={Boolean(errors.fullName)}
             aria-describedby={errors.fullName ? 'fullname-error' : undefined}
@@ -72,7 +74,7 @@ export function QuoteStepContact({
             htmlFor="wizard-phone"
             className="text-[11px] font-bold uppercase tracking-wider text-slate-600"
           >
-            WhatsApp / Celular
+            {labels.phone}
           </Label>
           <div className="relative">
             <div className="absolute left-3 top-[11px] text-[#25D366] pointer-events-none">
@@ -107,7 +109,7 @@ export function QuoteStepContact({
             htmlFor="wizard-email"
             className="text-[11px] font-bold uppercase tracking-wider text-slate-600"
           >
-            E-mail
+            {labels.email}
           </Label>
           <div className="relative">
             <div className="absolute left-3 top-[11px] text-slate-400 pointer-events-none">
@@ -122,7 +124,7 @@ export function QuoteStepContact({
                 onUpdate({ email: e.target.value });
                 if (errors.email && onClearError) onClearError('email');
               }}
-              placeholder="seuemail@exemplo.com"
+              placeholder={labels.emailPlaceholder}
               className="h-10 w-full rounded-xl border-slate-200 pl-9 text-xs font-medium focus:border-blue-500"
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? 'email-error' : undefined}

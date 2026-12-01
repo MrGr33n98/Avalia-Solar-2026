@@ -1,5 +1,6 @@
 'use client';
 
+import { useConversionUi } from '@/components/i18n/useConversionUi';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -44,13 +45,6 @@ import { QuoteStepSuccess } from './quote-wizard/QuoteStepSuccess';
 
 const TOTAL_STEPS = 4;
 
-const STEP_LABELS: Record<number, string> = {
-  1: 'Solução',
-  2: 'Projeto',
-  3: 'Contato',
-  4: 'Revisão',
-};
-
 type QuoteWizardOpenDetail = {
   preferredCompanyId?: number;
   source?: string;
@@ -59,6 +53,8 @@ type QuoteWizardOpenDetail = {
 };
 
 export default function QuoteWizardModal() {
+  const labels = useConversionUi();
+  const stepLabels: Record<number, string> = { 1: labels.solution, 2: labels.project, 3: labels.contact, 4: labels.review };
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<WizardFormState>(INITIAL_WIZARD_FORM);
@@ -444,9 +440,9 @@ export default function QuoteWizardModal() {
           'border border-slate-200/80 bg-white p-0 gap-0 rounded-3xl shadow-2xl transition-all'
         )}
       >
-        <DialogTitle className="sr-only">Solicitar Orçamento</DialogTitle>
+        <DialogTitle className="sr-only">{labels.wizardTitle}</DialogTitle>
         <DialogDescription className="sr-only">
-          Solicitação de orçamento personalizada para energia solar e mobilidade elétrica
+          {labels.wizardDescription}
         </DialogDescription>
 
         {/* Topo Compacto com Empresa Destinatária */}
@@ -493,7 +489,7 @@ export default function QuoteWizardModal() {
               <div className="h-7 w-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black">
                 AS
               </div>
-              <span>Solicitar Orçamento</span>
+              <span>{labels.wizardTitle}</span>
             </div>
           )}
         </div>
@@ -525,7 +521,7 @@ export default function QuoteWizardModal() {
                         isCurrent ? 'text-blue-600' : isPast ? 'text-slate-800' : 'text-slate-400'
                       )}
                     >
-                      {STEP_LABELS[s]}
+                      {stepLabels[s]}
                     </span>
                   </div>
                 );
@@ -605,7 +601,7 @@ export default function QuoteWizardModal() {
               className="h-10 px-3 text-xs font-bold text-slate-600 hover:text-slate-900 disabled:opacity-40"
             >
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-              <span>Voltar</span>
+              <span>{labels.back}</span>
             </Button>
 
             {step < TOTAL_STEPS ? (
@@ -615,7 +611,7 @@ export default function QuoteWizardModal() {
                 disabled={submitting}
                 className="h-10 min-w-[120px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all active:scale-[0.98]"
               >
-                <span>Avançar</span>
+                <span>{labels.next}</span>
                 <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
               </Button>
             ) : (
@@ -628,10 +624,10 @@ export default function QuoteWizardModal() {
                 {submitting ? (
                   <span className="flex items-center gap-1.5">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Enviando...</span>
+                    <span>{labels.sending}</span>
                   </span>
                 ) : (
-                  <span>Enviar Solicitação</span>
+                  <span>{labels.submit}</span>
                 )}
               </Button>
             )}

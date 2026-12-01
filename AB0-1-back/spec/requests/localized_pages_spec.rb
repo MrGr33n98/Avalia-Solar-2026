@@ -35,7 +35,7 @@ RSpec.describe 'International SSR preview', type: :request do
     get path
     expect(response).to have_http_status(:ok)
     expect(JSON.parse(response.body)).to include('title' => 'Inverters', 'description' => 'Rated power 10 kW')
-    expect(response.headers['X-Robots-Tag']).to eq('noindex, nofollow')
+    expect(response.headers['X-Robots-Tag'].split(',').map(&:strip)).to include('noindex', 'nofollow')
 
     category.update_column(:description, 'Potência de 12 kW')
     get path

@@ -1,5 +1,6 @@
 'use client';
 
+import { useConversionUi } from '@/components/i18n/useConversionUi';
 import React from 'react';
 import { ClipboardList, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,7 @@ export function QuoteCTA({
   className,
   ...props
 }: QuoteCTAProps) {
+  const labels = useConversionUi();
   const handleRequest = () => {
     onRequest?.();
     if (!onRequest) {
@@ -58,13 +60,13 @@ export function QuoteCTA({
       });
     }
   };
-  const visibleLabel = context === 'card' ? shortLabel : 'Solicitar orçamento';
+  const visibleLabel = context === 'card' ? (shortLabel === 'Orçamento' ? labels.quoteShort : shortLabel) : labels.quote;
   const isComparison = context === 'comparison';
 
   return (
     <Button
       type="button"
-      aria-label="Solicitar orçamento"
+      aria-label={labels.quote}
       disabled={loading || disabled}
       onClick={handleRequest}
       className={cn(

@@ -81,3 +81,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## FAQ internacional e CI dedicado
 - Cinco perguntas e respostas adaptadas do conteúdo público da home nos quatro idiomas adicionais, renderizadas no servidor em elementos details/summary. Sem dados privados, preços fictícios ou nova promessa comercial. Ainda não equivale à home brasileira completa.
 - Workflow i18n-contracts.yml executa testes dedicados de frontend/SEO, Rails/PostgreSQL isolado com migrations e Zeitwerk, e CLI. Geração externa desativada no CI. Não modifica gates obrigatórios existentes nem publica conteúdo. Aguardar resultados do workflow para validar a implementação.
+
+## Conversão e comparação
+- 56 chaves em cinco idiomas para QuoteCTA, cabeçalho/stepper/rodapé do wizard, seleção de solução/perfil, campos de contato, checkbox e resumo comparativo. Provider envolve os modais globais. Valores enviados, LGPD, OTP, validações, preços e regras comerciais não mudam. Consentimento, detalhes, revisão, OTP, erros e sucesso do wizard continuam em português; não é cobertura integral.
+- CI inicial: corrigida expectativa do cabeçalho X-Robots-Tag para aceitar noarchive adicional, mantendo noindex/nofollow obrigatórios. Corrigido import circular da CLI movendo ReplSkin para o momento de uso. Validação de import/registro adicionada. Resultado do novo CI pendente.
