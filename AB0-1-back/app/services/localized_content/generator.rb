@@ -14,7 +14,7 @@ module LocalizedContent
 
     module_function
 
-    def call(type:, id:, field:, locale:)
+    def call(type:, id:, field:, locale:, expected_digest: nil)
       raise ArgumentError, 'Geração desativada' unless ENV['LOCALIZED_CONTENT_GENERATION_ENABLED'] == 'true'
       raise ArgumentError, 'Idioma não permitido' unless Registry::LOCALES.include?(locale)
       # Primeiro piloto: apenas produtos e categorias ativos; outros tipos exigem auditoria de dados.
@@ -27,9 +27,13 @@ module LocalizedContent
       end
 
       digest = Registry.digest(source)
+      raise ArgumentError, 'Origem alterada desde a fila' if expected_digest && digest != expected_digest
+
       existing = LocalizedContentEntry.find_by(entity_type: type, entity_id: id, field: field,
                                                locale: locale, source_digest: digest)
       return existing if existing
+
+      AttemptBudget.reserve!(type: type, id: id, field: field, locale: locale, source_digest: digest)
 
       result = Chat::LlmGateway.call(
         messages: [{ role: 'user', content: { locale: locale, text: source }.to_json }],

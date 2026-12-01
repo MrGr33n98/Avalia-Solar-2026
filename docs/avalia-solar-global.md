@@ -35,3 +35,9 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - CLI R0: avalia i18n locales; avalia i18n status; avalia i18n coverage --resource products --locale en (ou categories). Cobertura conta somente campos de texto simples elegíveis, não representa toda a plataforma.
 - Helper de caminhos e hreflang testado por contrato, mas ainda não conectado às rotas, metadados ou sitemaps. Não emitir alternates sem tradução completa e rota publicada.
 - Pendências: integração Web/PWA do catálogo, empresas, categorias, conteúdo HTML, revisão de privacidade, filas e orçamento de tradução, cobertura real, URLs localizadas, SEO, MCP, SaaS/CRM, E2E e rollout.
+
+## Lotes limitados e fila (em revisão)
+- LocalizedContentGenerateJob usa a fila default, com digest esperado para não traduzir versões antigas. BatchPlan limita registros e jobs por execução e devolve cursor.
+- LocalizedContentAttempt registra tentativas antes do provedor e impede duplicação no mesmo dia; limite diário global explícito (0 por padrão, máximo 100). Uma tentativa pode consumir duas chamadas via fallback; isso não é um teto monetário.
+- Rake localized_content:batch opera em dry-run por padrão; APPLY=true exige REASON e flags. localized_content:stage importa tradução manual revisável de JSON com digest. Não existe callback automático de cadastro ainda.
+- Não executar backfill real até homologar migrations, testes, visibilidade, orçamento, curadoria, fila e consumo de tokens.
