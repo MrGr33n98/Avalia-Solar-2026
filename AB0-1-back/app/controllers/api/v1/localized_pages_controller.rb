@@ -30,6 +30,7 @@ module Api
         render json: { resource: params[:resource], locale: locale, id: record.id,
                        original_name: type == 'Article' ? record.title : record.name,
                        title: title, description: description,
+                       company_profile: type == 'Company' ? company_profile(record) : nil,
                        available_locales: available_locales(type, record, locale),
                        faqs: ::LocalizedContent::PublicPageSections.faqs(record, locale),
                        services: ::LocalizedContent::PublicPageSections.services(record, locale),
@@ -66,6 +67,21 @@ module Api
       end
 
       private
+
+      # Explicit allowlist of public, language-neutral profile facts. Never serialize
+      # the Company record or expose contact details, plan configuration or API keys.
+      def company_profile(record)
+        count = record.rating_count.to_i
+        rating = record.rating_avg.to_f
+        rated = count.positive? && rating.positive? && rating <= 5
+        {
+          city: record.city.presence,
+          state: record.state.presence,
+          verified: record.verified == true,
+          rating: rated ? rating : nil,
+          rating_count: rated ? count : nil
+        }
+      end
 
       # Navigation only: available reviewed previews are not SEO alternates.
       def available_locales(type, record, current_locale)
