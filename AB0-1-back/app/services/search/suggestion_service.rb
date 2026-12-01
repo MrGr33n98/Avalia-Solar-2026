@@ -21,9 +21,6 @@ module Search
       else
         suggest_via_postgresql
       end
-    rescue StandardError => e
-      Rails.logger.error "[Search] Erro ao sugerir no OpenSearch, caindo para PostgreSQL: #{e.message}"
-      suggest_via_postgresql
     end
 
     private
@@ -62,6 +59,16 @@ module Search
     end
 
     def suggest_via_opensearch
+      companies = opensearch_companies
+      {
+        companies: companies,
+        products: sql_search_products,
+        categories: sql_search_categories,
+        articles: sql_search_articles
+      }
+    end
+
+    def opensearch_companies
       companies = Company.search(
         @q,
         fields: [
@@ -81,12 +88,12 @@ module Search
         load: true
       )
 
-      {
-        companies: companies.to_a.select { |company| company.status == 'active' },
-        products: sql_search_products,
-        categories: sql_search_categories,
-        articles: sql_search_articles
-      }
+      companies.to_a.select { |company| company.status == 'active' }
+    rescue ActiveRecord::StatementInvalid
+      raise
+    rescue StandardError => e
+      Rails.logger.error "[Search] Erro ao sugerir no OpenSearch, caindo para PostgreSQL: #{e.class}"
+      sql_search_companies
     end
 
     def suggest_via_postgresql
@@ -112,7 +119,6 @@ module Search
           <<~SQL.squish,
             unaccent(companies.name) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.description, '')) ILIKE unaccent(:q) OR
-            unaccent(COALESCE(companies.short_description, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.state, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.city, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.address, '')) ILIKE unaccent(:q) OR
@@ -126,7 +132,6 @@ module Search
           <<~SQL.squish,
             companies.name ILIKE :q OR
             COALESCE(companies.description, '') ILIKE :q OR
-            COALESCE(companies.short_description, '') ILIKE :q OR
             COALESCE(companies.state, '') ILIKE :q OR
             COALESCE(companies.city, '') ILIKE :q OR
             COALESCE(companies.address, '') ILIKE :q OR
