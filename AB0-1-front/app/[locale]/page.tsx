@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
 import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { HOME_COPY, HOME_RESOURCES, loadHomeSections } from '@/lib/i18n/international-home';
+import { LIST_COPY } from '@/lib/i18n/international-list-copy';
+import { getInternationalList } from '@/lib/server/i18n/international-list';
 import { notFound } from 'next/navigation';
 import { INTERNATIONAL_FAQ } from '@/lib/i18n/international-faq';
 import { INTERNATIONAL_COPY } from '@/lib/i18n/international-copy';
-import { internationalHome, parseInternationalPrefix } from '@/lib/i18n/routes';
+import { internationalHome, parseInternationalPrefix, type InternationalLocale } from '@/lib/i18n/routes';
 import { LOCALES, LOCALE_LABELS } from '@/lib/i18n/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -28,12 +32,15 @@ export default function InternationalHomePage({ params }: Props) {
       <p className="mt-4 max-w-3xl text-lg leading-relaxed">{copy.intro}</p>
       <p className="mt-4 text-sm text-slate-600">{copy.preview}</p>
       <div className="mt-8 grid gap-3 sm:grid-cols-2">
-        {(['companies', 'products', 'categories', 'blog'] as const).map((resource) => (
+        {HOME_RESOURCES.map((resource) => (
           <Link key={resource} href={`${internationalHome(locale)}/${resource}`} className="rounded-lg border p-4 text-sm font-semibold hover:bg-slate-50">
             {copy[resource]}
           </Link>
         ))}
       </div>
+      <Suspense fallback={null}>
+        <HomeDiscovery locale={locale} />
+      </Suspense>
       <section className="mt-10 border-t pt-8">
         <h2 className="text-xl font-semibold">{INTERNATIONAL_FAQ[locale].title}</h2>
         <div className="mt-4 space-y-3">
@@ -52,5 +59,44 @@ export default function InternationalHomePage({ params }: Props) {
         ))}
       </nav>
     </main>
+  );
+}
+
+async function HomeDiscovery({ locale }: { locale: InternationalLocale }) {
+  const sections = await loadHomeSections(locale, getInternationalList);
+  const copy = INTERNATIONAL_COPY[locale];
+  const list = LIST_COPY[locale];
+  const home = HOME_COPY[locale];
+  const base = internationalHome(locale);
+  return (
+    <section aria-labelledby="international-home-discovery" className="mt-10 space-y-8 border-t pt-8">
+      <div>
+        <h2 id="international-home-discovery" className="text-2xl font-semibold">{home.discovery}</h2>
+        <p className="mt-2 text-sm text-slate-600">{list.intro}</p>
+      </div>
+      {sections.map(({ resource, status, items }) => (
+        <section key={resource} aria-labelledby={`international-home-${resource}`} className="space-y-3">
+          <h3 id={`international-home-${resource}`} className="text-lg font-semibold">{copy[resource]}</h3>
+          {status === 'ready' ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {items.map((item) => (
+                <li key={item.id} className="min-w-0 space-y-2 rounded-lg border p-4">
+                  <h4 className="break-words font-semibold">
+                    <Link href={`${base}/${resource}/${item.slug}`} className="hover:underline">{item.title}</Link>
+                  </h4>
+                  <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm text-slate-600">{item.description}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-lg border p-4 text-sm text-slate-600">
+              {status === 'empty' ? list.empty : home.unavailable}
+            </p>
+          )}
+          <Link href={`${base}/${resource}`} aria-label={`${home.all}: ${copy[resource]}`}
+            className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">{home.all}</Link>
+        </section>
+      ))}
+    </section>
   );
 }
