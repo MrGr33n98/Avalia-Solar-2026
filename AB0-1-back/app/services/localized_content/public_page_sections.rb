@@ -4,6 +4,7 @@ module LocalizedContent
   module PublicPageSections
     FAQ_LIMIT = 20
     SERVICE_LIMIT = 12
+    REVIEW_LIMIT = 10
     module_function
 
     def faqs(record, locale)
@@ -20,6 +21,26 @@ module LocalizedContent
         next unless fields.values_at('question', 'answer').all? { |text| Registry.safe_plain_text?(text) }
 
         { id: faq.id, question: fields['question'], answer: fields['answer'] }
+      end
+    end
+
+    # Review text is user-generated: only manually reviewed, current translations
+    # of approved company reviews. No author identity, metadata or media.
+    def reviews(record, locale)
+      return [] unless record.is_a?(Company)
+      return [] unless ENV['LOCALIZED_CONTENT_REVIEW_PREVIEW_ENABLED'] == 'true'
+
+      records = Registry.scope('Review').where(company_id: record.id)
+                        .order(created_at: :desc, id: :desc).limit(REVIEW_LIMIT).to_a
+      translations = Reader.overlays(records, locale)
+      records.filter_map do |review|
+        original = review.comment
+        translated = translations.fetch(review.id, {})['comment']
+        next unless [original, translated].all? { |text| Registry.safe_plain_text?(text) }
+        next unless Registry.numbers(original) == Registry.numbers(translated)
+        next unless (1..5).cover?(review.rating)
+
+        { id: review.id, rating: review.rating.to_i, original: original, translated: translated }
       end
     end
 
