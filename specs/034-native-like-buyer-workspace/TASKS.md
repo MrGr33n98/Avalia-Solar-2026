@@ -15,13 +15,13 @@
 | Task | Entrega | Gaps | Prio | Teste | Status |
 |---|---|---|---|---|---|
 | T-W1-01 | Capability `BUYER_PROPOSALS_ENABLED` separada de Creator/Social; registry MVP inclui Propostas e Chat quando ON | G-NAV-01 | P0 | `reviewerNavigation.test.ts` | DONE (994715231) |
-| T-W1-02 | Convergir `Navigation.tsx` e `ReviewerShell.tsx` para o registry único (ou remover se forem código morto) | G-NAV-02 | P1 | snapshot | TODO |
+| T-W1-02 | Convergir `Navigation.tsx` e `ReviewerShell.tsx` para o registry único (ou remover se forem código morto) | G-NAV-02 | P1 | snapshot | PARTIAL (91df2ec0d) |
 | T-W1-03 | `resolveActiveNavId(pathname, searchParams)` + MobileNav e Sidebar com `useSearchParams` | G-NAV-03, G-NAV-04 | P0 | unit | DONE (994715231) |
 | T-W1-04 | Oito abas normalizadas, `view=complete` como alias e `?section=` sincronizado | G-NAV-06, G-NAV-07 | P0 | `ProposalSummary.test.tsx` | DONE (6539192c6) |
-| T-W1-05 | Filtro da lista derivado da URL | G-NAV-05 | P1 | unit | TODO |
-| T-W1-06 | Sem fallback silencioso para o primeiro projeto ou a primeira proposta | G-NAV-08, G-NAV-09 | P1 | unit | TODO |
-| T-W1-07 | Comparação com a URL como fonte única | G-PRO-01 | P1 | unit hook | TODO |
-| T-W1-08 | Preço ausente não é zero na ordenação | G-PRO-02 | P1 | unit | TODO |
+| T-W1-05 | Filtro da lista derivado da URL | G-NAV-05 | P1 | unit | DONE (2f643aa05) |
+| T-W1-06 | Sem fallback silencioso para o primeiro projeto ou a primeira proposta | G-NAV-08, G-NAV-09 | P1 | unit | DONE (2f643aa05) |
+| T-W1-07 | Comparação com a URL como fonte única | G-PRO-01 | P1 | unit hook | DONE (2f643aa05) |
+| T-W1-08 | Preço ausente não é zero na ordenação | G-PRO-02 | P1 | unit | DONE (2f643aa05) |
 | T-W1-09 | Remover o favorito sem persistência | G-PRO-03 | P1 | unit | DONE (6539192c6) |
 | T-W1-10 | Avaliação sem notas predefinidas; remover o toggle de visibilidade falso | G-REV-01, G-REV-02 | P0 | `ProposalReview.spec.tsx` | DONE (227fe636b) |
 | T-W1-11 | Solicitação de orçamento sem defaults comerciais; sucesso do POST separado da falha de refresh | G-REQ-01, G-REQ-02 | P0 | `ProposalRequestModal.test.tsx` | DONE (227fe636b) |
@@ -40,10 +40,10 @@
 
 | Task | Entrega | Gaps | Status |
 |---|---|---|---|
-| T-W3-01 | `ASChatShell` imersivo (`100dvh`, `min-h-0`, safe area) + modo imersivo do shell sem bottom nav | G-CHAT-01, G-CHAT-07 | TODO |
-| T-W3-02 | Reusar `MessageComposer` (textarea 44–160 px, 16 px no mobile, IME, anexos reais) | G-CHAT-02 | TODO |
-| T-W3-03 | `useConversationEngine`: store normalizado por `conversation_id`/`message_id`/`client_message_id`, merge sem perder pendentes | G-CHAT-03, G-CHAT-04 | TODO |
-| T-W3-04 | Scroll anchoring + botão "novas mensagens" | G-CHAT-05 | TODO |
+| T-W3-01 | `ASChatShell` imersivo (`100dvh`, `min-h-0`, safe area) + modo imersivo do shell sem bottom nav | G-CHAT-01, G-CHAT-07 | DONE (be068d410) |
+| T-W3-02 | Reusar `MessageComposer` (textarea 44–160 px, 16 px no mobile, IME, anexos reais) | G-CHAT-02 | DONE (be068d410) |
+| T-W3-03 | `useConversationEngine`: store normalizado por `conversation_id`/`message_id`/`client_message_id`, merge sem perder pendentes | G-CHAT-03, G-CHAT-04 | PARTIAL (be068d410: reconciliação pura em lib/chat; ChatClient ainda não migrado) |
+| T-W3-04 | Scroll anchoring + botão "novas mensagens" | G-CHAT-05 | DONE (be068d410) |
 | T-W3-05 | Separar GET (sem efeito) de create/link e `POST /read` (backward compatible) | G-CHAT-06 | TODO |
 
 ## W4 — Reuniões, negociação, decisões e avaliações
