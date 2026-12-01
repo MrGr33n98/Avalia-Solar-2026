@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListIntegratorsPayloadSchema,
@@ -18,6 +19,7 @@ import {
 import { SearchWidgetView } from './SearchWidget';
 
 export const CategoriesWidgetView: React.FC = () => {
+  const { t } = useWidgetCopy();
   const { rawToolOutput, status, errorMessage, callTool } = useHostBridge();
   const [selectedCategory, setSelectedCategory] = useState<SolarCategory | null>(null);
   const [searchResults, setSearchResults] = useState<ListIntegratorsPayload | null>(null);
@@ -52,8 +54,8 @@ export const CategoriesWidgetView: React.FC = () => {
 
   if (status === 'loading' && !payload) {
     return (
-      <AppFrame label="Categorias de energia solar" busy>
-        <SectionHeader title="Categorias Solares" subtitle="Carregando taxonomia ativa..." />
+      <AppFrame label={t("Categorias de energia solar")} busy>
+        <SectionHeader title={t("Categorias Solares")} subtitle={t("Carregando taxonomia ativa...")} />
         <SkeletonList count={2} />
       </AppFrame>
     );
@@ -61,7 +63,7 @@ export const CategoriesWidgetView: React.FC = () => {
 
   if (errorMessage && !payload) {
     return (
-      <AppFrame label="Categorias de energia solar">
+      <AppFrame label={t("Categorias de energia solar")}>
         <ErrorState message={errorMessage} />
       </AppFrame>
     );
@@ -69,10 +71,10 @@ export const CategoriesWidgetView: React.FC = () => {
 
   if (!payload || payload.data.categories.length === 0) {
     return (
-      <AppFrame label="Categorias de energia solar">
+      <AppFrame label={t("Categorias de energia solar")}>
         <EmptyState
-          title="Nenhuma categoria ativa"
-          description="Não existem categorias ativas publicadas no catálogo no momento."
+          title={t("Nenhuma categoria ativa")}
+          description={t("Não existem categorias ativas publicadas no catálogo no momento.")}
         />
       </AppFrame>
     );
@@ -96,10 +98,10 @@ export const CategoriesWidgetView: React.FC = () => {
   };
 
   return (
-    <AppFrame label="Categorias de energia solar" busy={status === 'refreshing'}>
+    <AppFrame label={t("Categorias de energia solar")} busy={status === 'refreshing'}>
       <SectionHeader
-        title="Categorias Solares"
-        subtitle="Selecione uma categoria ativa para listar integradores reais"
+        title={t("Categorias Solares")}
+        subtitle={t("Selecione uma categoria ativa para listar integradores reais")}
       />
 
       <div className="as-grid-categories">
@@ -122,7 +124,7 @@ export const CategoriesWidgetView: React.FC = () => {
             {category.description ? (
               <span className="as-meta as-break">{category.description.slice(0, 96)}</span>
             ) : (
-              <span className="as-meta">Explorar empresas</span>
+              <span className="as-meta">{t("Explorar empresas")}</span>
             )}
           </button>
         ))}

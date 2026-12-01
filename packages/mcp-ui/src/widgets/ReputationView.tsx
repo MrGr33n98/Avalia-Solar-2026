@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React from 'react';
 import type { GetIntegratorReputationPayload } from '../contracts/schemas';
 import { ReviewDistribution } from '../blocks/ReviewDistribution';
@@ -33,10 +34,11 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
   onRetry,
   onBack,
 }) => {
+  const { t } = useWidgetCopy();
   if (loading && !payload) {
     return (
-      <AppFrame label="Reputação pública" busy>
-        <SectionHeader title={companyName ?? 'Reputação Pública'} subtitle="Carregando avaliações aprovadas..." />
+      <AppFrame label={t("Reputação pública")} busy>
+        <SectionHeader title={companyName ?? t('Reputação Pública')} subtitle={t("Carregando avaliações aprovadas...")} />
         <SkeletonList count={1} />
       </AppFrame>
     );
@@ -44,7 +46,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
 
   if (errorMessage && !payload) {
     return (
-      <AppFrame label="Reputação pública">
+      <AppFrame label={t("Reputação pública")}>
         <ErrorState message={errorMessage} onRetry={onRetry} />
       </AppFrame>
     );
@@ -52,10 +54,10 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
 
   if (!payload) {
     return (
-      <AppFrame label="Reputação pública">
+      <AppFrame label={t("Reputação pública")}>
         <EmptyState
-          title="Reputação indisponível"
-          description="Nenhuma empresa selecionada para exibir reputação pública."
+          title={t("Reputação indisponível")}
+          description={t("Nenhuma empresa selecionada para exibir reputação pública.")}
         />
       </AppFrame>
     );
@@ -65,14 +67,14 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
     payload.data;
 
   return (
-    <AppFrame label={`Reputação pública ${companyName ?? ''}`}>
+    <AppFrame label={`${t('Reputação pública')} ${companyName ?? ''}`}>
       <SectionHeader
-        title={companyName ? `Reputação — ${companyName}` : 'Reputação Pública'}
-        subtitle="Somente avaliações aprovadas pela moderação Avalia Solar"
+        title={companyName ? `${t('Reputação')} — ${companyName}` : t('Reputação Pública')}
+        subtitle={t("Somente avaliações aprovadas pela moderação Avalia Solar")}
         action={
           onBack ? (
             <Button variant="ghost" onClick={onBack}>
-              ← Voltar
+              {t("← Voltar")}
             </Button>
           ) : undefined
         }
@@ -87,7 +89,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       <div className="as-card as-stack" style={{ gap: '12px' }}>
         <div className="as-row as-between as-wrap">
           <RatingInline average={average_rating} count={total_approved} size="lg" />
-          <span className="as-meta as-tabular">Amostra: {sample_size}</span>
+          <span className="as-meta as-tabular">{t('Amostra:')} {sample_size}</span>
         </div>
 
         {total_approved > 0 && total_approved <= 5 ? (
@@ -107,8 +109,8 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
           gap: '8px',
         }}
       >
-        <Metric label="Avaliações verificadas" value={verified_total} />
-        <Metric label="Respondidas pela empresa" value={replied_total} />
+        <Metric label={t("Avaliações verificadas")} value={verified_total} />
+        <Metric label={t("Respondidas pela empresa")} value={replied_total} />
       </div>
 
       <SourceNote

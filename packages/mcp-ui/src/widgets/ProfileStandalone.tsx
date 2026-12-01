@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   GetIntegratorReputationPayloadSchema,
@@ -17,6 +18,7 @@ import { TrustPreview, readTrustPreview } from './TrustPreview';
 import { ReputationView } from './ReputationView';
 
 export const ProfileStandaloneView: React.FC = () => {
+  const { t } = useWidgetCopy();
   const { rawToolOutput, status, errorMessage, callTool } = useHostBridge();
   const [repSubView, setRepSubView] = useState<{
     name: string;
@@ -63,10 +65,10 @@ export const ProfileStandaloneView: React.FC = () => {
         <BrandHero key={payload.data.integrator.id} carousel={payload.data.integrator.hero_carousel} />
       ) : undefined}
       portfolio={<BrandSections key={payload?.data.integrator.id} sections={[
-        { id: 'projects', label: 'Projetos', content: portfolio && portfolio.state !== 'unavailable' ? <ProjectPortfolioPreview portfolio={portfolio} /> : null },
+        { id: 'projects', label: t('Projetos'), content: portfolio && portfolio.state !== 'unavailable' ? <ProjectPortfolioPreview portfolio={portfolio} /> : null },
         { id: 'products', label: 'Produtos', content: catalog && catalog.products.length ? <CatalogPreview catalog={{ ...catalog, services: [] }} /> : null },
         { id: 'services', label: 'Serviços', content: catalog && catalog.services.length ? <CatalogPreview catalog={{ ...catalog, products: [] }} /> : null },
-        { id: 'catalog-error', label: 'Catálogo', content: catalog?.state === 'error' ? <CatalogPreview catalog={catalog} /> : null },
+        { id: 'catalog-error', label: t('Catálogo'), content: catalog?.state === 'error' ? <CatalogPreview catalog={catalog} /> : null },
         { id: 'gallery', label: 'Galeria', content: gallery && (gallery.state === 'error' || gallery.images.length || gallery.videos.length) ? <PublicMediaGallery gallery={gallery} /> : null },
         { id: 'coverage', label: 'Cobertura', content: payload && (payload.data.integrator.declared_coverage.states.length || payload.data.integrator.declared_coverage.cities.length) ? <DeclaredCoverage coverage={payload.data.integrator.declared_coverage} /> : null },
         { id: 'trust', label: 'Selos e FAQ', content: trust && (trust.state === 'error' || trust.badges.length || trust.faqs.length) ? <TrustPreview trust={trust} /> : null },

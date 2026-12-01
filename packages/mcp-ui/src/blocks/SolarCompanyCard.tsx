@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React from 'react';
 import type { Integrator } from '../contracts/schemas';
 import {
@@ -25,15 +26,15 @@ export interface SolarCompanyCardProps {
   control: { selected: boolean; canSelect: boolean };
 }
 
-export function formatDeclaredCoverage(company: Integrator): string {
+export function formatDeclaredCoverage(company: Integrator, translate: (source: string) => string = (source) => source): string {
   const { states, cities } = company.declared_coverage;
   if (states.length === 0 && cities.length === 0) {
-    return 'Cobertura não informada';
+    return translate('Cobertura não informada');
   }
   const parts: string[] = [];
-  if (states.length > 0) parts.push(`UFs: ${states.slice(0, 6).join(', ')}${states.length > 6 ? ` +${states.length - 6}` : ''}`);
-  if (cities.length > 0) parts.push(`Cidades: ${cities.slice(0, 3).join(', ')}${cities.length > 3 ? ` +${cities.length - 3}` : ''}`);
-  return `Declarada: ${parts.join(' · ')}`;
+  if (states.length > 0) parts.push(`${translate('UFs:')} ${states.slice(0, 6).join(', ')}${states.length > 6 ? ` +${states.length - 6}` : ''}`);
+  if (cities.length > 0) parts.push(`${translate('Cidades:')} ${cities.slice(0, 3).join(', ')}${cities.length > 3 ? ` +${cities.length - 3}` : ''}`);
+  return `${translate('Declarada:')} ${parts.join(' · ')}`;
 }
 
 export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
@@ -42,10 +43,11 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
   appearance,
   control: { selected, canSelect },
 }) => {
+  const { t } = useWidgetCopy();
   const maxCategories = appearance?.maxCategories ?? 2;
   const headquartersText =
     [company.headquarters.city, company.headquarters.state].filter(Boolean).join(' – ') ||
-    'Sede não informada';
+    t('Sede não informada');
   const visibleCategories = company.categories.slice(0, maxCategories);
   const extraCategoryCount = Math.max(0, company.categories.length - maxCategories);
   const hasButtons = Boolean(onViewProfile || onViewReputation);
@@ -65,7 +67,7 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
 
       <div className="as-stack" style={{ gap: '4px' }}>
         <div className="as-meta as-break">
-          <strong>Sede:</strong> {headquartersText} · <span>{formatDeclaredCoverage(company)}</span>
+          <strong>{t("Sede:")}</strong> {headquartersText} · <span>{formatDeclaredCoverage(company, t)}</span>
         </div>
 
         {visibleCategories.length > 0 ? (
@@ -83,7 +85,7 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
           {onToggleCompare ? (
             <Checkbox
               id={`compare-${company.id}`}
-              label="Comparar"
+              label={t("Comparar")}
               checked={selected}
               disabled={!selected && !canSelect}
               onChange={(checked) => onToggleCompare(company.id, checked)}
@@ -100,7 +102,7 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
                   onClick={() => onViewReputation(company)}
                   aria-label={`Ver reputação de ${company.name}`}
                 >
-                  Reputação
+                  {t("Reputação")}
                 </Button>
               ) : null}
               {onViewProfile ? (
@@ -109,7 +111,7 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
                   onClick={() => onViewProfile(company)}
                   aria-label={`Ver perfil de ${company.name}`}
                 >
-                  Ver perfil
+                  {t("Ver perfil")}
                 </Button>
               ) : null}
             </div>

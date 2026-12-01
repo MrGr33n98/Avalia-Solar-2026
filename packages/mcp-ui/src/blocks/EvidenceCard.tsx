@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React from 'react';
 
 /**
@@ -21,10 +22,10 @@ const SOURCE_LABELS: Record<string, string> = {
   unknown: 'Fonte pública não especificada',
 };
 
-function formatBrt(iso: string): string {
+function formatBrt(iso: string, locale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'short',
     timeStyle: 'short',
     timeZone: 'America/Sao_Paulo',
@@ -33,11 +34,13 @@ function formatBrt(iso: string): string {
 
 export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   data: { sourceType, dataAsOf, limitations },
-}) => (
+}) => {
+  const { locale, t } = useWidgetCopy();
+  return (
   <footer className="as-source-note as-stack" style={{ gap: '4px' }}>
     <div>
-      <strong>Origem:</strong> {SOURCE_LABELS[sourceType] ?? sourceType} · <strong>Atualizado em:</strong>{' '}
-      {formatBrt(dataAsOf)} (BRT)
+      <strong>{t("Origem:")}</strong> {t(SOURCE_LABELS[sourceType] ?? sourceType)} · <strong>{t("Atualizado em:")}</strong>{' '}
+      {formatBrt(dataAsOf, locale)} (BRT)
     </div>
     {limitations.length > 0 ? (
       <ul style={{ margin: 0, paddingLeft: '16px' }}>
@@ -47,4 +50,5 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       </ul>
     ) : null}
   </footer>
-);
+  );
+};

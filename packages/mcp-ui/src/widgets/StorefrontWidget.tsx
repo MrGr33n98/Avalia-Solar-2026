@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React, { useMemo, useState } from 'react';
 import {
   StorefrontPayloadSchema,
@@ -19,6 +20,7 @@ import {
 type Tab = 'catalog' | 'projects' | 'calculator';
 
 export const StorefrontWidget: React.FC = () => {
+  const { t, locale } = useWidgetCopy();
   const { rawToolOutput, errorMessage, openExternalUrl } = useHostBridge();
   const [activeTab, setActiveTab] = useState<Tab>('catalog');
   const [billValue, setBillValue] = useState<number>(500);
@@ -30,7 +32,7 @@ export const StorefrontWidget: React.FC = () => {
 
   if (errorMessage && !payload) {
     return (
-      <AppFrame label="Vitrine do integrador">
+      <AppFrame label={t("Vitrine do integrador")}>
         <ErrorState message={errorMessage} />
       </AppFrame>
     );
@@ -38,8 +40,8 @@ export const StorefrontWidget: React.FC = () => {
 
   if (!payload) {
     return (
-      <AppFrame label="Vitrine do integrador" busy>
-        <SectionHeader title="Vitrine Solar" subtitle="Carregando catálogo e projetos..." />
+      <AppFrame label={t("Vitrine do integrador")} busy>
+        <SectionHeader title={t("Vitrine Solar")} subtitle={t("Carregando catálogo e projetos...")} />
         <SkeletonList count={2} />
       </AppFrame>
     );
@@ -53,10 +55,10 @@ export const StorefrontWidget: React.FC = () => {
   const estimatedSavings = Math.round(billValue * 0.9);
 
   return (
-    <AppFrame label={`Vitrine de ${company.name}`}>
+    <AppFrame label={`${t('Vitrine do integrador')} — ${company.name}`}>
       <SectionHeader
-        title="Vitrine Solar"
-        subtitle="Catálogo de equipamentos, projetos executados e simulação"
+        title={t("Vitrine Solar")}
+        subtitle={t("Catálogo de equipamentos, projetos executados e simulação")}
       />
 
       {/* Brand Header */}
@@ -72,12 +74,13 @@ export const StorefrontWidget: React.FC = () => {
               />
               <RatingInline average={company.rating ?? null} count={company.review_count} />
             </div>
-            <p className="as-meta" style={{ margin: '2px 0 0' }}>Sede: {hq || 'Brasil'}</p>
+            <p className="as-meta" style={{ margin: '2px 0 0' }}>{t('Sede:')} {hq || t('Brasil')}</p>
           </div>
         </div>
 
         <p className="as-meta as-break" style={{ margin: 0, fontStyle: 'italic' }}>
           "{settings.headline}"
+          {settings.translation?.fallback_fields.includes('headline') && <span className="as-meta"> · {t('Conteúdo no idioma original')}</span>}
         </p>
 
         {/* Navigation Tabs */}
@@ -86,19 +89,19 @@ export const StorefrontWidget: React.FC = () => {
             variant={activeTab === 'catalog' ? 'primary' : 'ghost'}
             onClick={() => setActiveTab('catalog')}
           >
-            Catálogo ({curated_products.length})
+            {t('Catálogo')} ({curated_products.length})
           </Button>
           <Button
             variant={activeTab === 'projects' ? 'primary' : 'ghost'}
             onClick={() => setActiveTab('projects')}
           >
-            Projetos ({projects.length})
+            {t('Projetos')} ({projects.length})
           </Button>
           <Button
             variant={activeTab === 'calculator' ? 'primary' : 'ghost'}
             onClick={() => setActiveTab('calculator')}
           >
-            Simulador
+            {t("Simulador")}
           </Button>
         </div>
 
@@ -106,7 +109,7 @@ export const StorefrontWidget: React.FC = () => {
         {activeTab === 'catalog' && (
           <div className="as-stack" style={{ gap: '8px' }}>
             {curated_products.length === 0 ? (
-              <EmptyState title="Catálogo em atualização" description="Nenhum produto cadastrado no momento." />
+              <EmptyState title={t("Catálogo em atualização")} description={t("Nenhum produto cadastrado no momento.")} />
             ) : (
               curated_products.map((prod) => (
                 <div
@@ -122,12 +125,12 @@ export const StorefrontWidget: React.FC = () => {
                   <div className="as-stack" style={{ gap: '2px' }}>
                     <span style={{ fontWeight: 600, fontSize: '13px' }}>{prod.model}</span>
                     <span className="as-meta" style={{ fontSize: '11px' }}>
-                      {prod.category} • Marca: {prod.brand}
+                      {prod.category} • {t('Marca:')} {prod.brand}
                     </span>
                   </div>
                   {prod.warranty_years && (
                     <span className="as-meta" style={{ fontSize: '11px', whiteSpace: 'nowrap' }}>
-                      {prod.warranty_years} anos garantia
+                      {prod.warranty_years} {t('anos garantia')}
                     </span>
                   )}
                 </div>
@@ -140,7 +143,7 @@ export const StorefrontWidget: React.FC = () => {
         {activeTab === 'projects' && (
           <div className="as-stack" style={{ gap: '8px' }}>
             {projects.length === 0 ? (
-              <EmptyState title="Portfólio em atualização" description="Nenhum projeto fotovoltaico registrado." />
+              <EmptyState title={t("Portfólio em atualização")} description={t("Nenhum projeto fotovoltaico registrado.")} />
             ) : (
               projects.map((proj) => (
                 <div
@@ -156,7 +159,7 @@ export const StorefrontWidget: React.FC = () => {
                   <div className="as-stack" style={{ gap: '2px' }}>
                     <span style={{ fontWeight: 600, fontSize: '13px' }}>{proj.title}</span>
                     <span className="as-meta" style={{ fontSize: '11px' }}>
-                      {proj.city} – {proj.uf} • Conclusão: {proj.completion_year}
+                      {proj.city} – {proj.uf} • {t('Conclusão:')} {proj.completion_year}
                     </span>
                   </div>
                   <span
@@ -180,7 +183,7 @@ export const StorefrontWidget: React.FC = () => {
           <div className="as-stack" style={{ gap: '12px', padding: '6px 0' }}>
             <div className="as-stack" style={{ gap: '4px' }}>
               <label htmlFor="bill-input" style={{ fontSize: '12px', fontWeight: 600 }}>
-                Valor médio da sua conta de luz mensal:
+                {t("Valor médio da sua conta de luz mensal:")}
               </label>
               <div className="as-row" style={{ gap: '8px', alignItems: 'center' }}>
                 <span style={{ fontSize: '14px', fontWeight: 700 }}>R$</span>
@@ -213,15 +216,15 @@ export const StorefrontWidget: React.FC = () => {
               }}
             >
               <div className="as-stack" style={{ gap: '2px' }}>
-                <span className="as-meta" style={{ fontSize: '11px' }}>Potência Estimada</span>
+                <span className="as-meta" style={{ fontSize: '11px' }}>{t("Potência Estimada")}</span>
                 <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--as-primary)' }}>
                   ~{estimatedKwp} kWp
                 </span>
               </div>
               <div className="as-stack" style={{ gap: '2px', textAlign: 'right' }}>
-                <span className="as-meta" style={{ fontSize: '11px' }}>Economia Estimada / Mês</span>
+                <span className="as-meta" style={{ fontSize: '11px' }}>{t("Economia Estimada / Mês")}</span>
                 <span style={{ fontSize: '16px', fontWeight: 700, color: '#16A34A' }}>
-                  ~R$ {estimatedSavings.toLocaleString('pt-BR')}
+                  ~R$ {estimatedSavings.toLocaleString(locale)}
                 </span>
               </div>
             </div>

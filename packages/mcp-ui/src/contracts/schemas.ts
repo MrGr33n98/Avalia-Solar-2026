@@ -20,10 +20,17 @@ export function createEnvelopeSchema<T extends z.ZodTypeAny>(dataSchema: T) {
   });
 }
 
+export const TranslationSchema = z.object({
+  requested_locale: z.enum(['pt-BR', 'en', 'es', 'pt-PT', 'zh-CN']),
+  source_locale: z.literal('pt-BR'),
+  translated_fields: z.array(z.string()),
+  fallback_fields: z.array(z.string()),
+});
 export const CategoryTagSchema = z.object({
   id: z.number().int().positive(),
   name: z.string().min(1),
   slug: z.string().min(1),
+  translation: TranslationSchema.optional(),
 });
 
 export const SolarCategorySchema = CategoryTagSchema.extend({
@@ -51,6 +58,7 @@ export const IntegratorSchema = z.object({
   rating_count: z.number().int().min(0),
   categories: z.array(CategoryTagSchema),
   description: z.string().optional(),
+  translation: TranslationSchema.optional(),
   services: z.array(z.string()).optional(),
   hero_carousel: z.object({
     version: z.number().int().positive(),
