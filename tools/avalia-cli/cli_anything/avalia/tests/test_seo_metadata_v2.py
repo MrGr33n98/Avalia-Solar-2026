@@ -157,3 +157,37 @@ def test_live_url_probe_uses_new_method(monkeypatch):
     result = backend.seo_verify_live_urls()
     assert result["checked_count"] == 4
     assert not result["all_endpoints_healthy"]
+
+
+def test_combined_launch_apply_fails_before_any_side_effect():
+    def runner(*args):
+        pytest.fail("Launch plan apply must fail before any database access")
+    with pytest.raises(AvaliaValidationError, match="bloqueado antes"):
+        AvaliaBackend("prod", runner=runner).founder_execute_launch_plan(
+            "test launch guard", dry_run=False
+        )
+
+
+def test_gsc_optional_query_is_attached_without_inventing_traffic(monkeypatch):
+    backend = AvaliaBackend("prod", runner=lambda env, sql: json.dumps([
+        {"id": 1, "name": "Example", "slug": "example", "description": "Energia solar"}
+    ]))
+    monkeypatch.setattr(backend, "_gsc_date_window", lambda days: ("2026-11-01", "2026-11-28", "", ""))
+    def query(site_url, start, end, dimensions, row_limit):
+        assert dimensions == ["page", "query"]
+        return [{"keys": ["https://www.avaliasolar.com.br/companies/example", "energia solar"],
+                 "clicks": 2, "impressions": 30, "ctr": 2 / 30, "position": 7}]
+    monkeypatch.setattr(backend, "_gsc_search_analytics", query)
+    result = backend.seo_autofill_metadata("companies", "test gsc integration", with_gsc=True)
+    assert result["manifest"]["gsc"]["status"] == "queried"
+    assert result["manifest"]["proposals"][0]["gsc_rows"][0]["clicks"] == 2
+
+
+def test_gsc_unavailable_is_reported(monkeypatch):
+    backend = AvaliaBackend("prod", runner=lambda env, sql: "[]")
+    def fail(*args, **kwargs):
+        raise RuntimeError("credential unavailable")
+    monkeypatch.setattr(backend, "_gsc_search_analytics", fail)
+    result = backend.seo_autofill_metadata("companies", "test gsc unavailable", with_gsc=True)
+    assert result["manifest"]["gsc"]["status"] == "unavailable"
+    assert result["publishable_count"] == 0
