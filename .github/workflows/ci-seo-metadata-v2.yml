@@ -30,4 +30,4 @@ jobs:
       - name: Compile changed modules
         run: /tmp/avalia-seo-ci/bin/python -m compileall -q cli_anything/avalia
       - name: Focused regression tests (mocked network and database)
-        run: /tmp/avalia-seo-ci/bin/python -m pytest cli_anything/avalia/tests/test_seo_metadata_v2.py -q
+        run: /tmp/avalia-seo-ci/bin/python -m pytest cli_anything/avalia/tests/test_seo_metadata_v2.py cli_anything/avalia/tests/test_brand_audit.py -q
