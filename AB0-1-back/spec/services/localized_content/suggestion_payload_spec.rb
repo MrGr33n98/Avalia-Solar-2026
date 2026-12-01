@@ -30,7 +30,16 @@ RSpec.describe LocalizedContent::SuggestionPayload do
     )
     LocalizedContent::Workflow.publish!(entry, reviewer: 'spec')
     expect(Search::SuggestionService.new(q: 'inverters', locale: 'en').call[:categories]).to include(category)
+    without_unaccent = Search::SuggestionService.new(q: 'inverters', locale: 'en')
+    allow(without_unaccent).to receive(:unaccent_enabled?).and_return(false)
+    expect(without_unaccent.call[:categories]).to include(category)
     category.update_column(:status, 'inactive')
     expect(Search::SuggestionService.new(q: 'inverters', locale: 'en').call[:categories]).not_to include(category)
+  end
+  it 'does not retry a failed PostgreSQL suggestion query as an OpenSearch fallback' do
+    service = Search::SuggestionService.new(q: 'inverters')
+    allow(service).to receive(:search_enabled?).and_return(false)
+    expect(service).to receive(:sql_search_companies).once.and_raise(ActiveRecord::StatementInvalid, 'invalid query')
+    expect { service.call }.to raise_error(ActiveRecord::StatementInvalid, 'invalid query')
   end
 end
