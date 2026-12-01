@@ -1903,92 +1903,110 @@ class AvaliaBackend(IntelligenceBackendMixin):
         state: Optional[str] = None,
         limit: int = 100,
         dry_run: bool = True,
+        with_gsc: bool = False,
     ) -> Dict[str, Any]:
+        """V2: generate reviewable proposals, never publish unreviewed text."""
+        from cli_anything.avalia.utils.seo_metadata import (
+            attach_gsc, category_proposal, company_proposal, fingerprint, mark_duplicates,
+        )
         if target not in ("companies", "categories"):
             raise AvaliaValidationError("Alvo inválido: use 'companies' ou 'categories'.")
         cleaned_reason = validate_reason(reason)
-
+        if not dry_run:
+            raise AvaliaValidationError(
+                "SEO Metadata V2: --apply bloqueado. Exporte e revise o manifesto; "
+                "a publicação exige um fluxo editorial aprovado e certificado."
+            )
+        if not 1 <= int(limit) <= 10000:
+            raise AvaliaValidationError("--limit deve estar entre 1 e 10000.")
         if target == "companies":
-            state_filter = f"AND state = {sql_literal(state.upper())}" if state else ""
+            state_filter = f"AND c.state = {sql_literal(state.upper())}" if state else ""
             sql = f"""
-            SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
-              SELECT id, name, city, state,
-                     CONCAT(name, ' - Energia Solar', CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, COALESCE(CONCAT(', ', state), '')) ELSE '' END, ' | Avalia Solar') AS generated_seo_title,
-                     LEFT(CONCAT('Confira avaliações, projetos, telefone e solicite orçamento de energia solar com ', name, CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, '/', COALESCE(state, '')) ELSE '' END, ' no Avalia Solar.'), 160) AS generated_meta_description
-              FROM companies
-              WHERE status = 'active'
-                AND (seo_title IS NULL OR TRIM(seo_title) = '' OR meta_description IS NULL OR TRIM(meta_description) = '')
+            SELECT COALESCE(json_agg(row_to_json(t) ORDER BY t.id), '[]'::json)::text FROM (
+              SELECT c.id, c.name, c.slug, c.city, c.state, c.description, c.website,
+                     c.services_offered, c.seo_title, c.meta_description, c.seo_description,
+                     c.updated_at,
+                     COALESCE((SELECT json_agg(row_to_json(cat) ORDER BY cat.id) FROM (
+                       SELECT DISTINCT ca.id, ca.name FROM categories ca
+                       JOIN categories_companies cc ON cc.category_id = ca.id
+                       WHERE cc.company_id = c.id AND ca.status = 'active'
+                     ) cat), '[]'::json) AS categories,
+                     COALESCE((SELECT json_agg(row_to_json(prod) ORDER BY prod.id) FROM (
+                       SELECT DISTINCT p.id, p.name FROM products p
+                       WHERE p.status = 'active' AND (
+                         p.company_id = c.id OR EXISTS (
+                           SELECT 1 FROM company_products cp
+                           WHERE cp.product_id = p.id AND cp.company_id = c.id AND cp.status = 'active'
+                         )
+                       )
+                     ) prod), '[]'::json) AS products,
+                     COALESCE((SELECT json_agg(row_to_json(svc) ORDER BY svc.id) FROM (
+                       SELECT s.id, s.name FROM company_services s
+                       WHERE s.company_id = c.id AND s.status = 'active'
+                     ) svc), '[]'::json) AS services
+              FROM companies c
+              WHERE c.status = 'active'
+                AND (NULLIF(TRIM(c.seo_title), '') IS NULL
+                     OR NULLIF(TRIM(c.meta_description), '') IS NULL
+                     OR NULLIF(TRIM(c.seo_description), '') IS NULL)
                 {state_filter}
-              ORDER BY id ASC
-              LIMIT {int(limit)}
+              ORDER BY c.id ASC LIMIT {int(limit)}
             ) t;
             """
-            rows = self.run_sql_json(sql)
-            target_ids = [int(r["id"]) for r in rows]
-            preview = {
-                "action": "seo.autofill-metadata.companies",
-                "state_filter": state,
-                "records_to_update_count": len(target_ids),
-                "sample_previews": rows[:10],
-                "reason": cleaned_reason,
-                "applied": not dry_run,
-            }
-            if dry_run or not target_ids:
-                return preview
-
-            id_list = ", ".join(str(i) for i in target_ids)
-            mutate_sql = f"""
-            BEGIN;
-            UPDATE companies
-            SET seo_title = COALESCE(NULLIF(TRIM(seo_title), ''), CONCAT(name, ' - Energia Solar', CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, COALESCE(CONCAT(', ', state), '')) ELSE '' END, ' | Avalia Solar')),
-                meta_description = COALESCE(NULLIF(TRIM(meta_description), ''), LEFT(CONCAT('Confira avaliações, projetos, telefone e solicite orçamento de energia solar com ', name, CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, '/', COALESCE(state, '')) ELSE '' END, ' no Avalia Solar.'), 160)),
-                seo_description = COALESCE(NULLIF(TRIM(seo_description), ''), LEFT(CONCAT('Confira avaliações, projetos, telefone e solicite orçamento de energia solar com ', name, CASE WHEN city IS NOT NULL AND city <> '' THEN CONCAT(' em ', city, '/', COALESCE(state, '')) ELSE '' END, ' no Avalia Solar.'), 160)),
-                updated_at = NOW()
-            WHERE id IN ({id_list});
-            COMMIT;
-            SELECT json_build_object('updated_companies_seo', {len(target_ids)})::text;
+            make_proposal = company_proposal
+        else:
+            sql = f"""
+            SELECT COALESCE(json_agg(row_to_json(t) ORDER BY t.id), '[]'::json)::text FROM (
+              SELECT c.id, c.name, c.seo_url, c.description, c.short_description,
+                     c.seo_title, c.seo_description, c.updated_at,
+                     COALESCE((SELECT json_agg(f.question ORDER BY f.id) FROM category_faqs f
+                               WHERE f.category_id = c.id AND f.status = 'published'), '[]'::json) AS faq_questions
+              FROM categories c WHERE c.status = 'active'
+                AND (NULLIF(TRIM(c.seo_title), '') IS NULL OR NULLIF(TRIM(c.seo_description), '') IS NULL)
+              ORDER BY c.id ASC LIMIT {int(limit)}
+            ) t;
             """
-            self.run_sql_json(mutate_sql)
-            return preview
-
-        # target == 'categories'
-        sql = f"""
-        SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
-          SELECT id, name,
-                 CONCAT(name, ' - Melhores Empresas e Orçamentos | Avalia Solar') AS generated_seo_title,
-                 LEFT(CONCAT('Compare as melhores empresas e soluções de ', name, ' no Avalia Solar. Veja avaliações verificadas, preços e peça orçamento gratuito.'), 160) AS generated_seo_description
-          FROM categories
-          WHERE status = 'active'
-            AND (seo_title IS NULL OR TRIM(seo_title) = '' OR seo_description IS NULL OR TRIM(seo_description) = '')
-          ORDER BY id ASC
-          LIMIT {int(limit)}
-        ) t;
-        """
+            make_proposal = category_proposal
         rows = self.run_sql_json(sql)
-        target_ids = [int(r["id"]) for r in rows]
-        preview = {
-            "action": "seo.autofill-metadata.categories",
-            "records_to_update_count": len(target_ids),
-            "sample_previews": rows[:10],
-            "reason": cleaned_reason,
-            "applied": not dry_run,
+        if not isinstance(rows, list):
+            raise AvaliaBackendError("Inventário SEO inválido: esperava lista de registros.")
+        proposals = [make_proposal(row) for row in rows]
+        for proposal, row in zip(proposals, rows):
+            proposal["observed_updated_at"] = row.get("updated_at")
+        duplicates = mark_duplicates(proposals)
+        gsc = {"status": "not_requested", "property": "sc-domain:avaliasolar.com.br"}
+        if with_gsc:
+            try:
+                start, end, _, _ = self._gsc_date_window(28)
+                gsc_rows = self._gsc_search_analytics(
+                    gsc["property"], start, end, dimensions=["page", "query"], row_limit=25000
+                )
+                gsc.update({"status": "queried", "period": {"start": start, "end": end},
+                            "returned_rows": len(gsc_rows), "row_limit": 25000,
+                            "coverage": "limited_to_returned_rows; absence is not zero traffic"})
+                if target == "companies":
+                    attach_gsc(proposals, gsc_rows)
+                else:
+                    # Category URL mapping must be confirmed against canonical routes.
+                    gsc["category_path_mapping"] = "requires_canonical_validation"
+                    gsc["rows"] = gsc_rows
+            except Exception as exc:
+                gsc.update({"status": "unavailable", "error_type": type(exc).__name__})
+        manifest = {
+            "schema_version": 2, "environment": self.env, "target": target,
+            "state_filter": state if target == "companies" else None,
+            "reason": cleaned_reason, "proposals": proposals, "duplicates": duplicates,
+            "gsc": gsc, "publication_status": "blocked_pending_editorial_approval",
         }
-        if dry_run or not target_ids:
-            return preview
-
-        id_list = ", ".join(str(i) for i in target_ids)
-        mutate_sql = f"""
-        BEGIN;
-        UPDATE categories
-        SET seo_title = COALESCE(NULLIF(TRIM(seo_title), ''), CONCAT(name, ' - Melhores Empresas e Orçamentos | Avalia Solar')),
-            seo_description = COALESCE(NULLIF(TRIM(seo_description), ''), LEFT(CONCAT('Compare as melhores empresas e soluções de ', name, ' no Avalia Solar. Veja avaliações verificadas, preços e peça orçamento gratuito.'), 160)),
-            updated_at = NOW()
-        WHERE id IN ({id_list});
-        COMMIT;
-        SELECT json_build_object('updated_categories_seo', {len(target_ids)})::text;
-        """
-        self.run_sql_json(mutate_sql)
-        return preview
+        return {
+            "action": "seo.autofill-metadata." + target,
+            "state_filter": manifest["state_filter"],
+            "records_to_update_count": len(proposals),
+            "sample_previews": proposals[:10], "reason": cleaned_reason, "applied": False,
+            "engine_version": 2, "publishable_count": 0, "review_required_count": len(proposals),
+            "limit_reached": len(rows) == int(limit),
+            "manifest": manifest, "manifest_sha256": fingerprint(manifest),
+        }
 
 
     # -------------------------------------------------------------------------
@@ -4645,6 +4663,22 @@ class AvaliaBackend(IntelligenceBackendMixin):
         stmts.append("SELECT json_build_object('sanitized', true)::text;")
         self.run_sql_json("\n".join(stmts))
         return preview
+
+    def check_http_endpoint(self, endpoint: str, timeout: float = 6.0) -> Dict[str, Any]:
+        """Read-only HTTP probe; preserves status on HTTPError and reports network failures."""
+        from cli_anything.avalia.utils.seo_http import probe_http
+        api_url = DEFAULT_LOCAL_API_URL if self.env == "local" else DEFAULT_PROD_API_URL
+        return probe_http(api_url, endpoint, timeout=timeout)
+
+    def seo_inspect_metadata(self, path: str) -> Dict[str, Any]:
+        """Inspect the metadata actually delivered in the public HTML response."""
+        from cli_anything.avalia.utils.seo_http import inspect_metadata
+        base = (os.environ.get("AVALIA_LOCAL_WEB_URL", "http://127.0.0.1:3000")
+                if self.env == "local" else "https://www.avaliasolar.com.br")
+        try:
+            return inspect_metadata(base, path)
+        except ValueError as exc:
+            raise AvaliaValidationError(str(exc)) from exc
 
     def seo_verify_live_urls(self) -> Dict[str, Any]:
         endpoints = [
