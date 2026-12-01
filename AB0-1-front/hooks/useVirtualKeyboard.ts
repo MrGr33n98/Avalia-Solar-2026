@@ -9,6 +9,10 @@ import { useState, useEffect } from 'react';
  */
 export function useVirtualKeyboard() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  // Altura/offset do visual viewport (Spec 034, chat imersivo): permite ancorar o composer
+  // acima do teclado no iOS, onde o layout viewport não encolhe. null = indisponível.
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const [viewportOffsetTop, setViewportOffsetTop] = useState(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -22,9 +26,12 @@ export function useVirtualKeyboard() {
       const heightDifference = window.innerHeight - viewport.height;
       const isShrunk = heightDifference > 150;
       setIsKeyboardOpen(isShrunk);
+      setViewportHeight(Math.round(viewport.height));
+      setViewportOffsetTop(Math.round(viewport.offsetTop));
     };
 
     if (viewport) {
+      handleViewportResize();
       viewport.addEventListener('resize', handleViewportResize);
       viewport.addEventListener('scroll', handleViewportResize);
     }
@@ -82,5 +89,5 @@ export function useVirtualKeyboard() {
     };
   }, []);
 
-  return { isKeyboardOpen };
+  return { isKeyboardOpen, viewportHeight, viewportOffsetTop };
 }

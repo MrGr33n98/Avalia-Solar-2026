@@ -440,7 +440,7 @@ export function MarketplaceProposalsWorkspace() {
       </header>
 
       {/* Modern Stepper Header em telas de detalhes (somente com proposta autorizada e sem erro) */}
-      {showingDetail && !detailLoading && !detailErrorState && selected && (
+      {showingDetail && !detailLoading && !detailErrorState && selected && screen !== 'conversation' && (
         <ModernProposalStepper
           proposal={selected}
           screen={screen}
