@@ -14,7 +14,12 @@ module LocalizedContent
       product.product_specifications.includes(:spec_template).order(:id).limit(SPEC_LIMIT).filter_map do |spec|
         template = spec.spec_template
         next unless template && template.key.to_s.match?(/\A[a-z0-9_]{1,100}\z/)
-        next if template.key.match?(/price|preco|preço|cost|custo/i) || template.unit.to_s.match?(/BRL|USD|EUR|R\$|\$/i)
+        canonical = SpecTemplates::EnterpriseSeedService::TEMPLATE_SETS.fetch(template.product_type, []).find do |definition|
+          definition[:key] == template.key && definition[:label] == template.label &&
+            definition[:value_type] == template.value_type && definition[:unit].presence == template.unit.presence
+        end
+        next unless canonical && canonical[:key] != 'price'
+        next if template.value_type == 'enum' && !Array(canonical[:enum_values]).include?(spec.value)
         next unless Registry.safe_plain_text?(template.label) && template.label.bytesize <= 200
         next unless template.unit.blank? || (Registry.safe_plain_text?(template.unit) && template.unit.bytesize <= 50)
 
