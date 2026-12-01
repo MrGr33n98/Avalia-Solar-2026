@@ -30,16 +30,7 @@ module Mcp
           when 'compare_integrators'
             ComparisonService.new.call(arguments: arguments)
           when 'show_storefront_profile'
-            slug = arguments['slug']
-            company_id = arguments['company_id']
-            company = if slug.present?
-                        Company.find_by(slug: slug)
-                      elsif company_id.present?
-                        Company.find_by(id: company_id)
-                      end
-            raise InputValidator::Invalid, 'Company not found or inactive.' unless company&.active_status?
-
-            ::Storefront::PublicProfileService.new(company: company).call
+            StorefrontAdapter.call(arguments)
           else
             DirectoryService.new(principal: principal).call(name: name, arguments: arguments)
           end

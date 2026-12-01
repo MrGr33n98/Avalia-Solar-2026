@@ -54,9 +54,9 @@ module Mcp
             criteria_used: criteria
           },
           limitations: [
-            'Comparação informativa; não identifica melhor empresa ou vencedor absoluto.',
-            'Patrocínio não influencia esta matriz.',
-            'Ausência de evidência é desconhecida, não resposta negativa.'
+            LocalizedCopy.text('Comparação informativa; não identifica melhor empresa ou vencedor absoluto.', locale),
+            LocalizedCopy.text('Patrocínio não influencia esta matriz.', locale),
+            LocalizedCopy.text('Ausência de evidência é desconhecida, não resposta negativa.', locale)
           ]
         }
       end

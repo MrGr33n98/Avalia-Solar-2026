@@ -30,11 +30,11 @@ module Mcp
             replied_total: approved.where.not(reply: [nil, '']).count,
             sample_size: total
           },
-          limitations: [
+          limitations: LocalizedCopy.limitations([
             'Somente avaliações aprovadas são incluídas.',
             'Amostras pequenas podem não representar toda a experiência dos clientes.',
             'Não há inferência de qualidade quando a amostra é vazia.'
-          ]
+          ], args['locale'])
         }
       end
     end

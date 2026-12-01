@@ -147,8 +147,8 @@ module Mcp
           source_type: 'company_declared',
           data: { integrators: records.map { |company| public_company(company, locale: locale, category_overlays: translations) },
                   next_cursor: next_cursor },
-          limitations: ['Cidade da sede não comprova cobertura de atendimento.',
-                        'Informações declaradas e avaliações devem ser verificadas na página pública.']
+          limitations: [LocalizedCopy.text('Cidade da sede não comprova cobertura de atendimento.', locale),
+                        LocalizedCopy.text('Informações declaradas e avaliações devem ser verificadas na página pública.', locale)]
         )
       end
 
@@ -164,7 +164,7 @@ module Mcp
         payload = envelope(
           source_type: 'company_declared',
           data: { integrator: integrator },
-          limitations: ['Cobertura geográfica informada pela empresa, não necessariamente verificada.']
+          limitations: [LocalizedCopy.text('Cobertura geográfica informada pela empresa, não necessariamente verificada.', locale)]
         )
         enforce_preview_budget(payload)
       end
@@ -257,7 +257,7 @@ module Mcp
         end
         envelope(source_type: 'platform_derived',
                  data: { categories: categories, next_cursor: next_cursor },
-                 limitations: ['O campo vertical é desconhecido até que a taxonomia seja formalmente validada.'])
+                 limitations: [LocalizedCopy.text('O campo vertical é desconhecido até que a taxonomia seja formalmente validada.', locale)])
       end
     end
   end

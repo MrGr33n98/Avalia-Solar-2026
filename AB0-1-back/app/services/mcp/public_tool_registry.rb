@@ -36,11 +36,14 @@ module Mcp
 
         # Prevent client callers from mutating canonical nested tool schemas.
         definition = JSON.parse(JSON.generate(entry.fetch('public')))
-        if ENV['MCP_PUBLIC_LOCALIZATION_ENABLED'] == 'true' &&
-           %w[list_solar_categories show_integrator_profile list_integrators compare_integrators].include?(name.to_s)
+        if ENV['MCP_PUBLIC_LOCALIZATION_ENABLED'] == 'true'
           definition.fetch('inputSchema').fetch('properties')['locale'] = {
             'type' => 'string', 'enum' => ['pt-BR', *LocalizedContent::Registry::LOCALES]
           }
+          if name.to_s == 'get_company_services'
+            properties = definition.dig('outputSchema', 'properties', 'data', 'properties', 'services', 'items', 'properties')
+            properties['translation'] = { 'type' => 'object' }
+          end
         end
         ui_meta = Mcp::Ui::ResourceRegistry.tool_meta(name)
         definition['_meta'] = ui_meta if ui_meta

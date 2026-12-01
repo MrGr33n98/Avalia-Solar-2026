@@ -25,13 +25,13 @@ module Mcp
           when 'show_integrator_profile'
             with_locale(reference(args), args)
           when 'get_integrator_reputation', 'show_storefront_profile'
-            reference(args)
+            with_locale(reference(args), args)
           when 'get_company_services'
             result = reference(args)
             limit = args.fetch('limit', 5)
             raise Invalid, 'Limit must be between 1 and 5.' unless limit.is_a?(Integer) && limit.between?(1, 5)
 
-            result.merge('limit' => limit)
+            with_locale(result.merge('limit' => limit), args)
           when 'list_solar_categories'
             with_locale(categories(args), args)
           when 'compare_integrators'
