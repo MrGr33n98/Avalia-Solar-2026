@@ -21,7 +21,7 @@ module Mcp
 
           case name
           when 'list_integrators'
-            search(args)
+            with_locale(search(args), args)
           when 'show_integrator_profile'
             with_locale(reference(args), args)
           when 'get_integrator_reputation', 'show_storefront_profile'
@@ -35,7 +35,7 @@ module Mcp
           when 'list_solar_categories'
             with_locale(categories(args), args)
           when 'compare_integrators'
-            comparison(args)
+            with_locale(comparison(args), args)
           else
             raise Invalid, 'Unknown public tool.'
           end

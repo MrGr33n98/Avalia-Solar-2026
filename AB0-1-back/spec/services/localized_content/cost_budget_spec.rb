@@ -46,7 +46,7 @@ RSpec.describe LocalizedContent::CostBudget do
     allow(ENV).to receive(:fetch).with('LOCALIZED_CONTENT_DAILY_USD_MICROS', '0').and_return('3000')
     expect { described_class.reserve_amount!(day) }.to raise_error(ArgumentError, 'Limite diário monetário atingido')
     # On a synthetic date with room today but a filled monthly allowance.
-    date = Date.new(2026, 11, 2)
+    date = day.beginning_of_month.prev_month + 1
     LocalizedContentAttempt.create!(attempted_on: date - 1, entity_type: 'Category', entity_id: 2,
                                     field: 'description', locale: 'en', source_digest: 'b' * 64,
                                     reserved_usd_micros: 3000)

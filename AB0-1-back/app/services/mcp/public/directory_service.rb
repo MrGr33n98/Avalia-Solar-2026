@@ -66,11 +66,14 @@ module Mcp
         company
       end
 
-      def public_company(company, detailed: false)
+      def public_company(company, detailed: false, locale: nil, category_overlays: {})
         categories = company.categories.select { |cat| cat.status == 'active' }
                             .sort_by { |cat| [cat.name.to_s, cat.id] }
                             .first(20)
-                            .map { |cat| { id: cat.id, name: cat.name, slug: cat.seo_url } }
+                            .map do |cat|
+                              LocalizedCategories.apply({ id: cat.id, name: cat.name, slug: cat.seo_url },
+                                                        locale, category_overlays)
+                            end
         result = {
           id: company.id, name: company.name.to_s.first(160),
           slug: company.slug, profile_url: "#{PROFILE_ORIGIN}/companies/#{company.slug}",
@@ -137,9 +140,12 @@ module Mcp
                         Cursor.encode(offset: offset + limit, scope: 'list_integrators',
                                       filters: filters, principal: @principal)
                       end
+        records = page.first(limit)
+        locale = args['locale']
+        translations = LocalizedCategories.overlays(records, locale)
         envelope(
           source_type: 'company_declared',
-          data: { integrators: page.first(limit).map { |company| public_company(company) },
+          data: { integrators: records.map { |company| public_company(company, locale: locale, category_overlays: translations) },
                   next_cursor: next_cursor },
           limitations: ['Cidade da sede não comprova cobertura de atendimento.',
                         'Informações declaradas e avaliações devem ser verificadas na página pública.']
@@ -148,8 +154,9 @@ module Mcp
 
       def show_integrator_profile(args)
         company = company_reference(args)
-        integrator = public_company(company, detailed: true)
         locale = args['locale']
+        translations = LocalizedCategories.overlays([company], locale)
+        integrator = public_company(company, detailed: true, locale: locale, category_overlays: translations)
         if LocalizedContent::Registry::LOCALES.include?(locale)
           overlays = LocalizedContent::Reader.overlays([company], locale)
           localize_fields(integrator, overlays.fetch(company.id, {}), locale, { description: 1200 })

@@ -20,11 +20,16 @@ module Mcp
         raise InputValidator::Invalid, 'Duplicate company.' unless companies.map(&:id).uniq.length == companies.length
 
         criteria = args.fetch('criteria')
+        locale = args['locale']
+        translations = criteria.include?('categories') ? LocalizedCategories.overlays(companies, locale) : {}
         matrix = {}
         missing = []
         criteria.each do |criterion|
           matrix[criterion] = companies.each_with_object({}) do |company, result|
             value = field_value(criterion, company)
+            if criterion == 'categories'
+              value.each { |category| LocalizedCategories.apply(category, locale, translations) }
+            end
             result[company.id.to_s] = value
             missing << "#{company.id}:#{criterion}" if value.nil? ||
               (value.is_a?(Hash) && value.values.all? { |v| v.nil? || v.respond_to?(:empty?) && v.empty? }) ||

@@ -35,6 +35,7 @@ namespace :localized_content do
       abort 'Geração desativada' unless ENV['LOCALIZED_CONTENT_GENERATION_ENABLED'] == 'true'
       abort 'REASON obrigatório (mínimo 10 caracteres)' if ENV['REASON'].to_s.strip.length < 10
       abort 'Limite diário não configurado' if LocalizedContent::AttemptBudget.limit.zero?
+      LocalizedContent::CostBudget.configuration!
 
       plan.fetch(:jobs).each { |args| LocalizedContentGenerateJob.perform_later(*args) }
     end
