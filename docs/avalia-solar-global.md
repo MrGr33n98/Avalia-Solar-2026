@@ -1,0 +1,24 @@
+# Avalia Solar Global — implantação incremental
+
+## PR 01 — fundação da navegação (prévia, não lançamento)
+- Cinco locales permitidos: pt-BR, en, es, pt-PT, zh-CN.
+- Dicionário tipado, fallback explícito, preferência local com tolerância a armazenamento bloqueado.
+- Seletor compacto no cabeçalho existente e traduções dos rótulos principais e da barra PWA.
+- Ativação em build de homologação: NEXT_PUBLIC_I18N_NAV_PREVIEW=true. Desligado por padrão. Não é uma tradução completa: menus internos, conteúdos e autenticação permanecem como antes.
+- Não há novas rotas indexáveis, cookies de idioma, chamadas a IA, alteração de middleware, mudança de canonical ou dependências nesta prévia. A linguagem global do documento segue pt-BR.
+- Testes exigidos: npm run typecheck; npm test -- --runInBand __tests__/i18n/navigation.test.ts; testes de Navbar e MobileBottomNav; Playwright nos cinco idiomas, 320/390/768/1280px, teclado, recarga e persistência. Conferir Astryx doctor antes da entrega.
+
+## PR 02 — motor de tradução de conteúdo
+Inventariar campos e serializers de Company, Product, Category, Service, Article e FAQ. Adotar armazenamento persistente com identificador de entidade, locale, campo, hash do original, estado, versão e origem; índices únicos, allowlist e migrations reversíveis. Jobs idempotentes, limite de gasto, retries com backoff, revisão, glossário e preservação de especificações numéricas. Nunca traduzir CNPJ, identificadores, modelos ou valores elétricos. Separar opiniões originais e traduções identificadas. Não enviar dados privados a provedores.
+
+## PR 03 — páginas públicas e roteamento
+Avaliar integração next-intl compatível com Next 14 e lockfile real. Preservar rotas pt-BR sem prefixo. Implementar apenas caminhos públicos explicitamente permitidos; nunca permitir bypass do middleware de autenticação ou host firewall via prefixo. Navegação interna localizada, SSR e lang correto por página. Cache e ISR isolados por locale; sem variação invisível por cookies. Não ativar páginas incompletas. Testar PWA, busca multilíngue, formulários, comparador, localização brasileira e fallback de dados.
+
+## PR 04 — SEO internacional
+Canonical autorreferente; hreflang recíproco apenas entre traduções realmente publicadas; x-default para pt-BR; sitemap por locale; metadata e JSON-LD traduzidos; robots e auditoria de links. Não forçar redirecionamento por geolocalização ou idioma do navegador. Preservar URLs e redirects existentes.
+
+## PR 05 — gestão e MCP
+Translation Center com permissões, cobertura, custos, aprovações, reprocessamento e auditoria. CLI com dry-run, reason, JSON, confirmação, limites e rollback; MCP com locale validado e resposta localizada sem modificar autorização ou schema inadvertidamente. Dashboard, CRM, e-mails e app nativo têm rollout próprio.
+
+## Critérios para lançamento
+CI verde, cobertura por rota e locale, revisão terminológica humana, ausência de regressões de autenticação e cache, smoke em staging, validação SEO e plano de rollback. A prévia não é equivalente à plataforma global.

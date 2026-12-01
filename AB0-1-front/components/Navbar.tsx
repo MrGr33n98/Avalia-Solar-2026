@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, User as UserIcon, Bell, MessageSquare, Search } from 'lucide-react';
 
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import LocationSearch from '@/components/LocationSearch';
 import NavbarSearch from '@/components/NavbarSearch';
@@ -42,12 +44,13 @@ const MobileCategoriesDrawer = dynamic(
 );
 
 const primaryLinks = [
-  { label: 'Empresas', href: '/companies' },
-  { label: 'Como funciona', href: '/#como-funciona' },
-  { label: 'Conteúdo', href: '/blog' },
+  { label: 'companies', href: '/companies' },
+  { label: 'howItWorks', href: '/#como-funciona' },
+  { label: 'content', href: '/blog' },
 ] as const;
 
 export default function Navbar() {
+  const { messages } = useLocale();
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
   const [megaMenuMounted, setMegaMenuMounted] = useState(false);
@@ -153,7 +156,7 @@ export default function Navbar() {
           <NavbarSearch
             className="w-[180px] min-w-[150px] dashboard:w-[190px] xl:w-[260px] 2xl:w-[340px]"
             inputClassName="border-brand-border bg-slate-50"
-            placeholder="Buscar empresas, produtos..."
+            placeholder={messages.searchPlaceholder}
             onSearch={handleSearch}
           />
 
@@ -166,14 +169,14 @@ export default function Navbar() {
 
           <div
             className="ml-auto flex h-full shrink-0 items-center gap-0.5 xl:gap-1"
-            aria-label="Navegação principal"
+            aria-label={messages.mainNavigation}
           >
             <Link
               href={primaryLinks[0].href}
               prefetch={true}
               className="inline-flex h-[38px] xl:h-[40px] items-center whitespace-nowrap rounded-md px-1.5 xl:px-2.5 text-xs xl:text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
-              {primaryLinks[0].label}
+              {messages[primaryLinks[0].label]}
             </Link>
 
             <div
@@ -197,7 +200,7 @@ export default function Navbar() {
                 aria-controls={megaMenuMounted ? categoriesMegaMenuId : undefined}
                 aria-haspopup="dialog"
               >
-                Categorias
+                {messages.categories}
                 <ChevronDown
                   className={cn(
                     'ml-1 h-3.5 w-3.5 transition-transform',
@@ -222,7 +225,7 @@ export default function Navbar() {
                 href={link.href}
                 className="inline-flex h-[38px] xl:h-[40px] items-center whitespace-nowrap rounded-md px-1.5 xl:px-2.5 text-xs xl:text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
               >
-                {link.label}
+                {messages[link.label]}
               </Link>
             ))}
           </div>
@@ -237,7 +240,7 @@ export default function Navbar() {
                 >
                   <Link href="/login">
                     <UserIcon className="mr-1 h-3.5 w-3.5 xl:h-4 xl:w-4" aria-hidden="true" />
-                    Entrar
+                    {messages.signIn}
                   </Link>
                 </Button>
                 <Button
@@ -245,7 +248,7 @@ export default function Navbar() {
                   variant="outline"
                   className="h-[38px] xl:h-[40px] rounded-md border-blue-300 px-2 xl:px-3 text-[11px] xl:text-xs font-semibold text-blue-700 shadow-none"
                 >
-                  <Link href="/register">Para empresas</Link>
+                  <Link href="/register">{messages.forCompanies}</Link>
                 </Button>
               </>
             ) : (
@@ -256,7 +259,7 @@ export default function Navbar() {
 
                 <button
                   className="relative rounded-full bg-slate-100 p-2 text-slate-600 transition-colors hover:bg-blue-50 hover:text-blue-600"
-                  aria-label="Mensagens"
+                  aria-label={messages.messages}
                   onClick={() => toggleChat()}
                 >
                   <div className="relative">
@@ -278,7 +281,7 @@ export default function Navbar() {
                   }
                   prefetch={false}
                   className="relative flex items-center justify-center p-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-600 rounded-lg focus:outline-none"
-                  aria-label="Notificações"
+                  aria-label={messages.notifications}
                 >
                   <div className="relative">
                     <Bell className="h-5 w-5 text-slate-800" />
@@ -300,11 +303,11 @@ export default function Navbar() {
         <div className="flex flex-1 min-w-0 items-center px-1.5 sm:px-2 dashboard:hidden">
           <Link
             href="/search"
-            aria-label="Buscar empresas, soluções..."
+            aria-label={messages.mobileSearch}
             className="flex h-9 w-full items-center gap-2 rounded-full border border-slate-200 bg-slate-50/90 px-3 text-xs text-slate-500 shadow-2xs transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
             <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span className="truncate">Buscar empresas, soluções...</span>
+            <span className="truncate">{messages.mobileSearch}</span>
           </Link>
         </div>
 
@@ -316,6 +319,8 @@ export default function Navbar() {
           </div>
         )}
 
+        <LanguageSwitcher />
+
         {/* Mobile Hamburger Menu Button */}
         <div className="flex shrink-0 items-center dashboard:hidden">
           <Button
@@ -323,7 +328,7 @@ export default function Navbar() {
             variant="outline"
             size="icon"
             onClick={openMobileDrawer}
-            aria-label={isMobileDrawerOpen ? 'Fechar menu principal' : 'Abrir menu principal'}
+            aria-label={isMobileDrawerOpen ? messages.closeMenu : messages.openMenu}
             aria-expanded={isMobileDrawerOpen}
             aria-controls={mobileDrawerMounted ? mobileCategoriesDrawerId : undefined}
             className="h-9 w-9 shrink-0 rounded-lg border-slate-200 bg-white text-slate-700 shadow-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500"
