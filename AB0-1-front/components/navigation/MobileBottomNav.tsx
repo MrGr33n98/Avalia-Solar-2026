@@ -7,6 +7,7 @@ import { ArrowRightLeft, Building2, Home, MessageCircle, Search, User } from 'lu
 
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { formatNavigationCount } from '@/lib/i18n/navigation';
+import { localeFromPath, internationalHome, publicNavigationPath } from '@/lib/i18n/routes';
 import { useComparison } from '@/hooks/useComparison';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
@@ -33,10 +34,12 @@ export default function MobileBottomNav() {
   }, [count]);
 
   // Estados ativos
-  const isHomeActive = pathname === '/';
+  const routeLocale = localeFromPath(pathname);
+  const originalPath = routeLocale ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
+  const isHomeActive = originalPath === '/';
   const isCompaniesActive =
-    (pathname === '/companies' || pathname?.startsWith('/companies/')) &&
-    !pathname?.startsWith('/companies/compare');
+    (originalPath === '/companies' || originalPath?.startsWith('/companies/')) &&
+    !originalPath?.startsWith('/companies/compare');
   const isSearchActive = pathname === '/search' || pathname?.startsWith('/search/');
   const isCompareActive =
     pathname === '/compare' ||
@@ -116,7 +119,7 @@ export default function MobileBottomNav() {
             1. INÍCIO
         ====================================================== */}
         <Link
-          href="/"
+          href={publicNavigationPath("/", routeLocale)}
           aria-current={isHomeActive ? 'page' : undefined}
           aria-label={messages.homeLabel}
           data-testid="mobile-nav-home"
@@ -154,7 +157,7 @@ export default function MobileBottomNav() {
             2. EMPRESAS
         ====================================================== */}
         <Link
-          href="/companies"
+          href={publicNavigationPath("/companies", routeLocale)}
           prefetch={true}
           aria-current={isCompaniesActive ? 'page' : undefined}
           aria-label={messages.companiesLabel}

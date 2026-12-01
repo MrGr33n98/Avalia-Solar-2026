@@ -8,6 +8,7 @@ import { ChevronDown, Menu, User as UserIcon, Bell, MessageSquare, Search } from
 
 import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import LocationSearch from '@/components/LocationSearch';
 import NavbarSearch from '@/components/NavbarSearch';
@@ -50,7 +51,7 @@ const primaryLinks = [
 ] as const;
 
 export default function Navbar() {
-  const { messages } = useLocale();
+  const { messages, enabled, locale } = useLocale();
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
   const [megaMenuMounted, setMegaMenuMounted] = useState(false);
@@ -60,6 +61,7 @@ export default function Navbar() {
   const { user, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const publicPath = (path: string) => publicNavigationPath(path, localeFromPath(pathname));
   const categoriesMegaMenuId = 'categories-mega-menu';
   const mobileCategoriesDrawerId = 'mobile-categories-drawer';
 
@@ -145,11 +147,11 @@ export default function Navbar() {
         )}
       >
         <Link
-          href="/"
-          aria-label="Home Avalia Solar"
+          href={publicPath("/")}
+          aria-label={locale === "pt-BR" ? "Home Avalia Solar" : `${messages.home} Avalia Solar`}
           className="flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
         >
-          <BrandLogo className="h-7 sm:h-8 dashboard:h-7 xl:h-[30px]" priority={pathname === '/'} />
+          <BrandLogo className={cn("h-7 sm:h-8 dashboard:h-7 xl:h-[30px]", enabled && "h-6 sm:h-8 dashboard:h-7")} priority={pathname === '/'} />
         </Link>
 
         <div className="hidden min-w-0 flex-1 items-center gap-2 dashboard:flex xl:gap-3 2xl:gap-4">
@@ -172,7 +174,7 @@ export default function Navbar() {
             aria-label={messages.mainNavigation}
           >
             <Link
-              href={primaryLinks[0].href}
+              href={publicPath(primaryLinks[0].href)}
               prefetch={true}
               className="inline-flex h-[38px] xl:h-[40px] items-center whitespace-nowrap rounded-md px-1.5 xl:px-2.5 text-xs xl:text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
@@ -222,7 +224,7 @@ export default function Navbar() {
             {primaryLinks.slice(1).map((link) => (
               <Link
                 key={link.href}
-                href={link.href}
+                href={publicPath(link.href)}
                 className="inline-flex h-[38px] xl:h-[40px] items-center whitespace-nowrap rounded-md px-1.5 xl:px-2.5 text-xs xl:text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
               >
                 {messages[link.label]}
@@ -319,7 +321,7 @@ export default function Navbar() {
           </div>
         )}
 
-        <LanguageSwitcher />
+        <LanguageSwitcher compact />
 
         {/* Mobile Hamburger Menu Button */}
         <div className="flex shrink-0 items-center dashboard:hidden">

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { INTERNATIONAL_COPY } from '@/lib/i18n/international-copy';
 import { internationalHome, parseInternationalPrefix, parseInternationalResource } from '@/lib/i18n/routes';
+import RegisterPageLocales from '@/components/i18n/RegisterPageLocales';
 import { LOCALE_LABELS } from '@/lib/i18n/navigation';
 import { localizedCatalogPath } from '@/lib/i18n/seo';
 import { SECTION_COPY } from '@/lib/i18n/public-sections';
@@ -33,6 +34,7 @@ export default async function InternationalDetailPage({ params }: Props) {
   const sections = SECTION_COPY[locale];
   return (
     <main lang={locale} className="mx-auto max-w-4xl px-4 py-10 md:px-8">
+      <RegisterPageLocales locales={page.availableLocales} />
       <Link href={internationalHome(locale)} className="text-sm underline">{copy.home}</Link>
       <Link href={`${internationalHome(locale)}/${resource}`} className="ml-4 text-sm underline">{sections.directory}</Link>
       <h1 className="mt-5 text-3xl font-semibold tracking-tight">{page.title}</h1>

@@ -36,3 +36,32 @@ export function isInternationalPreviewPath(path: string): boolean {
   if (parts.length === 2) return !!parseInternationalResource(parts[1]);
   return parts.length === 3 && !!parseInternationalResource(parts[1]) && validInternationalSlug(parts[2]);
 }
+
+// Never prefix authenticated routes, arbitrary paths, or unverified detail URLs.
+export function localeSwitchDestination(
+  pathname: string | null,
+  next: Locale,
+  previewEnabled: boolean,
+  availableLocales: readonly Locale[] = [],
+): string | null {
+  if (!pathname || !previewEnabled) return null;
+  const current = localeFromPath(pathname);
+  const original = current ? pathname.slice(internationalHome(current).length) || '/' : pathname;
+  if (original === '/') return internationalHome(next);
+  const parts = original.split('/').slice(1);
+  if (!parseInternationalResource(parts[0] || '')) return null;
+  if (parts.length === 1) return next === 'pt-BR' ? original : internationalHome(next) + original;
+  if (current && parts.length === 2 && validInternationalSlug(parts[1])) {
+    if (next === 'pt-BR') return original;
+    if (availableLocales.includes(next)) return internationalHome(next) + original;
+  }
+  // On the original detail page the existing inline translation preview remains available.
+  return null;
+}
+
+export function publicNavigationPath(path: string, current: InternationalLocale | null): string {
+  if (!current) return path;
+  if (path === '/') return internationalHome(current);
+  if (/^\/(companies|products|categories|blog)$/.test(path)) return internationalHome(current) + path;
+  return path;
+}

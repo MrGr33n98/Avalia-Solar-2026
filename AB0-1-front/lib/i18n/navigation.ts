@@ -19,6 +19,19 @@ export function resolveLocale(value: unknown): Locale {
   return LOCALES.find((locale) => locale === value) ?? DEFAULT_LOCALE;
 }
 
+// Accept browser language variants only for the initial preference, not API inputs.
+export function browserLocale(languages: readonly string[]): Locale {
+  for (const language of languages) {
+    const value = language.toLowerCase();
+    if (value === 'pt-pt') return 'pt-PT';
+    if (value === 'pt' || value.startsWith('pt-')) return 'pt-BR';
+    if (value === 'en' || value.startsWith('en-')) return 'en';
+    if (value === 'es' || value.startsWith('es-')) return 'es';
+    if (['zh', 'zh-cn', 'zh-sg', 'zh-hans', 'zh-hans-cn', 'zh-hans-sg'].includes(value)) return 'zh-CN';
+  }
+  return DEFAULT_LOCALE;
+}
+
 const ptBR = {
   language: 'Idioma (prévia: apenas navegação)',
   home: 'Início',

@@ -169,3 +169,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 
 ## Preparação da implantação
 - Flags públicas conectadas aos ARG/ENV do Dockerfile e pipelines CD de produção, frontend e staging; default false, variáveis staging independentes. Flags de runtime e orçamento documentadas no .env.example. Contrato de schema CD inclui tabelas, colunas, unicidade, pgcrypto e seis migrations. Runbook docs/i18n-release-runbook.md. Nenhum ambiente modificado. Novo CI e staging obrigatórios antes de produção.
+
+## PDR 027 — navegação P0
+- Seletor compacto já está entre busca e hambúrguer; usa alvo 44px no header público, globo sem sigla abaixo de sm e logo menor somente com flag ativa. Select nativo preserva teclado/leitor de tela. Preferência inicial considera variantes suportadas do navegador; localStorage e URL mantêm precedência. Preferência autenticada de interface ainda pendente.
+- Listagens e home preservam seção ao trocar idioma; detalhes internacionais registram idiomas aprovados do servidor e opções indisponíveis ficam desativadas. Sem URL inventada para detalhes ou área privada. Detalhe original mantém prévia inline. Navbar e bottom nav mantêm idioma de home/empresas/blog quando a rota já é internacional. Reset de cursor ao trocar idioma é intencional. Busca/menus ainda têm rotas originais.
+- Testes puros para destino e resolução de browser; validação visual de larguras, Astryx e E2E com flags ligadas continuam obrigatórios. Sem deploy.
