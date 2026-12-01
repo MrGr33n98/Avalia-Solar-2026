@@ -24,6 +24,7 @@ class UserMailer < Devise::Mailer
 
   def email_confirmation(user, token)
     @user = user
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
     @token = token
     # Use the frontend URL for confirmation
     # SEGURANÇA: O frontend espera o token no hash fragment (#token=...)
@@ -32,7 +33,7 @@ class UserMailer < Devise::Mailer
 
     Rails.logger.info "[Audit] Generating confirmation email for user #{user.id}"
 
-    mail(to: @user.email, subject: 'Confirme seu e-mail', template_name: 'email_confirmation')
+    mail(to: @user.email, subject: transactional_text('Confirme seu e-mail'), template_name: 'email_confirmation')
   end
 
   def confirmation_instructions(user, token, _opts = {})
@@ -41,17 +42,19 @@ class UserMailer < Devise::Mailer
 
   def reset_password_instructions(user, token, _opts = {})
     @user = user
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
     @token = token
     @reset_password_url = mailer_absolute_url("/reset-password#token=#{token}")
 
-    mail(to: @user.email, subject: 'Redefinição de senha')
+    mail(to: @user.email, subject: transactional_text('Redefinição de senha'))
   end
 
   # Compatibility entry point used by PasswordResetEmailJob.
   def password_reset(user, token)
     @user = user
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
     @reset_password_url = mailer_absolute_url("/reset-password#token=#{token}")
-    mail(to: @user.email, subject: 'Redefinição de senha')
+    mail(to: @user.email, subject: transactional_text('Redefinição de senha'))
   end
 
   def account_updated(user, changes)

@@ -1,8 +1,8 @@
 <%= yield %>
 
 --
-Equipe Avalia Solar
-Suporte: <%= mailer_support_email %>
-Site: <%= mailer_site_url %>
-Política de privacidade: <%= mailer_privacy_url %>
-© <%= Time.current.year %> Avalia Solar. Todos os direitos reservados.
+<%= transactional_text("Equipe Avalia Solar") %>
+<%= transactional_text("Suporte:") %> <%= mailer_support_email %>
+<%= transactional_text("Site:") %> <%= mailer_site_url %>
+<%= transactional_text("Política de privacidade") %>: <%= mailer_privacy_url %>
+© <%= Time.current.year %> Avalia Solar. <%= transactional_text("Todos os direitos reservados.") %>

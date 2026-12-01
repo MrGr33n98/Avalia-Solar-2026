@@ -101,3 +101,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 
 ## Navegação e ações de notificações
 - Mais 37 entradas para a sidebar real do reviewer, toolbar do painel empresarial e ações de notificação. Seletor de idioma na toolbar quando as flags de dashboard e navegação estão ativas. Datas relativas nos idiomas adicionais via Intl, comportamento pt-BR mantido. Título/corpo das notificações permanecem originais; não há envio externo de dados privados. Ações existentes de desativar/reportar exibem alertas locais e não comprovam persistência; não alterar comportamento sem implementação própria.
+
+## Preferência de e-mail e segurança da conta
+- Migration user_locale_preferences com FK/cascade e unicidade por conta; endpoint autenticado GET/PATCH /api/v1/locale_preference sem aceitar identidade de terceiros. Configuração explícita nas telas de notificações. Flags LOCALIZED_TRANSACTIONAL_EMAIL_ENABLED e NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED desligadas por padrão. Não inferir idioma de localização ou enviar informações privadas para IA.
+- 22 frases traduzidas para os quatro idiomas adicionais nos templates de confirmação e redefinição de senha, HTML e texto, rodapé e lang. Tokens, remetente, URLs e identidade visual preservados. Outros mailers, OTP de lead sem usuário, preferência na inscrição e texto de notificações ainda pendentes. Preferência independe do idioma de navegação.
+- Testes de isolamento de conta, allowlist, fallback, links de segurança e multipart adicionados ao CI dedicado. Nenhuma migration executada em produção.

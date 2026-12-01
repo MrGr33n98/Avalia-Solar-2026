@@ -76,7 +76,7 @@ jobs:
           working-directory: AB0-1-back
       - run: bundle exec rails db:create db:schema:load db:migrate
       - run: bundle exec rails zeitwerk:check
-      - run: bundle exec rspec spec/services/localized_content spec/requests/localized_content_spec.rb spec/requests/localized_pages_spec.rb
+      - run: bundle exec rspec spec/services/localized_content spec/requests/localized_content_spec.rb spec/requests/localized_pages_spec.rb spec/requests/locale_preference_spec.rb spec/mailers/localized_transactional_spec.rb spec/mailers/brand_identity_spec.rb
 
   cli:
     name: i18n CLI contracts

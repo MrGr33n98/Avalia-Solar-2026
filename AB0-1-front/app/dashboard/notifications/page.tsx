@@ -2,6 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
+import EmailLocalePreference from '@/components/i18n/EmailLocalePreference';
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useEffect, useState, Suspense } from 'react';
 import { CheckCheck, Bell, RefreshCw } from 'lucide-react';
@@ -132,6 +133,8 @@ export default function DashboardNotificationsPage() {
             </Button>
           </div>
         </div>
+
+        <EmailLocalePreference />
 
         {/* Filters */}
         <Suspense fallback={<div className="h-9 w-full animate-pulse bg-slate-100 rounded-lg" />}>

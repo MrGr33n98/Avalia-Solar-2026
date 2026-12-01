@@ -4,6 +4,14 @@ module MailerHelper
   OFFICIAL_LOGO_PATH = '/images/avalia-solar-logo-horizontal.svg'
   FALLBACK_LOGO_PATH = '/images/avalia-solar-logo-horizontal.png'
 
+  def transactional_locale
+    @transactional_locale || 'pt-BR'
+  end
+
+  def transactional_text(source)
+    LocalizedContent::TransactionalCopy.text(transactional_locale, source)
+  end
+
   def mailer_public_origin
     raw_origin = ENV['MAILER_ASSET_HOST'].presence ||
                  ENV['FRONTEND_URL'].presence ||

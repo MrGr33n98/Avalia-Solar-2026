@@ -1,5 +1,6 @@
 'use client';
 
+import EmailLocalePreference from '@/components/i18n/EmailLocalePreference';
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useState } from 'react';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
@@ -183,6 +184,8 @@ export default function NotificacoesPage() {
           <TipCard title={t("Configurações de alerta")}>
             {t("Ative notificações push no navegador ou por e-mail para receber alertas em tempo real.")}
           </TipCard>
+
+          <EmailLocalePreference />
 
           {/* Preferências rápidas */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
