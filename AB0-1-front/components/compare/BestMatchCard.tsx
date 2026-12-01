@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
@@ -13,13 +16,12 @@ interface BestMatchCardProps {
 }
 
 export default function BestMatchCard({ companies, city, onQuote }: BestMatchCardProps) {
+  const { t, locale } = useCompareCopy();
   const company = getBestMatch(companies, city);
   if (!company) return null;
 
-  const factorsText =
-    company.matchFactors && company.matchFactors.length > 0
-      ? company.matchFactors.join(' e ')
-      : 'verificação e cobertura';
+  const factors = company.matchFactors?.length ? company.matchFactors : ['verificação', 'cobertura'];
+  const factorsText = locale === 'pt-BR' ? factors.join(' e ') : new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(factors.map(factor => t(factor)));
 
   return (
     <section
@@ -35,17 +37,16 @@ export default function BestMatchCard({ companies, city, onQuote }: BestMatchCar
             id="best-match-title"
             className="text-sm sm:text-base font-bold text-slate-950"
           >
-            Melhor match para sua comparação
+            {t('Melhor match para sua comparação')}
           </p>
           <p className="mt-1 text-xs sm:text-[13px] leading-relaxed text-slate-700">
-            <strong className="font-bold text-slate-950">{company.name}</strong> parece ser a opção mais aderente com base
-            nos dados disponíveis de {factorsText}.
+            <strong className="font-bold text-slate-950">{company.name}</strong> {t('parece ser a opção mais aderente com base nos dados disponíveis de {factors}.', { factors: factorsText })}
           </p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
         <Button asChild size="sm" variant="outline" className="rounded-lg border-amber-300 bg-white hover:bg-amber-50 text-slate-900 font-semibold h-9 px-3.5">
-          <Link href={`/companies/${company.slug || company.id}`}>Ver perfil</Link>
+          <Link href={`/companies/${company.slug || company.id}`}>{t('Ver perfil')}</Link>
         </Button>
         {/* Botão de orçamento: apenas para empresas em plano pago */}
         {canUsePaidConversion(company, 'quote') && (
