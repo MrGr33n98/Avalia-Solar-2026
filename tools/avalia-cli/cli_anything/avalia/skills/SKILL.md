@@ -1,11 +1,11 @@
 ---
 name: cli-anything-avalia
-description: Agent-Native CLI for Avalia Solar 2026 Founder & Backoffice Operations (198 commands across 26 groups: admin, products, gsc, research, search, crawl, competitors, news, knowledge, articles, trends, mcp, founder, system, billing, company, reputation, revenue, leads, curation, category, storefront, seo, aeo, market, catalog, ads, badge, financing, ai, content, crm, ops).
+description: Agent-Native Enterprise Operating & Growth CLI for Avalia Solar 2026 (486 commands across 64 domain groups covering Spec 028 + Spec 029 + Spec 030: tools, auth, context, policy, plan, audit, crm, waha, company, category, brands, services, storefront, products, reviews, trust, ranking, billing, proposals, projects, leads, analytics, intent, demand, growth, users, privacy, notifications, messaging, chat, reviewer, social, groups, moderation, ops, workflow, cron, jobs, mcp, gsc, seo, aeo, research, news, knowledge, content, market, admin).
 ---
 
-# cli-anything-avalia (v0.13.0)
+# cli-anything-avalia (v0.14.0)
 
-Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all backoffice, SEO, GSC, Research, News, Knowledge Base, Ops & MCP domains (`R0..R3` risk tiers, 198 unique commands across 26 command groups) with structured `--json` output and Plan/Apply (`--dry-run`) governance.
+Agent-Native Command Line Interface for the **Avalia Solar 2026** platform, built with the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) 7-Phase methodology. It provides zero-boot, deterministic access to all **11 Enterprise Pillars (Spec 029)** + **18 Growth Subdomains (Spec 030)** + **ActiveAdmin/Media/DAM/SEO/GSC/Research (Spec 028)** — totaling **486 commands across 64 top-level domain groups** (`R0..R3` risk tiers) with dynamic Tool Registry introspection (`avalia tools list|search|describe|coverage`), structured `--json` output, and Plan/Apply (`--dry-run` / `--apply --reason`) governance.
 
 ## Comandos Principais por Domínio
 

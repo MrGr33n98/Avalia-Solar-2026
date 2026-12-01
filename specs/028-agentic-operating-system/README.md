@@ -1,6 +1,6 @@
 # Spec 028 — Avalia Solar Agentic Operating System (`cli-anything-avalia`)
 
-**Status:** Implementado (Waves 1 a 15 — `v0.13.0`, 198 Comandos Operacionais em 26 Grupos)  
+**Status:** Implementado (Waves 1 a 16 — `v0.14.0`, 486 Comandos Operacionais em 64 Grupos — Spec 028 + 029 + 030)  
 **Branch:** `feat/spec-028-avalia-cli-anything`  
 **Metodologia:** [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) (7-Phase Agent-Native CLI Pipeline)  
 **Documentos de Referência:**

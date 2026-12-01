@@ -5394,6 +5394,23 @@ register_intel_commands(
     execute_command=execute_command,
 )
 
+# Register Enterprise Operating System & Growth System CLIs (Spec 029 + Spec 030, v0.14.0)
+from cli_anything.avalia.modules import register_enterprise_modules
+
+register_enterprise_modules(
+    cli=cli,
+    crm_group=crm_group,
+    company_group=company_group,
+    category_group=category_group,
+    storefront_group=storefront_group,
+    root_products_group=root_products_group,
+    billing_group=billing_group,
+    leads_group=leads_group,
+    ops_group=ops_group,
+    pass_ctx=pass_ctx,
+    execute_command=execute_command,
+)
+
 
 def main() -> None:
     """Main console_scripts entrypoint."""
