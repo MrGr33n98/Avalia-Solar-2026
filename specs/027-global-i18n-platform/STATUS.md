@@ -6,12 +6,12 @@ Baseline: PR #267, fd5124e. Todos os checks executados desse SHA passaram (dois 
 |---|---|---|
 | 01 | Seletor, preferência local, navegação de prévia | Screenshots 320–1440, preferência autenticada, E2E com flags |
 | 02 | Navegação, ribbon/footer, busca/autocomplete e cards localizados; Home SSR piloto com hero institucional localizado, atalhos compactos e até quatro registros revistos por seção | Paridade integral da Home original (campanhas de banner, ribbon completo, recomendações, comparação, CTAs), drawer, auth, E2E e validação visual |
-| 03 | Prévia empresa, FAQ, serviços; reputação e localização públicas validadas | Paridade Brand Page, reviews individuais, projetos, produtos, CTAs com gating, validação visual |
+| 03 | Prévia empresa, FAQ, serviços; reputação e localização públicas validadas | Paridade Brand Page, reviews individuais (piloto SSR), projetos, produtos, CTAs com gating, validação visual |
 | 04 | Produto/descrições piloto | Especificações, dados reais, paridade funcional |
 | 05 | Busca produto, MCP, Web e autocomplete piloto por tradução atual | Serviços, benchmark, tokenização chinês, paridade OpenSearch e homologação do autocomplete |
 | 06 | Workflow, hash, jobs, limites | Demais recursos, cancelamento, retries, segurança e escala |
 | 07 | Memória exata e reserva monetária | Métricas, reconciliação de fatura e glossário versionado |
-| 08 | Interface parcial | Política de privacidade, tradução elegível, original e revogação |
+| 08 | Piloto SSR de comentários públicos aprovados, revisão manual, texto original, hash e revogação; flag desligada | Auditoria de privacidade/LGPD, CLI dedicada, replies, pros/cons, UI principal, E2E com flag e cobertura real |
 | 09 | HTML manual piloto | Cobertura editorial, integração, XSS e E2E |
 | 10 | Navegação SaaS | Todas as telas internas e formatação |
 | 11 | Navegação CRM | Pipeline, campanhas e demais operações internas |
