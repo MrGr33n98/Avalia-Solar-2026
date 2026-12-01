@@ -1,5 +1,5 @@
-Não foi possível aprovar sua conta
+<%= transactional_text("Não foi possível aprovar sua conta") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-Nossa equipe não conseguiu aprovar o cadastro neste momento. Entre em contato com o suporte para revisar as informações.
+<%= transactional_text("Nossa equipe não conseguiu aprovar o cadastro neste momento. Entre em contato com o suporte para revisar as informações.") %>

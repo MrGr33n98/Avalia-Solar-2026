@@ -1,11 +1,13 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { Suspense } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useNotificationStore, NotificationFilter } from '@/store/notificationStore';
 import { cn } from '@/lib/utils';
 
 function NotificationFiltersContent() {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -57,10 +59,10 @@ function NotificationFiltersContent() {
           >
             {/* Yellow Dot Indicator on Orçamentos for Commercial Relevance */}
             {isQuotes && count > 0 && (
-              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" title="Novos orçamentos disponíveis" />
+              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" title={t("Novos orçamentos disponíveis")} />
             )}
 
-            <span>{opt.label}</span>
+            <span>{t(opt.label)}</span>
 
             <span
               className={cn(

@@ -185,7 +185,7 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
                 </Link>
 
                 {product.short_description && (
-                  <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">
+                  <p lang={product.translation?.translated_fields.includes('short_description') ? product.translation.requested_locale : undefined} className="text-xs text-slate-400 leading-relaxed line-clamp-2">
                     {product.short_description}
                   </p>
                 )}

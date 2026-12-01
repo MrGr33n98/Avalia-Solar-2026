@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CompareIntegratorsPayloadSchema,
@@ -58,6 +59,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
   lockedCategorySlug,
   onBackToCategories,
 }) => {
+  const { t } = useWidgetCopy();
   const {
     rawToolOutput,
     toolInput,
@@ -130,7 +132,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
     if (res) {
       setPayload(res);
       setVisibleCount(3);
-      setAnnouncement(`${res.data.integrators.length} empresas carregadas.`);
+      setAnnouncement(`${res.data.integrators.length} ${t('empresas carregadas.')}`);
       recordMcpUiEvent({
         surface: 'search',
         action: 'filter_applied',
@@ -277,8 +279,8 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
 
   if (status === 'loading' && !payload) {
     return (
-      <AppFrame label="Busca de integradores solares" busy>
-        <SectionHeader title="Integradores Solares" subtitle="Consultando…" />
+      <AppFrame label={t("Busca de integradores solares")} busy>
+        <SectionHeader title={t("Integradores Solares")} subtitle={t("Consultando…")} />
         <SkeletonList count={3} />
       </AppFrame>
     );
@@ -286,15 +288,15 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
 
   if (status === 'offline' && !payload) {
     return (
-      <AppFrame label="Busca de integradores solares">
-        <ErrorState message="Você está offline." />
+      <AppFrame label={t("Busca de integradores solares")}>
+        <ErrorState message={t("Você está offline.")} />
       </AppFrame>
     );
   }
 
   if (errorMessage && !payload) {
     return (
-      <AppFrame label="Busca de integradores solares">
+      <AppFrame label={t("Busca de integradores solares")}>
         <ErrorState message={errorMessage} onRetry={() => void runSearch()} />
       </AppFrame>
     );
@@ -306,19 +308,19 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
     visibleCount < integrators.length || Boolean(payload?.data.next_cursor && capabilities.canCallTools);
 
   return (
-    <AppFrame label="Busca de integradores solares" busy={status === 'refreshing'}>
+    <AppFrame label={t("Busca de integradores solares")} busy={status === 'refreshing'}>
       <LiveRegion message={announcement} />
       <SectionHeader
-        title="Integradores Solares"
+        title={t("Integradores Solares")}
         subtitle={
           status === 'refreshing'
-            ? 'Atualizando resultados…'
-            : `${integrators.length} ${integrators.length === 1 ? 'empresa exibida' : 'empresas exibidas'} · ordenação transparente`
+            ? t('Atualizando resultados…')
+            : `${integrators.length} ${t(integrators.length === 1 ? 'empresa exibida' : 'empresas exibidas')} · ${t('ordenação transparente')}`
         }
         action={
           onBackToCategories ? (
             <Button variant="ghost" onClick={onBackToCategories}>
-              ← Categorias
+              {t("← Categorias")}
             </Button>
           ) : undefined
         }
@@ -334,13 +336,13 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
         <div className="as-filter-bar">
           <div className="as-stack" style={{ gap: '4px' }}>
             <label htmlFor="as-search-query" className="as-meta" style={{ fontWeight: 500 }}>
-              Nome da empresa
+              {t("Nome da empresa")}
             </label>
             <input
               id="as-search-query"
               type="search"
               className="as-input"
-              placeholder="Ex.: Aurora Solar"
+              placeholder={t("Ex.: Aurora Solar")}
               value={queryText}
               onChange={(e) => handleQueryChange(e.target.value)}
             />
@@ -348,7 +350,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
 
           <Select
             id="as-filter-uf"
-            label="UF da sede"
+            label={t("UF da sede")}
             value={stateUf}
             onChange={(e) => {
               const nextUf = e.target.value;
@@ -358,14 +360,14 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
           >
             {UF_OPTIONS.map((uf) => (
               <option key={uf || 'all'} value={uf}>
-                {uf || 'Todas as UFs'}
+                {uf || t('Todas as UFs')}
               </option>
             ))}
           </Select>
 
           <Select
             id="as-filter-sort"
-            label="Ordenar por"
+            label={t("Ordenar por")}
             value={sortBy}
             onChange={(e) => {
               const nextSort = e.target.value;
@@ -373,16 +375,16 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
               if (capabilities.canCallTools) void runSearch({ sort: nextSort });
             }}
           >
-            <option value="relevance">Relevância (A–Z)</option>
-            <option value="review_count">Mais avaliadas</option>
-            <option value="rating">Maior nota média</option>
+            <option value="relevance">{t("Relevância (A–Z)")}</option>
+            <option value="review_count">{t("Mais avaliadas")}</option>
+            <option value="rating">{t("Maior nota média")}</option>
           </Select>
         </div>
 
         <div className="as-row as-between as-wrap">
           <Checkbox
             id="as-filter-verified"
-            label="Apenas verificadas na plataforma"
+            label={t("Apenas verificadas na plataforma")}
             checked={verifiedOnly}
             onChange={(checked) => {
               setVerifiedOnly(checked);
@@ -391,7 +393,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
           />
           {capabilities.canCallTools ? (
             <Button type="submit" variant="secondary">
-              Filtrar
+              {t("Filtrar")}
             </Button>
           ) : null}
         </div>
@@ -401,8 +403,8 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
 
       {integrators.length === 0 ? (
         <EmptyState
-          title="Nenhum integrador encontrado"
-          description="Nenhuma empresa ativa corresponde aos filtros."
+          title={t("Nenhum integrador encontrado")}
+          description={t("Nenhuma empresa ativa corresponde aos filtros.")}
           action={
             capabilities.canCallTools ? (
               <Button
@@ -414,7 +416,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
                   void runSearch({ query: 'solar', state: '', verified: false });
                 }}
               >
-                Limpar filtros
+                {t("Limpar filtros")}
               </Button>
             ) : undefined
           }
@@ -443,7 +445,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
         <div className="as-row as-between as-wrap">
           {canLoadMore ? (
             <Button variant="secondary" onClick={() => void handleLoadMore()}>
-              Mostrar mais resultados
+              {t("Mostrar mais resultados")}
             </Button>
           ) : (
             <span />
@@ -452,14 +454,14 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
           {selectedIds.length > 0 ? (
             <div className="as-row as-wrap">
               <span className="as-meta as-tabular">
-                Selecionadas para comparar: {selectedIds.length}/3
+                {t('Selecionadas para comparar:')} {selectedIds.length}/3
               </span>
               <Button
                 variant="primary"
                 disabled={selectedIds.length < 2 || !capabilities.canCallTools}
                 onClick={() => void handleCompare()}
               >
-                Comparar ({selectedIds.length})
+                {t('Comparar')} ({selectedIds.length})
               </Button>
             </div>
           ) : null}

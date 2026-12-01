@@ -50,6 +50,28 @@
       }
     },
     {
+      "name": "as-localization",
+      "type": "registry:lib",
+      "title": "Avalia Solar Localization",
+      "description": "Contexto de idioma e validação do dicionário de interface MCP.",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "files": [
+        {
+          "path": "src/bridge/localization.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/bridge/localization.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.1.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
       "name": "as-host-bridge",
       "type": "registry:lib",
       "title": "Avalia Solar Host Bridge",
@@ -85,7 +107,10 @@
         "license": "UNLICENSED",
         "distribution": "internal",
         "status": "implemented"
-      }
+      },
+      "registryDependencies": [
+        "@avalia-solar/as-localization"
+      ]
     },
     {
       "name": "evidence-card",
@@ -105,7 +130,10 @@
         "distribution": "internal",
         "status": "implemented",
         "source": "SourceNote"
-      }
+      },
+      "registryDependencies": [
+        "@avalia-solar/as-localization"
+      ]
     },
     {
       "name": "as-primitives",
@@ -118,7 +146,8 @@
       "registryDependencies": [
         "@avalia-solar/as-tokens",
         "@avalia-solar/as-host-bridge",
-        "@avalia-solar/evidence-card"
+        "@avalia-solar/evidence-card",
+        "@avalia-solar/as-localization"
       ],
       "files": [
         {
@@ -141,7 +170,8 @@
       "description": "Card de integrador: sede distinta de cobertura declarada, selo cadastral, reputação nula sem invenção, ações opcionais.",
       "registryDependencies": [
         "@avalia-solar/as-primitives",
-        "@avalia-solar/as-contracts"
+        "@avalia-solar/as-contracts",
+        "@avalia-solar/as-localization"
       ],
       "files": [
         {

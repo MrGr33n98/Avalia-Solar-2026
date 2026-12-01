@@ -19,7 +19,8 @@ RSpec.describe Mcp::Public::Executor, 'show_storefront_profile' do
   it 'devolve o envelope da vitrine buscando por slug' do
     result = run('slug' => company.slug)
 
-    expect(result[:schema_version]).to eq('v1')
+    expect(result[:schema_version]).to eq(Mcp::PublicToolRegistry::CONTRACT_VERSION)
+    expect(result[:source_type]).to eq('company_declared')
     expect(result.dig(:data, :company, :id)).to eq(company.id)
     expect(result[:data]).to include(:settings, :projects, :curated_products)
   end

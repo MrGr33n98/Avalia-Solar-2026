@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, LockKeyhole, LogOut } from 'lucide-react';
 import { AnimatedCompareIcon } from '@/components/icons/AnimatedCompareIcon';
@@ -94,6 +95,7 @@ function SidebarTree({
   lockedTabIds?: ReadonlySet<string>;
   onLockedTabClick?: (tabId: string) => void;
 }) {
+  const { t } = useDashboardCopy();
   const renderedItems = items;
 
   return (
@@ -143,13 +145,13 @@ function SidebarTree({
                     ? 'border-blue-400/40 bg-blue-600 text-white shadow-sm font-semibold'
                     : 'text-slate-200 hover:bg-white/10 hover:text-white'
                 )}
-                title={item.label}
-                aria-label={item.label}
+                title={t(item.label)}
+                aria-label={t(item.label)}
                 aria-expanded={isOpen}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span className="ml-3 flex-1 text-sm text-left font-medium">
-                  {item.label}
+                  {t(item.label)}
                 </span>
                 <ChevronDown
                   className={cn(
@@ -181,7 +183,7 @@ function SidebarTree({
                           }
                           onTabChange(child.id);
                         }}
-                        aria-label={child.label}
+                        aria-label={t(child.label)}
                         aria-current={isChildActive ? 'page' : undefined}
                         aria-disabled={isLocked ? true : undefined}
                         className={cn(
@@ -193,12 +195,12 @@ function SidebarTree({
                       >
                         <ChildIcon className="h-4 w-4 shrink-0" />
                         <span className="ml-3 flex-1 text-sm text-left truncate">
-                          {child.label}
+                          {t(child.label)}
                         </span>
                         {isLocked && (
                           <LockKeyhole
                             className="ml-2 h-3.5 w-3.5 shrink-0 text-slate-400"
-                            aria-label="Recurso bloqueado"
+                            aria-label={t("Recurso bloqueado")}
                             data-testid={`navigation-lock-${child.id}`}
                           />
                         )}
@@ -210,7 +212,7 @@ function SidebarTree({
                         {hasMessageBadge && (
                           <span
                             className="ml-2 h-2.5 w-2.5 rounded-full bg-blue-500 ring-2 ring-[hsl(var(--dashboard-rail))]"
-                            aria-label="Central de mensagens"
+                            aria-label={t("Central de mensagens")}
                           />
                         )}
                       </Button>
@@ -250,8 +252,8 @@ function SidebarTree({
                 : 'h-11 justify-start px-3 py-2',
               isCollapsed && 'h-11 justify-center px-0'
             )}
-            title={item.label}
-            aria-label={item.label}
+            title={t(item.label)}
+            aria-label={t(item.label)}
             aria-current={isActive ? 'page' : undefined}
             aria-disabled={isLocked ? true : undefined}
           >
@@ -266,7 +268,7 @@ function SidebarTree({
                   : 'ml-3 flex-1 text-sm text-left truncate'
               )}
             >
-              {item.label}
+              {t(item.label)}
             </span>
             {isLocked && (
               <LockKeyhole
@@ -274,7 +276,7 @@ function SidebarTree({
                   'ml-2 h-3.5 w-3.5 shrink-0 text-slate-400',
                   (isCollapsed || (isCompactRail && !isDrawer)) && 'hidden'
                 )}
-                aria-label="Recurso bloqueado"
+                aria-label={t("Recurso bloqueado")}
                 data-testid={`navigation-lock-${targetTabId}`}
               />
             )}
@@ -307,6 +309,7 @@ export default function EnterpriseSidebar({
   lockedTabIds,
   onLockedTabClick,
 }: EnterpriseSidebarProps) {
+  const { t } = useDashboardCopy();
   const { activeCompany } = useCompanyContext();
   const [companySelectorOpen, setCompanySelectorOpen] = useState(false);
   const isCompactViewport = useSyncExternalStore(
@@ -426,7 +429,7 @@ export default function EnterpriseSidebar({
             type="button"
             variant="ghost"
             onClick={() => setCompanySelectorOpen(true)}
-            aria-label="Alternar Empresa"
+            aria-label={t("Alternar Empresa")}
             className={cn(
               'w-full rounded-lg border border-transparent text-left transition-colors text-slate-200 hover:bg-white/10 hover:text-white',
               isSidebarCompactRail && !isSidebarCollapsed
@@ -443,7 +446,7 @@ export default function EnterpriseSidebar({
                 isSidebarCollapsed && 'hidden'
               )}
             >
-              Alternar Empresa
+              {t("Alternar Empresa")}
             </span>
           </Button>
 
@@ -456,7 +459,7 @@ export default function EnterpriseSidebar({
             type="button"
             variant="ghost"
             onClick={() => { window.location.href = '/logout'; }}
-            aria-label="Sair"
+            aria-label={t("Sair")}
             className={cn(
               'w-full rounded-lg border border-transparent text-left transition-colors text-slate-200 hover:bg-white/10 hover:text-white',
               isSidebarCompactRail && !isSidebarCollapsed
@@ -473,7 +476,7 @@ export default function EnterpriseSidebar({
                 isSidebarCollapsed && 'hidden'
               )}
             >
-              Sair
+              {t("Sair")}
             </span>
           </Button>
 
@@ -490,7 +493,7 @@ export default function EnterpriseSidebar({
           side="left"
           className="w-[min(320px,calc(100%-24px))] p-0 border-r border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-rail))] pl-[var(--safe-area-inset-left)] sm:max-w-[320px]"
         >
-          <SheetTitle className="sr-only">Navegação do dashboard</SheetTitle>
+          <SheetTitle className="sr-only">{t("Navegação do dashboard")}</SheetTitle>
           <SheetDescription className="sr-only">
             Escolha uma área do painel da empresa.
           </SheetDescription>

@@ -1,6 +1,6 @@
-Seu acesso foi liberado
+<%= transactional_text("Seu acesso foi liberado") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-Sua conta foi aprovada. Confirme seu e-mail pelo link enviado separadamente e, depois, entre no Avalia Solar:
+<%= transactional_text("Sua conta foi aprovada. Confirme seu e-mail pelo link enviado separadamente e, depois, entre no Avalia Solar:") %>
 <%= frontend_url('/login') %>

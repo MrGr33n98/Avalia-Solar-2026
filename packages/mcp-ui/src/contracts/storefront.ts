@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createEnvelopeSchema } from './schemas';
+import { createEnvelopeSchema, TranslationSchema } from './schemas';
 
 export const StorefrontCompanySchema = z.object({
   id: z.number().int().positive(),
@@ -17,6 +17,7 @@ export const StorefrontCompanySchema = z.object({
 
 export const StorefrontSettingsSchema = z.object({
   headline: z.string(),
+  translation: TranslationSchema.optional(),
   cta_label: z.string(),
   show_calculator: z.boolean(),
   featured_brands: z.array(z.string()),

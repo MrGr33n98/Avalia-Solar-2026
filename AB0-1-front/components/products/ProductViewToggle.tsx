@@ -1,5 +1,6 @@
 'use client';
 
+import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { Grid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -17,10 +18,11 @@ interface ProductViewToggleProps {
  * evitando que o estado selecionado ultrapasse a borda do grupo.
  */
 export function ProductViewToggle({ viewMode, onViewModeChange }: ProductViewToggleProps) {
+  const labels = useCatalogUi();
   return (
     <div
       role="group"
-      aria-label="Modo de visualização dos produtos"
+      aria-label={labels.viewMode}
       data-testid="products-view-toggle"
       className="inline-flex h-12 shrink-0 items-center gap-0 rounded-xl border border-slate-200 bg-white p-px shadow-sm"
     >
@@ -28,7 +30,7 @@ export function ProductViewToggle({ viewMode, onViewModeChange }: ProductViewTog
         type="button"
         variant="ghost"
         size="icon"
-        aria-label="Visualização em lista"
+        aria-label={labels.listView}
         aria-pressed={viewMode === 'list'}
         onClick={() => onViewModeChange('list')}
         className={cn(
@@ -44,7 +46,7 @@ export function ProductViewToggle({ viewMode, onViewModeChange }: ProductViewTog
         type="button"
         variant="ghost"
         size="icon"
-        aria-label="Visualização em grade"
+        aria-label={labels.gridView}
         aria-pressed={viewMode === 'grid'}
         onClick={() => onViewModeChange('grid')}
         className={cn(

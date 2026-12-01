@@ -1084,6 +1084,7 @@ export const productsApiSafe = {
     sort?: string;
     page?: number;
     per_page?: number;
+    locale?: string;
     signal?: AbortSignal;
   }): Promise<{
     data: Product[];
@@ -1092,7 +1093,7 @@ export const productsApiSafe = {
     try {
       const { signal, ...queryParams } = params || {};
       const url = `products${buildQueryParams(queryParams)}`;
-      const response = await fetchApiSafe<any>(url, { signal });
+      const response = await fetchApiSafe<any>(url, { signal, ...(queryParams.locale ? { noCache: true, cache: 'no-store' } : {}) });
       if (response && Array.isArray(response.data)) {
         return {
           data: response.data,

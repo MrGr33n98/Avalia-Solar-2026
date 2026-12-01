@@ -7,6 +7,7 @@ import { Suspense } from 'react';
 import AppContentFrame from '@/components/layout/AppContentFrame';
 import ConditionalFooter from '@/components/layout/ConditionalFooter';
 import Navbar from '@/components/Navbar';
+import { LocaleProvider } from '@/components/i18n/LocaleProvider';
 import NavbarBannerSlot from '@/components/NavbarBannerSlot';
 import JsonLd from '@/components/JsonLd';
 import GoogleTagManager, { GoogleTagManagerNoScript, GTM_ID } from '@/components/GoogleTagManager';
@@ -174,15 +175,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           themes={['light', 'darkmodern', 'monokai']}
         >
           <UtmProvider>
-            <Providers>
-              <Navbar />
-              <NavbarBannerSlot />
-              <AppContentFrame>{children}</AppContentFrame>
-              <ConditionalFooter />
-              <MobileBottomNav />
-              <DeferredClientRuntime />
-              <ChunkLoadRecovery />
-            </Providers>
+            <LocaleProvider>
+              <Providers>
+                <Navbar />
+                <NavbarBannerSlot />
+                <AppContentFrame>{children}</AppContentFrame>
+                <ConditionalFooter />
+                <MobileBottomNav />
+                <DeferredClientRuntime />
+                <ChunkLoadRecovery />
+              </Providers>
+            </LocaleProvider>
           </UtmProvider>
         </ThemeProvider>
 

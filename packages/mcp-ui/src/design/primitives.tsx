@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
@@ -134,21 +135,22 @@ export const VerificationBadge: React.FC<{
   state: 'platform_verified' | 'unverified';
   showExplanation?: boolean;
 }> = ({ state, showExplanation = false }) => {
+  const { t } = useWidgetCopy();
   const isVerified = state === 'platform_verified';
   return (
     <span
       className={isVerified ? 'as-badge-verified' : 'as-badge-unverified'}
       title={
         isVerified
-          ? 'Verificação cadastral pela plataforma; não constitui garantia ou certificação técnica.'
-          : 'Empresa ativa sem selo de verificação cadastral concluído.'
+          ? t('Verificação cadastral pela plataforma; não constitui garantia ou certificação técnica.')
+          : t('Empresa ativa sem selo de verificação cadastral concluído.')
       }
     >
       <span aria-hidden="true">{isVerified ? '✓' : '○'}</span>
-      <span>{isVerified ? 'Verificada na plataforma' : 'Não verificada'}</span>
+      <span>{t(isVerified ? 'Verificada na plataforma' : 'Não verificada')}</span>
       {showExplanation && isVerified ? (
         <span className="as-sr-only">
-          Selo indica verificação cadastral pela plataforma, não garantia de qualidade.
+          {t("Selo indica verificação cadastral pela plataforma, não garantia de qualidade.")}
         </span>
       ) : null}
     </span>
@@ -164,19 +166,20 @@ export const RatingInline: React.FC<{
   count: number;
   size?: 'sm' | 'lg';
 }> = ({ average, count, size = 'sm' }) => {
+  const { t, locale } = useWidgetCopy();
   if (count <= 0 || average === null) {
     return (
-      <span className="as-meta as-tabular" aria-label="Sem avaliações aprovadas">
-        Sem avaliações (0)
+      <span className="as-meta as-tabular" aria-label={t("Sem avaliações aprovadas")}>
+        {t("Sem avaliações (0)")}
       </span>
     );
   }
 
-  const formatted = average.toLocaleString('pt-BR', {
+  const formatted = average.toLocaleString(locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const countText = count === 1 ? '1 avaliação' : `${count.toLocaleString('pt-BR')} avaliações`;
+  const countText = count === 1 ? t('1 avaliação') : `${count.toLocaleString(locale)} ${t('avaliações')}`;
 
   return (
     <span
@@ -187,7 +190,7 @@ export const RatingInline: React.FC<{
         lineHeight: size === 'lg' ? '32px' : '18px',
         fontWeight: size === 'lg' ? 600 : 500,
       }}
-      aria-label={`Nota ${formatted} de 5 em ${countText}`}
+      aria-label={locale === 'pt-BR' ? `Nota ${formatted} de 5 em ${countText}` : `${formatted}/5 · ${countText}`}
     >
       <span aria-hidden="true" style={{ color: 'var(--as-brand-solar)' }}>
         ★
@@ -305,8 +308,10 @@ export const Select: React.FC<
   </div>
 );
 
-export const SkeletonList: React.FC<{ count?: number }> = ({ count = 3 }) => (
-  <div className="as-card-list" role="status" aria-label="Carregando resultados">
+export const SkeletonList: React.FC<{ count?: number }> = ({ count = 3 }) => {
+  const { t } = useWidgetCopy();
+  return (
+  <div className="as-card-list" role="status" aria-label={t("Carregando resultados")}>
     {Array.from({ length: count }).map((_, idx) => (
       <div key={idx} className="as-card as-stack" style={{ gap: '10px' }}>
         <div className="as-row">
@@ -320,7 +325,8 @@ export const SkeletonList: React.FC<{ count?: number }> = ({ count = 3 }) => (
       </div>
     ))}
   </div>
-);
+  );
+};
 
 export const EmptyState: React.FC<{
   title: string;
@@ -339,27 +345,30 @@ export const EmptyState: React.FC<{
 export const ErrorState: React.FC<{
   message: string;
   onRetry?: () => void;
-}> = ({ message, onRetry }) => (
+}> = ({ message, onRetry }) => {
+  const { t } = useWidgetCopy();
+  return (
   <div
     className="as-card as-stack"
     role="alert"
     style={{ borderColor: 'var(--as-danger)', background: 'var(--as-danger-bg)' }}
   >
     <h2 className="as-title-md" style={{ color: 'var(--as-danger)' }}>
-      Falha ao carregar dados públicos
+      {t("Falha ao carregar dados públicos")}
     </h2>
     <p className="as-meta" style={{ margin: 0, color: 'var(--as-text)' }}>
-      {message}
+      {t(message)}
     </p>
     {onRetry ? (
       <div className="as-row">
         <Button variant="secondary" onClick={onRetry}>
-          Tentar novamente
+          {t("Tentar novamente")}
         </Button>
       </div>
     ) : null}
   </div>
-);
+  );
+};
 
 // Compatibilidade: implementação no bloco de registry `evidence-card` (Spec 021).
 export const SourceNote: React.FC<{

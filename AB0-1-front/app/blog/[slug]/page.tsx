@@ -1,3 +1,4 @@
+import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
@@ -298,6 +299,7 @@ export default async function ArticlePage({ params }: { params: { slug: string }
           {/* Main Content Column */}
           <div className="lg:col-span-8">
             <PostHeader article={article} />
+            <LocalizedContentPreview resource="articles" id={article.id} />
 
             {/* Banner Image */}
             {article.image_url && (

@@ -1,6 +1,8 @@
 'use client';
 
 import Image from 'next/image';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 import Link from 'next/link';
 import { Star } from 'lucide-react';
 import type { Product } from '@/lib/api';
@@ -20,8 +22,11 @@ export function ProductCardEnhanced({
   onToggleFavorite,
   density = 'default',
 }: ProductCardEnhancedProps) {
-  const category = product.categories?.[0]?.name || product.category?.name || 'Produto';
-  const brand = product.brand?.name || product.company?.name || 'Marca não informada';
+  const t = useSearchCopy();
+  const { enabled, locale } = useLocale();
+  const displayLocale = enabled ? locale : 'pt-BR';
+  const category = product.categories?.[0]?.name || product.category?.name || t('Produto');
+  const brand = product.brand?.name || product.company?.name || t('Marca não informada');
   const price = Number(product.price);
   const hasPrice = Number.isFinite(price) && price > 0;
   const rating = Number(product.company?.rating_avg || 0);
@@ -52,10 +57,10 @@ export function ProductCardEnhanced({
           {verified ? (
             <span
               className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded bg-[#d1fae5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]"
-              title="Empresa verificada pelo Avalia Solar"
-              aria-label="Empresa verificada"
+              title={t("Empresa verificada pelo Avalia Solar")}
+              aria-label={t("Empresa verificada")}
             >
-              <span aria-hidden="true">✓</span> Verificado
+              <span aria-hidden="true">✓</span> {t("Verificado")}
             </span>
           ) : null}
           <FavoriteButton
@@ -95,13 +100,13 @@ export function ProductCardEnhanced({
             />
             {rating > 0 ? (
               <>
-                <strong className="font-semibold text-[#09172f]">{rating.toFixed(1)}</strong>
+                <strong className="font-semibold text-[#09172f]">{rating.toLocaleString(displayLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong>
                 <span className="text-[11px] text-slate-500">
-                  ({reviewsCount} {reviewsCount === 1 ? 'avaliação da empresa' : 'avaliações da empresa'})
+                  ({reviewsCount.toLocaleString(displayLocale)} {t(reviewsCount === 1 ? 'avaliação da empresa' : 'avaliações da empresa')})
                 </span>
               </>
             ) : (
-              <span className="text-[11px] text-slate-500">Sem avaliações da empresa</span>
+              <span className="text-[11px] text-slate-500">{t("Sem avaliações da empresa")}</span>
             )}
           </div>
 
@@ -109,17 +114,17 @@ export function ProductCardEnhanced({
             {hasPrice && product.price_mode !== 'on_request' && product.price_mode !== 'hidden' ? (
               <>
                 {product.price_mode === 'starting_at' && (
-                  <span className="block text-[11px] text-slate-500">A partir de</span>
+                  <span className="block text-[11px] text-slate-500">{t("A partir de")}</span>
                 )}
                 <p className="text-lg font-bold leading-6 text-[#09172f]">
-                  {price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                  {price.toLocaleString(displayLocale, { style: 'currency', currency: 'BRL' })}
                 </p>
                 {confirmedInstallments ? (
                   <p className="mt-0.5 text-[11px] text-slate-500">{confirmedInstallments}</p>
                 ) : null}
               </>
             ) : (
-              <p className="text-sm font-semibold text-slate-600">Preço sob consulta</p>
+              <p className="text-sm font-semibold text-slate-600">{t("Preço sob consulta")}</p>
             )}
           </div>
 
@@ -127,7 +132,7 @@ export function ProductCardEnhanced({
             href={href}
             className="mt-auto flex h-9 items-center justify-center rounded-md border border-[#dde1e6] bg-white text-xs font-semibold text-[#09172f] transition-colors hover:border-blue-600 hover:bg-[#edf5ff] hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            Ver detalhes <span className="ml-1" aria-hidden="true">→</span>
+            {t("Ver detalhes")} <span className="ml-1" aria-hidden="true">→</span>
           </Link>
         </div>
       </article>
@@ -147,7 +152,7 @@ export function ProductCardEnhanced({
         />
         {verified ? (
           <span className="absolute left-3 top-3 rounded bg-emerald-100 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-700">
-            Verificado
+            {t("Verificado")}
           </span>
         ) : null}
         <FavoriteButton
@@ -175,31 +180,25 @@ export function ProductCardEnhanced({
           <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
           {rating > 0 ? (
             <>
-              <strong className="text-slate-800">{rating.toFixed(1)}</strong>
-              <span className="text-slate-600">({reviewsCount} avaliações)</span>
+              <strong className="text-slate-800">{rating.toLocaleString(displayLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong>
+              <span className="text-slate-600">({t(reviewsCount === 1 ? '{count} avaliação' : '{count} avaliações', { count: reviewsCount.toLocaleString(displayLocale) })})</span>
             </>
           ) : (
-            <span className="text-slate-600">Sem avaliações</span>
+            <span className="text-slate-600">{t("Sem avaliações")}</span>
           )}
         </div>
 
         <div className="mt-4">
-          {hasPrice ? (
+          {hasPrice && product.price_mode !== 'on_request' && product.price_mode !== 'hidden' ? (
             <>
+              {product.price_mode === "starting_at" && <span className="block text-xs text-slate-500">{t("A partir de")}</span>}
               <p className="text-lg font-black text-slate-950">
-                {price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                {price.toLocaleString(displayLocale, { style: 'currency', currency: 'BRL' })}
               </p>
-              <p className="mt-1 text-[10px] text-slate-500">
-                10x de{' '}
-                {(price / 10).toLocaleString('pt-BR', {
-                  style: 'currency',
-                  currency: 'BRL',
-                })}{' '}
-                sem juros
-              </p>
+              {confirmedInstallments && <p className="mt-1 text-[10px] text-slate-500">{confirmedInstallments}</p>}
             </>
           ) : (
-            <p className="text-sm font-bold text-slate-600">Preço sob consulta</p>
+            <p className="text-sm font-bold text-slate-600">{t("Preço sob consulta")}</p>
           )}
         </div>
 
@@ -207,7 +206,7 @@ export function ProductCardEnhanced({
           href={href}
           className="mt-auto flex h-10 items-center justify-center rounded-lg border border-slate-300 pt-0 text-xs font-bold text-slate-800 transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700"
         >
-          Ver detalhes
+          {t("Ver detalhes")}
         </Link>
       </div>
     </article>

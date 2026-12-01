@@ -66,11 +66,14 @@ module Mcp
         company
       end
 
-      def public_company(company, detailed: false)
+      def public_company(company, detailed: false, locale: nil, category_overlays: {})
         categories = company.categories.select { |cat| cat.status == 'active' }
                             .sort_by { |cat| [cat.name.to_s, cat.id] }
                             .first(20)
-                            .map { |cat| { id: cat.id, name: cat.name, slug: cat.seo_url } }
+                            .map do |cat|
+                              LocalizedCategories.apply({ id: cat.id, name: cat.name, slug: cat.seo_url },
+                                                        locale, category_overlays)
+                            end
         result = {
           id: company.id, name: company.name.to_s.first(160),
           slug: company.slug, profile_url: "#{PROFILE_ORIGIN}/companies/#{company.slug}",
@@ -116,8 +119,7 @@ module Mcp
                               filters: filters, principal: @principal)
         scope = active_scope
         if args['query'].present?
-          q = "%#{ActiveRecord::Base.sanitize_sql_like(args['query'])}%"
-          scope = scope.where('companies.name ILIKE :q OR companies.slug ILIKE :q', q: q)
+          scope = LocalizedContent::CompanySearch.apply(scope, query: args['query'], locale: args['locale'])
         end
         if args['category_slug'].present?
           category = Category.active.find_by(seo_url: args['category_slug'])
@@ -137,21 +139,31 @@ module Mcp
                         Cursor.encode(offset: offset + limit, scope: 'list_integrators',
                                       filters: filters, principal: @principal)
                       end
+        records = page.first(limit)
+        locale = args['locale']
+        translations = LocalizedCategories.overlays(records, locale)
         envelope(
           source_type: 'company_declared',
-          data: { integrators: page.first(limit).map { |company| public_company(company) },
+          data: { integrators: records.map { |company| public_company(company, locale: locale, category_overlays: translations) },
                   next_cursor: next_cursor },
-          limitations: ['Cidade da sede não comprova cobertura de atendimento.',
-                        'Informações declaradas e avaliações devem ser verificadas na página pública.']
+          limitations: [LocalizedCopy.text('Cidade da sede não comprova cobertura de atendimento.', locale),
+                        LocalizedCopy.text('Informações declaradas e avaliações devem ser verificadas na página pública.', locale)]
         )
       end
 
       def show_integrator_profile(args)
         company = company_reference(args)
+        locale = args['locale']
+        translations = LocalizedCategories.overlays([company], locale)
+        integrator = public_company(company, detailed: true, locale: locale, category_overlays: translations)
+        if LocalizedContent::Registry::LOCALES.include?(locale)
+          overlays = LocalizedContent::Reader.overlays([company], locale)
+          localize_fields(integrator, overlays.fetch(company.id, {}), locale, { description: 1200 })
+        end
         payload = envelope(
           source_type: 'company_declared',
-          data: { integrator: public_company(company, detailed: true) },
-          limitations: ['Cobertura geográfica informada pela empresa, não necessariamente verificada.']
+          data: { integrator: integrator },
+          limitations: [LocalizedCopy.text('Cobertura geográfica informada pela empresa, não necessariamente verificada.', locale)]
         )
         enforce_preview_budget(payload)
       end
@@ -197,6 +209,24 @@ module Mcp
         }
       end
 
+      # Metadados por objeto identificam fallback sem alterar o envelope público.
+      def localize_fields(payload, overlays, locale, limits)
+        translated = []
+        fallback = []
+        limits.each do |field, max|
+          if overlays.key?(field.to_s)
+            payload[field] = overlays.fetch(field.to_s).first(max)
+            translated << field.to_s
+          elsif payload[field].present?
+            fallback << field.to_s
+          end
+        end
+        payload[:translation] = {
+          requested_locale: locale, source_locale: 'pt-BR',
+          translated_fields: translated, fallback_fields: fallback
+        }
+      end
+
       def list_solar_categories(args)
         filters = args.except('limit', 'cursor')
         limit = args.fetch('limit')
@@ -210,16 +240,23 @@ module Mcp
                         Cursor.encode(offset: offset + limit, scope: 'list_solar_categories',
                                       filters: filters, principal: @principal)
                       end
-        categories = page.first(limit).map do |category|
-          {
+        records = page.first(limit)
+        locale = args['locale']
+        overlays = LocalizedContent::Reader.overlays(records, locale)
+        categories = records.map do |category|
+          payload = {
             id: category.id, name: category.name, slug: category.seo_url,
             description: ActionController::Base.helpers.strip_tags(category.description.to_s).first(500),
             parent_id: category.parent_id, vertical: nil
           }
+          if LocalizedContent::Registry::LOCALES.include?(locale)
+            localize_fields(payload, overlays.fetch(category.id, {}), locale, { name: 200, description: 500 })
+          end
+          payload
         end
         envelope(source_type: 'platform_derived',
                  data: { categories: categories, next_cursor: next_cursor },
-                 limitations: ['O campo vertical é desconhecido até que a taxonomia seja formalmente validada.'])
+                 limitations: [LocalizedCopy.text('O campo vertical é desconhecido até que a taxonomia seja formalmente validada.', locale)])
       end
     end
   end

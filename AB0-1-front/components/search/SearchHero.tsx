@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
+
 import { FormEvent } from 'react';
 import Image from 'next/image';
 import { MapPin, Search, X } from 'lucide-react';
@@ -27,6 +29,7 @@ export function SearchHero({
   selectedCategory = '',
   onSelectCategory,
 }: SearchHeroProps) {
+  const t = useSearchCopy();
   const displayCategories =
     categories.length > 0
       ? categories.slice(0, 8)
@@ -57,17 +60,17 @@ export function SearchHero({
         <div className="min-w-0 w-full max-w-full lg:max-w-[660px]">
           {/* Eyebrow */}
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600 sm:text-xs">
-            Busca no Avalia Solar
+            {t("Busca no Avalia Solar")}
           </p>
 
           {/* Headline */}
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-[32px] lg:leading-[38px]">
-            Encontre a empresa certa para seu projeto
+            {t("Encontre a empresa certa para seu projeto")}
           </h1>
 
           {/* Subheadline */}
           <p className="mt-1 text-xs text-slate-600 sm:text-sm sm:leading-relaxed">
-            Compare empresas, produtos e avaliações de energia solar e mobilidade elétrica.
+            {t("Compare empresas, produtos e avaliações de energia solar e mobilidade elétrica.")}
           </p>
 
           {/* Search Form */}
@@ -77,7 +80,7 @@ export function SearchHero({
           >
             {/* Search Input */}
             <label className="relative flex min-w-0 flex-1 items-center">
-              <span className="sr-only">Buscar empresa, produto ou serviço</span>
+              <span className="sr-only">{t("Buscar empresa, produto ou serviço")}</span>
               <Search
                 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
@@ -86,14 +89,14 @@ export function SearchHero({
                 type="text"
                 value={searchTerm}
                 onChange={(event) => onSearchTermChange(event.target.value)}
-                placeholder="Buscar empresa, produto ou serviço..."
+                placeholder={t("Buscar empresa, produto ou serviço...")}
                 className="h-10 w-full min-w-0 bg-transparent pl-10 pr-9 text-[16px] text-slate-900 md:text-sm outline-none placeholder:text-slate-400 focus-visible:ring-0 sm:h-full"
               />
               {searchTerm ? (
                 <button
                   type="button"
                   onClick={() => onSearchTermChange('')}
-                  aria-label="Limpar termo da busca"
+                  aria-label={t("Limpar termo da busca")}
                   className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -106,7 +109,7 @@ export function SearchHero({
 
             {/* Location Input */}
             <label className="relative flex items-center sm:w-[190px] md:w-[210px] lg:w-[230px]">
-              <span className="sr-only">CEP ou cidade</span>
+              <span className="sr-only">{t("CEP ou cidade")}</span>
               <MapPin
                 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
@@ -115,7 +118,7 @@ export function SearchHero({
                 type="text"
                 value={locationTerm}
                 onChange={(event) => onLocationTermChange(event.target.value)}
-                placeholder="CEP ou cidade..."
+                placeholder={t("CEP ou cidade...")}
                 className="h-10 w-full min-w-0 bg-transparent pl-9 pr-3 text-[16px] text-slate-900 md:text-sm outline-none placeholder:text-slate-400 focus-visible:ring-0 sm:h-full"
               />
             </label>
@@ -125,7 +128,7 @@ export function SearchHero({
               type="submit"
               className="h-10 w-full min-w-[112px] rounded-lg bg-blue-600 px-6 text-sm font-bold text-white shadow-xs transition-transform hover:bg-blue-700 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:h-10 sm:w-auto"
             >
-              Buscar
+              {t("Buscar")}
             </Button>
           </form>
 
@@ -136,7 +139,7 @@ export function SearchHero({
                 const isSelected = selectedCategory.toLowerCase() === category.toLowerCase();
                 return (
                   <button
-                    key={category}
+                    key={t(category)}
                     type="button"
                     onClick={() => onSelectCategory?.(category)}
                     className={cn(

@@ -1,5 +1,6 @@
 'use client';
 
+import { useWizardCopy } from '@/components/i18n/useWizardCopy';
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -13,6 +14,7 @@ interface QuoteStepSuccessProps {
 }
 
 export function QuoteStepSuccess({ companies, onClose }: QuoteStepSuccessProps) {
+  const { t } = useWizardCopy();
   return (
     <div className="space-y-4 text-center py-2 animate-in fade-in duration-200">
       <div className="mx-auto h-12 w-12 bg-emerald-100 rounded-full flex items-center justify-center">
@@ -21,12 +23,12 @@ export function QuoteStepSuccess({ companies, onClose }: QuoteStepSuccessProps) 
 
       <div className="space-y-1">
         <h3 className="text-lg font-black text-slate-900 tracking-tight">
-          Solicitação Enviada com Sucesso!
+          {t("Solicitação Enviada com Sucesso!")}
         </h3>
         <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
           {companies.length > 0
-            ? 'Sua solicitação foi recebida pelas empresas abaixo, que entrarão em contato:'
-            : 'Sua solicitação foi registrada com sucesso e será distribuída para as empresas elegíveis.'}
+            ? t("Sua solicitação foi recebida pelas empresas abaixo, que entrarão em contato:")
+            : t("Sua solicitação foi registrada com sucesso e será distribuída para as empresas elegíveis.")}
         </p>
       </div>
 
@@ -56,7 +58,7 @@ export function QuoteStepSuccess({ companies, onClose }: QuoteStepSuccessProps) 
                   {c.verified && <ShieldCheck className="h-3 w-3 text-blue-600 shrink-0" />}
                 </p>
                 <p className="text-[10px] text-slate-500 truncate">
-                  {[c.city, c.state].filter(Boolean).join(', ') || 'Empresa credenciada'}
+                  {[c.city, c.state].filter(Boolean).join(', ') || t("Empresa credenciada")}
                 </p>
               </div>
             </div>
@@ -64,7 +66,7 @@ export function QuoteStepSuccess({ companies, onClose }: QuoteStepSuccessProps) 
         </div>
       ) : (
         <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs text-blue-900 text-left">
-          Acompanhe o andamento das suas propostas e converse com as instaladoras diretamente em <strong>Minhas propostas</strong>.
+          {t('Acompanhe o andamento das suas propostas e converse com as instaladoras diretamente em')}{' '}<strong>{t("Minhas propostas")}</strong>.
         </div>
       )}
 
@@ -75,14 +77,14 @@ export function QuoteStepSuccess({ companies, onClose }: QuoteStepSuccessProps) 
           variant="outline"
           className="h-10 flex-1 rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-50 text-slate-700"
         >
-          <Link href="/review-dashboard/proposals">Ver Minhas Propostas</Link>
+          <Link href="/review-dashboard/proposals">{t("Ver Minhas Propostas")}</Link>
         </Button>
         <Button
           type="button"
           onClick={onClose}
           className="h-10 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md"
         >
-          Concluir
+          {t("Concluir")}
         </Button>
       </div>
     </div>

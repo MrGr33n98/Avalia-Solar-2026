@@ -1,5 +1,6 @@
 'use client';
 
+import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Company } from '@/lib/api';
@@ -23,6 +24,7 @@ export default function CompanyCTAGroup({
   company,
   canRequestQuote = false,
 }: CompanyCTAGroupProps) {
+  const labels = useCatalogUi();
   const wizardCategoryId = resolveWizardCategoryId(company);
   const { quote: showQuote, whatsappHref } = resolveCompanyConversionCTAs(company, canRequestQuote);
   const hasPrimaryActions = showQuote || Boolean(whatsappHref);
@@ -72,7 +74,7 @@ export default function CompanyCTAGroup({
               className="company-quote-cta relative flex h-11 !min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded-[10px] bg-blue-600 px-1.5 text-[12px] font-semibold leading-none text-white shadow-sm transition-colors hover:bg-blue-700 active:scale-[0.99] min-[380px]:gap-1.5 min-[380px]:text-[13px] min-[420px]:text-sm lg:h-10 lg:!min-h-10 lg:w-auto lg:min-w-[155px] lg:px-3"
             >
               <Send className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
-              <span className="truncate">Solicitar orçamento</span>
+              <span className="truncate">{labels.quote}</span>
             </Button>
           )}
 
@@ -81,7 +83,7 @@ export default function CompanyCTAGroup({
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Falar com ${company.name} no WhatsApp`}
+              aria-label={labels.whatsapp.replace('{name}', company.name)}
               onClick={() => {
                 sendIntentSignal({
                   company_id: company.id,

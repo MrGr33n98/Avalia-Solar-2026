@@ -1,5 +1,5 @@
-Nova notificação
+<%= transactional_text("Nova notificação") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
 <%= strip_tags(@data.to_s) %>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="<%= transactional_locale %>">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,9 +30,9 @@
             </tr>
             <tr>
               <td style="padding:22px 34px;border-top:1px solid #D9E0EA;background-color:#FFFFFF;font-size:12px;line-height:1.6;color:#667085;">
-                <p style="margin:0 0 8px;">Precisa de ajuda? <a href="mailto:<%= mailer_support_email %>" style="color:#0A66C2;text-decoration:underline;"><%= mailer_support_email %></a></p>
-                <p style="margin:0 0 8px;"><a href="<%= mailer_site_url %>" style="color:#0A66C2;text-decoration:underline;">Visitar o Avalia Solar</a> &nbsp;|&nbsp; <a href="<%= mailer_privacy_url %>" style="color:#0A66C2;text-decoration:underline;">Política de privacidade</a></p>
-                <p style="margin:0;color:#667085;">© <%= Time.current.year %> Avalia Solar. Todos os direitos reservados.</p>
+                <p style="margin:0 0 8px;"><%= transactional_text("Precisa de ajuda?") %> <a href="mailto:<%= mailer_support_email %>" style="color:#0A66C2;text-decoration:underline;"><%= mailer_support_email %></a></p>
+                <p style="margin:0 0 8px;"><a href="<%= mailer_site_url %>" style="color:#0A66C2;text-decoration:underline;"><%= transactional_text("Visitar o Avalia Solar") %></a> &nbsp;|&nbsp; <a href="<%= mailer_privacy_url %>" style="color:#0A66C2;text-decoration:underline;"><%= transactional_text("Política de privacidade") %></a></p>
+                <p style="margin:0;color:#667085;">© <%= Time.current.year %> Avalia Solar. <%= transactional_text("Todos os direitos reservados.") %></p>
               </td>
             </tr>
           </table>

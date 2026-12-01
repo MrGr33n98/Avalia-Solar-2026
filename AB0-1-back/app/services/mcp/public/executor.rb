@@ -22,7 +22,7 @@ module Mcp
           raise InputValidator::Invalid, 'Unknown public tool.' unless Mcp::PublicToolRegistry.names.include?(name)
           raise NotAvailable, 'Tool not available in the current release.' unless DIRECTORY_TOOLS.include?(name)
 
-          case name
+          payload = case name
           when 'get_integrator_reputation'
             ReputationService.new.call(arguments: arguments)
           when 'get_company_services'
@@ -30,19 +30,11 @@ module Mcp
           when 'compare_integrators'
             ComparisonService.new.call(arguments: arguments)
           when 'show_storefront_profile'
-            slug = arguments['slug']
-            company_id = arguments['company_id']
-            company = if slug.present?
-                        Company.find_by(slug: slug)
-                      elsif company_id.present?
-                        Company.find_by(id: company_id)
-                      end
-            raise InputValidator::Invalid, 'Company not found or inactive.' unless company&.active_status?
-
-            ::Storefront::PublicProfileService.new(company: company).call
+            StorefrontAdapter.call(arguments)
           else
             DirectoryService.new(principal: principal).call(name: name, arguments: arguments)
           end
+          UiCopy.attach(payload, arguments.is_a?(Hash) ? arguments['locale'] : nil)
         end
       end
     end

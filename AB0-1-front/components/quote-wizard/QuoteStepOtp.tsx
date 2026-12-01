@@ -1,5 +1,6 @@
 'use client';
 
+import { useWizardCopy } from '@/components/i18n/useWizardCopy';
 import React from 'react';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
@@ -24,6 +25,7 @@ export function QuoteStepOtp({
   resendCooldown,
   submitting,
 }: QuoteStepOtpProps) {
+  const { t } = useWizardCopy();
   return (
     <div className="space-y-5 text-center py-2 animate-in fade-in duration-200">
       <div className="space-y-1">
@@ -31,10 +33,10 @@ export function QuoteStepOtp({
           <ShieldCheck className="h-5 w-5" />
         </div>
         <h3 className="text-base font-bold text-slate-900 tracking-tight">
-          Validação de Segurança
+          {t('Validação de Segurança')}
         </h3>
         <p className="text-xs text-slate-500 max-w-xs mx-auto">
-          Digite o código de 6 dígitos que enviamos para{' '}
+          {t('Digite o código de 6 dígitos que enviamos para')}{' '}
           <strong className="text-slate-700">{emailHint}</strong>
         </p>
       </div>
@@ -44,7 +46,7 @@ export function QuoteStepOtp({
           maxLength={6}
           value={otpCode}
           onChange={onOtpChange}
-          aria-label="Código de verificação de 6 dígitos"
+          aria-label={t('Código de verificação de 6 dígitos')}
         >
           <InputOTPGroup className="gap-1.5 sm:gap-2">
             {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -66,10 +68,10 @@ export function QuoteStepOtp({
           {submitting ? (
             <span className="flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Verificando...</span>
+              <span>{t('Verificando...')}</span>
             </span>
           ) : (
-            'Confirmar código'
+            t('Confirmar código')
           )}
         </Button>
 
@@ -80,8 +82,8 @@ export function QuoteStepOtp({
           className="text-xs font-bold text-slate-500 hover:text-blue-600 disabled:opacity-40 transition-colors"
         >
           {resendCooldown > 0
-            ? `Reenviar código em ${resendCooldown}s`
-            : 'Não recebeu? Reenviar código'}
+            ? t('Reenviar código em {seconds}s').replace('{seconds}', String(resendCooldown))
+            : t('Não recebeu? Reenviar código')}
         </button>
       </div>
     </div>

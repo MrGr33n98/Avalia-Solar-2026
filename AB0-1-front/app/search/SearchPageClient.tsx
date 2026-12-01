@@ -21,6 +21,8 @@ import ReviewCard from '@/components/ReviewCard';
 import { ProductCardEnhanced } from '@/components/search/ProductCardEnhanced';
 import { SearchHero } from '@/components/search/SearchHero';
 import { favoritesApi } from '@/lib/api/favorites';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   defaultSearchFilters,
@@ -91,6 +93,9 @@ const mergeUniqueCompanies = (primary: Company[], fallback: Company[]) => {
 function SearchPageContent({ initialData, initialSearchParamsKey }: { initialData: SearchAllResponse | null; initialSearchParamsKey: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { enabled, locale } = useLocale();
+  const t = useSearchCopy();
+  const searchLocale = enabled && process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : null;
   const [isPending, startTransition] = useTransition();
   const seeded = initialSearchParamsKey === searchParams.toString() ? initialData : null;
   const query = searchParams.get('q') || '';
@@ -135,6 +140,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
     };
   });
   const [loading, setLoading] = useState(!seeded);
+  const [loadedLocale, setLoadedLocale] = useState<string>('pt-BR');
   const lastServerKeyRef = useRef<string | null>(seeded ? initialSearchParamsKey : null);
   const trackedServerKeyRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +220,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
         ...(urlState ? { state: urlState } : {}),
         ...(urlVerified ? { verified: true } : {}),
         ...(urlCategory ? { category: urlCategory } : {}),
+        ...(searchLocale ? { locale: searchLocale } : {}),
         sort: toApiSort(sort),
         page: pageParam,
         per_page: pageSize,
@@ -222,7 +229,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
       if (signal?.aborted) return;
       const companies = response.companies || [];
       const fallbackCompanies =
-        query.trim() && companies.length === 0 && !urlVerified && !urlCategory
+        !searchLocale && query.trim() && companies.length === 0 && !urlVerified && !urlCategory
           ? await companiesApiSafe.getAll({
               q: query.trim(),
               ...(urlCity ? { city: urlCity } : {}),
@@ -252,6 +259,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
         response.meta?.total_pages ||
         Math.max(1, Math.ceil(totalCompaniesCount / pageSize));
 
+      setLoadedLocale(response.meta?.locale || 'pt-BR');
       setResults({
         companies: mergedCompanies,
         products: response.products || [],
@@ -274,22 +282,23 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
         companies_count: mergedCompanies.length,
         companies_fallback_count: fallbackCompanies.length || undefined,
       });
-    } catch (caughtError) {
+    } catch {
       if (signal?.aborted) return;
       setError(
-        caughtError instanceof Error ? caughtError.message : 'Não foi possível realizar a busca.'
+        'Não foi possível realizar a busca.'
       );
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [query, sort, urlCity, urlState, urlVerified, urlCategory, pageParam, pageSize]);
+  }, [query, sort, urlCity, urlState, urlVerified, urlCategory, pageParam, pageSize, searchLocale]);
 
   useEffect(() => {
     const routeKey = searchParams.toString();
-    if (initialData && initialSearchParamsKey === routeKey) {
+    if (!searchLocale && initialData && initialSearchParamsKey === routeKey) {
       // App Router reuses Client Components across navigation. Reconcile the
       // fresh server payload instead of firing a duplicate browser fetch.
       if (lastServerKeyRef.current !== routeKey) {
+        setLoadedLocale('pt-BR');
         setResults({
           companies: initialData.companies || [],
           products: initialData.products || [],
@@ -325,10 +334,11 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
       }
       return;
     }
+    lastServerKeyRef.current = null;
     const controller = new AbortController();
     void performSearch(controller.signal);
     return () => controller.abort();
-  }, [performSearch, initialSearchParamsKey, searchParams, initialData, pageParam, pageSize, query, urlCity]);
+  }, [performSearch, initialSearchParamsKey, searchParams, initialData, pageParam, pageSize, query, urlCity, searchLocale]);
 
   // Avoid trapping users on an out-of-range deep link after a filter changes.
   useEffect(() => {
@@ -505,7 +515,8 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
   const visibleCount =
     (showProducts ? filteredProducts.length : 0) +
     (showCompanies ? filteredCompanies.length : 0) +
-    (showReviews ? results.reviews?.length || 0 : 0);
+    (showReviews ? results.reviews?.length || 0 : 0) +
+    (activeTab === 'all' ? results.categories.length + results.articles.length : 0);
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-950">
@@ -525,18 +536,23 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
       <section id="search-results" aria-busy={isPending || loading} className="relative mx-auto max-w-[1240px] scroll-mt-24 px-4 pt-3 pb-8 sm:px-6">
         {isPending && (
           <span role="status" aria-live="polite" className="pointer-events-none absolute right-4 top-0 z-10 rounded-md bg-white px-2 py-1 text-xs font-medium text-blue-700 shadow-sm">
-            Atualizando resultados…
+            {t("Atualizando resultados…")}
           </span>
+        )}
+        {searchLocale && !loading && (
+          <p className="mb-3 text-xs text-slate-600" lang={loadedLocale === searchLocale ? searchLocale : undefined}>
+            {t('Alguns resultados ou páginas de destino podem estar em português do Brasil.')}
+          </p>
         )}
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-            <p>{error}</p>
+            <p>{t(error)}</p>
             <button
               type="button"
               onClick={() => void performSearch()}
               className="mt-3 font-bold underline"
             >
-              Tentar novamente
+              {t("Tentar novamente")}
             </button>
           </div>
         ) : loading ? (
@@ -556,17 +572,17 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
             <SearchTabs value={activeTab} counts={counts} onChange={handleTabChange} />
 
             <div className="mt-6 flex items-center justify-between lg:hidden">
-              <p className="text-sm font-semibold text-slate-600">Refine sua busca</p>
+              <p className="text-sm font-semibold text-slate-600">{t("Refine sua busca")}</p>
               <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                 <SheetTrigger asChild>
                   <Button variant="outline" className="gap-2">
                     <SlidersHorizontal className="h-4 w-4" />
-                    Filtros
+                    {t("Filtros")}
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="right" className="w-[92vw] overflow-y-auto p-0 sm:max-w-sm">
                   <SheetHeader className="border-b border-slate-200 p-5 text-left">
-                    <SheetTitle>Filtrar resultados</SheetTitle>
+                    <SheetTitle>{t("Filtrar resultados")}</SheetTitle>
                   </SheetHeader>
                   <div className="p-4">
                     <SearchFilters
@@ -593,7 +609,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                     {showCompanies && filteredCompanies.length > 0 ? (
                       <ResultSection
                         icon={<Building2 className="h-5 w-5 text-blue-600" />}
-                        title="Empresas"
+                        title={t("Empresas")}
                         count={paginationMeta.total_count || filteredCompanies.length}
                         action={
                           activeTab === 'all' ? (
@@ -601,7 +617,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                               onClick={() => handleTabChange('companies')}
                               className="text-sm font-bold text-blue-700"
                             >
-                              Ver todas as empresas
+                              {t("Ver todas as empresas")}
                             </button>
                           ) : undefined
                         }
@@ -626,7 +642,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                     {showProducts && filteredProducts.length > 0 ? (
                       <ResultSection
                         icon={<Package className="h-5 w-5 text-blue-600" />}
-                        title="Produtos"
+                        title={t("Produtos")}
                         count={filteredProducts.length}
                         action={
                           activeTab === 'all' ? (
@@ -634,7 +650,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                               onClick={() => handleTabChange('products')}
                               className="text-sm font-bold text-blue-700"
                             >
-                              Ver todos os produtos
+                              {t("Ver todos os produtos")}
                             </button>
                           ) : undefined
                         }
@@ -665,7 +681,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                     {showReviews && results.reviews && results.reviews.length > 0 ? (
                       <ResultSection
                         icon={<Star className="h-5 w-5 text-amber-500 fill-amber-400" />}
-                        title="Avaliações"
+                        title={t("Avaliações")}
                         count={results.reviews.length}
                         action={
                           activeTab === 'all' ? (
@@ -673,7 +689,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                               onClick={() => handleTabChange('reviews')}
                               className="text-sm font-bold text-blue-700"
                             >
-                              Ver todas as avaliações
+                              {t("Ver todas as avaliações")}
                             </button>
                           ) : undefined
                         }
@@ -709,8 +725,8 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                     onReset={resetFilters}
                     onApply={handleApplyFilters}
                   />
-                  <PopularList title="Marcas disponíveis" items={brands.slice(0, 6)} />
-                  <PopularList title="Categorias disponíveis" items={categories.slice(0, 6)} />
+                  <PopularList title={t("Marcas disponíveis")} items={brands.slice(0, 6)} />
+                  <PopularList title={t("Categorias disponíveis")} items={categories.slice(0, 6)} />
                 </div>
               </aside>
             </div>
@@ -771,9 +787,10 @@ function RelatedResults({
   categories: SearchAllResponse['categories'];
   articles: SearchAllResponse['articles'];
 }) {
+  const t = useSearchCopy();
   return (
     <section>
-      <h2 className="text-lg font-bold text-slate-950">Categorias e conteúdos relacionados</h2>
+      <h2 className="text-lg font-bold text-slate-950">{t("Categorias e conteúdos relacionados")}</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {categories.slice(0, 4).map((category) => (
           <Link
@@ -803,6 +820,7 @@ function RelatedResults({
 }
 
 function SearchCallToAction() {
+  const t = useSearchCopy();
   return (
     <section className="flex flex-col gap-5 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-white p-5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex gap-4">
@@ -810,9 +828,9 @@ function SearchCallToAction() {
           <Search className="h-6 w-6" />
         </span>
         <div>
-          <h2 className="font-bold text-slate-950">Não encontrou o que procura?</h2>
+          <h2 className="font-bold text-slate-950">{t("Não encontrou o que procura?")}</h2>
           <p className="mt-1 max-w-lg text-sm text-slate-600">
-            Explore empresas verificadas ou solicite uma indicação para sua necessidade.
+            {t("Explore empresas verificadas ou solicite uma indicação para sua necessidade.")}
           </p>
         </div>
       </div>
@@ -821,13 +839,13 @@ function SearchCallToAction() {
           href="/companies"
           className="rounded-lg bg-blue-600 px-4 py-2.5 text-center text-xs font-bold text-white hover:bg-blue-700"
         >
-          Explorar empresas
+          {t("Explorar empresas")}
         </Link>
         <a
           href={`mailto:${CONTACT.team.email}?subject=${encodeURIComponent('Solicitação de indicação de empresa')}`}
           className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-center text-xs font-bold text-slate-800 hover:border-blue-500 hover:text-blue-700"
         >
-          Solicitar indicação
+          {t("Solicitar indicação")}
         </a>
       </div>
     </section>

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 import { Star, MapPin, CheckCircle, ChevronRight, Info, Globe } from 'lucide-react';
 import { Company } from '@/lib/api';
 import { CompanyLogo } from '@/components/CompanyLogo';
@@ -19,8 +21,11 @@ interface SearchCompanyListCardProps {
 }
 
 export function SearchCompanyListCard({ company, className }: SearchCompanyListCardProps) {
+  const t = useSearchCopy();
+  const { enabled, locale } = useLocale();
+  const displayLocale = enabled ? locale : 'pt-BR';
   const rating = Number(company.rating_avg || company.average_rating || company.rating || 0);
-  const ratingLabel = rating > 0 ? rating.toFixed(1) : 'Sem nota';
+  const ratingLabel = rating > 0 ? rating.toLocaleString(displayLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : t('Sem nota');
   const reviewCount = company.rating_count || company.reviews_count || company.total_reviews || 0;
   const href = buildCompanyPath(company.slug, company.name, company.id);
   const reviewsHref = `${href}#avaliacoes`;
@@ -29,7 +34,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
   const description =
     company.description ||
     company.about ||
-    'Descrição ainda não informada pela empresa.';
+    t('Descrição ainda não informada pela empresa.');
   // Do not claim an SLA or operating region without real company data.
   const rawSla = (company as any).operations?.sla_label || (company as any).response_time_sla;
   const slaLabel = typeof rawSla === 'string' && rawSla.trim() ? rawSla.trim() : 'Não informado';
@@ -88,7 +93,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
                           {company.name}
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5">
-                          {company.founded_year ? `Fundada em ${company.founded_year}` : 'Fundação não informada'}
+                          {company.founded_year ? t('Fundada em {year}', { year: String(company.founded_year) }) : t('Fundação não informada')}
                         </div>
                       </div>
                     </div>
@@ -97,19 +102,19 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
                     </p>
                     <div className="border-t border-slate-100 pt-3 space-y-2 text-[11px]">
                       <div className="flex justify-between">
-                        <span className="text-slate-400 font-semibold">Fundação</span>
+                        <span className="text-slate-400 font-semibold">{t("Fundação")}</span>
                         <span className="font-bold text-slate-900">
-                          {company.founded_year || 'Não informado'}
+                          {company.founded_year || t('Não informado')}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-400 font-semibold">Sede</span>
+                        <span className="text-slate-400 font-semibold">{t("Sede")}</span>
                         <span className="font-bold text-slate-900">
-                          {company.city || 'Não informado'}
+                          {company.city || t('Não informado')}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-400 font-semibold">Site oficial</span>
+                        <span className="text-slate-400 font-semibold">{t("Site oficial")}</span>
                         {company.website ? (
                           <a
                             href={`/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=search`}
@@ -121,7 +126,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
                             <Globe className="w-3 h-3 text-blue-500" />
                           </a>
                         ) : (
-                          <span className="font-bold text-slate-400">Não informado</span>
+                          <span className="font-bold text-slate-400">{t("Não informado")}</span>
                         )}
                       </div>
                     </div>
@@ -133,16 +138,16 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
             <div className="mt-1 flex items-center gap-2 text-[11px] sm:text-xs text-slate-500">
               <span className="flex items-center gap-1 font-bold text-slate-900">
                 {rating > 0 && reviewCount > 0 ? <Star className="w-3.5 h-3.5 fill-slate-900 text-slate-900" /> : null}
-                {rating > 0 && reviewCount > 0 ? ratingLabel : 'Sem nota'}
+                {rating > 0 && reviewCount > 0 ? ratingLabel : t('Sem nota')}
               </span>
               <span className="text-slate-300">|</span>
-              <span>{reviewCount} {reviewCount === 1 ? 'avaliação' : 'avaliações'}</span>
+              <span>{t(reviewCount === 1 ? '{count} avaliação' : '{count} avaliações', { count: Number(reviewCount).toLocaleString(displayLocale) })}</span>
 
             </div>
 
             <div className="mt-2 flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span className="line-clamp-1">{location || 'Localização não informada'}</span>
+              <span className="line-clamp-1">{location || t('Localização não informada')}</span>
               <Popover>
                 <PopoverTrigger className="hover:text-blue-600 text-slate-400 p-0.5 shrink-0 transition-colors">
                   <Info className="w-3.5 h-3.5" />
@@ -153,17 +158,17 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
                       <MapPin className="w-4 h-4 text-slate-500" />
                       <div>
                         <div className="font-bold text-slate-900 text-sm">
-                          {location || 'Localização não informada'}
+                          {location || t('Localização não informada')}
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5">
-                          Unidade Principal / Sede
+                          {t("Unidade Principal / Sede")}
                         </div>
                       </div>
                     </div>
 
                     <p className="text-[11px] leading-relaxed text-slate-600">
-                      {location ? `Sede informada: ${location}` : 'Localização não informada.'}
-                      {' '}Consulte o perfil para conhecer os canais de contato disponíveis.
+                      {location ? t('Sede informada: {location}', { location }) : t('Localização não informada.')}
+                      {' '}{t('Consulte o perfil para conhecer os canais de contato disponíveis.')}
                     </p>
                   </div>
                 </PopoverContent>
@@ -183,13 +188,13 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
             {coverageLabel !== 'Não informado' ? (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                <span className="truncate">Cobertura: {coverageLabel}</span>
+                <span className="truncate">{t('Cobertura: {value}', { value: coverageLabel })}</span>
               </span>
             ) : null}
             {slaLabel !== 'Não informado' ? (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
                 <CheckCircle className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                <span className="truncate">Respostas: {slaLabel}</span>
+                <span className="truncate">{t('Respostas: {value}', { value: slaLabel })}</span>
               </span>
             ) : null}
           </div>
@@ -216,7 +221,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
           >
             <Link href={reviewsHref}>
               <Star className="h-4 w-4" aria-hidden="true" />
-              Avaliar
+              {t("Avaliar")}
             </Link>
           </Button>
         </div>
@@ -225,7 +230,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
           {canRequestQuote && (
             <QuoteCTA
               context="card"
-              shortLabel="Solicitar orçamento"
+              shortLabel={t("Solicitar orçamento")}
               source="search-list-card"
               className="min-h-10"
               onRequest={() =>
@@ -248,7 +253,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
             )}
           >
             <Link href={reviewCount > 0 ? reviewsHref : href}>
-              {reviewCount > 0 ? `Ver avaliações ${reviewCount}` : 'Ver perfil'}
+              {reviewCount > 0 ? t('Ver avaliações {count}', { count: String(reviewCount) }) : t('Ver perfil')}
               <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
@@ -275,7 +280,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
               >
                 <Link href={reviewsHref}>
                   <Star className="w-3.5 h-3.5 fill-blue-600" />
-                  Avaliar
+                  {t("Avaliar")}
                 </Link>
               </Button>
             </div>
@@ -289,7 +294,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
               }
               className="h-11 px-4 rounded-none bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-none gap-1.5 border-l border-blue-500 shrink-0"
             >
-              Orçamento
+              {t("Orçamento")}
             </Button>
           </>
         ) : (
@@ -309,7 +314,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
             >
               <Link href={reviewsHref}>
                 <Star className="w-3.5 h-3.5 fill-blue-600" />
-                Avaliar
+                {t("Avaliar")}
               </Link>
             </Button>
             <Button
@@ -318,7 +323,7 @@ export function SearchCompanyListCard({ company, className }: SearchCompanyListC
               className="flex-1 h-11 rounded-none font-bold text-xs text-blue-600 hover:bg-blue-50 shadow-none gap-1"
             >
               <Link href={reviewCount > 0 ? reviewsHref : href}>
-                {reviewCount > 0 ? `Ver ${reviewCount}` : 'Ver perfil'} <ChevronRight className="w-3.5 h-3.5" />
+                {reviewCount > 0 ? t('Ver {count}', { count: String(reviewCount) }) : t('Ver perfil')} <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </Button>
           </div>

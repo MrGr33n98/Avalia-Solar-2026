@@ -1,4 +1,4 @@
-<p style="margin:0 0 8px;color:#0A66C2;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">Atualização</p>
-<h1 style="margin:0 0 18px;color:#0D1B2A;font-size:26px;">Nova notificação</h1>
-<p style="margin:0 0 16px;">Olá, <strong><%= @user.name.presence || @user.email %></strong>.</p>
+<p style="margin:0 0 8px;color:#0A66C2;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;"><%= transactional_text("Atualização") %></p>
+<h1 style="margin:0 0 18px;color:#0D1B2A;font-size:26px;"><%= transactional_text("Nova notificação") %></h1>
+<p style="margin:0 0 16px;"><%= transactional_text("Olá,") %> <strong><%= @user.name.presence || @user.email %></strong>.</p>
 <div style="padding:16px;border:1px solid #D9E0EA;background:#F7F9FC;color:#172033;"><%= @data %></div>

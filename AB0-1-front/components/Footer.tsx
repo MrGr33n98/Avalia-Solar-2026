@@ -1,3 +1,6 @@
+'use client';
+
+import { usePublicNavigationCopy } from '@/components/i18n/usePublicNavigationCopy';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -34,10 +37,11 @@ type FooterLink = {
 };
 
 export default function Footer({ compact: _compact = false }: FooterProps) {
+  const t = usePublicNavigationCopy();
   return (
     <footer
       className="border-t border-white/10 bg-[#020617] text-white max-w-full overflow-x-hidden"
-      aria-label="Rodapé"
+      aria-label={t("Rodapé")}
     >
       <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
         <div className="grid gap-0 min-w-0 lg:grid-cols-[1.35fr_repeat(5,minmax(0,1fr))] lg:gap-8">
@@ -45,7 +49,7 @@ export default function Footer({ compact: _compact = false }: FooterProps) {
 
           <FooterSection
             id="footer-cities"
-            title="Energia solar por cidade"
+            title={t("Energia solar por cidade")}
             icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
             links={FOOTER_PRIORITY_LOCAL_SOLAR_LINKS}
             cta={{
@@ -55,25 +59,25 @@ export default function Footer({ compact: _compact = false }: FooterProps) {
           />
           <FooterSection
             id="footer-companies"
-            title="Empresas e serviços"
+            title={t("Empresas e serviços")}
             icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
             links={FOOTER_DISCOVERY_SECTIONS.companies}
           />
           <FooterSection
             id="footer-products"
-            title="Produtos e soluções"
+            title={t("Produtos e soluções")}
             icon={<Boxes className="h-5 w-5" aria-hidden="true" />}
             links={FOOTER_DISCOVERY_SECTIONS.products}
           />
           <FooterSection
             id="footer-content"
-            title="Conteúdo e confiança"
+            title={t("Conteúdo e confiança")}
             icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
             links={FOOTER_DISCOVERY_SECTIONS.content}
           />
           <FooterSection
             id="footer-support"
-            title="Suporte e legal"
+            title={t("Suporte e legal")}
             icon={<LifeBuoy className="h-5 w-5" aria-hidden="true" />}
             links={FOOTER_DISCOVERY_SECTIONS.support}
           />
@@ -82,28 +86,28 @@ export default function Footer({ compact: _compact = false }: FooterProps) {
         <TrustStrip />
 
         <div className="mt-8 flex flex-col gap-5 border-t border-slate-800 pt-7 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 Avalia Solar. Todos os direitos reservados.</span>
+          <span>{t("© 2026 Avalia Solar. Todos os direitos reservados.")}</span>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <Link
               href="/about"
               className="text-slate-100 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B800]"
             >
-              Sobre a Avalia Solar
+              {t("Sobre a Avalia Solar")}
             </Link>
             <Link
               href="/metodologia"
               className="text-slate-100 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B800]"
             >
-              Metodologia
+              {t("Metodologia")}
             </Link>
             <Link
               href="/contact"
               className="text-slate-100 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B800]"
             >
-              Contato
+              {t("Contato")}
             </Link>
           </div>
-          <span>Feito para escolhas mais seguras em energia no Brasil.</span>
+          <span>{t("Feito para escolhas mais seguras em energia no Brasil.")}</span>
         </div>
       </div>
     </footer>
@@ -111,38 +115,38 @@ export default function Footer({ compact: _compact = false }: FooterProps) {
 }
 
 function FooterBrand() {
+  const t = usePublicNavigationCopy();
   return (
     <div className="pb-8 lg:pb-0 lg:pr-3">
       <Link
         href="/"
         className="inline-flex rounded-[2px] bg-white px-2.5 py-1.5 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B800] focus-visible:ring-offset-2 focus-visible:ring-offset-[#020617]"
-        aria-label="Página inicial da Avalia Solar"
+        aria-label={t("Página inicial da Avalia Solar")}
       >
         <BrandLogo className="h-9" sizes="157px" />
       </Link>
       <p className="mt-5 max-w-xs text-sm leading-6 text-slate-300">
-        Compare empresas, produtos e avaliações reais para escolher soluções de energia com mais
-        confiança.
+        {t('Compare empresas, produtos e avaliações reais para escolher soluções de energia com mais confiança.')}
       </p>
-      <ul className="mt-5 space-y-3 text-sm text-slate-300" aria-label="Compromissos Avalia Solar">
+      <ul className="mt-5 space-y-3 text-sm text-slate-300" aria-label={t("Compromissos Avalia Solar")}>
         <li className="flex items-center gap-2">
           <BadgeCheck className="h-4 w-4 text-[#F5B800]" aria-hidden="true" />
-          Empresas verificadas
+          {t("Empresas verificadas")}
         </li>
         <li className="flex items-center gap-2">
           <Star className="h-4 w-4 text-[#F5B800]" aria-hidden="true" />
-          Avaliações transparentes
+          {t("Avaliações transparentes")}
         </li>
         <li className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[#F5B800]" aria-hidden="true" />
-          Critérios claros
+          {t("Critérios claros")}
         </li>
       </ul>
       <Link
         href="/register"
         className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F5B800] px-4 text-sm font-bold text-[#020617] transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#020617]"
       >
-        Cadastre sua empresa
+        {t("Cadastre sua empresa")}
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
       <div className="mt-6 flex gap-2">
@@ -221,6 +225,7 @@ function FooterLinks({
   title: string;
   mobile?: boolean;
 }) {
+  const t = usePublicNavigationCopy();
   return (
     <ul className={mobile ? 'space-y-1 pb-5' : 'space-y-1 pt-3'} aria-label={title}>
       {links.map((link) => (
@@ -230,7 +235,7 @@ function FooterLinks({
             prefetch={false}
             className={`${mobile ? 'min-h-11 py-2' : 'py-1.5'} flex items-center text-sm leading-5 text-slate-200 transition-colors hover:text-[#F5B800] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B800]`}
           >
-            {link.label}
+            {t(link.label)}
           </Link>
         </li>
       ))}
@@ -241,7 +246,7 @@ function FooterLinks({
             prefetch={false}
             className={`${mobile ? 'min-h-11' : ''} inline-flex items-center gap-1.5 text-sm font-bold text-[#F5B800] transition-colors hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B800]`}
           >
-            {cta.label}
+            {t(cta.label)}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </li>
@@ -251,16 +256,17 @@ function FooterLinks({
 }
 
 function TrustStrip() {
+  const t = usePublicNavigationCopy();
   return (
     <div className="mt-10 grid gap-6 border-t border-slate-800 pt-8 lg:grid-cols-[1fr_auto] lg:items-center">
       <div className="grid gap-4 text-sm text-slate-300 sm:grid-cols-2 xl:grid-cols-4">
         <span className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-[#F5B800]" aria-hidden="true" />
-          Empresas verificadas
+          {t("Empresas verificadas")}
         </span>
         <span className="flex items-center gap-2">
           <Star className="h-5 w-5 text-[#F5B800]" aria-hidden="true" />
-          Avaliações reais
+          {t("Avaliações reais")}
         </span>
         <a
           href={`mailto:${CONTACT.team.email}`}
@@ -279,7 +285,7 @@ function TrustStrip() {
       </div>
       <span className="flex items-center gap-2 text-xs text-slate-300">
         <Clock3 className="h-4 w-4" aria-hidden="true" />
-        {CONTACT.hours}
+        {t(CONTACT.hours)}
       </span>
     </div>
   );

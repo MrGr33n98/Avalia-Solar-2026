@@ -43,6 +43,8 @@ async function run() {
         outDir: surfaceOutDir,
         emptyOutDir: true,
         minify: 'esbuild',
+        // Align emitted JavaScript with the package's ES2022 TypeScript target.
+        target: 'es2022',
         sourcemap: false,
         cssCodeSplit: false,
         // Singlefile não tem chunks para pré-carregar; o polyfill era código morto (Spec 021).

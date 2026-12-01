@@ -13,6 +13,7 @@ import {
   resolveTheme,
   sanitizeExternalHttpsUrl,
 } from './capabilities';
+import { explicitLocale, LocaleContext, readUiCopy } from './localization';
 import { BridgeValidationError, toUserReadableError } from './errors';
 import type { DisplayMode, HostCapabilities, SafeAreaInsets, ThemeMode } from './types';
 
@@ -95,7 +96,10 @@ export const HostProvider: React.FC<HostProviderProps> = ({
   );
   const [openAiVersion, setOpenAiVersion] = useState(0);
 
+  const locale = explicitLocale(toolInput.locale);
   const latestRequestIdRef = useRef(0);
+  const labels = useMemo(() => readUiCopy(rawToolOutput, locale ?? 'pt-BR'), [rawToolOutput, locale]);
+  useEffect(() => { document.documentElement.lang = locale && Object.keys(labels).length ? locale : 'pt-BR'; }, [locale, labels]);
 
   const { app, isConnected, error } = useApp({
     appInfo: { name: appName, version: '1.0.0' },
@@ -220,13 +224,17 @@ export const HostProvider: React.FC<HostProviderProps> = ({
       setErrorMessage(null);
 
       try {
+        const localizedArgs = locale && !Object.prototype.hasOwnProperty.call(args, 'locale') &&
+          ['list_integrators', 'show_integrator_profile', 'list_solar_categories', 'compare_integrators',
+            'get_integrator_reputation', 'get_company_services', 'show_storefront_profile'].includes(name)
+          ? { ...args, locale } : args;
         let result: unknown;
         if (harness?.callTool) {
-          result = await harness.callTool(name, args);
+          result = await harness.callTool(name, localizedArgs);
         } else if (app && isConnected) {
-          result = await app.callServerTool({ name, arguments: args });
+          result = await app.callServerTool({ name, arguments: localizedArgs });
         } else if (oa?.callTool) {
-          result = await oa.callTool(name, args);
+          result = await oa.callTool(name, localizedArgs);
         } else {
           throw new Error('Bridge indisponível para nova consulta.');
         }
@@ -261,7 +269,7 @@ export const HostProvider: React.FC<HostProviderProps> = ({
         return null;
       }
     },
-    [app, isConnected, oa, harness, rawToolOutput]
+    [app, isConnected, oa, harness, rawToolOutput, locale]
   );
 
   const openExternalUrl = useCallback(
@@ -355,7 +363,7 @@ export const HostProvider: React.FC<HostProviderProps> = ({
     ]
   );
 
-  return <HostContext.Provider value={value}>{children}</HostContext.Provider>;
+  return <HostContext.Provider value={value}><LocaleContext.Provider value={{ locale: locale ?? 'pt-BR', labels }}>{children}</LocaleContext.Provider></HostContext.Provider>;
 };
 
 export function useHostBridge(): HostContextValue {

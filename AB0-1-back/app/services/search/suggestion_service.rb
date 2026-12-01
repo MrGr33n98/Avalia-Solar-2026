@@ -4,23 +4,23 @@ module Search
   # Centraliza a lógica de autocomplete/sugestões de busca rápida
   # Integra busca de empresas via OpenSearch (Searchkick) com fallback para SQL
   class SuggestionService
-    def initialize(q: nil, state: nil, city: nil, limit: 5)
+    def initialize(q: nil, state: nil, city: nil, limit: 5, locale: nil)
       @q = q.to_s.strip
+      @locale = LocalizedContent::WebSearch.locale(locale)
       @state = normalize_state(state)
       @city = city.to_s.strip.presence
       @city_normalized = normalize_search_value(@city)
-      @limit = (limit || 5).to_i
+      @limit = [[(limit || 5).to_i, 1].max, 10].min
     end
 
     def call
-      if search_enabled? && opensearch_responsive?
+      return { companies: [], products: [], categories: [], articles: [] } if @q.blank? || @q.bytesize > 640
+
+      if !@locale && search_enabled? && opensearch_responsive?
         suggest_via_opensearch
       else
         suggest_via_postgresql
       end
-    rescue StandardError => e
-      Rails.logger.error "[Search] Erro ao sugerir no OpenSearch, caindo para PostgreSQL: #{e.message}"
-      suggest_via_postgresql
     end
 
     private
@@ -59,6 +59,16 @@ module Search
     end
 
     def suggest_via_opensearch
+      companies = opensearch_companies
+      {
+        companies: companies,
+        products: sql_search_products,
+        categories: sql_search_categories,
+        articles: sql_search_articles
+      }
+    end
+
+    def opensearch_companies
       companies = Company.search(
         @q,
         fields: [
@@ -78,12 +88,12 @@ module Search
         load: true
       )
 
-      {
-        companies: companies.to_a,
-        products: sql_search_products,
-        categories: sql_search_categories,
-        articles: sql_search_articles
-      }
+      companies.to_a.select { |company| company.status == 'active' }
+    rescue ActiveRecord::StatementInvalid
+      raise
+    rescue StandardError => e
+      Rails.logger.error "[Search] Erro ao sugerir no OpenSearch, caindo para PostgreSQL: #{e.class}"
+      sql_search_companies
     end
 
     def suggest_via_postgresql
@@ -109,26 +119,26 @@ module Search
           <<~SQL.squish,
             unaccent(companies.name) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.description, '')) ILIKE unaccent(:q) OR
-            unaccent(COALESCE(companies.short_description, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.state, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.city, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(companies.address, '')) ILIKE unaccent(:q) OR
             unaccent(COALESCE(categories.name, '')) ILIKE unaccent(:q)
+            #{LocalizedContent::WebSearch.additional_match('Company', @locale)}
           SQL
-          q: "%#{@q}%"
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         ).distinct
       else
         scope = scope.left_joins(:categories).where(
           <<~SQL.squish,
             companies.name ILIKE :q OR
             COALESCE(companies.description, '') ILIKE :q OR
-            COALESCE(companies.short_description, '') ILIKE :q OR
             COALESCE(companies.state, '') ILIKE :q OR
             COALESCE(companies.city, '') ILIKE :q OR
             COALESCE(companies.address, '') ILIKE :q OR
             COALESCE(categories.name, '') ILIKE :q
+            #{LocalizedContent::WebSearch.additional_match('Company', @locale)}
           SQL
-          q: "%#{@q}%"
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         ).distinct
       end
 
@@ -152,19 +162,19 @@ module Search
 
     def sql_search_products
       adapter = ActiveRecord::Base.connection.adapter_name.downcase
-      scope = Product.all
+      scope = LocalizedContent::Registry.scope('Product')
       if adapter.include?('sqlite')
         q_lower = @q.downcase
         scope = scope.where('LOWER(name) LIKE :q OR LOWER(description) LIKE :q', q: "%#{q_lower}%")
       elsif unaccent_enabled?
         scope = scope.where(
-          'unaccent(name) ILIKE unaccent(:q) OR unaccent(COALESCE(description, \'\')) ILIKE unaccent(:q)',
-          q: "%#{@q}%"
+          "unaccent(name) ILIKE unaccent(:q) OR unaccent(COALESCE(description, '')) ILIKE unaccent(:q) #{LocalizedContent::WebSearch.additional_match('Product', @locale)}",
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         )
       else
         scope = scope.where(
-          'name ILIKE :q OR COALESCE(description, \'\') ILIKE :q',
-          q: "%#{@q}%"
+          "name ILIKE :q OR COALESCE(description, '') ILIKE :q #{LocalizedContent::WebSearch.additional_match('Product', @locale)}",
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         )
       end
       scope.limit(@limit).to_a
@@ -179,13 +189,13 @@ module Search
                             q: "%#{q_lower}%")
       elsif unaccent_enabled?
         scope = scope.where(
-          'unaccent(name) ILIKE unaccent(:q) OR unaccent(COALESCE(short_description, \'\')) ILIKE unaccent(:q) OR unaccent(COALESCE(description, \'\')) ILIKE unaccent(:q)',
-          q: "%#{@q}%"
+          "unaccent(name) ILIKE unaccent(:q) OR unaccent(COALESCE(short_description, '')) ILIKE unaccent(:q) OR unaccent(COALESCE(description, '')) ILIKE unaccent(:q) #{LocalizedContent::WebSearch.additional_match('Category', @locale)}",
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         )
       else
         scope = scope.where(
-          'name ILIKE :q OR COALESCE(short_description, \'\') ILIKE :q OR COALESCE(description, \'\') ILIKE :q',
-          q: "%#{@q}%"
+          "name ILIKE :q OR COALESCE(short_description, '') ILIKE :q OR COALESCE(description, '') ILIKE :q #{LocalizedContent::WebSearch.additional_match('Category', @locale)}",
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         )
       end
       scope.limit(@limit).to_a
@@ -193,19 +203,19 @@ module Search
 
     def sql_search_articles
       adapter = ActiveRecord::Base.connection.adapter_name.downcase
-      scope = Article.all
+      scope = LocalizedContent::Registry.scope('Article')
       if adapter.include?('sqlite')
         q_lower = @q.downcase
         scope = scope.where('LOWER(title) LIKE :q OR LOWER(content) LIKE :q', q: "%#{q_lower}%")
       elsif unaccent_enabled?
         scope = scope.where(
-          'unaccent(title) ILIKE unaccent(:q) OR unaccent(COALESCE(content, \'\')) ILIKE unaccent(:q)',
-          q: "%#{@q}%"
+          "unaccent(title) ILIKE unaccent(:q) OR unaccent(COALESCE(content, '')) ILIKE unaccent(:q) #{LocalizedContent::WebSearch.additional_match('Article', @locale)}",
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         )
       else
         scope = scope.where(
-          'title ILIKE :q OR COALESCE(content, \'\') ILIKE :q',
-          q: "%#{@q}%"
+          "title ILIKE :q OR COALESCE(content, '') ILIKE :q #{LocalizedContent::WebSearch.additional_match('Article', @locale)}",
+          q: LocalizedContent::WebSearch.pattern(@q, @locale)
         )
       end
       scope.limit(@limit).to_a

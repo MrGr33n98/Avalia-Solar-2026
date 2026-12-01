@@ -651,6 +651,12 @@ export interface CampaignReviewProject {
 }
 
 export interface Product {
+  translation?: {
+    requested_locale: string;
+    source_locale: string;
+    translated_fields: string[];
+    fallback_fields: string[];
+  };
   id: number;
   name: string;
   description: string;
@@ -1115,6 +1121,7 @@ export interface SearchAllResponse {
     per_page?: number;
     total_pages?: number;
     error_stage?: string;
+    locale?: string;
   };
   counts?: {
     all?: number;
@@ -3724,16 +3731,18 @@ export const searchApi = {
         silentStatusCodes: [500, 502, 503, 504],
         tag: 'search',
         signal,
+        ...(filters?.locale ? { noCache: true, cache: 'no-store' } : {}),
       });
     } catch (error) {
       console.error('Search error:', error);
       return emptySearchResponse;
     }
   },
-  suggest: async (query: string) => {
+  suggest: async (query: string, locale?: string) => {
     try {
       return await fetchApi('/search/suggest', {
-        params: { q: query },
+        params: { q: query, ...(locale ? { locale } : {}) },
+        ...(locale ? { noCache: true, cache: 'no-store' } : {}),
       });
     } catch (error) {
       console.error('[searchApi.suggest] Error:', error);

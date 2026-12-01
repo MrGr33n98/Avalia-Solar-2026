@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 import { Heart } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +24,7 @@ export function FavoriteButton({
   className?: string;
   onChange?: (favorited: boolean) => void;
 }) {
+  const t = useSearchCopy();
   const { isAuthenticated } = useAuth();
   const [favorited, setFavorited] = useState(initialFavorited);
   const [loading, setLoading] = useState(false);
@@ -43,16 +45,16 @@ export function FavoriteButton({
       if (next) {
         await favoritesApi.create(favoritableType, favoritableId);
         track('favorite_added', { favoritable_type: favoritableType, favoritable_id: favoritableId, source });
-        toast.success('Adicionado aos favoritos');
+        toast.success(t('Adicionado aos favoritos'));
       } else {
         await favoritesApi.removeByItem(favoritableType, favoritableId);
         track('favorite_removed', { favoritable_type: favoritableType, favoritable_id: favoritableId, source });
-        toast.success('Removido dos favoritos');
+        toast.success(t('Removido dos favoritos'));
       }
     } catch {
       setFavorited(!next);
       onChange?.(!next);
-      toast.error('Não foi possível atualizar favoritos');
+      toast.error(t('Não foi possível atualizar favoritos'));
     } finally {
       setLoading(false);
     }
@@ -63,7 +65,7 @@ export function FavoriteButton({
       type="button"
       onClick={toggle}
       disabled={loading}
-      aria-label={favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+      aria-label={t(favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos')}
       aria-pressed={favorited}
       className={cn(
         'flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-wait disabled:opacity-60',

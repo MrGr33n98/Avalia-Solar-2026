@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowRightLeft, Building2, Home, MessageCircle, Search, User } from 'lucide-react';
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { formatNavigationCount } from '@/lib/i18n/navigation';
+import { localeFromPath, internationalHome, publicNavigationPath } from '@/lib/i18n/routes';
 import { useComparison } from '@/hooks/useComparison';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
@@ -14,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { shouldHideMobileNav, MOBILE_NAV_HEIGHT } from './mobileNavTokens';
 
 export default function MobileBottomNav() {
+  const { messages, locale } = useLocale();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -30,10 +34,12 @@ export default function MobileBottomNav() {
   }, [count]);
 
   // Estados ativos
-  const isHomeActive = pathname === '/';
+  const routeLocale = localeFromPath(pathname);
+  const originalPath = routeLocale ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
+  const isHomeActive = originalPath === '/';
   const isCompaniesActive =
-    (pathname === '/companies' || pathname?.startsWith('/companies/')) &&
-    !pathname?.startsWith('/companies/compare');
+    (originalPath === '/companies' || originalPath?.startsWith('/companies/')) &&
+    !originalPath?.startsWith('/companies/compare');
   const isSearchActive = pathname === '/search' || pathname?.startsWith('/search/');
   const isCompareActive =
     pathname === '/compare' ||
@@ -87,7 +93,7 @@ export default function MobileBottomNav() {
   return (
     <nav
       role="navigation"
-      aria-label="Navegação principal"
+      aria-label={messages.mainNavigation}
       data-testid="mobile-bottom-nav"
       className={cn(
         'fixed inset-x-0 bottom-0 z-50 md:hidden',
@@ -113,9 +119,9 @@ export default function MobileBottomNav() {
             1. INÍCIO
         ====================================================== */}
         <Link
-          href="/"
+          href={publicNavigationPath("/", routeLocale)}
           aria-current={isHomeActive ? 'page' : undefined}
-          aria-label="Ir para a página inicial"
+          aria-label={messages.homeLabel}
           data-testid="mobile-nav-home"
           className={commonItemClass}
         >
@@ -136,7 +142,7 @@ export default function MobileBottomNav() {
                 : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
             )}
           >
-            Início
+            {messages.home}
           </span>
 
           {isHomeActive && (
@@ -151,10 +157,10 @@ export default function MobileBottomNav() {
             2. EMPRESAS
         ====================================================== */}
         <Link
-          href="/companies"
+          href={publicNavigationPath("/companies", routeLocale)}
           prefetch={true}
           aria-current={isCompaniesActive ? 'page' : undefined}
-          aria-label="Explorar empresas de energia solar"
+          aria-label={messages.companiesLabel}
           data-testid="mobile-nav-companies"
           className={commonItemClass}
         >
@@ -175,7 +181,7 @@ export default function MobileBottomNav() {
                 : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
             )}
           >
-            Empresas
+            {messages.companies}
           </span>
 
           {isCompaniesActive && (
@@ -192,7 +198,7 @@ export default function MobileBottomNav() {
         <button
           type="button"
           onClick={handleSearchClick}
-          aria-label="Buscar empresas, produtos e categorias"
+          aria-label={messages.searchLabel}
           aria-current={isSearchActive ? 'page' : undefined}
           data-testid="mobile-nav-search"
           className={commonItemClass}
@@ -214,7 +220,7 @@ export default function MobileBottomNav() {
                 : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
             )}
           >
-            Buscar
+            {messages.search}
           </span>
 
           {isSearchActive && (
@@ -231,7 +237,7 @@ export default function MobileBottomNav() {
         <button
           type="button"
           onClick={handleComparisonClick}
-          aria-label={`Comparar: ${count} empresas selecionadas`}
+          aria-label={`${messages.compare}: ${formatNavigationCount(messages.selected, count, locale)}`}
           aria-current={isCompareActive ? 'page' : undefined}
           data-testid="mobile-nav-compare"
           className={commonItemClass}
@@ -249,7 +255,7 @@ export default function MobileBottomNav() {
             {count > 0 && (
               <span
                 aria-live="polite"
-                aria-label={`${count} empresas selecionadas`}
+                aria-label={formatNavigationCount(messages.selected, count, locale)}
                 data-testid="compare-badge"
                 className={cn(
                   'absolute -top-1 -right-2 z-10 flex h-4 min-w-4 px-1 items-center justify-center',
@@ -270,7 +276,7 @@ export default function MobileBottomNav() {
                 : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
             )}
           >
-            Comparar
+            {messages.compare}
           </span>
 
           {isCompareActive && (
@@ -290,8 +296,10 @@ export default function MobileBottomNav() {
             onClick={handleMessagesClick}
             aria-label={
               unreadMessagesCount > 0
-                ? `Mensagens: ${unreadMessagesCount} não lidas`
-                : 'Abrir mensagens e atendimento'
+                ? locale === 'pt-BR'
+                  ? `Mensagens: ${unreadMessagesCount} não lidas`
+                  : `${messages.messages}: ${formatNavigationCount(messages.unread, unreadMessagesCount, locale)}`
+                : messages.openMessages
             }
             aria-current={isMessagesActive ? 'page' : undefined}
             data-testid="mobile-nav-messages"
@@ -310,7 +318,7 @@ export default function MobileBottomNav() {
               {unreadMessagesCount > 0 && (
                 <span
                   aria-live="polite"
-                  aria-label={`${unreadMessagesCount} mensagens não lidas`}
+                  aria-label={formatNavigationCount(messages.unread, unreadMessagesCount, locale)}
                   data-testid="messages-badge"
                   className={cn(
                     'absolute -top-1 -right-2 z-10 flex h-4 min-w-4 px-1 items-center justify-center',
@@ -331,7 +339,7 @@ export default function MobileBottomNav() {
                   : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
               )}
             >
-              Mensagens
+              {messages.messages}
             </span>
 
             {isMessagesActive && (
@@ -345,7 +353,7 @@ export default function MobileBottomNav() {
           <Link
             href="/login"
             aria-current={isLoginActive ? 'page' : undefined}
-            aria-label="Fazer login ou acessar conta"
+            aria-label={messages.signInLabel}
             data-testid="mobile-nav-login"
             className={commonItemClass}
           >
@@ -366,7 +374,7 @@ export default function MobileBottomNav() {
                   : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
               )}
             >
-              Entrar
+              {messages.signIn}
             </span>
 
             {isLoginActive && (

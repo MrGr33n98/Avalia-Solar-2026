@@ -9,11 +9,12 @@ module Search
       category_id: nil, category_ids: nil,
       min_rating: nil, verified: nil, featured: nil, sponsored: nil,
       serves_city: nil, serves_state: nil, segment: nil,
-      sort: 'recommended', page: 1, limit: 20,
+      sort: 'recommended', page: 1, limit: 20, locale: nil,
       # === GEO ===
       latitude: nil, longitude: nil, radius_km: nil, map_bounds: nil
     )
       @q = q.to_s.strip
+      @locale = LocalizedContent::WebSearch.locale(locale)
       @submitted_q = @q
       @q_normalized = normalize_search_value(@q)
       @state = normalize_state(state)
@@ -41,7 +42,8 @@ module Search
     end
 
     def call
-      use_opensearch = search_enabled? && opensearch_responsive?
+      # Localized matches live in PostgreSQL until indexed translations are available.
+      use_opensearch = !(@locale && @q.present? && !has_geo_filter?) && search_enabled? && opensearch_responsive?
       result = use_opensearch ? search_via_opensearch : search_via_postgresql
 
       if use_opensearch && zero_company_results?(result) && @submitted_q.present?
@@ -355,8 +357,9 @@ module Search
                 unaccent(COALESCE(companies.address, '')) ILIKE unaccent(:q) OR
                 unaccent(COALESCE(categories.name, '')) ILIKE unaccent(:q) OR
                 unaccent(COALESCE(categories.description, '')) ILIKE unaccent(:q)
+                #{LocalizedContent::WebSearch.additional_match('Company', @locale)}
               SQL
-              q: "%#{@q}%"
+              q: LocalizedContent::WebSearch.pattern(@q, @locale)
             ).distinct
           else
             scope = scope.left_joins(:categories).where(
@@ -368,8 +371,9 @@ module Search
                 COALESCE(companies.address, '') ILIKE :q OR
                 COALESCE(categories.name, '') ILIKE :q OR
                 COALESCE(categories.description, '') ILIKE :q
+                #{LocalizedContent::WebSearch.additional_match('Company', @locale)}
               SQL
-              q: "%#{@q}%"
+              q: LocalizedContent::WebSearch.pattern(@q, @locale)
             ).distinct
           end
         end

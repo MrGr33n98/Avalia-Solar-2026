@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React, { useState } from 'react';
 import type { ShowIntegratorProfilePayload } from '../contracts/schemas';
 import {
@@ -39,12 +40,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onOpenReputation,
   onOpenExternal,
 }) => {
+  const { t } = useWidgetCopy();
   const [expandedBio, setExpandedBio] = useState(false);
 
   if (loading && !payload) {
     return (
-      <AppFrame label="Perfil do integrador" busy>
-        <SectionHeader title="Perfil do Integrador" subtitle="Carregando informações públicas..." />
+      <AppFrame label={t("Perfil do integrador")} busy>
+        <SectionHeader title={t("Perfil do Integrador")} subtitle={t("Carregando informações públicas...")} />
         <SkeletonList count={1} />
       </AppFrame>
     );
@@ -52,7 +54,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   if (errorMessage && !payload) {
     return (
-      <AppFrame label="Perfil do integrador">
+      <AppFrame label={t("Perfil do integrador")}>
         <ErrorState message={errorMessage} onRetry={onRetry} />
       </AppFrame>
     );
@@ -60,30 +62,30 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   if (!payload) {
     return (
-      <AppFrame label="Perfil do integrador">
+      <AppFrame label={t("Perfil do integrador")}>
         <EmptyState
-          title="Empresa não encontrada"
-          description="Nenhuma empresa ativa foi localizada para exibir o perfil."
+          title={t("Empresa não encontrada")}
+          description={t("Nenhuma empresa ativa foi localizada para exibir o perfil.")}
         />
       </AppFrame>
     );
   }
 
   const company = payload.data.integrator;
-  const hq = [company.headquarters.city, company.headquarters.state].filter(Boolean).join(' – ') || 'Não informada';
+  const hq = [company.headquarters.city, company.headquarters.state].filter(Boolean).join(' – ') || t('Não informada');
   const description = company.description?.trim() ?? '';
   const shouldCollapse = description.length > 220;
   const displayedBio = shouldCollapse && !expandedBio ? `${description.slice(0, 220)}…` : description;
 
   return (
-    <AppFrame label={`Perfil de ${company.name}`}>
+    <AppFrame label={`${t('Perfil do integrador')} — ${company.name}`}>
       <SectionHeader
-        title="Perfil Público"
-        subtitle="Dados cadastrais públicos no Avalia Solar"
+        title={t("Perfil Público")}
+        subtitle={t("Dados cadastrais públicos no Avalia Solar")}
         action={
           onBack ? (
             <Button variant="ghost" onClick={onBack}>
-              ← Voltar
+              {t("← Voltar")}
             </Button>
           ) : undefined
         }
@@ -104,10 +106,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div className="as-stack" style={{ gap: '6px' }}>
           <div className="as-meta">
-            <strong>Sede:</strong> {hq}
+            <strong>{t("Sede:")}</strong> {hq}
           </div>
           <div className="as-meta">
-            <strong>Cobertura geográfica:</strong> {formatDeclaredCoverage(company)}
+            <strong>{t("Cobertura geográfica:")}</strong> {formatDeclaredCoverage(company, t)}
           </div>
         </div>
 
@@ -120,22 +122,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             color: 'var(--as-text-muted)',
           }}
         >
-          <strong>Transparência de verificação:</strong>{' '}
+          <strong>{t("Transparência de verificação:")}</strong>{' '}
           {company.verification_state === 'platform_verified'
-            ? 'Cadastro validado pela plataforma; não substitui vistoria técnica ou garantia contratual.'
-            : 'Empresa ativa sem verificação cadastral completa concluída.'}
+            ? t('Cadastro validado pela plataforma; não substitui vistoria técnica ou garantia contratual.')
+            : t('Empresa ativa sem verificação cadastral completa concluída.')}
         </div>
 
         {description ? (
           <div className="as-stack" style={{ gap: '4px' }}>
-            <h3 className="as-title-md">Sobre</h3>
+            <h3 className="as-title-md">{t("Sobre")}</h3>
             <p className="as-break" style={{ margin: 0, color: 'var(--as-text)' }}>
               {displayedBio}
+              {company.translation?.fallback_fields.includes('description') && <span className="as-meta"> · {t('Conteúdo no idioma original')}</span>}
             </p>
             {shouldCollapse ? (
               <div>
                 <Button variant="ghost" onClick={() => setExpandedBio((v) => !v)}>
-                  {expandedBio ? 'Recolher descrição' : 'Ler descrição completa'}
+                  {t(expandedBio ? 'Recolher descrição' : 'Ler descrição completa')}
                 </Button>
               </div>
             ) : null}
@@ -146,7 +149,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         {company.categories.length > 0 ? (
           <div className="as-stack" style={{ gap: '6px' }}>
-            <h3 className="as-title-md">Categorias</h3>
+            <h3 className="as-title-md">{t("Categorias")}</h3>
             <div className="as-row as-wrap" style={{ gap: '6px' }}>
               {company.categories.map((cat) => (
                 <CategoryChip key={cat.id} label={cat.name} />
@@ -157,7 +160,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         {company.services && company.services.length > 0 ? (
           <div className="as-stack" style={{ gap: '6px' }}>
-            <h3 className="as-title-md">Serviços declarados</h3>
+            <h3 className="as-title-md">{t("Serviços declarados")}</h3>
             <ul style={{ margin: 0, paddingLeft: '18px' }}>
               {company.services.map((srv, idx) => (
                 <li key={idx} className="as-break">
@@ -174,7 +177,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               variant="secondary"
               onClick={() => onOpenReputation(company.id, company.name, company.verification_state)}
             >
-              Ver reputação detalhada
+              {t("Ver reputação detalhada")}
             </Button>
           ) : null}
           <LinkButton
@@ -182,7 +185,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             variant="primary"
             onOpen={(url) => onOpenExternal?.(url, company.id)}
           >
-            Abrir perfil oficial
+            {t("Abrir perfil oficial")}
           </LinkButton>
         </div>
       </div>

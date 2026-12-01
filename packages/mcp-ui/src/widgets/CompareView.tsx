@@ -1,3 +1,4 @@
+import { useWidgetCopy } from '../bridge/localization';
 import React from 'react';
 import { CompanyComparisonTable } from '../blocks/CompanyComparisonTable';
 import type { CompareIntegratorsPayload } from '../contracts/schemas';
@@ -32,10 +33,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
   onRetry,
   onBack,
 }) => {
+  const { t } = useWidgetCopy();
   if (loading && !payload) {
     return (
-      <AppFrame label="Comparador de integradores" busy>
-        <SectionHeader title="Comparador de Integradores" subtitle="Montando matriz comparativa..." />
+      <AppFrame label={t("Comparador de integradores")} busy>
+        <SectionHeader title={t("Comparador de Integradores")} subtitle={t("Montando matriz comparativa...")} />
         <SkeletonList count={2} />
       </AppFrame>
     );
@@ -43,7 +45,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   if (errorMessage && !payload) {
     return (
-      <AppFrame label="Comparador de integradores">
+      <AppFrame label={t("Comparador de integradores")}>
         <ErrorState message={errorMessage} onRetry={onRetry} />
       </AppFrame>
     );
@@ -51,10 +53,10 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   if (!payload) {
     return (
-      <AppFrame label="Comparador de integradores">
+      <AppFrame label={t("Comparador de integradores")}>
         <EmptyState
-          title="Nenhuma comparação carregada"
-          description="Selecione de 2 a 3 empresas ativas para comparar lado a lado."
+          title={t("Nenhuma comparação carregada")}
+          description={t("Selecione de 2 a 3 empresas ativas para comparar lado a lado.")}
         />
       </AppFrame>
     );
@@ -63,20 +65,20 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const companies = payload.data.companies;
 
   return (
-    <AppFrame label="Comparador de integradores">
+    <AppFrame label={t("Comparador de integradores")}>
       <SectionHeader
-        title={`Comparação (${companies.length} integradores)`}
-        subtitle="Critérios objetivos públicos — sem vencedor absoluto ou influência patrocinada"
+        title={t('Comparador de Integradores') === 'Comparador de Integradores' ? `Comparação (${companies.length} integradores)` : `${t('Comparador de Integradores')} (${companies.length})`}
+        subtitle={t("Critérios objetivos públicos — sem vencedor absoluto ou influência patrocinada")}
         action={
           <div className="as-row">
             {onBack ? (
               <Button variant="ghost" onClick={onBack}>
-                ← Voltar
+                {t("← Voltar")}
               </Button>
             ) : null}
             {canExpand && displayMode !== 'fullscreen' && onRequestExpand ? (
               <Button variant="secondary" onClick={onRequestExpand}>
-                Tela cheia
+                {t("Tela cheia")}
               </Button>
             ) : null}
           </div>

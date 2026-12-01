@@ -136,4 +136,16 @@ describe('R1 MCP Interactive UI Widgets', () => {
     });
     expect(await screen.findByText('Solar Staging Alfa LTDA')).toBeInTheDocument();
   });
+  it('propagates an explicit locale across widget calls without changing filter identifiers', async () => {
+    const callTool = vi.fn().mockResolvedValue({ structuredContent: FIXTURE_INTEGRATORS });
+    window.__AVALIA_MCP_HARNESS__ = {
+      toolOutput: { ...FIXTURE_INTEGRATORS, data: { ...FIXTURE_INTEGRATORS.data, ui_copy: { locale: 'en', labels: { 'Integradores Solares': 'Solar integrators', 'Ordenar por': 'Sort by' } } } }, toolInput: { locale: 'en', state: 'SC' }, callTool,
+    };
+    render(<HostProvider appName="localized-search"><SearchWidgetView /></HostProvider>);
+    expect(screen.getByText('Solar integrators')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'review_count' } });
+    await vi.waitFor(() => expect(callTool).toHaveBeenCalledWith('list_integrators', {
+      state: 'SC', sort: 'review_count', limit: 10, locale: 'en',
+    }));
+  });
 });

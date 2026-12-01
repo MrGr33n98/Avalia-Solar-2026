@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { searchApi } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 import { trackSearchPerformance } from '@/lib/analytics/consolidated';
 import type { SearchAllResponse } from '@/lib/api';
 import { sendIntentSignal } from '@/lib/analytics/hooks/useIntentTracking';
@@ -42,6 +44,9 @@ export default function SearchBar({
   onClose,
   fullWidth = false,
 }: SearchBarProps) {
+  const { enabled, locale } = useLocale();
+  const t = useSearchCopy();
+  const searchLocale = enabled && process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{
     companies: any[];
@@ -66,7 +71,7 @@ export default function SearchBar({
   const requestSeqRef = useRef(0);
 
   // Debounced suggest
-  const debouncedSearch = useRef(
+  const debouncedSearch = useMemo(() =>
     debounce(async (searchTerm: string) => {
       const currentSeq = ++requestSeqRef.current;
 
@@ -80,7 +85,7 @@ export default function SearchBar({
       try {
         setLoading(true);
         setError(null);
-        const data = (await searchApi.suggest(searchTerm)) as unknown as SearchAllResponse;
+        const data = (await searchApi.suggest(searchTerm, searchLocale)) as unknown as SearchAllResponse;
         if (currentSeq === requestSeqRef.current) {
           setResults({
             companies: data.companies ?? [],
@@ -103,8 +108,21 @@ export default function SearchBar({
       } finally {
         if (currentSeq === requestSeqRef.current) setLoading(false);
       }
-    }, 300)
-  ).current;
+    }, 300), [searchLocale]
+  );
+
+  useEffect(() => {
+    ++requestSeqRef.current;
+    if (query.trim()) {
+      setLoading(true);
+      setResults({ companies: [], products: [], categories: [], articles: [] });
+      setActiveIndex(-1);
+      debouncedSearch(query);
+    } else {
+      setLoading(false);
+    }
+    return () => { ++requestSeqRef.current; debouncedSearch.cancel(); };
+  }, [query, debouncedSearch]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,12 +148,13 @@ export default function SearchBar({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
+    ++requestSeqRef.current;
+    debouncedSearch.cancel();
     setQuery(value);
 
     if (value.trim()) {
       setShowResults(true);
       setLoading(true);
-      debouncedSearch(value);
     } else {
       setShowResults(false);
       setResults({ companies: [], products: [], categories: [], articles: [] });
@@ -213,6 +232,8 @@ export default function SearchBar({
   };
 
   const clearSearch = () => {
+    ++requestSeqRef.current;
+    debouncedSearch.cancel();
     setQuery('');
     setShowResults(false);
     setResults({ companies: [], products: [], categories: [], articles: [] });
@@ -225,7 +246,7 @@ export default function SearchBar({
     const order: GroupKey[] = ['companies', 'products', 'categories', 'articles'];
     const items: { type: GroupKey; id: number; label: string; slug?: string }[] = [];
     order.forEach((group) => {
-      (results[group] || []).forEach((item: any) => {
+      (results[group] || []).slice(0, 5).forEach((item: any) => {
         items.push({
           type: group,
           id: item.id,
@@ -305,7 +326,7 @@ export default function SearchBar({
       <form onSubmit={handleSubmit} className="relative">
         <div className="relative group">
           <label htmlFor="global-search" className="sr-only">
-            {placeholder}
+            {t(placeholder)}
           </label>
 
           {/* Enhanced Input with better styling */}
@@ -314,7 +335,7 @@ export default function SearchBar({
               id="global-search"
               ref={inputRef}
               type="text"
-              placeholder={placeholder}
+              placeholder={t(placeholder)}
               value={query}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
@@ -363,7 +384,7 @@ export default function SearchBar({
                 onClick={clearSearch}
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition-colors duration-150 hover:bg-gray-100 hover:text-gray-600
                          group/clear"
-                aria-label="Limpar busca"
+                aria-label={t('Limpar busca')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -373,7 +394,7 @@ export default function SearchBar({
             {!query && !showResults && (
               <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                 <div className="text-xs text-gray-400 hidden sm:block">
-                  Tente: &quot;painéis solares&quot;
+                  {t('Tente: painéis solares')}
                 </div>
                 <Zap className="h-4 w-4 text-gray-300" />
               </div>
@@ -408,7 +429,7 @@ export default function SearchBar({
             <div className="p-6 space-y-4">
               <div className="flex items-center gap-3 text-sm text-gray-500 mb-4">
                 <div className="w-4 h-4 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
-                Buscando resultados...
+                {t("Buscando resultados...")}
               </div>
               {[...Array(3)].map((_, i) => (
                 <div key={i} className="flex items-center gap-4 p-3">
@@ -428,8 +449,8 @@ export default function SearchBar({
               <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-red-50 flex items-center justify-center">
                 <X className="h-6 w-6 text-red-500" />
               </div>
-              <p className="text-red-600 font-medium">{error}</p>
-              <p className="text-gray-500 text-sm mt-1">Tente novamente em alguns instantes</p>
+              <p className="text-red-600 font-medium">{t(error)}</p>
+              <p className="text-gray-500 text-sm mt-1">{t("Tente novamente em alguns instantes")}</p>
             </div>
           )}
 
@@ -439,12 +460,12 @@ export default function SearchBar({
               <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-50 flex items-center justify-center">
                 <Search className="h-8 w-8 text-gray-400" />
               </div>
-              <h3 className="font-semibold text-gray-900 mb-2">Nenhum resultado encontrado</h3>
+              <h3 className="font-semibold text-gray-900 mb-2">{t("Nenhum resultado encontrado")}</h3>
               <p className="text-gray-500 text-sm mb-4">
-                Não encontramos resultados para <span className="font-medium">&quot;{query}&quot;</span>
+                {t('Não encontramos resultados para {query}', { query: `“${query}”` })}
               </p>
               <p className="text-gray-400 text-xs">
-                Tente usar termos diferentes ou verifique a ortografia
+                {t("Tente usar termos diferentes ou verifique a ortografia")}
               </p>
             </div>
           )}
@@ -587,7 +608,7 @@ export default function SearchBar({
                            transition-all duration-300 group"
                 >
                   <Search className="h-4 w-4 mr-2 group-hover:scale-110 transition-transform" />
-                  Ver todos os resultados
+                  {t("Ver todos os resultados")}
                   <ChevronRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </div>
@@ -621,6 +642,7 @@ function ResultSection({
     'Artigos': { bg: 'bg-brand-cyan/10', text: 'text-brand-cyan-dark', border: 'border-brand-cyan/20' },
   };
   
+  const t = useSearchCopy();
   const colors = colorMap[title as keyof typeof colorMap] || colorMap['Empresas'];
   
   return (
@@ -631,7 +653,7 @@ function ResultSection({
             <div className={`flex items-center justify-center w-8 h-8 rounded-xl ${colors.bg} ${colors.text} shadow-sm`}>
               {icon}
             </div>
-            <h3 className="font-bold text-gray-900 text-base">{title}</h3>
+            <h3 className="font-bold text-gray-900 text-base">{t(title)}</h3>
           </div>
           <div className={`px-3 py-1.5 ${colors.bg} ${colors.text} rounded-full text-sm font-semibold shadow-sm`}>
             {count}
@@ -658,6 +680,7 @@ function CompanyResultItem({
 }) {
   return (
     <div
+      id={`option-companies-${company.id}`}
       role="option"
       aria-selected={active}
       onClick={onClick}
@@ -733,6 +756,7 @@ function ProductResultItem({
 }) {
   return (
     <div
+      id={`option-products-${product.id}`}
       role="option"
       aria-selected={active}
       onClick={onClick}
@@ -802,6 +826,7 @@ function CategoryResultItem({
 }) {
   return (
     <div
+      id={`option-categories-${category.id}`}
       role="option"
       aria-selected={active}
       onClick={onClick}
@@ -856,8 +881,10 @@ function ArticleResultItem({
   onClick: () => void; 
   onMouseEnter: () => void;
 }) {
+  const t = useSearchCopy();
   return (
     <div
+      id={`option-articles-${article.id}`}
       role="option"
       aria-selected={active}
       onClick={onClick}
@@ -886,13 +913,13 @@ function ArticleResultItem({
           </h4>
           
           <p className="text-gray-600 text-xs line-clamp-2 mb-2">
-            {article.content ? String(article.content).substring(0, 120) + '...' : 'Artigo informativo'}
+            {article.excerpt || (article.content ? String(article.content).substring(0, 120) + '...' : t('Artigo informativo'))}
           </p>
           
           <div className="flex items-center gap-4 text-xs text-gray-500">
             <div className="flex items-center gap-1">
               <FileText className="h-3 w-3" />
-              <span>Artigo</span>
+              <span>{t('Artigo')}</span>
             </div>
           </div>
         </div>
@@ -915,6 +942,7 @@ function SeeMoreButton({
   count: number; 
   type: string;
 }) {
+  const t = useSearchCopy();
   return (
     <button
       type="button"
@@ -925,7 +953,7 @@ function SeeMoreButton({
                rounded-lg transition-all duration-200
                flex items-center justify-between group"
     >
-      <span>Ver mais {count} {type}</span>
+      <span>{t('Ver mais {count} {type}', { count: String(count), type: t(type) })}</span>
       <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
     </button>
   );

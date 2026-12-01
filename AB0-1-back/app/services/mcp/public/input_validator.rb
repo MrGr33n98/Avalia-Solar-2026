@@ -21,25 +21,38 @@ module Mcp
 
           case name
           when 'list_integrators'
-            search(args)
-          when 'show_integrator_profile', 'get_integrator_reputation', 'show_storefront_profile'
-            reference(args)
+            with_locale(search(args), args)
+          when 'show_integrator_profile'
+            with_locale(reference(args), args)
+          when 'get_integrator_reputation', 'show_storefront_profile'
+            with_locale(reference(args), args)
           when 'get_company_services'
             result = reference(args)
             limit = args.fetch('limit', 5)
             raise Invalid, 'Limit must be between 1 and 5.' unless limit.is_a?(Integer) && limit.between?(1, 5)
 
-            result.merge('limit' => limit)
+            with_locale(result.merge('limit' => limit), args)
           when 'list_solar_categories'
-            categories(args)
+            with_locale(categories(args), args)
           when 'compare_integrators'
-            comparison(args)
+            with_locale(comparison(args), args)
           else
             raise Invalid, 'Unknown public tool.'
           end
         end
 
         private
+
+        def with_locale(result, args)
+          return result unless args.key?('locale')
+
+          locale = args['locale']
+          unless ['pt-BR', *LocalizedContent::Registry::LOCALES].include?(locale)
+            raise Invalid, 'Unsupported locale.'
+          end
+
+          result.merge('locale' => locale)
+        end
 
         def string!(value, label, max: MAX_STRING)
           raise Invalid, "Invalid #{label}." unless value.is_a?(String) && value.strip.present? && value.length <= max

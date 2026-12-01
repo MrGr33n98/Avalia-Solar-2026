@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef, Suspense, useTransition } from 'react';
+import { useCatalogUi } from '@/components/i18n/useCatalogUi';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
 import ProductCard from '@/components/ProductCard';
@@ -29,10 +32,13 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     title: 'Produtos - Avalia Solar',
   });
 
+  const { locale } = useLocale();
+  const labels = useCatalogUi();
+  const catalogLocale = process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const searchParams = useSearchParams();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const hydratedInitial = initialSearchParamsKey === searchParams.toString() ? initialData : null;
+  const hydratedInitial = !catalogLocale && initialSearchParamsKey === searchParams.toString() ? initialData : null;
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(() => {
@@ -73,6 +79,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   // Build backend params — search/category/sort delegated to backend
   const hookParams = useMemo(() => ({
     q: debouncedSearchQuery || undefined,
+    ...(catalogLocale ? { locale: catalogLocale } : {}),
     category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
     brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
@@ -82,7 +89,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     page: currentPage,
     per_page: itemsPerPage,
     include_specs: hasActiveSpecFilters || undefined,
-  }), [debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
 
   const {
     products,
@@ -278,10 +285,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   if (error) {
     return (
         <div className="container mx-auto p-8 text-center bg-white rounded-xl border border-red-100 shadow-sm mt-10 max-w-xl">
-            <h2 className="text-2xl font-bold text-red-600 mb-2">Erro ao carregar produtos</h2>
+            <h2 className="text-2xl font-bold text-red-600 mb-2">{labels.loadError}</h2>
             <p className="text-slate-500">{error}</p>
             <Button onClick={() => window.location.reload()} className="mt-4 bg-red-600 hover:bg-red-700 text-white">
-              Tentar Novamente
+              {labels.retry}
             </Button>
         </div>
     );
@@ -291,10 +298,15 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     <div className="min-h-screen bg-[#f8fafc] pb-20" aria-busy={isPending || loading}>
       {isPending && (
         <span role="status" aria-live="polite" className="pointer-events-none fixed right-4 top-20 z-40 rounded-md bg-white px-3 py-1 text-xs font-medium text-blue-700 shadow-md">
-          Atualizando produtos…
+          {labels.updateProducts}
         </span>
       )}
       <ProductsHeader />
+      {catalogLocale ? (
+        <p lang={catalogLocale} className="mx-auto max-w-7xl px-4 pt-3 text-xs text-slate-600">
+          {PREVIEW_MESSAGES[catalogLocale].partial}
+        </p>
+      ) : null}
       {/* Categorias compactas em carrossel horizontal: mobile, PWA e desktop. */}
       <ProductCategoryRail
         categories={categoriesMeta}
@@ -320,22 +332,22 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/50 pb-5">
           <div className="text-left">
             <span className="text-sm font-bold text-slate-500">
-              {formattedTotal} {total === 1 ? 'produto encontrado' : 'produtos encontrados'}
+              {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
             </span>
           </div>
 
           <div className="flex w-full flex-wrap items-center justify-end gap-2 self-end sm:w-auto sm:gap-3 sm:self-auto">
             <div className="flex items-center gap-2">
-              <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">Ordenar por</span>
+              <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
               <Select value={filters.sort} onValueChange={(val) => handleFilterChange('sort', val)}>
                 <SelectTrigger className="h-10 w-36 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold shadow-sm sm:w-44">
-                  <SelectValue placeholder="Mais relevantes" />
+                  <SelectValue placeholder={labels.relevance} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="relevance">Mais relevantes</SelectItem>
-                  <SelectItem value="price_asc">Menor preço</SelectItem>
-                  <SelectItem value="price_desc">Maior preço</SelectItem>
-                  <SelectItem value="name_asc">Nome (A-Z)</SelectItem>
+                  <SelectItem value="relevance">{labels.relevance}</SelectItem>
+                  <SelectItem value="price_asc">{labels.priceAsc}</SelectItem>
+                  <SelectItem value="price_desc">{labels.priceDesc}</SelectItem>
+                  <SelectItem value="name_asc">{labels.nameAsc}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -352,7 +364,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
               <SheetTrigger asChild>
                 <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 border-slate-200">
                   <Filter className="w-4 h-4" />
-                  Filtrar e Ordenar
+                  {labels.orderFilter}
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-[300px] sm:w-[400px] overflow-y-auto bg-white p-6">
@@ -477,37 +489,37 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 <div className="bg-blue-50 p-4 rounded-full mb-4 text-blue-500 shadow-inner">
                   <Filter className="w-10 h-10" />
                 </div>
-                <h3 className="text-xl font-black text-slate-900">Poucos produtos encontrados nesta categoria</h3>
+                <h3 className="text-xl font-black text-slate-900">{labels.emptyTitle}</h3>
                 <p className="text-slate-500 max-w-md mt-2 text-sm">
-                  Não encontramos correspondência exata para estes filtros de busca. Tente buscar um termo diferente ou use nossas opções rápidas abaixo:
+                  {labels.emptyBody}
                 </p>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-xl mt-6">
                   <Button variant="outline" onClick={clearFilters} className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
                     <RefreshCw className="w-3.5 h-3.5" />
-                    Limpar filtros
+                    {labels.clear}
                   </Button>
                   <Button variant="outline" asChild className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
                     <Link href="/companies">
                       <Building2 className="w-3.5 h-3.5" />
-                      Ver empresas
+                      {labels.companies}
                     </Link>
                   </Button>
                   <Button className="h-12 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold gap-2 shadow-sm shadow-blue-100">
-                    Indicação Avalia Solar
+                    {labels.recommend}
                   </Button>
                 </div>
 
                 {/* Related links block in empty state */}
                 <div className="w-full border-t border-slate-100 mt-10 pt-8 text-left">
-                  <h4 className="font-bold text-slate-800 text-sm mb-4">Veja também:</h4>
+                  <h4 className="font-bold text-slate-800 text-sm mb-4">{labels.seeAlso}</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Link href="/blog" className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
-                      <span className="truncate">Guias e análises de equipamentos</span>
+                      <span className="truncate">{labels.guides}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>
                     <Link href="/companies" className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
-                      <span className="truncate">Empresas qualificadas com instalação</span>
+                      <span className="truncate">{labels.qualified}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>
                   </div>

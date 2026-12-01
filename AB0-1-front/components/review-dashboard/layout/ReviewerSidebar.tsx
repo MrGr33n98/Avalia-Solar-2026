@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -19,6 +20,7 @@ import { ReviewerIdentityCard } from './ReviewerIdentityCard';
 const STORAGE_KEY = 'reviewer_sidebar_collapsed';
 
 export function ReviewerSidebar() {
+  const { t } = useDashboardCopy();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeId = resolveActiveNavId(pathname, searchParams);
@@ -46,13 +48,13 @@ export function ReviewerSidebar() {
           'sticky top-[var(--app-navbar-height)] h-[calc(100dvh-var(--app-navbar-height))] shrink-0 z-20'
         )}
         style={{ width: collapsed ? layout.sidebarCollapsed : layout.sidebarExpanded }}
-        aria-label="Navegação do painel"
+        aria-label={t('Navegação do painel')}
       >
         {/* Header */}
         {!collapsed && (
           <div className="px-5 pt-5 pb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              MEU PAINEL
+              {t('MEU PAINEL')}
             </span>
           </div>
         )}
@@ -98,7 +100,7 @@ export function ReviewerSidebar() {
               'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-500',
               'hover:bg-slate-50 hover:text-slate-700 transition-colors'
             )}
-            aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+            aria-label={collapsed ? t('Expandir menu') : t('Recolher menu')}
           >
             <ChevronLeft
               className={cn(
@@ -106,7 +108,7 @@ export function ReviewerSidebar() {
                 collapsed && 'rotate-180'
               )}
             />
-            {!collapsed && <span>Recolher menu</span>}
+            {!collapsed && <span>{t('Recolher menu')}</span>}
           </button>
         </div>
       </aside>
@@ -125,6 +127,7 @@ function SidebarItem({
   collapsed: boolean;
   href: string;
 }) {
+  const { t } = useDashboardCopy();
   const Icon = item.icon;
 
   const content = (
@@ -146,7 +149,7 @@ function SidebarItem({
         )}
       />
 
-      {!collapsed && <span className="truncate">{item.label}</span>}
+      {!collapsed && <span className="truncate">{t(item.label)}</span>}
 
       {/* Notification dot */}
       {item.badge === 'dot' && !collapsed && (
@@ -164,7 +167,7 @@ function SidebarItem({
         <Tooltip>
           <TooltipTrigger asChild>{content}</TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            {item.label}
+            {t(item.label)}
           </TooltipContent>
         </Tooltip>
       </li>

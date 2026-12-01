@@ -1,10 +1,10 @@
-Confirme seu e-mail
+<%= transactional_text("Confirme seu e-mail") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-Confirme seu endereço de e-mail para concluir o cadastro e acessar o Avalia Solar.
+<%= transactional_text("Confirme seu endereço de e-mail para concluir o cadastro e acessar o Avalia Solar.") %>
 
-Confirmar meu e-mail:
+<%= transactional_text("Confirmar meu e-mail") %>:
 <%= @confirmation_url %>
 
-Se você não criou esta conta, ignore esta mensagem.
+<%= transactional_text("Se você não criou esta conta, ignore esta mensagem.") %>

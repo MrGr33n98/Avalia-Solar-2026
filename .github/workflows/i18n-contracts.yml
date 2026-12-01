@@ -1,0 +1,115 @@
+name: Avalia Solar Global — i18n contracts
+
+on:
+  pull_request:
+    paths:
+      - 'AB0-1-front/**'
+      - 'AB0-1-back/**'
+      - 'tools/avalia-cli/**'
+      - 'packages/mcp-ui/**'
+      - '.github/workflows/i18n-contracts.yml'
+      - '.github/workflows/cd-*.yml'
+      - 'Dockerfile.frontend'
+      - '.env.example'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: i18n frontend contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: AB0-1-front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: AB0-1-front/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --runInBand --no-coverage __tests__/i18n lib/seo/__tests__/local-and-locale-policy.test.ts
+
+  backend:
+    name: i18n PostgreSQL and Rails contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: avaliasolar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: AB0-1-back
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/avaliasolar_test
+      RAILS_ENV: test
+      SECRET_KEY_BASE: ci-only-secret-key-base-not-for-production
+      LOCALIZED_CONTENT_GENERATION_ENABLED: 'false'
+      LOCALIZED_CONTENT_DAILY_ATTEMPT_LIMIT: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2.2'
+          bundler-cache: true
+          working-directory: AB0-1-back
+      - run: bundle exec rails db:create db:schema:load db:migrate
+      - run: bundle exec rails zeitwerk:check
+      - run: bundle exec rspec spec/services/localized_content spec/requests/localized_content_spec.rb spec/requests/localized_pages_spec.rb spec/requests/api/v1/search_all_enterprise_pagination_spec.rb spec/requests/locale_preference_spec.rb spec/mailers/localized_transactional_spec.rb spec/mailers/localized_business_mailers_spec.rb spec/mailers/brand_identity_spec.rb
+
+  cli:
+    name: i18n CLI contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/avalia-cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest cli_anything/avalia/tests/test_localization.py -q
+
+  mcp-ui:
+    name: i18n MCP UI contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/mcp-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: packages/mcp-ui/package-lock.json
+      - run: npm ci
+      - run: npm run verify

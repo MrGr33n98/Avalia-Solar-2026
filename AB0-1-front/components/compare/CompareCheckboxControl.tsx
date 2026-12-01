@@ -1,5 +1,6 @@
 'use client';
 
+import { useConversionUi } from '@/components/i18n/useConversionUi';
 import * as React from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,7 @@ export function CompareCheckboxControl({
   density = 'compact',
   title,
 }: CompareCheckboxControlProps) {
+  const labels = useConversionUi();
   const inputId = React.useId();
 
   return (
@@ -71,8 +73,8 @@ export function CompareCheckboxControl({
         className="peer sr-only"
         aria-label={
           checked
-            ? `Remover ${companyName} da comparação`
-            : `Adicionar ${companyName} à comparação`
+            ? labels.remove.replace('{name}', () => companyName)
+            : labels.add.replace('{name}', () => companyName)
         }
       />
 
@@ -91,7 +93,7 @@ export function CompareCheckboxControl({
       </span>
 
       <span className="whitespace-nowrap text-xs font-semibold leading-none text-slate-700 group-hover:text-blue-700">
-        Comparar
+        {labels.compare}
       </span>
     </label>
   );

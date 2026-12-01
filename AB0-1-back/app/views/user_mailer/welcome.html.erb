@@ -1,6 +1,6 @@
-<% content_for :preheader, 'Sua jornada no Avalia Solar começa agora.' %>
-<p style="margin:0 0 8px;color:#0A66C2;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">Boas-vindas</p>
-<h1 style="margin:0 0 18px;color:#0D1B2A;font-size:26px;line-height:1.2;">Bem-vindo ao Avalia Solar</h1>
-<p style="margin:0 0 14px;">Olá, <strong><%= @user.name.presence || @user.email %></strong>.</p>
-<p style="margin:0 0 22px;color:#667085;">Sua conta está pronta. Encontre empresas, compare soluções e compartilhe experiências reais.</p>
-<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#0A66C2" style="border:1px solid #0A66C2;"><a href="<%= @dashboard_url %>" style="display:inline-block;padding:13px 22px;color:#FFFFFF;text-decoration:none;font-weight:bold;">Acessar minha conta</a></td></tr></table>
+<% content_for :preheader, transactional_text("Sua jornada no Avalia Solar começa agora.") %>
+<p style="margin:0 0 8px;color:#0A66C2;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;"><%= transactional_text("Boas-vindas") %></p>
+<h1 style="margin:0 0 18px;color:#0D1B2A;font-size:26px;line-height:1.2;"><%= transactional_text("Bem-vindo ao Avalia Solar") %></h1>
+<p style="margin:0 0 14px;"><%= transactional_text("Olá,") %> <strong><%= @user.name.presence || @user.email %></strong>.</p>
+<p style="margin:0 0 22px;color:#667085;"><%= transactional_text("Sua conta está pronta. Encontre empresas, compare soluções e compartilhe experiências reais.") %></p>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#0A66C2" style="border:1px solid #0A66C2;"><a href="<%= @dashboard_url %>" style="display:inline-block;padding:13px 22px;color:#FFFFFF;text-decoration:none;font-weight:bold;"><%= transactional_text("Acessar minha conta") %></a></td></tr></table>

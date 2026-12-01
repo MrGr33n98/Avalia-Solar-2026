@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { ReactNode, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export default function RoleBasedDashboardLayout({
   className,
   activeTab = 'notifications'
 }: RoleBasedDashboardLayoutProps) {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { activeCompany } = useCompanyContext();
@@ -99,7 +101,7 @@ export default function RoleBasedDashboardLayout({
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="flex flex-col items-center gap-4">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
-          <p className="text-sm font-medium text-slate-500">Carregando painel...</p>
+          <p className="text-sm font-medium text-slate-500">{t("Carregando painel...")}</p>
         </div>
       </div>
     );
