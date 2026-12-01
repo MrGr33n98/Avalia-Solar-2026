@@ -45,3 +45,9 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## MCP público — piloto
 - Flag MCP_PUBLIC_LOCALIZATION_ENABLED (desligada por padrão) adiciona locale opcional a list_solar_categories e show_integrator_profile. Validação por allowlist; uso de tradução publicada e atual; campos de fallback identificados. Não muda nomes, autorização, cursor de outros endpoints ou schema de ferramentas privadas.
 - Traduções da descrição do perfil e nome/descrição da categoria apenas. Limitações, busca, demais tools, SDK, interface e documentação multilíngue permanecem pendentes.
+
+## Prévia Web/PWA de conteúdo publicado
+- GET /api/v1/localized_content/:resource/:id?locale=en, somente produtos, empresas, categorias e artigos publicamente elegíveis. Exibe apenas campos allowlisted com digest atual; sem cache.
+- Flag de backend LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED e flag de frontend NEXT_PUBLIC_I18N_CONTENT_PREVIEW, ambas desligadas por padrão. Requer também prévia de navegação para escolha de locale.
+- Bloco acessível de prévia em páginas de detalhe, com indicação de conteúdo original preservado e fallback. Não substitui a página inteira, não muda SEO e não traduz texto integral de artigos.
+- Testes de contrato no frontend e testes de rejeição no endpoint. Validar com registros reais em staging antes da ativação.

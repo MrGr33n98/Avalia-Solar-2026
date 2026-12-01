@@ -1,5 +1,6 @@
 'use client';
 
+import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -645,6 +646,7 @@ export default function ProductDetailClient({
                       {product.name}
                     </h1>
                     {product.short_description ? <p className={labelClass}>{product.short_description}</p> : null}
+                    <LocalizedContentPreview resource="products" id={product.id} />
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
