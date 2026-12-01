@@ -8,6 +8,7 @@ import RegisterPageLocales from '@/components/i18n/RegisterPageLocales';
 import { LOCALE_LABELS } from '@/lib/i18n/navigation';
 import { localizedCatalogPath } from '@/lib/i18n/seo';
 import { SECTION_COPY } from '@/lib/i18n/public-sections';
+import { PROFILE_COPY } from '@/lib/i18n/international-company-profile';
 import { ArticleHtmlRenderer } from '@/components/blog/ArticleHtmlRenderer';
 import { getInternationalPage } from '@/lib/server/i18n/international-page';
 
@@ -32,12 +33,42 @@ export default async function InternationalDetailPage({ params }: Props) {
   const { locale, resource, page } = await load(params);
   const copy = INTERNATIONAL_COPY[locale];
   const sections = SECTION_COPY[locale];
+  const profile = page.companyProfile;
+  const profileCopy = PROFILE_COPY[locale];
+  const number = new Intl.NumberFormat(locale);
+  const rating = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   return (
     <main lang={locale} className="mx-auto max-w-4xl px-4 py-10 md:px-8">
       <RegisterPageLocales locales={page.availableLocales} />
       <Link href={internationalHome(locale)} className="text-sm underline">{copy.home}</Link>
       <Link href={`${internationalHome(locale)}/${resource}`} className="ml-4 text-sm underline">{sections.directory}</Link>
       <h1 className="mt-5 text-3xl font-semibold tracking-tight">{page.title}</h1>
+      {profile && (
+        <section aria-labelledby="international-company-reputation" className="mt-4 rounded-xl border border-slate-200 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="international-company-reputation" className="font-semibold">{profileCopy.reputation}</h2>
+            {profile.verified && <span className="rounded-full border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-800">{profileCopy.verified}</span>}
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-slate-600">{profileCopy.rating}</dt>
+              <dd className="font-semibold tabular-nums">{profile.rating !== null ? `${rating.format(profile.rating)}/5` : profileCopy.unavailable}</dd>
+            </div>
+            {profile.ratingCount !== null && (
+              <div>
+                <dt className="text-xs text-slate-600">{profileCopy.reviews}</dt>
+                <dd className="font-semibold tabular-nums">{number.format(profile.ratingCount)}</dd>
+              </div>
+            )}
+            {(profile.city || profile.state) && (
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-600">{profileCopy.location}</dt>
+                <dd className="break-words font-semibold">{[profile.city, profile.state].filter(Boolean).join(', ')}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
       <p className="mt-3 text-sm font-medium text-slate-600">{copy.summary}</p>
       <p className="mt-4 whitespace-pre-wrap break-words leading-relaxed">{page.description}</p>
       {resource === 'blog' && page.articleBody && (
