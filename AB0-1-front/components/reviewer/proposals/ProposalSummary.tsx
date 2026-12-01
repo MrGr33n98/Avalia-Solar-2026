@@ -17,7 +17,6 @@ import {
   FileCode,
   FileSpreadsheet,
   FileText,
-  Heart,
   HelpCircle,
   Info,
   MessageCircle,
@@ -56,6 +55,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { normalizeProposalTab, type ProposalTab } from './proposal-state';
 
 export function CompanyMark({ proposal }: { proposal: MarketplaceProposal }) {
   const [failed, setFailed] = useState(false);
@@ -193,6 +193,8 @@ export function ProposalSummary({
   onList,
   onConversation,
   initialTab = 'summary',
+  activeTab: controlledTab,
+  onTabChange,
 }: {
   proposal: MarketplaceProposal;
   onMeeting: () => void;
@@ -201,11 +203,22 @@ export function ProposalSummary({
   onProject: () => void;
   onList?: () => void;
   onConversation?: () => void;
-  initialTab?: 'summary' | 'complete' | 'financial' | 'technical';
+  /** Aba inicial (não controlado). `complete` é alias legado de `summary`. */
+  initialTab?: ProposalTab | 'complete';
+  /** Aba controlada pela URL (`?section=`), quando informada. */
+  activeTab?: ProposalTab;
+  onTabChange?: (tab: ProposalTab) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [localTab, setLocalTab] = useState<ProposalTab>(normalizeProposalTab(initialTab));
+  const activeTab = controlledTab ?? localTab;
+  const setActiveTab = (value: string) => {
+    const next = normalizeProposalTab(value);
+    if (onTabChange) onTabChange(next);
+    else setLocalTab(next);
+  };
   const [activeImgIndex, setActiveImgIndex] = useState(0);
-  const [isFavorited, setIsFavorited] = useState(false);
+  // Acompanhamento só existe com proposta aceita ou projeto criado pelo backend (G-PRO-07).
+  const hasProjectTracking = proposal.status === 'accepted' || Boolean(proposal.project);
 
   const galleryImages = proposal.company.banner_url ? [proposal.company.banner_url] : [];
 
@@ -294,14 +307,14 @@ export function ProposalSummary({
 
         {/* Mobile Quick Actions Row (Fiel à referência: Sem botão gigante de Chat no topo ocupando a tela) */}
         <div className="flex sm:hidden items-center gap-1.5 w-full">
-          <Button
+          {hasProjectTracking && <Button
             size="sm"
             onClick={onProject}
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs transition active:scale-[0.99] h-9"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">Acompanhamento do projeto</span>
-          </Button>
+          </Button>}
 
           {(canDecide(proposal) || proposal.status === 'accepted') && (
             <Button
@@ -330,31 +343,18 @@ export function ProposalSummary({
             <span className="sr-only">Compartilhar</span>
           </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsFavorited(!isFavorited)}
-            className={cn(
-              'p-2 rounded-xl border-border bg-card shadow-2xs shrink-0 h-9 w-9 flex items-center justify-center transition-colors',
-              isFavorited ? 'text-rose-600 border-rose-200 bg-rose-50' : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
-            )}
-            title="Favoritar"
-          >
-            <Heart className={cn('h-3.5 w-3.5', isFavorited && 'fill-rose-600')} />
-            <span className="sr-only">{isFavorited ? 'Favoritada' : 'Favoritar'}</span>
-          </Button>
         </div>
 
         {/* Desktop Action Buttons Top Right */}
         <div className="hidden sm:flex items-center gap-2">
-          <Button
+          {hasProjectTracking && <Button
             size="sm"
             onClick={onProject}
             className="gap-1.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 shadow-2xs"
           >
             <ShieldCheck className="h-4 w-4" />
             <span>Acompanhamento do projeto</span>
-          </Button>
+          </Button>}
 
           {(canDecide(proposal) || proposal.status === 'accepted') && (
             <Button
@@ -383,19 +383,6 @@ export function ProposalSummary({
             <span className="hidden sm:inline">Compartilhar</span>
           </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsFavorited(!isFavorited)}
-            className={cn(
-              'gap-1.5 rounded-xl font-medium text-xs border-border bg-card h-9 px-3',
-              isFavorited && 'text-rose-600 border-rose-200 bg-rose-50'
-            )}
-            title="Favoritar"
-          >
-            <Heart className={cn('h-3.5 w-3.5', isFavorited && 'fill-rose-600')} />
-            <span className="hidden sm:inline">{isFavorited ? 'Favoritada' : 'Favoritar'}</span>
-          </Button>
 
           <Button
             variant="outline"
@@ -1348,7 +1335,7 @@ export function ProposalSummary({
         </div>
       )}
 
-      <div className="hidden sm:block">
+      {hasProjectTracking && <div className="hidden sm:block">
         <Button
           size="lg"
           onClick={onProject}
@@ -1357,7 +1344,7 @@ export function ProposalSummary({
           <ShieldCheck className="h-5 w-5" />
           <span>Acompanhamento do projeto</span>
         </Button>
-      </div>
+      </div>}
 
       {/* Mobile Sticky Bottom Action Bar (Chat integrado no rodapé + Escolher Empresa) */}
       <div className="fixed bottom-14 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 p-2.5 sm:hidden shadow-lg">

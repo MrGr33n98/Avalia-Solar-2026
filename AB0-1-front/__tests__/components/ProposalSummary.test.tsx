@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ProposalSummary } from '@/components/reviewer/proposals/ProposalSummary';
 import type { MarketplaceProposal } from '@/lib/api';
 
@@ -81,5 +81,58 @@ describe('ProposalSummary', () => {
 
     expect(screen.getByText('Proposta em preparação')).toBeInTheDocument();
     expect(screen.getByText(/Conversar com a empresa/i)).toBeInTheDocument();
+  });
+
+  // Spec 034 — G-NAV-06/07, G-PRO-03, G-PRO-07
+  it('trata o alias legado complete como Visão geral (não renderiza aba vazia)', () => {
+    render(
+      <ProposalSummary proposal={mockProposalComplete} {...defaultProps} initialTab="complete" />
+    );
+    expect(screen.getByRole('tab', { name: 'Visão geral' })).toHaveAttribute(
+      'data-state',
+      'active'
+    );
+    expect(screen.getByRole('tabpanel')).not.toBeEmptyDOMElement();
+  });
+
+  it('respeita a aba controlada pela URL e emite a troca', () => {
+    const onTabChange = jest.fn();
+    render(
+      <ProposalSummary
+        proposal={mockProposalComplete}
+        {...defaultProps}
+        activeTab="financial"
+        onTabChange={onTabChange}
+      />
+    );
+    expect(screen.getByRole('tab', { name: 'Financeiro' })).toHaveAttribute(
+      'data-state',
+      'active'
+    );
+    const tab = screen.getByRole('tab', { name: 'Documentos' });
+    fireEvent.mouseDown(tab, { button: 0 });
+    fireEvent.click(tab);
+    expect(onTabChange).toHaveBeenCalledWith('documents');
+  });
+
+  it('não oferece favoritar sem persistência', () => {
+    render(<ProposalSummary proposal={mockProposalComplete} {...defaultProps} />);
+    expect(screen.queryByRole('button', { name: /Favoritar/i })).not.toBeInTheDocument();
+  });
+
+  it('só oferece acompanhamento com proposta aceita ou projeto', () => {
+    const { unmount } = render(
+      <ProposalSummary proposal={mockProposalComplete} {...defaultProps} />
+    );
+    expect(screen.queryByText('Acompanhamento do projeto')).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <ProposalSummary
+        proposal={{ ...mockProposalComplete, status: 'accepted' }}
+        {...defaultProps}
+      />
+    );
+    expect(screen.getAllByText('Acompanhamento do projeto').length).toBeGreaterThan(0);
   });
 });

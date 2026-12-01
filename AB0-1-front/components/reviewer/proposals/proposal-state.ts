@@ -1,5 +1,26 @@
 import { ApiError, isApiError } from '@/lib/api-error';
 
+/** Oito abas internas do detalhe da proposta (Spec 034, G-NAV-06/07). */
+export const PROPOSAL_TABS = [
+  'summary',
+  'technical',
+  'equipments',
+  'financial',
+  'documents',
+  'terms',
+  'company',
+  'history',
+] as const;
+
+export type ProposalTab = (typeof PROPOSAL_TABS)[number];
+
+/** Normaliza `?section=`; valores inválidos ou o alias legado `complete` viram `summary`. */
+export function normalizeProposalTab(value: string | null | undefined): ProposalTab {
+  return (PROPOSAL_TABS as readonly string[]).includes(value ?? '')
+    ? (value as ProposalTab)
+    : 'summary';
+}
+
 export type ProposalScreenState =
   | 'loading'
   | 'empty'
