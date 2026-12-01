@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { localeFromPath } from '@/lib/i18n/routes';
 import {
   DEFAULT_LOCALE, LOCALE_STORAGE_KEY, NAVIGATION_MESSAGES, resolveLocale,
 } from '@/lib/i18n/navigation';
@@ -23,7 +25,10 @@ const LocaleContext = createContext<LocaleContextValue>({
 });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, updateLocale] = useState<Locale>(DEFAULT_LOCALE);
+  const pathname = usePathname();
+  const routeLocale = localeFromPath(pathname);
+  const [preferredLocale, updateLocale] = useState<Locale>(DEFAULT_LOCALE);
+  const locale = routeLocale || preferredLocale;
 
   useEffect(() => {
     if (!enabled) return;

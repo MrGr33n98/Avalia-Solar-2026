@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isInternationalPreviewPath, localeFromPath } from '@/lib/i18n/routes';
 import { resolveSurfaceFromHost } from '@/lib/host-context';
 import { SURFACE_ORIGINS, isCanonicalSurfaceHost } from '@/lib/routing/surface-origins';
 import { suspendedSocialDestination } from '@/lib/mvp-reviews';
@@ -247,6 +248,18 @@ export async function middleware(request: NextRequest) {
 
   const surface = resolveSurfaceFromHost(host);
   const search = request.nextUrl.search;
+
+  // International previews are separate routes, never rewrites of protected paths.
+  if (localeFromPath(pathname)) {
+    const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+    if (surface !== 'public' || process.env.I18N_PUBLIC_ROUTES_PREVIEW_ENABLED !== 'true' ||
+        !isInternationalPreviewPath(pathname)) {
+      return new NextResponse('Not Found', { status: 404, headers });
+    }
+    const response = NextResponse.next();
+    Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
+    return response;
+  }
 
   // Links legados devem abrir o mesmo workspace da navegação empresarial.
   if (

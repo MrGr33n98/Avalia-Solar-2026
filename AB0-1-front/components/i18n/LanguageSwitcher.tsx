@@ -1,11 +1,15 @@
 'use client';
 
 import { Globe } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { internationalHome, localeFromPath } from '@/lib/i18n/routes';
 import { LOCALES, LOCALE_LABELS, LOCALE_SHORT_LABELS, resolveLocale } from '@/lib/i18n/navigation';
 import { useLocale } from './LocaleProvider';
 
 export default function LanguageSwitcher() {
   const { enabled, locale, setLocale, messages } = useLocale();
+  const pathname = usePathname();
+  const routeLocale = localeFromPath(pathname);
   if (!enabled) return null;
 
   return (
@@ -17,7 +21,14 @@ export default function LanguageSwitcher() {
         title={messages.language}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         value={locale}
-        onChange={(event) => setLocale(resolveLocale(event.target.value))}
+        onChange={(event) => {
+          const next = resolveLocale(event.target.value);
+          setLocale(next);
+          // Explicit preview routes use URL language, never silently switch content.
+          if (routeLocale || (pathname === '/' && process.env.NEXT_PUBLIC_I18N_ROUTES_PREVIEW === 'true')) {
+            window.location.assign(internationalHome(next));
+          }
+        }}
         data-testid="language-switcher"
       >
         {LOCALES.map((item) => (

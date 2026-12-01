@@ -68,6 +68,7 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       get 'localized_content/:resource/:id', to: 'localized_content#show'
+      get 'localized_pages/:locale/:resource/:slug', to: 'localized_pages#show'
       # Intent Sync: company-owned B2B product, isolated from internal /sales CRM.
       get 'demand_activation/status', to: 'demand_activation#status'
       get 'demand_activation/sources', to: 'demand_activation#sources'

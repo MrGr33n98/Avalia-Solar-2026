@@ -1,0 +1,35 @@
+import 'server-only';
+
+import { cache } from 'react';
+import { buildApiUrl, getApiRequestHeaders } from '@/lib/api-config';
+import { buildProductPath } from '@/lib/slug';
+import type { InternationalLocale, InternationalResource } from '@/lib/i18n/routes';
+import { validInternationalSlug } from '@/lib/i18n/routes';
+
+type InternationalPage = { title: string; description: string; originalPath: string };
+
+export const getInternationalPage = cache(async (
+  locale: InternationalLocale, resource: InternationalResource, slug: string
+): Promise<InternationalPage | null> => {
+  if (!validInternationalSlug(slug)) return null;
+  const response = await fetch(buildApiUrl(`localized_pages/${locale}/${resource}/${slug}`), {
+    headers: getApiRequestHeaders(), cache: 'no-store', signal: AbortSignal.timeout(6000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('International content upstream unavailable');
+  const data: unknown = await response.json();
+  if (!data || typeof data !== 'object') throw new Error('Invalid international content response');
+  const record = data as Record<string, unknown>;
+  if (record.locale !== locale || record.resource !== resource ||
+      typeof record.id !== 'number' || !Number.isSafeInteger(record.id) || record.id <= 0 ||
+      typeof record.original_name !== 'string' || typeof record.title !== 'string' ||
+      typeof record.description !== 'string' || !record.title.trim() || !record.description.trim() ||
+      record.title.length > 4000 || record.description.length > 4000) {
+    throw new Error('Invalid international content response');
+  }
+  const originalPath = resource === 'products'
+    ? buildProductPath(record.id, record.original_name)
+    : `/${resource}/${slug}`;
+  if (originalPath !== `/${resource}/${slug}`) return null;
+  return { title: record.title, description: record.description, originalPath };
+});

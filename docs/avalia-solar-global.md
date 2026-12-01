@@ -61,3 +61,10 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - O seletor passa o locale à listagem e busca de produtos quando a prévia de conteúdo está ativa. A API preserva identificação, preços e especificações, e informa os campos traduzidos e em fallback.
 - Requisições localizadas desabilitam cache de cliente e usam a chave de idioma para indicar carregamento na troca. A listagem original continua SSR/ISR; não há alteração de canonical ou novas URLs.
 - Filtros, banners, cards e detalhes ainda contêm rótulos portugueses. Testar alternância rápida, falhas de rede, paginação e integridade dos dados em staging.
+
+## Rotas internacionais SSR — prévia restrita
+- Quatro prefixes (/en, /es, /pt-pt, /zh-cn), home introdutória e detalhes resumidos de produtos, empresas, categorias e artigos. Apenas traduções atuais e publicadas, 404 se indisponíveis; erros de upstream não viram 404.
+- Sem rewrite de rotas existentes. Middleware rejeita qualquer caminho fora da allowlist e impede acesso nas superfícies CRM/SaaS. Rotas no-store e noindex/nofollow; canonical aponta ao original.
+- Flags: I18N_PUBLIC_ROUTES_PREVIEW_ENABLED (servidor Next), NEXT_PUBLIC_I18N_ROUTES_PREVIEW (navegação da home), LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED (Rails). Todas desligadas por padrão. Para o seletor, manter NEXT_PUBLIC_I18N_NAV_PREVIEW=true.
+- Idioma explícito da URL vence a preferência local. O conteúdo SSR tem atributo lang; documento raiz e shell legado ainda precisam de migração integral. Links da home vão ao catálogo brasileiro, não são listagens internacionais.
+- Não adicionar hreflang ou sitemap de prévias. Lançamento depende de páginas completas, shell traduzido, lang de documento, testes, cobertura e metadados recíprocos.
