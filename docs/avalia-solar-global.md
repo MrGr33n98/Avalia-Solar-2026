@@ -184,3 +184,6 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 
 ## PDR 027 — interface de busca
 - 77 mensagens para hero, tabs, filtros, ordenação, empty state, paginação, CTA e erros; BRL, valores dos filtros e URLs preservados. Aviso de fallback para buscas em locale adicional. Corrige empty state quando só há categorias/artigos. Ainda pendem contagens pluralizadas completas, labels dinâmicos, cards, autocomplete e validação visual.
+
+## PDR 027 — autocomplete localizado
+- SuggestionService integra o mesmo predicado de tradução publicada e hash atual para quatro recursos. Limite 1–10, consulta até 640 bytes, produtos ativos e artigos publicados (inclusive caminho original), empresas ativas e categorias ativas. OpenSearch não usado para consultas localizadas. Resposta localizada em DTO explícito, sem corpo de artigo, preço ou atributos privados; nomes empresariais e produtos preservados. No-store. SearchBar envia locale, cancela debounce e invalida resposta antiga ao trocar query/idioma, usa excerpt e labels traduzidos, corrige IDs ARIA e seleção de itens fora dos cinco visíveis. NavbarSearch mantém formulário atual, sem novo dropdown. Novos testes RSpec; CI e teste visual pendentes.

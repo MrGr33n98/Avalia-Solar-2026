@@ -147,13 +147,17 @@ module Api
         state = params[:state].presence
         city = params[:city].presence
         limit = (params[:limit] || 5).to_i
+        locale = ::LocalizedContent::WebSearch.locale(params[:locale])
+        response.headers['Cache-Control'] = 'no-store' if params[:locale].present?
 
         results = ::Search::SuggestionService.new(
           q: q,
           state: state,
           city: city,
-          limit: limit
+          limit: limit,
+          **(locale ? { locale: locale } : {})
         ).call
+        return render json: ::LocalizedContent::SuggestionPayload.build(results, locale) if locale
 
         render json: {
           companies: results[:companies],

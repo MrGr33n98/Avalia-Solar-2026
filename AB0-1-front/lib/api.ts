@@ -3738,10 +3738,11 @@ export const searchApi = {
       return emptySearchResponse;
     }
   },
-  suggest: async (query: string) => {
+  suggest: async (query: string, locale?: string) => {
     try {
       return await fetchApi('/search/suggest', {
-        params: { q: query },
+        params: { q: query, ...(locale ? { locale } : {}) },
+        ...(locale ? { noCache: true, cache: 'no-store' } : {}),
       });
     } catch (error) {
       console.error('[searchApi.suggest] Error:', error);

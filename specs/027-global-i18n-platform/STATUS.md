@@ -8,7 +8,7 @@ Baseline: PR #267, fd5124e. Todos os checks executados desse SHA passaram (dois 
 | 02 | Navegação, ribbon e footer estáticos, pilotos de catálogo | Home integral, drawer, busca, favoritos, auth, erros, conversão |
 | 03 | Prévia empresa, FAQ, serviços | Paridade Brand Page, reputação, projetos, CTAs |
 | 04 | Produto/descrições piloto | Especificações, dados reais, paridade funcional |
-| 05 | Busca produto, MCP e Web piloto por tradução atual | Autocomplete, serviços, benchmark, tokenização chinês e paridade OpenSearch |
+| 05 | Busca produto, MCP e Web piloto por tradução atual | Serviços, benchmark, tokenização chinês, paridade OpenSearch e homologação do autocomplete |
 | 06 | Workflow, hash, jobs, limites | Demais recursos, cancelamento, retries, segurança e escala |
 | 07 | Memória exata e reserva monetária | Métricas, reconciliação de fatura e glossário versionado |
 | 08 | Interface parcial | Política de privacidade, tradução elegível, original e revogação |

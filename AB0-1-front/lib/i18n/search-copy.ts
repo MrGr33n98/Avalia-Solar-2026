@@ -2,6 +2,24 @@ import type { Locale } from './navigation';
 
 const LOCALES: Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 const COPY: Record<string, readonly string[]> = {
+  "Buscar empresas, produtos, categorias...": ["Search companies, products, categories...","Buscar empresas, productos, categorías...","Pesquisar empresas, produtos, categorias...","搜索企业、产品、分类…"],
+  "Limpar busca": ["Clear search","Borrar búsqueda","Limpar pesquisa","清除搜索"],
+  "Tente: painéis solares": ["Try: solar panels","Prueba: paneles solares","Experimente: painéis solares","试试：太阳能组件"],
+  "Buscando resultados...": ["Searching...","Buscando resultados...","A pesquisar...","正在搜索…"],
+  "Erro ao buscar resultados": ["Search failed","Error de búsqueda","Erro na pesquisa","搜索失败"],
+  "Tente novamente em alguns instantes": ["Try again in a moment","Inténtalo de nuevo en unos instantes","Tente novamente dentro de instantes","请稍后重试"],
+  "Não encontramos resultados para {query}": ["No results for {query}","No encontramos resultados para {query}","Não encontrámos resultados para {query}","未找到 {query} 的结果"],
+  "Tente usar termos diferentes ou verifique a ortografia": ["Try different terms or check spelling","Prueba otros términos o revisa la ortografía","Experimente outros termos ou verifique a ortografia","尝试其他关键词或检查拼写"],
+  "Categorias": ["Categories","Categorías","Categorias","分类"],
+  "Artigos": ["Articles","Artículos","Artigos","文章"],
+  "Artigo": ["Article","Artículo","Artigo","文章"],
+  "Artigo informativo": ["Informational article","Artículo informativo","Artigo informativo","资讯文章"],
+  "Ver todos os resultados": ["View all results","Ver todos los resultados","Ver todos os resultados","查看所有结果"],
+  "Ver mais {count} {type}": ["View {count} more {type}","Ver {count} más de {type}","Ver mais {count} {type}","查看更多 {type}（{count}）"],
+  "empresas": ["companies","empresas","empresas","企业"],
+  "produtos": ["products","productos","produtos","产品"],
+  "categorias": ["categories","categorías","categorias","分类"],
+  "artigos": ["articles","artículos","artigos","文章"],
   "Busca no Avalia Solar": [
     "Search Avalia Solar",
     "Buscar en Avalia Solar",
