@@ -14,12 +14,14 @@ class UserMailer < Devise::Mailer
 
   def approval_email(user)
     @user = user
-    mail(to: @user.email, subject: 'Sua conta foi aprovada!')
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
+    mail(to: @user.email, subject: transactional_text('Sua conta foi aprovada!'))
   end
 
   def rejection_email(user)
     @user = user
-    mail(to: @user.email, subject: 'Atualização sobre sua conta')
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
+    mail(to: @user.email, subject: transactional_text('Atualização sobre sua conta'))
   end
 
   def email_confirmation(user, token)
@@ -59,15 +61,17 @@ class UserMailer < Devise::Mailer
 
   def account_updated(user, changes)
     @user = user
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
     @changes = changes
-    mail(to: @user.email, subject: 'Dados da sua conta foram atualizados')
+    mail(to: @user.email, subject: transactional_text('Dados da sua conta foram atualizados'))
   end
 
   def welcome(user)
     @user = user
+    @transactional_locale = UserLocalePreference.email_locale_for(user)
     @frontend_url = mailer_site_url
     @login_url = mailer_absolute_url('/login')
     @dashboard_url = @user.company_user? ? mailer_absolute_url('/select-company') : @frontend_url
-    mail(to: @user.email, subject: 'Bem-vindo ao Avalia Solar')
+    mail(to: @user.email, subject: transactional_text('Bem-vindo ao Avalia Solar'))
   end
 end

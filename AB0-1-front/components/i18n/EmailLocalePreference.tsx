@@ -1,20 +1,27 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { LOCALES, LOCALE_LABELS, resolveLocale } from '@/lib/i18n/navigation';
 import type { Locale } from '@/lib/i18n/navigation';
 import { useLocale } from './LocaleProvider';
 
 const labels = {
-  'pt-BR': ['Idioma dos e-mails de segurança', 'Salvar idioma', 'Idioma salvo', 'Não foi possível salvar o idioma.'],
-  en: ['Security email language', 'Save language', 'Language saved', 'Could not save language.'],
-  es: ['Idioma de correos de seguridad', 'Guardar idioma', 'Idioma guardado', 'No se pudo guardar el idioma.'],
-  'pt-PT': ['Idioma dos e-mails de segurança', 'Guardar idioma', 'Idioma guardado', 'Não foi possível guardar o idioma.'],
-  'zh-CN': ['安全邮件语言', '保存语言', '语言已保存', '无法保存语言。'],
+  'pt-BR': ['Idioma dos e-mails da conta', 'Salvar idioma', 'Idioma salvo', 'Não foi possível salvar o idioma.'],
+  en: ['Account email language', 'Save language', 'Language saved', 'Could not save language.'],
+  es: ['Idioma de correos de la cuenta', 'Guardar idioma', 'Idioma guardado', 'No se pudo guardar el idioma.'],
+  'pt-PT': ['Idioma dos e-mails da conta', 'Guardar idioma', 'Idioma guardado', 'Não foi possível guardar o idioma.'],
+  'zh-CN': ['账户邮件语言', '保存语言', '语言已保存', '无法保存语言。'],
 } satisfies Record<Locale, string[]>;
 
 export default function EmailLocalePreference() {
+  const { user, loading } = useAuth();
+  if (loading || !user || process.env.NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED !== 'true') return null;
+  return <AccountEmailLocalePreference key={user.id} />;
+}
+
+function AccountEmailLocalePreference() {
   const { locale } = useLocale();
   const [selected, setSelected] = useState<Locale | null>(null);
   const [busy, setBusy] = useState(false);

@@ -1,8 +1,8 @@
-Bem-vindo ao Avalia Solar
+<%= transactional_text("Bem-vindo ao Avalia Solar") %>
 
-Olá, <%= @user.name.presence || @user.email %>.
+<%= transactional_text("Olá,") %> <%= @user.name.presence || @user.email %>.
 
-Sua conta está pronta. Encontre empresas, compare soluções e compartilhe experiências reais.
+<%= transactional_text("Sua conta está pronta. Encontre empresas, compare soluções e compartilhe experiências reais.") %>
 
-Acessar minha conta:
+<%= transactional_text("Acessar minha conta") %>:
 <%= @dashboard_url %>

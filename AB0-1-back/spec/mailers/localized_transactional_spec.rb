@@ -29,6 +29,17 @@ RSpec.describe UserMailer, type: :mailer do
     end
   end
 
+  it 'localizes approval, rejection, welcome and account-change notices without exposing values' do
+    UserLocalePreference.create!(user: user, email_locale: 'en')
+    expect(described_class.approval_email(user).subject).to eq('Your account has been approved!')
+    expect(described_class.rejection_email(user).subject).to eq('Update about your account')
+    expect(described_class.welcome(user).subject).to eq('Welcome to Avalia Solar')
+    mail = described_class.account_updated(user, { phone: ['old-private-number', 'new-private-number'] })
+    expect(mail.subject).to eq('Your account details have been updated')
+    expect(mail.html_part.decoded).to include('Phone')
+    expect(mail.text_part.decoded).not_to include('old-private-number', 'new-private-number')
+  end
+
   it 'retains the original language when disabled' do
     UserLocalePreference.create!(user: user, email_locale: 'en')
     allow(ENV).to receive(:[]).with('LOCALIZED_TRANSACTIONAL_EMAIL_ENABLED').and_return(nil)

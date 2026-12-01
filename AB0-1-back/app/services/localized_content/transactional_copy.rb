@@ -26,7 +26,36 @@ module LocalizedContent
     "Equipe Avalia Solar" => ["Avalia Solar team","Equipo de Avalia Solar","Equipa Avalia Solar","Avalia Solar 团队"].freeze,
     "Suporte:" => ["Support:","Soporte:","Apoio:","支持："].freeze,
     "Site:" => ["Website:","Sitio web:","Site:","网站："].freeze
-    }.freeze
+  ,
+    "Sua conta foi aprovada!" => ["Your account has been approved!","¡Tu cuenta ha sido aprobada!","A sua conta foi aprovada!","您的账户已获批准！"].freeze,
+    "Sua conta foi aprovada. Confirme seu e-mail para acessar." => ["Your account has been approved. Confirm your email to sign in.","Tu cuenta ha sido aprobada. Confirma tu correo para acceder.","A sua conta foi aprovada. Confirme o e-mail para aceder.","您的账户已获批准。请确认电子邮件以登录。"].freeze,
+    "Conta aprovada" => ["Account approved","Cuenta aprobada","Conta aprovada","账户已批准"].freeze,
+    "Seu acesso foi liberado" => ["Your access has been granted","Se ha habilitado tu acceso","O seu acesso foi autorizado","您的访问权限已开通"].freeze,
+    "Sua conta foi aprovada. Confirme seu e-mail pelo link enviado separadamente e, depois, entre no Avalia Solar." => ["Your account has been approved. Confirm your email using the link sent separately, then sign in to Avalia Solar.","Tu cuenta ha sido aprobada. Confirma tu correo con el enlace enviado por separado y después accede a Avalia Solar.","A sua conta foi aprovada. Confirme o seu e-mail através da ligação enviada separadamente e, depois, entre no Avalia Solar.","您的账户已获批准。请使用另行发送的链接确认电子邮件，然后登录 Avalia Solar。"].freeze,
+    "Sua conta foi aprovada. Confirme seu e-mail pelo link enviado separadamente e, depois, entre no Avalia Solar:" => ["Your account has been approved. Confirm your email using the link sent separately, then sign in to Avalia Solar:","Tu cuenta ha sido aprobada. Confirma tu correo con el enlace enviado por separado y después accede a Avalia Solar:","A sua conta foi aprovada. Confirme o seu e-mail através da ligação enviada separadamente e, depois, entre no Avalia Solar:","您的账户已获批准。请使用另行发送的链接确认电子邮件，然后登录 Avalia Solar："].freeze,
+    "Entrar no Avalia Solar" => ["Sign in to Avalia Solar","Entrar en Avalia Solar","Entrar no Avalia Solar","登录 Avalia Solar"].freeze,
+    "Atualização sobre sua conta" => ["Update about your account","Actualización sobre tu cuenta","Atualização sobre a sua conta","您的账户更新"].freeze,
+    "Há uma atualização importante sobre sua conta." => ["There is an important update about your account.","Hay una actualización importante sobre tu cuenta.","Há uma atualização importante sobre a sua conta.","您的账户有重要更新。"].freeze,
+    "Atualização da conta" => ["Account update","Actualización de la cuenta","Atualização da conta","账户更新"].freeze,
+    "Não foi possível aprovar sua conta" => ["Your account could not be approved","No se pudo aprobar tu cuenta","Não foi possível aprovar a sua conta","您的账户未能获批"].freeze,
+    "Nossa equipe não conseguiu aprovar o cadastro neste momento. Entre em contato com o suporte para revisar as informações." => ["Our team could not approve your registration at this time. Contact support to review your information.","Nuestro equipo no pudo aprobar el registro por el momento. Contacta con soporte para revisar la información.","A nossa equipa não conseguiu aprovar o registo neste momento. Contacte o apoio para rever as informações.","我们的团队目前无法批准您的注册。请联系支持团队核查信息。"].freeze,
+    "Sua jornada no Avalia Solar começa agora." => ["Your journey on Avalia Solar starts now.","Tu experiencia en Avalia Solar comienza ahora.","A sua jornada no Avalia Solar começa agora.","您的 Avalia Solar 之旅从现在开始。"].freeze,
+    "Boas-vindas" => ["Welcome","Bienvenida","Boas-vindas","欢迎"].freeze,
+    "Bem-vindo ao Avalia Solar" => ["Welcome to Avalia Solar","Te damos la bienvenida a Avalia Solar","Bem-vindo ao Avalia Solar","欢迎来到 Avalia Solar"].freeze,
+    "Sua conta está pronta. Encontre empresas, compare soluções e compartilhe experiências reais." => ["Your account is ready. Find companies, compare solutions and share real experiences.","Tu cuenta está lista. Encuentra empresas, compara soluciones y comparte experiencias reales.","A sua conta está pronta. Encontre empresas, compare soluções e partilhe experiências reais.","您的账户已就绪。查找企业、比较方案并分享真实体验。"].freeze,
+    "Acessar minha conta" => ["Access my account","Acceder a mi cuenta","Aceder à minha conta","访问我的账户"].freeze,
+    "Dados da sua conta foram atualizados" => ["Your account details have been updated","Se han actualizado los datos de tu cuenta","Os dados da sua conta foram atualizados","您的账户信息已更新"].freeze,
+    "Dados da conta atualizados" => ["Account details updated","Datos de la cuenta actualizados","Dados da conta atualizados","账户信息已更新"].freeze,
+    "Os seguintes dados importantes da sua conta foram alterados:" => ["The following important account details were changed:","Se han modificado los siguientes datos importantes de tu cuenta:","Foram alterados os seguintes dados importantes da sua conta:","您的账户以下重要信息已更改："].freeze,
+    "Se você não reconhece essa alteração, entre em contato com o suporte imediatamente." => ["If you do not recognize this change, contact support immediately.","Si no reconoces este cambio, contacta con soporte inmediatamente.","Se não reconhece esta alteração, contacte o apoio imediatamente.","如果您不认识此更改，请立即联系支持团队。"].freeze,
+    "Name" => ["Name","Nombre","Nome","姓名"].freeze,
+    "Email" => ["Email","Correo electrónico","E-mail","电子邮件"].freeze,
+    "Phone" => ["Phone","Teléfono","Telefone","电话"].freeze,
+    "Password" => ["Password","Contraseña","Palavra-passe","密码"].freeze,
+    "City" => ["City","Ciudad","Cidade","城市"].freeze,
+    "State" => ["State","Estado","Estado","州"].freeze,
+    "Birthdate" => ["Date of birth","Fecha de nacimiento","Data de nascimento","出生日期"].freeze
+  }.freeze
 
     module_function
 
