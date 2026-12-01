@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { INTERNATIONAL_COPY } from '@/lib/i18n/international-copy';
@@ -19,8 +20,7 @@ async function load(params: Props['params']) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page } = await load(params);
-  return { title: `${page.title} | Avalia Solar`, description: page.description.slice(0, 160),
-    robots: { index: false, follow: false }, alternates: { canonical: page.originalPath } };
+  return internationalPreviewMetadata(page.title, page.description, page.originalPath);
 }
 
 export default async function InternationalDetailPage({ params }: Props) {

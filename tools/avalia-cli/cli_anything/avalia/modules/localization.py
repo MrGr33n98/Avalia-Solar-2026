@@ -12,6 +12,8 @@ _LOCALES = ("en", "es", "pt-PT", "zh-CN")
 _CATALOG = {
     "products": ("Product", ("description", "short_description", "seo_title", "seo_description")),
     "categories": ("Category", ("name", "description", "short_description", "seo_title", "seo_description")),
+    "companies": ("Company", ("description", "seo_title", "seo_description")),
+    "articles": ("Article", ("title", "excerpt", "seo_title", "seo_description")),
 }
 
 
@@ -20,6 +22,7 @@ def coverage_sql(resource: str, locale: str) -> str:
     if resource not in _CATALOG or locale not in _LOCALES:
         raise ValueError("Recurso ou idioma inválido")
     entity, fields = _CATALOG[resource]
+    visibility = "src.status = 'published' AND src.published_at <= CURRENT_TIMESTAMP" if resource == "articles" else "src.status = 'active'"
     values = ", ".join(f"('{field}', src.{field}::text)" for field in fields)
     return f"""
       SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
@@ -32,7 +35,7 @@ def coverage_sql(resource: str, locale: str) -> str:
           AND e.entity_id = src.id AND e.field = fields.field AND e.locale = '{locale}'
           AND e.status = 'published'
           AND e.source_digest = encode(digest(convert_to(fields.source, 'UTF8'), 'sha256'), 'hex')
-        WHERE src.status = 'active' AND fields.source IS NOT NULL
+        WHERE {visibility} AND fields.source IS NOT NULL
           AND fields.source ~ '[^[:space:]]' AND octet_length(fields.source) <= 4000
           AND fields.source !~ '[<>]'
         GROUP BY fields.field ORDER BY fields.field
@@ -89,3 +92,23 @@ def register_localization_module(
             }
 
         execute_command(ctx, "i18n.coverage", "R0", run, render_generic("Cobertura de traduções"))
+
+    @i18n_group.command("audit")
+    @pass_ctx
+    def audit_cmd(ctx: Any) -> None:
+        """Inventário de cobertura de texto simples por recurso/idioma (não é cobertura total do site)."""
+        def run() -> dict:
+            items = []
+            for resource in _CATALOG:
+                for locale in _LOCALES:
+                    rows = query_rows(ctx.backend, coverage_sql(resource, locale))
+                    eligible = sum(int(row["eligible"]) for row in rows)
+                    published = sum(int(row["published"]) for row in rows)
+                    items.append({
+                        "resource": resource, "locale": locale, "eligible": eligible,
+                        "published": published, "missing": eligible - published,
+                        "coverage_pct": round(100 * published / eligible, 2) if eligible else None,
+                    })
+            return {"scope": "eligible_plain_text_fields_only", "items": items}
+
+        execute_command(ctx, "i18n.audit", "R0", run, render_generic("Auditoria multilíngue"))

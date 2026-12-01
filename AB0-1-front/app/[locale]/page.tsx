@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { INTERNATIONAL_COPY } from '@/lib/i18n/international-copy';
@@ -12,8 +13,7 @@ export function generateMetadata({ params }: Props): Metadata {
   const locale = parseInternationalPrefix(params.locale);
   if (!locale || process.env.I18N_PUBLIC_ROUTES_PREVIEW_ENABLED !== 'true') notFound();
   const copy = INTERNATIONAL_COPY[locale];
-  return { title: `${copy.title} | Avalia Solar`, description: copy.intro,
-    robots: { index: false, follow: false }, alternates: { canonical: '/' } };
+  return internationalPreviewMetadata(copy.title, copy.intro, '/');
 }
 
 export default function InternationalHomePage({ params }: Props) {

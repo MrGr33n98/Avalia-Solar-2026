@@ -2,14 +2,14 @@ import { DEFAULT_LOCALE, LOCALES } from './navigation';
 import type { Locale } from './navigation';
 
 // Somente caminhos do catálogo; nunca prefixar áreas autenticadas ou APIs.
-const PUBLIC_CATALOG_PATH = /^\/(companies|products|categories)(?:\/[a-zA-Z0-9_-]+)*$/;
+const PUBLIC_CATALOG_PATH = /^(?:\/|\/(?:companies|products|categories|blog)(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?)$/;
 
 export function localizedCatalogPath(path: string, locale: Locale): string {
   if (!PUBLIC_CATALOG_PATH.test(path) || !LOCALES.includes(locale)) {
     throw new Error('Caminho ou idioma não permitido');
   }
   if (locale === DEFAULT_LOCALE) return path;
-  return `/${locale.toLowerCase()}${path}`;
+  return `/${locale.toLowerCase()}${path === '/' ? '' : path}`;
 }
 
 // O chamador deve fornecer exclusivamente traduções completas e publicadas.

@@ -68,3 +68,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - Flags: I18N_PUBLIC_ROUTES_PREVIEW_ENABLED (servidor Next), NEXT_PUBLIC_I18N_ROUTES_PREVIEW (navegação da home), LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED (Rails). Todas desligadas por padrão. Para o seletor, manter NEXT_PUBLIC_I18N_NAV_PREVIEW=true.
 - Idioma explícito da URL vence a preferência local. O conteúdo SSR tem atributo lang; documento raiz e shell legado ainda precisam de migração integral. Links da home vão ao catálogo brasileiro, não são listagens internacionais.
 - Não adicionar hreflang ou sitemap de prévias. Lançamento depende de páginas completas, shell traduzido, lang de documento, testes, cobertura e metadados recíprocos.
+
+## Auditoria de cobertura e gates de SEO
+- CLI coverage agora inclui companies/articles além de products/categories; articles exige publicação efetiva. avalia i18n audit produz matriz 4 recursos x 4 idiomas adicionais. Mede campos simples elegíveis, não tradução de toda a interface.
+- Metadata centralizada das prévias usa canonical absoluto original, noindex/nofollow explícito também para Googlebot e sem hreflang. Teste de regressão incluído na suíte SEO existente. Não alteramos sitemap-index nem anunciamos URLs incompletas.
+- Teste de integração de categoria aprovada e invalidação após mudança de origem; pendente CI com PostgreSQL real.

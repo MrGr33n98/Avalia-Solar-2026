@@ -1,3 +1,5 @@
+import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
+import { isInternationalPreviewPath } from '@/lib/i18n/routes';
 import {
   DEFAULT_CATEGORY_LOCALE,
   DEFAULT_OPENGRAPH_LOCALE,
@@ -37,5 +39,19 @@ describe('Locale & Local Anti-Doorway Policy (CDSI-096..CDSI-105)', () => {
       'https://www.avaliasolar.com.br/categories/inversores-solares'
     );
     expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe('international preview SEO regression', () => {
+  it('never emits hreflang or indexable preview metadata', () => {
+    const metadata = internationalPreviewMetadata('Solar inverter', 'Reviewed text', '/products/42-model');
+    expect(metadata.alternates).toEqual({ canonical: 'https://www.avaliasolar.com.br/products/42-model' });
+    expect(metadata.robots).toEqual({ index: false, follow: false, googleBot: { index: false, follow: false } });
+  });
+
+  it('never allows private or conversion routes under locale prefixes', () => {
+    for (const path of ['/en/dashboard', '/es/profile', '/pt-pt/companies/weg/quote', '/zh-cn/api/v1']) {
+      expect(isInternationalPreviewPath(path)).toBe(false);
+    }
   });
 });

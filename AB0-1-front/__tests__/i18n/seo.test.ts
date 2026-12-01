@@ -12,7 +12,7 @@ describe('contrato de SEO internacional (não publicado)', () => {
   });
 
   it('não prefixa áreas privadas, caminhos externos ou query strings', () => {
-    for (const path of ['/dashboard', '/api/v1/products', '//example.com', '/products?q=x']) {
+    for (const path of ['/dashboard', '/api/v1/products', '//example.com', '/products?q=x', '/companies/weg/claim', '/companies/weg/quote', '/categories/../admin']) {
       expect(() => localizedCatalogPath(path, 'en')).toThrow();
     }
   });
