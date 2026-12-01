@@ -9,6 +9,7 @@ import { LOCALE_LABELS } from '@/lib/i18n/navigation';
 import { localizedCatalogPath } from '@/lib/i18n/seo';
 import { SECTION_COPY } from '@/lib/i18n/public-sections';
 import { PROFILE_COPY } from '@/lib/i18n/international-company-profile';
+import { REVIEW_COPY } from '@/lib/i18n/international-reviews';
 import { ArticleHtmlRenderer } from '@/components/blog/ArticleHtmlRenderer';
 import { getInternationalPage } from '@/lib/server/i18n/international-page';
 
@@ -35,6 +36,7 @@ export default async function InternationalDetailPage({ params }: Props) {
   const sections = SECTION_COPY[locale];
   const profile = page.companyProfile;
   const profileCopy = PROFILE_COPY[locale];
+  const reviewCopy = REVIEW_COPY[locale];
   const number = new Intl.NumberFormat(locale);
   const rating = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   return (
@@ -93,6 +95,25 @@ export default async function InternationalDetailPage({ params }: Props) {
               <summary className="cursor-pointer font-semibold">{faq.question}</summary>
               <p className="mt-3 whitespace-pre-wrap break-words text-sm">{faq.answer}</p>
             </details>
+          ))}
+        </section>
+      )}
+      {page.reviews.length > 0 && (
+        <section aria-labelledby="international-reviews-title" className="mt-8 space-y-3">
+          <h2 id="international-reviews-title" className="text-xl font-semibold">{reviewCopy.title}</h2>
+          <p className="text-sm text-slate-600">{reviewCopy.note}</p>
+          {page.reviews.map((review) => (
+            <article key={review.id} className="space-y-3 rounded-lg border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-600">{reviewCopy.translated}</span>
+                <span className="text-sm font-semibold tabular-nums">{reviewCopy.rating}: {number.format(review.rating)}/5</span>
+              </div>
+              <p className="whitespace-pre-wrap break-words text-sm">{review.translated}</p>
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold underline underline-offset-4">{reviewCopy.original}</summary>
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm" lang="">{review.original}</p>
+              </details>
+            </article>
           ))}
         </section>
       )}
