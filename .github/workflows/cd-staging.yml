@@ -340,7 +340,7 @@ jobs:
                 disabled) PREVIEW=false ;;
                 *) echo "Invalid Global MVP mode"; exit 1 ;;
               esac
-              I18N_OVERRIDE=$(mktemp "$STAGING_DIR/.i18n-preview.XXXXXX.yml")
+              I18N_OVERRIDE=$(mktemp "$STAGING_DIR/.i18n-preview.XXXXXX")
               chmod 600 "$I18N_OVERRIDE"
               cat > "$I18N_OVERRIDE" <<EOF
             services:
@@ -409,7 +409,10 @@ jobs:
               exit 1
             fi
             if [ "$I18N_MODE" != "configured" ]; then
-              compose run --rm --no-deps --entrypoint bundle backend exec rails runner script/schema_contract_check.rb
+              if ! compose run --rm --no-deps --entrypoint bundle backend exec rails runner script/schema_contract_check.rb; then
+                compose start worker || true
+                exit 1
+              fi
             fi
             compose up -d --no-deps --no-build --wait --wait-timeout 240 backend
             compose up -d --no-deps --no-build --wait --wait-timeout 240 frontend
@@ -425,6 +428,29 @@ jobs:
               compose exec -T -e EXPECTED_PREVIEW="$PREVIEW" frontend node -e '
                 if (process.env.I18N_PUBLIC_ROUTES_PREVIEW_ENABLED !== process.env.EXPECTED_PREVIEW) process.exit(1);
                 console.log("I18N_FRONTEND_RUNTIME_FLAG_OK");
+              '
+              compose exec -T -e EXPECTED_PREVIEW="$PREVIEW" frontend node -e '
+                (async () => {
+                  const root = "http://127.0.0.1:3000";
+                  const expected = process.env.EXPECTED_PREVIEW === "true";
+                  const home = await fetch(root + "/", { signal: AbortSignal.timeout(20000) });
+                  const homeHtml = await home.text();
+                  if (!home.ok || homeHtml.includes("data-testid=\"language-switcher-shell\"") !== expected) {
+                    throw new Error("I18N_SELECTOR_SMOKE_FAILED");
+                  }
+                  for (const locale of ["en", "es", "pt-pt", "zh-cn"]) {
+                    const response = await fetch(root + "/" + locale, { redirect: "manual", signal: AbortSignal.timeout(20000) });
+                    if (expected) {
+                      const html = await response.text();
+                      if (!response.ok || !/noindex/i.test(html) || !/nofollow/i.test(html)) {
+                        throw new Error("I18N_PREVIEW_SMOKE_FAILED: " + locale);
+                      }
+                    } else if (response.status !== 404) {
+                      throw new Error("I18N_DISABLED_ROUTE_SMOKE_FAILED: " + locale);
+                    }
+                  }
+                  console.log("I18N_SELECTOR_AND_ROUTES_SMOKE_OK");
+                })().catch(error => { console.error(error.message); process.exit(1); });
               '
             fi
             echo "Staging deploy concluido para SHA: $GIT_SHA"
