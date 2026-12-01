@@ -40,6 +40,7 @@ module Mcp
           definition.fetch('inputSchema').fetch('properties')['locale'] = {
             'type' => 'string', 'enum' => ['pt-BR', *LocalizedContent::Registry::LOCALES]
           }
+          definition.dig('outputSchema', 'properties', 'data', 'properties')['ui_copy'] = { 'type' => 'object' }
           if name.to_s == 'get_company_services'
             properties = definition.dig('outputSchema', 'properties', 'data', 'properties', 'services', 'items', 'properties')
             properties['translation'] = { 'type' => 'object' }

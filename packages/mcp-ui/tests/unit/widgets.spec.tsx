@@ -139,7 +139,7 @@ describe('R1 MCP Interactive UI Widgets', () => {
   it('propagates an explicit locale across widget calls without changing filter identifiers', async () => {
     const callTool = vi.fn().mockResolvedValue({ structuredContent: FIXTURE_INTEGRATORS });
     window.__AVALIA_MCP_HARNESS__ = {
-      toolOutput: FIXTURE_INTEGRATORS, toolInput: { locale: 'en', state: 'SC' }, callTool,
+      toolOutput: { ...FIXTURE_INTEGRATORS, data: { ...FIXTURE_INTEGRATORS.data, ui_copy: { locale: 'en', labels: { 'Integradores Solares': 'Solar integrators', 'Ordenar por': 'Sort by' } } } }, toolInput: { locale: 'en', state: 'SC' }, callTool,
     };
     render(<HostProvider appName="localized-search"><SearchWidgetView /></HostProvider>);
     expect(screen.getByText('Solar integrators')).toBeInTheDocument();

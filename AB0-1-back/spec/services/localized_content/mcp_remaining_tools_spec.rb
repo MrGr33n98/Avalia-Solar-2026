@@ -30,6 +30,8 @@ RSpec.describe 'Localized MCP services, reputation and storefront' do
     result = run_tool('get_integrator_reputation')
     expect(result['data']['average_rating']).to be_nil
     expect(result['limitations']).to include('Only approved reviews are included.')
+    expect(result.dig('data', 'ui_copy', 'locale')).to eq('en')
+    expect(result.dig('data', 'ui_copy', 'labels', 'Simulador')).to eq('Calculator')
   end
 
   it 'uses approved storefront text and conforms to the public envelope' do

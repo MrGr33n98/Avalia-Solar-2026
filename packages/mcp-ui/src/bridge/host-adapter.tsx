@@ -13,7 +13,7 @@ import {
   resolveTheme,
   sanitizeExternalHttpsUrl,
 } from './capabilities';
-import { explicitLocale, LocaleContext } from './localization';
+import { explicitLocale, LocaleContext, readUiCopy } from './localization';
 import { BridgeValidationError, toUserReadableError } from './errors';
 import type { DisplayMode, HostCapabilities, SafeAreaInsets, ThemeMode } from './types';
 
@@ -98,7 +98,8 @@ export const HostProvider: React.FC<HostProviderProps> = ({
 
   const locale = explicitLocale(toolInput.locale);
   const latestRequestIdRef = useRef(0);
-  useEffect(() => { document.documentElement.lang = locale ?? 'pt-BR'; }, [locale]);
+  const labels = useMemo(() => readUiCopy(rawToolOutput, locale ?? 'pt-BR'), [rawToolOutput, locale]);
+  useEffect(() => { document.documentElement.lang = locale && Object.keys(labels).length ? locale : 'pt-BR'; }, [locale, labels]);
 
   const { app, isConnected, error } = useApp({
     appInfo: { name: appName, version: '1.0.0' },
@@ -362,7 +363,7 @@ export const HostProvider: React.FC<HostProviderProps> = ({
     ]
   );
 
-  return <HostContext.Provider value={value}><LocaleContext.Provider value={locale ?? 'pt-BR'}>{children}</LocaleContext.Provider></HostContext.Provider>;
+  return <HostContext.Provider value={value}><LocaleContext.Provider value={{ locale: locale ?? 'pt-BR', labels }}>{children}</LocaleContext.Provider></HostContext.Provider>;
 };
 
 export function useHostBridge(): HostContextValue {

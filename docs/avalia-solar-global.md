@@ -150,3 +150,6 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## Busca MCP localizada e gate de SDK
 - list_integrators mantém pesquisa por nome/slug e, somente com locale adicional e flag MCP, consulta descrição traduzida publicada cujo hash corresponde à origem atual (pgcrypto). Escopo ativo, filtros, ordenação e cursor preservados. Sem tradução externa da consulta, sinônimos, stemming ou busca semântica. Busca Web geral continua pendente.
 - Testes PostgreSQL de rascunho, publicação, idioma, origem alterada, escopo e flag. CI dedicado inclui npm run verify do pacote MCP UI (TypeScript, Vitest e build). Medir latência/EXPLAIN com volume real em staging antes de ativar.
+
+## Ajuste de performance do MCP UI
+- Build do commit 97aec46 falhou no gate existente de 120 KiB gzip: search 128304 bytes > 122880. Dicionário estático transferido para resposta MCP em data.ui_copy, somente locale solicitado, com limite de envelope preservado e fallback pt-BR se exceder. Widget valida shape/tamanho e locale; textos renderizados como strings. Não ampliar limite de bundle. Sem tradução externa ou rede adicional. Testes do build ainda necessários para comprovar correção.

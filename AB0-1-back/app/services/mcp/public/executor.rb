@@ -22,7 +22,7 @@ module Mcp
           raise InputValidator::Invalid, 'Unknown public tool.' unless Mcp::PublicToolRegistry.names.include?(name)
           raise NotAvailable, 'Tool not available in the current release.' unless DIRECTORY_TOOLS.include?(name)
 
-          case name
+          payload = case name
           when 'get_integrator_reputation'
             ReputationService.new.call(arguments: arguments)
           when 'get_company_services'
@@ -34,6 +34,7 @@ module Mcp
           else
             DirectoryService.new(principal: principal).call(name: name, arguments: arguments)
           end
+          UiCopy.attach(payload, arguments.is_a?(Hash) ? arguments['locale'] : nil)
         end
       end
     end
