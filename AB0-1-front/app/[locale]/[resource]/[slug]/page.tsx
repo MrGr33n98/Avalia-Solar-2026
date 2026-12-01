@@ -10,6 +10,8 @@ import { localizedCatalogPath } from '@/lib/i18n/seo';
 import { SECTION_COPY } from '@/lib/i18n/public-sections';
 import { PROFILE_COPY } from '@/lib/i18n/international-company-profile';
 import { REVIEW_COPY } from '@/lib/i18n/international-reviews';
+import { TECHNICAL_COPY, technicalLabel, technicalValue, technicalSectionTitle } from '@/lib/i18n/international-technical-catalog';
+import { buildProductPath } from '@/lib/slug';
 import { ArticleHtmlRenderer } from '@/components/blog/ArticleHtmlRenderer';
 import { getInternationalPage } from '@/lib/server/i18n/international-page';
 
@@ -37,6 +39,7 @@ export default async function InternationalDetailPage({ params }: Props) {
   const profile = page.companyProfile;
   const profileCopy = PROFILE_COPY[locale];
   const reviewCopy = REVIEW_COPY[locale];
+  const technicalCopy = TECHNICAL_COPY[locale];
   const number = new Intl.NumberFormat(locale);
   const rating = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   return (
@@ -75,6 +78,36 @@ export default async function InternationalDetailPage({ params }: Props) {
       <p className="mt-4 whitespace-pre-wrap break-words leading-relaxed">{page.description}</p>
       {resource === 'blog' && page.articleBody && (
         <ArticleHtmlRenderer content={page.articleBody} articleSlug={params.slug} className="mt-8" />
+      )}
+      {page.specifications.length > 0 && (
+        <section aria-labelledby="international-specifications-title" className="mt-8 space-y-3">
+          <h2 id="international-specifications-title" className="text-xl font-semibold">{technicalSectionTitle(locale)}</h2>
+          <p className="text-sm text-slate-600">{technicalCopy.specsNote}</p>
+          <dl className="divide-y rounded-xl border">
+            {page.specifications.map((spec) => (
+              <div key={spec.key} className="grid grid-cols-2 gap-3 px-4 py-3 text-sm">
+                <dt className="min-w-0 break-words text-slate-600">{technicalLabel(locale, spec.label)}</dt>
+                <dd className="min-w-0 break-words font-semibold tabular-nums">{technicalValue(locale, spec)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {page.catalogProducts.length > 0 && (
+        <section aria-labelledby="international-company-catalog-title" className="mt-8 space-y-3">
+          <h2 id="international-company-catalog-title" className="text-xl font-semibold">{technicalCopy.catalog}</h2>
+          <p className="text-sm text-slate-600">{technicalCopy.note}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {page.catalogProducts.map((product) => (
+              <article key={product.id} className="min-w-0 rounded-lg border p-4">
+                <h3 className="break-words font-semibold">
+                  <Link className="underline underline-offset-4" href={localizedCatalogPath(buildProductPath(product.id, product.name), locale)}>{product.name}</Link>
+                </h3>
+                <p className="mt-2 line-clamp-4 whitespace-pre-wrap break-words text-sm">{product.description}</p>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
       {page.services.length > 0 && (
         <section className="mt-8 space-y-3">
