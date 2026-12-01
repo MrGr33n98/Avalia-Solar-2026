@@ -34,6 +34,13 @@ module LocalizedContent
                                                locale: locale, source_digest: digest)
       return existing if existing
 
+      reused = TranslationMemory.find(type: type, id: id, field: field, locale: locale, source: source)
+      if reused
+        return Workflow.stage!(type: type, id: id, field: field, locale: locale,
+                               text: reused.translated_text, expected_digest: digest,
+                               provider: "memory:#{reused.id}", create_only: true)
+      end
+
       AttemptBudget.reserve!(type: type, id: id, field: field, locale: locale, source_digest: digest)
 
       result = Chat::LlmGateway.call(
@@ -43,7 +50,7 @@ module LocalizedContent
       raise ArgumentError, 'Provedor indisponível' unless result[:success]
 
       Workflow.stage!(type: type, id: id, field: field, locale: locale,
-                      text: result.fetch(:content).strip, expected_digest: digest, provider: result[:model].to_s)
+                      text: result.fetch(:content).strip, expected_digest: digest, provider: result[:model].to_s, create_only: true)
     end
   end
 end
