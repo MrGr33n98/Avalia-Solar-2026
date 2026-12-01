@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'set'
+
 module LocalizedContent
   # Bounded read-only snapshot. No source/translation text, personal data,
   # provider calls, jobs, or writes. This is not a full-catalog percentage.
