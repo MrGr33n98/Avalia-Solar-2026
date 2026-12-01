@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
+import { compareWarrantyLabel } from '@/lib/i18n/compare-copy';
 import { CheckCircle2, ChevronDown, MinusCircle, Star, X } from 'lucide-react';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { CompanyLogo } from '@/components/CompanyLogo';
@@ -19,6 +21,8 @@ interface Criterion {
   label: string;
   value: (company: CompareCompany) => Value;
   suffix?: string;
+  localizedValue?: boolean;
+  warranty?: boolean;
 }
 interface Group {
   id: string;
@@ -61,6 +65,7 @@ const groups: Group[] = [
     criteria: [
       {
         label: 'Prazo do orçamento',
+        localizedValue: true,
         value: (company) => {
           const val = company.comparison_profile?.quote_turnaround;
           if (val === 'within_24h') return 'Até 24h';
@@ -71,6 +76,7 @@ const groups: Group[] = [
       },
       {
         label: 'Visita técnica',
+        localizedValue: true,
         value: (company) => {
           const val = company.comparison_profile?.technical_visit;
           if (val === 'free') return 'Gratuita';
@@ -103,6 +109,7 @@ const groups: Group[] = [
     criteria: [
       {
         label: 'Financiamento',
+        localizedValue: true,
         value: (company) => {
           const val = company.comparison_profile?.financing_availability ??
             (company.financing_enabled === true ? 'available' : null);
@@ -116,6 +123,7 @@ const groups: Group[] = [
       },
       {
         label: 'Instalação no pacote',
+        localizedValue: true,
         value: (company) => {
           const val = company.comparison_profile?.installation_terms;
           if (val === 'included') return 'Inclusa';
@@ -126,6 +134,7 @@ const groups: Group[] = [
       },
       {
         label: 'Equipe de instalação',
+        localizedValue: true,
         value: (company) => {
           const val = company.comparison_profile?.installation_team;
           if (val === 'in_house') return 'Própria';
@@ -136,6 +145,7 @@ const groups: Group[] = [
       },
       {
         label: 'Acompanhamento do sistema',
+        localizedValue: true,
         value: (company) => {
           const val = company.comparison_profile?.system_monitoring;
           if (val === 'app') return 'Pelo aplicativo';
@@ -147,6 +157,7 @@ const groups: Group[] = [
       },
       {
         label: 'Garantia',
+        warranty: true,
         value: (company) => companyWarrantyLabel(
           company.comparison_profile?.warranty_years ?? company.warrantyYears,
           company.comparison_profile?.warranty_confirmed ?? company.warranty_confirmed
@@ -154,6 +165,7 @@ const groups: Group[] = [
       },
       {
         label: 'Suporte pós-venda',
+        localizedValue: true,
         value: (company) => {
           const state = normalizeCommercialAvailability(
             company.comparison_profile?.after_sales_support ?? company.postSalesSupport
@@ -179,42 +191,46 @@ const groups: Group[] = [
   },
 ];
 
-function DisplayValue({ value, suffix = '' }: { value: Value; suffix?: string }) {
+function DisplayValue({ value, suffix = '', localizedValue = false, warranty = false }: { value: Value; suffix?: string; localizedValue?: boolean; warranty?: boolean }) {
+  const { t, number, locale } = useCompareCopy();
   if (value === null || value === undefined || value === '') {
-    return <span className="text-slate-400 font-normal">Não informado</span>;
+    return <span className="text-slate-400 font-normal">{t('Não informado')}</span>;
   }
   if (typeof value === 'boolean') {
     return value ? (
       <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> Sim
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> {t('Sim')}
       </span>
     ) : (
       <span className="inline-flex items-center gap-1 text-slate-500">
-        <MinusCircle className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /> Não
+        <MinusCircle className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /> {t('Não')}
       </span>
     );
   }
   const stringValue = String(value);
+  // Free-text fields remain verbatim. Translate only known UI enum labels.
+  const displayValue = warranty && typeof value === 'string' ? compareWarrantyLabel(locale, value) : typeof value === 'number' && locale !== 'pt-BR' ? number(value) : localizedValue && typeof value === 'string' ? t(value) : value;
+  const displaySuffix = suffix === ' anos' ? t(suffix) : suffix;
   if (/\d+\s*regi/i.test(stringValue)) {
     return (
       <span className="font-semibold text-blue-700">
-        {value}
-        {suffix}
+        {displayValue}
+        {displaySuffix}
       </span>
     );
   }
   if (suffix === '%' || /%$/.test(stringValue)) {
     return (
       <span className="font-bold text-slate-900">
-        {value}
-        {suffix}
+        {displayValue}
+        {displaySuffix}
       </span>
     );
   }
   return (
     <span>
-      {value}
-      {suffix}
+      {displayValue}
+      {displaySuffix}
     </span>
   );
 }
@@ -226,13 +242,14 @@ interface CompareTableProps {
 }
 
 export default function CompareTable({ companies, onRemove, onQuote }: CompareTableProps) {
+  const { t, number } = useCompareCopy();
   const isFluid = companies.length <= 2;
 
   return (
-    <section aria-label="Tabela de comparação lado a lado">
+    <section aria-label={t('Tabela de comparação lado a lado')}>
       {!isFluid && (
         <p className="mb-2 flex items-center justify-end gap-1 text-xs font-semibold text-blue-700 md:hidden">
-          Arraste para o lado para ver mais empresas <span aria-hidden="true">→</span>
+          {t('Arraste para o lado para ver mais empresas')} <span aria-hidden="true">→</span>
         </p>
       )}
       <div className="relative min-w-0 overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-none md:rounded-xl md:shadow-sm">
@@ -256,7 +273,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
             }
           >
             <caption className="sr-only">
-              Critérios das empresas selecionadas para comparação
+              {t('Critérios das empresas selecionadas para comparação')}
             </caption>
             <colgroup className="max-md:hidden">
               <col
@@ -291,7 +308,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                       : 'sticky left-0 z-30 w-32 md:w-44'
                   }`}
                 >
-                  Critério
+                  {t('Critério')}
                 </th>
                 {companies.map((company) => (
                   <th
@@ -314,7 +331,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                         <button
                           type="button"
                           onClick={() => onRemove(company.id)}
-                          aria-label={`Remover ${company.name} da comparação`}
+                          aria-label={t('Remover {name} da comparação', { name: company.name })}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 transition-colors -mr-1 -mt-1"
                         >
                           <X className="h-4 w-4 text-slate-500" aria-hidden="true" />
@@ -339,7 +356,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                         </div>
                         <span className="block truncate text-xs text-slate-500 mt-0.5">
                           {[company.city, company.state].filter(Boolean).join(', ') ||
-                            'Local não informado'}
+                            t('Local não informado')}
                         </span>
                       </div>
 
@@ -350,7 +367,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                             className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0"
                             aria-hidden="true"
                           />
-                          <span>{company.rating.toFixed(1).replace('.', ',')}</span>
+                          <span>{number(company.rating, 1)}</span>
                         </div>
                       )}
                     </div>
@@ -374,7 +391,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                     isFluid ? '' : 'sticky left-0 z-20'
                   }`}
                 >
-                  Próximo passo
+                  {t('Próximo passo')}
                 </th>
                 {companies.map((company) => {
                   const eligible = canUsePaidConversion(company, 'quote');
@@ -396,7 +413,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                           href={`/companies/${company.slug || company.id}`}
                           className="w-full py-1 text-center text-xs sm:text-[13px] font-semibold text-blue-700 hover:text-blue-800 hover:underline leading-tight min-w-0 break-words"
                         >
-                          Ver perfil completo <span aria-hidden="true">→</span>
+                          {t('Ver perfil completo')} <span aria-hidden="true">→</span>
                         </Link>
                       </div>
                     </td>
@@ -426,6 +443,7 @@ function TableGroup({
   companies: CompareCompany[];
   isFluid: boolean;
 }) {
+  const { t } = useCompareCopy();
   const [isOpen, setIsOpen] = useState(true);
   const contentId = `comparison-group-${group.id}`;
 
@@ -441,7 +459,7 @@ function TableGroup({
               onClick={() => setIsOpen((current) => !current)}
               className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 text-left text-xs sm:text-[13px] font-bold uppercase tracking-wider text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
             >
-              <span>{group.label}</span>
+              <span>{t(group.label)}</span>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
                   isOpen ? 'rotate-180' : ''
@@ -461,7 +479,7 @@ function TableGroup({
                 isFluid ? '' : 'sticky left-0 z-20'
               }`}
             >
-              {criterion.label}
+              {t(criterion.label)}
             </th>
             {companies.map((company) => (
               <td
@@ -470,7 +488,7 @@ function TableGroup({
                   isFluid ? 'min-w-0' : 'min-w-[180px]'
                 }`}
               >
-                <DisplayValue value={criterion.value(company)} suffix={criterion.suffix} />
+                <DisplayValue value={criterion.value(company)} suffix={criterion.suffix} localizedValue={criterion.localizedValue} warranty={criterion.warranty} />
               </td>
             ))}
           </tr>

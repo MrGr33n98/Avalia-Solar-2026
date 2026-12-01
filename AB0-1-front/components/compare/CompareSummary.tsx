@@ -1,6 +1,7 @@
 'use client';
 
 import { useConversionUi } from '@/components/i18n/useConversionUi';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import Link from 'next/link';
 import { Check, ChevronRight, Clock3, Info, Map, Minus, ShieldCheck, Star } from 'lucide-react';
 import { CompanyLogo } from '@/components/CompanyLogo';
@@ -9,6 +10,7 @@ import type { CompareCompany } from './mapCompanyToCompareCompany';
 
 export default function CompareSummary({ companies }: { companies: CompareCompany[] }) {
   const labels = useConversionUi();
+  const { number } = useCompareCopy();
   if (!companies || companies.length === 0) return null;
 
   return (
@@ -130,7 +132,7 @@ export default function CompareSummary({ companies }: { companies: CompareCompan
                   const label = isNationwide
                     ? labels.brazil
                     : regionCount > 0
-                      ? `${regionCount} ${regionCount === 1 ? labels.region : labels.regions}`
+                      ? `${number(regionCount)} ${regionCount === 1 ? labels.region : labels.regions}`
                       : null;
 
                   return (
@@ -166,7 +168,7 @@ export default function CompareSummary({ companies }: { companies: CompareCompan
                     {company.rating > 0 ? (
                       <span className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-900">
                         <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0" aria-hidden="true" />
-                        {labels.ratingOf.replace('{rating}', company.rating.toFixed(1).replace('.', ','))}
+                        {labels.ratingOf.replace('{rating}', number(company.rating, 1))}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs text-slate-400">
