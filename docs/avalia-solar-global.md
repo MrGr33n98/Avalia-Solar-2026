@@ -22,3 +22,10 @@ Translation Center com permissões, cobertura, custos, aprovações, reprocessam
 
 ## Critérios para lançamento
 CI verde, cobertura por rota e locale, revisão terminológica humana, ausência de regressões de autenticação e cache, smoke em staging, validação SEO e plano de rollback. A prévia não é equivalente à plataforma global.
+
+## Implementação incremental do motor (em revisão)
+- Migration e registro de traduções por hash da origem, workflow de rascunho/publicação/revogação e leitura em lote sem N+1.
+- Geração individual opt-in para Product/Category através do gateway existente. Não há disparo automático ou lote pago; sem custos executados nesta entrega.
+- Conteúdo HTML e acima dos limites não é aceito neste piloto. Revisão humana obrigatória; validação numérica é apenas um guardrail.
+- ActiveAdmin de revisão protegido por flag LOCALIZED_CONTENT_ADMIN_ENABLED. Rake localized_content:status e localized_content:generate (simulação padrão).
+- Antes de liberar: rodar migrations e regenerar schema em ambiente Rails; testes de persistência, autorização e concorrência; orçamento/limites, filas e auditoria de conteúdo; revisar visibilidade de origem e configuração do provedor. Nenhuma página ou API pública foi integrada por este commit.
