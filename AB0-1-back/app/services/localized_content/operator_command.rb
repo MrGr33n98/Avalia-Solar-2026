@@ -84,6 +84,7 @@ module LocalizedContent
         raise ArgumentError, 'Plano alterado; simule novamente' unless payload['plan_digest'] == digest
         raise ArgumentError, 'Geração desativada' unless ENV['LOCALIZED_CONTENT_GENERATION_ENABLED'] == 'true'
         raise ArgumentError, 'Limite diário não configurado' if AttemptBudget.limit.zero?
+        CostBudget.configuration!
 
         plan.fetch(:jobs).each { |args| LocalizedContentGenerateJob.perform_later(*args) }
       end

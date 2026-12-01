@@ -41,12 +41,13 @@ module LocalizedContent
                                provider: "memory:#{reused.id}", create_only: true)
       end
 
-      AttemptBudget.reserve!(type: type, id: id, field: field, locale: locale, source_digest: digest)
+      attempt = AttemptBudget.reserve!(type: type, id: id, field: field, locale: locale, source_digest: digest)
 
       result = Chat::LlmGateway.call(
         messages: [{ role: 'user', content: { locale: locale, text: source, glossary: Glossary.for_locale(locale) }.to_json }],
         system_prompt: PROMPT
       )
+      CostBudget.observe!(attempt, result)
       raise ArgumentError, 'Provedor indisponível' unless result[:success]
 
       Workflow.stage!(type: type, id: id, field: field, locale: locale,

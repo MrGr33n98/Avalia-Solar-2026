@@ -289,3 +289,27 @@ def register_localization_module(
         """Edita rascunho com confirmação de versão; não publica [R2]."""
         run_operator(ctx, "revise", dry_run, operator, reason, entry_id=entry_id,
                      text=read_translation(file_path), plan_digest=plan_digest)
+
+
+    @i18n_group.command("costs")
+    @click.option("--days", type=click.IntRange(1, 90), default=30)
+    @pass_ctx
+    def costs_cmd(ctx: Any, days: int) -> None:
+        """Reservas em USD e tokens informados; não representa faturamento [R0]."""
+        def run() -> dict:
+            rows = query_rows(ctx.backend, f"""
+                SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
+                  SELECT attempted_on, locale, outcome, COUNT(*) AS attempts,
+                         COUNT(*) FILTER (WHERE reserved_usd_micros IS NULL) AS unpriced,
+                         COALESCE(SUM(reserved_usd_micros), 0) AS reserved_usd_micros,
+                         COALESCE(SUM(reported_tokens), 0) AS reported_tokens
+                  FROM localized_content_attempts
+                  WHERE attempted_on >= (NOW() AT TIME ZONE 'UTC')::date - {int(days) - 1}
+                  GROUP BY attempted_on, locale, outcome ORDER BY attempted_on DESC, locale, outcome
+                ) c;
+            """)
+            return {"items": rows, "reserved_usd_micros": sum(int(r["reserved_usd_micros"]) for r in rows),
+                    "unpriced_attempts": sum(int(r["unpriced"]) for r in rows),
+                    "reported_tokens": sum(int(r["reported_tokens"]) for r in rows),
+                    "scope": "configured_reservations_not_provider_billing"}
+        execute_command(ctx, "i18n.costs", "R0", run, render_generic("Reservas de tradução"))

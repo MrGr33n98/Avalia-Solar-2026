@@ -24,7 +24,8 @@ module LocalizedContent
         raise ArgumentError, 'Tentativa já reservada hoje' if daily.exists?(key)
         raise ArgumentError, 'Limite diário de tentativas atingido' if daily.count >= limit
 
-        daily.create!(key)
+        amount = CostBudget.reserve_amount!(day)
+        daily.create!(key.merge(reserved_usd_micros: amount, outcome: 'reserved'))
       end
     end
   end
