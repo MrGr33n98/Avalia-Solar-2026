@@ -50,6 +50,8 @@ import {
   groupProposalsByProject,
   type BuyerProjectGroup,
   projectProfileLabels,
+  sortProposals,
+  extractPowerKwp,
 } from '@/lib/marketplace-proposals';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -188,13 +190,12 @@ export function MarketplaceProposalsWorkspace() {
     clearCompare,
   } = useProposalComparison([], proposals);
 
-  const [filter, setFilter] = useState<Filter>(
-    params.get('tab') === 'awaiting'
-      ? 'awaiting'
-      : filterTabs.some((tab) => tab.id === params.get('tab'))
-      ? (params.get('tab') as Filter)
-      : 'all'
-  );
+  // Filtro derivado da URL: voltar/avançar restauram a lista (G-NAV-05).
+  const rawTab = params.get('tab');
+  const filter: Filter =
+    rawTab === 'awaiting' || filterTabs.some((tab) => tab.id === rawTab)
+      ? (rawTab as Filter)
+      : 'all';
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [regionFilter, setRegionFilter] = useState('all');
@@ -216,10 +217,13 @@ export function MarketplaceProposalsWorkspace() {
 
   const rawProjectParam = params.get('project');
   const projectGroups = useMemo(() => groupProposalsByProject(proposals), [proposals]);
+  // Sem ?project usa o mais recente (API ordena por created_at desc); um ?project
+  // inválido ou de outro dono NÃO cai silenciosamente em outro projeto (G-NAV-08).
   const activeProjectId = rawProjectParam ? Number(rawProjectParam) : projectGroups[0]?.id;
   const activeProject = useMemo(() => {
-    return projectGroups.find((g) => g.id === activeProjectId) || projectGroups[0] || null;
+    return projectGroups.find((g) => g.id === activeProjectId) || null;
   }, [projectGroups, activeProjectId]);
+  const projectNotFound = Boolean(rawProjectParam) && !loading && projectGroups.length > 0 && !activeProject;
 
   const submitting = useRef(false);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -238,6 +242,15 @@ export function MarketplaceProposalsWorkspace() {
     .map(Number)
     .filter((id) => Number.isSafeInteger(id) && id > 0)
     .slice(0, 3);
+  const comparisonKey = comparisonIds.join(',');
+
+  // Deep link/refresh da comparação hidrata a seleção local a partir da URL (G-PRO-01).
+  useEffect(() => {
+    if (screen !== 'compare' || !comparisonKey) return;
+    setCompareIds((current) =>
+      current.join(',') === comparisonKey ? current : comparisonKey.split(',').map(Number)
+    );
+  }, [screen, comparisonKey, setCompareIds]);
 
   useEffect(() => {
     if (showingDetail) detailHeading.current?.focus({ preventScroll: true });
@@ -246,21 +259,18 @@ export function MarketplaceProposalsWorkspace() {
   const handleOpenRequestModal = (supplierName?: string, companyId?: number, power?: string) => {
     setRequestSupplier(supplierName || 'Empresas parceiras');
     setRequestCompanyId(companyId);
-    if (power) {
-      const match = power.match(/(\d+(?:[.,]\d+)?)/);
-      if (match) setRequestDefaultPower(match[1].replace('.', ','));
-    } else if (activeProject?.powerEstimate) {
-      const match = activeProject.powerEstimate.match(/(\d+(?:[.,]\d+)?)/);
-      if (match) setRequestDefaultPower(match[1].replace('.', ','));
-    }
+    // Só pré-preenche com potência real (kWp/kW) do projeto; consumo em kWh não é potência (G-REQ-04).
+    setRequestDefaultPower(extractPowerKwp(power) ?? extractPowerKwp(activeProject?.powerEstimate) ?? '');
     setRequestModalOpen(true);
   };
 
   function navigate(id: number | null, view: Screen = 'summary') {
     const query = new URLSearchParams(params.toString());
     query.delete('compare');
-    if (view === 'compare' && compareIds.length >= 2) {
-      query.set('compare', compareIds.join(','));
+    // A URL é a fonte da comparação; a seleção local só vale enquanto não há ?compare (G-PRO-01).
+    const idsToCompare = compareIds.length >= 2 ? compareIds : comparisonIds;
+    if (view === 'compare' && idsToCompare.length >= 2) {
+      query.set('compare', idsToCompare.join(','));
     }
     if (id) query.set('proposal', String(id));
     else query.delete('proposal');
@@ -291,7 +301,6 @@ export function MarketplaceProposalsWorkspace() {
   }
 
   function handleFilterChange(newFilter: Filter) {
-    setFilter(newFilter);
     const query = new URLSearchParams(params.toString());
     if (newFilter !== 'all') {
       query.set('tab', newFilter);
@@ -348,7 +357,7 @@ export function MarketplaceProposalsWorkspace() {
 
   // Filtragem e ordenação
   const filteredProposals = useMemo(() => {
-    return proposals
+    const filtered = proposals
       .filter((proposal) => {
         if (filter === 'all') return true;
         if (filter === 'active') return isProposalActive(proposal);
@@ -374,19 +383,8 @@ export function MarketplaceProposalsWorkspace() {
       .filter((proposal) => {
         if (companyFilter === 'all') return true;
         return proposal.company.name === companyFilter;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'oldest') {
-          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-        }
-        if (sortBy === 'highest') {
-          return (b.total_cents || 0) - (a.total_cents || 0);
-        }
-        if (sortBy === 'lowest') {
-          return (a.total_cents || 0) - (b.total_cents || 0);
-        }
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
+    return sortProposals(filtered, sortBy);
   }, [proposals, filter, searchQuery, regionFilter, companyFilter, sortBy]);
 
   if (loading && !proposals.length) {
@@ -442,7 +440,7 @@ export function MarketplaceProposalsWorkspace() {
       </header>
 
       {/* Modern Stepper Header em telas de detalhes (somente com proposta autorizada e sem erro) */}
-      {showingDetail && !detailLoading && !detailErrorState && selected && (
+      {showingDetail && !detailLoading && !detailErrorState && selected && screen !== 'conversation' && (
         <ModernProposalStepper
           proposal={selected}
           screen={screen}
@@ -517,7 +515,7 @@ export function MarketplaceProposalsWorkspace() {
                 navigate(proposal.id, 'choose');
               }}
               onRemoveId={(idToRemove) => {
-                const newIds = compareIds.filter((id) => id !== idToRemove);
+                const newIds = comparisonIds.filter((id) => id !== idToRemove);
                 setCompareIds(newIds);
                 const query = new URLSearchParams(params.toString());
                 if (newIds.length) {
@@ -742,6 +740,28 @@ export function MarketplaceProposalsWorkspace() {
             </div>
           )}
 
+          {projectNotFound && (
+            <div
+              role="status"
+              data-testid="buyer-project-not-found"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+            >
+              <span>Não encontramos esse projeto na sua conta.</span>
+              <button
+                type="button"
+                className="min-h-11 rounded-lg px-3 font-semibold text-amber-900 underline-offset-2 hover:underline"
+                onClick={() => {
+                  const query = new URLSearchParams(params.toString());
+                  query.delete('project');
+                  const search = query.toString();
+                  router.replace(pathname + (search ? '?' + search : ''), { scroll: false });
+                }}
+              >
+                Ver projeto mais recente
+              </button>
+            </div>
+          )}
+
           {/* ── CABEÇALHO DO PROJETO / RFP DO COMPRADOR ── */}
           {activeProject && (
             <div data-testid="buyer-project-header" className="rounded-xl border border-slate-200 bg-white p-3 shadow-none sm:p-4">
@@ -893,7 +913,6 @@ export function MarketplaceProposalsWorkspace() {
                 <button
                   type="button"
                   onClick={() => {
-                    setFilter('all');
                     setSearchQuery('');
                     setRegionFilter('all');
                     setCompanyFilter('all');
@@ -1378,7 +1397,6 @@ export function MarketplaceProposalsWorkspace() {
         onSortByChange={setSortBy}
         companiesList={companiesList}
         onReset={() => {
-          setFilter('all');
           setSearchQuery('');
           setRegionFilter('all');
           setCompanyFilter('all');
@@ -1489,27 +1507,31 @@ export function MarketplaceProposalsWorkspace() {
         }}
         onSuccessNavigateChat={(supplierName) => {
           setRequestModalOpen(false);
-          const found = proposals.find(
-            (p) => p.company.name.toLowerCase() === supplierName.toLowerCase()
-          );
-          if (found) {
-            navigate(found.id, 'conversation');
-          } else if (proposals[0]) {
-            navigate(proposals[0].id, 'conversation');
-          }
+          // Por ID da empresa quando disponível; nunca abre a conversa de outra empresa (G-NAV-09).
+          const found = requestCompanyId
+            ? proposals.find((p) => p.company.id === requestCompanyId)
+            : proposals.find((p) => p.company.name.toLowerCase() === supplierName.toLowerCase());
+          if (found) navigate(found.id, 'conversation');
+          else navigate(null);
         }}
         onSuccessNavigateCompare={() => {
           setRequestModalOpen(false);
           if (compareIds.length >= 2) {
             navigate(null, 'compare');
-          } else if (proposals.length >= 2) {
-            const topIds = proposals.slice(0, 3).map((p) => p.id);
+          } else if ((activeProject?.proposals.filter(isProposalReceived).length ?? 0) >= 2) {
+            // Só compara propostas recebidas do mesmo projeto (o backend recusa projetos misturados).
+            const topIds = activeProject!.proposals
+              .filter(isProposalReceived)
+              .slice(0, 3)
+              .map((p) => p.id);
             setCompareIds(topIds);
             const query = new URLSearchParams(params.toString());
             query.delete('proposal');
             query.set('view', 'compare');
             query.set('compare', topIds.join(','));
             router.push(pathname + '?' + query.toString(), { scroll: false });
+          } else {
+            navigate(null);
           }
         }}
         onSuccessNavigateHub={() => {

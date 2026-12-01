@@ -1,26 +1,24 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
-  Calendar,
   CalendarClock,
   Check,
   CheckCheck,
   Clock,
   Download,
   FileText,
+  Info,
   MessageCircle,
-  MoreHorizontal,
   Paperclip,
-  Phone,
-  Plus,
   RefreshCw,
   Send,
-  Smile,
   Star,
+  X,
   Zap,
 } from 'lucide-react';
 import { createConsumer } from '@rails/actioncable';
@@ -34,6 +32,12 @@ import {
 import { isRealtimeEnabled, resolveCableUrl } from '@/lib/cable';
 import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 import {
+  applyReadReceipt,
+  isNearBottom,
+  mergeServerHistory,
+  upsertMessage,
+} from '@/lib/chat/reconcile-messages';
+import {
   formatDate,
   getProposalDisplayPrice,
   getProposalLocation,
@@ -41,6 +45,7 @@ import {
   getProposalSolutionLabel,
   hasPublishedVersion,
 } from '@/lib/marketplace-proposals';
+import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { CompanyMark } from './ProposalSummary';
@@ -59,15 +64,53 @@ export interface ChatMessage {
   sender: 'company' | 'user';
   text: string;
   time: string;
+  /** ISO de criação, usado para separadores por dia. */
+  created_at?: string;
   attachment?: {
     name: string;
     size: string;
     url?: string;
   };
   attachments?: DirectMessageAttachment[];
+  /** Anexos ainda não confirmados pelo servidor (o reenvio usa o mesmo payload). */
+  pendingAttachments?: PendingAttachment[];
   read?: boolean;
   read_at?: string | null;
   sendStatus?: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+}
+
+interface PendingAttachment {
+  data: string;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+}
+
+/** Espelha DirectMessage::ALLOWED_ATTACHMENT_TYPES e MAX_ATTACHMENT_SIZE do backend. */
+const ACCEPTED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENTS = 5;
+const COMPOSER_MAX_HEIGHT = 160;
+
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dayFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long' });
+
+function formatBytes(bytes?: number | null) {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+}
+
+function dayLabel(iso?: string) {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Hoje';
+  if (date.toDateString() === yesterday.toDateString()) return 'Ontem';
+  return dayFormatter.format(date);
 }
 
 function mapDirectMessageToChatMessage(m: DirectMessage): ChatMessage {
@@ -78,14 +121,12 @@ function mapDirectMessageToChatMessage(m: DirectMessage): ChatMessage {
     client_message_id: m.client_message_id,
     sender: isCompany ? 'company' : 'user',
     text: m.body,
-    time: new Date(m.created_at).toLocaleTimeString('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
+    created_at: m.created_at,
+    time: timeFormatter.format(new Date(m.created_at)),
     attachment: firstAtt
       ? {
           name: firstAtt.filename,
-          size: firstAtt.byte_size ? `${Math.round(firstAtt.byte_size / 1024)} KB` : '',
+          size: formatBytes(firstAtt.byte_size),
           url: firstAtt.url || undefined,
         }
       : undefined,
@@ -96,6 +137,23 @@ function mapDirectMessageToChatMessage(m: DirectMessage): ChatMessage {
   };
 }
 
+function readAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+const newClientMessageId = () => `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+/**
+ * Chat da proposta (Spec 034, W3): workspace imersivo.
+ * - Mobile: tela cheia (cobre navbar e bottom nav), header contextual, timeline como único
+ *   scroll e composer ancorado acima do teclado via VisualViewport.
+ * - Desktop: timeline + painel de contexto lateral, ocupando a altura útil da janela.
+ */
 export function ProposalConversation({
   proposal,
   onBack,
@@ -105,10 +163,25 @@ export function ProposalConversation({
 }: ProposalConversationProps) {
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [inputMessage, setInputMessage] = useState('');
+  const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [loadingConversation, setLoadingConversation] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [contextOpen, setContextOpen] = useState(false);
+  const [unseenCount, setUnseenCount] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+  // O histórico começa vazio e é preenchido exclusivamente pela conversa persistida.
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const stickToBottom = useRef(true);
+  const forceScroll = useRef(false);
+  const lastCount = useRef(0);
+  const { viewportHeight, viewportOffsetTop } = useVirtualKeyboard();
 
   const power = getProposalRawTerm(proposal, [
     'system_power',
@@ -123,11 +196,8 @@ export function ProposalConversation({
     'prazo',
     'installation_time',
   ]);
-
-  // O histórico começa vazio e é preenchido exclusivamente pela conversa persistida.
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isPublished = hasPublishedVersion(proposal);
+  const companyPhone = (proposal.company as { phone?: string | null }).phone;
 
   // Registro de superfície de comunicação para bloquear chat flutuante concorrente
   useEffect(() => {
@@ -136,6 +206,26 @@ export function ProposalConversation({
       CommunicationSurfaceManager.close('embedded_chat');
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia('(max-width: 1023px)');
+    const apply = () => setIsMobile(query.matches);
+    apply();
+    query.addEventListener?.('change', apply);
+    return () => query.removeEventListener?.('change', apply);
+  }, []);
+
+  // Modo imersivo no mobile: trava o scroll do documento só enquanto o chat está aberto.
+  useEffect(() => {
+    if (!isMobile) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = previous;
+    };
+  }, [isMobile]);
 
   // Carregar ou inicializar conversa real da API com resiliência
   const loadConversation = useCallback(async () => {
@@ -148,16 +238,12 @@ export function ProposalConversation({
       setConversation(conv);
 
       const realMessages = await conversationsApi.getMessages(conv.id);
-      if (!realMessages || realMessages.length === 0) {
-        setMessages([]);
-      } else {
-        setMessages(realMessages.map(mapDirectMessageToChatMessage));
-      }
+      setMessages((current) =>
+        mergeServerHistory(current, (realMessages || []).map(mapDirectMessageToChatMessage))
+      );
     } catch (err: unknown) {
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível carregar a conversa com esta empresa.';
+        err instanceof Error ? err.message : 'Não foi possível carregar a conversa com esta empresa.';
       setLoadError(msg);
     } finally {
       setLoadingConversation(false);
@@ -191,33 +277,10 @@ export function ProposalConversation({
             if (data?.event === 'message.created' || data?.body) {
               const rawMsg = (data.message || data) as DirectMessage;
               if (!rawMsg?.id) return;
-              setMessages((prev) => {
-                const mapped = mapDirectMessageToChatMessage(rawMsg);
-                const exists = prev.some(
-                  (m) =>
-                    m.id === rawMsg.id ||
-                    (rawMsg.client_message_id && m.client_message_id === rawMsg.client_message_id)
-                );
-                if (exists) {
-                  return prev.map((m) =>
-                    m.id === rawMsg.id ||
-                    (rawMsg.client_message_id && m.client_message_id === rawMsg.client_message_id)
-                      ? { ...m, ...mapped }
-                      : m
-                  );
-                }
-                return [...prev, mapped];
-              });
+              setMessages((prev) => upsertMessage(prev, mapDirectMessageToChatMessage(rawMsg)));
             } else if (data?.event === 'message.read') {
-              const readIds = new Set<string | number>(data.message_ids || []);
-              setMessages((prev) =>
-                prev.map((m) => {
-                  if (readIds.has(m.id) || !data.message_ids?.length) {
-                    return { ...m, read: true, sendStatus: 'read', read_at: data.read_at };
-                  }
-                  return m;
-                })
-              );
+              // Só confirma leitura dos IDs enviados pelo servidor (sem presumir leitura de tudo).
+              setMessages((prev) => applyReadReceipt(prev, data.message_ids, data.read_at));
             }
           },
         }
@@ -236,7 +299,7 @@ export function ProposalConversation({
     };
   }, [conversation?.id]);
 
-  // Revalidação em retorno de foco na aba
+  // Revalidação em retorno de foco: merge, nunca substitui pendentes (G-CHAT-04).
   useEffect(() => {
     if (!conversation?.id) return;
 
@@ -245,9 +308,10 @@ export function ProposalConversation({
         conversationsApi
           .getMessages(conversation.id)
           .then((fresh) => {
-            if (fresh && fresh.length > 0) {
-              setMessages(fresh.map(mapDirectMessageToChatMessage));
-            }
+            if (!fresh) return;
+            setMessages((current) =>
+              mergeServerHistory(current, fresh.map(mapDirectMessageToChatMessage))
+            );
           })
           .catch(() => {});
       }
@@ -257,112 +321,179 @@ export function ProposalConversation({
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [conversation?.id]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  // Scroll: só acompanha o fim se o usuário já estava lá ou acabou de enviar (G-CHAT-05).
+  useLayoutEffect(() => {
+    const timeline = timelineRef.current;
+    const added = messages.length - lastCount.current;
+    lastCount.current = messages.length;
+    if (!timeline) return;
+    if (forceScroll.current || stickToBottom.current) {
+      forceScroll.current = false;
+      timeline.scrollTop = timeline.scrollHeight;
+      setUnseenCount(0);
+    } else if (added > 0) {
+      setUnseenCount((count) => count + added);
+    }
   }, [messages]);
 
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend ?? inputMessage).trim();
-    if (!text || sending) return;
+  const handleTimelineScroll = () => {
+    const timeline = timelineRef.current;
+    if (!timeline) return;
+    stickToBottom.current = isNearBottom(timeline);
+    if (stickToBottom.current) setUnseenCount(0);
+  };
+
+  const scrollToLatest = () => {
+    const timeline = timelineRef.current;
+    if (!timeline) return;
+    stickToBottom.current = true;
+    if (timeline.scrollTo) timeline.scrollTo({ top: timeline.scrollHeight, behavior: 'smooth' });
+    else timeline.scrollTop = timeline.scrollHeight;
+    setUnseenCount(0);
+  };
+
+  // Textarea autoexpansível (44–160 px).
+  useLayoutEffect(() => {
+    const textarea = composerRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    if (textarea.scrollHeight) {
+      textarea.style.height = `${Math.min(textarea.scrollHeight, COMPOSER_MAX_HEIGHT)}px`;
+    }
+  }, [inputMessage]);
+
+  const handleFilesSelected = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setAttachmentError(null);
+    const selected = Array.from(files);
+    const room = MAX_ATTACHMENTS - attachments.length;
+    if (selected.length > room) {
+      setAttachmentError(`Você pode anexar até ${MAX_ATTACHMENTS} arquivos por mensagem.`);
+    }
+    const accepted: PendingAttachment[] = [];
+    for (const file of selected.slice(0, Math.max(room, 0))) {
+      if (!ACCEPTED_ATTACHMENT_TYPES.includes(file.type)) {
+        setAttachmentError('Formato não suportado. Envie PDF, JPG, PNG ou WebP.');
+        continue;
+      }
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        setAttachmentError(`"${file.name}" ultrapassa 10 MB.`);
+        continue;
+      }
+      try {
+        accepted.push({
+          data: await readAsDataUrl(file),
+          filename: file.name,
+          content_type: file.type,
+          byte_size: file.size,
+        });
+      } catch {
+        setAttachmentError(`Não foi possível ler "${file.name}".`);
+      }
+    }
+    if (accepted.length) setAttachments((current) => [...current, ...accepted]);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const deliver = async (clientMessageId: string, text: string, files: PendingAttachment[]) => {
+    if (!conversation?.id) return;
+    try {
+      const sent = await conversationsApi.sendMessage(conversation.id, text, {
+        client_message_id: clientMessageId,
+        ...(files.length
+          ? {
+              attachments: files.map(({ data, filename, content_type }) => ({
+                data,
+                filename,
+                content_type,
+              })),
+            }
+          : {}),
+      });
+      setMessages((prev) =>
+        upsertMessage(prev, {
+          ...mapDirectMessageToChatMessage({ ...sent, client_message_id: clientMessageId }),
+          pendingAttachments: undefined,
+        })
+      );
+    } catch {
+      setMessages((prev) =>
+        prev.map((m) => (m.client_message_id === clientMessageId ? { ...m, sendStatus: 'failed' } : m))
+      );
+      setSendError('Falha no envio da mensagem. Verifique sua conexão e tente novamente.');
+    }
+  };
+
+  const handleSendMessage = async () => {
+    const text = inputMessage.trim();
+    if ((!text && !attachments.length) || sending) return;
 
     if (!conversation?.id) {
       setSendError('Conversa ainda não inicializada. Aguarde um instante ou tente recarregar.');
       return;
     }
 
-    const clientMessageId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const optimisticId = `temp-${Date.now()}`;
-
-    const newMsg: ChatMessage = {
-      id: optimisticId,
+    const clientMessageId = newClientMessageId();
+    const files = attachments;
+    const now = new Date();
+    const optimistic: ChatMessage = {
+      id: `temp-${clientMessageId}`,
       client_message_id: clientMessageId,
       sender: 'user',
       text,
-      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      created_at: now.toISOString(),
+      time: timeFormatter.format(now),
       read: false,
       sendStatus: 'sending',
+      pendingAttachments: files,
     };
 
-    setMessages((prev) => [...prev, newMsg]);
+    forceScroll.current = true;
+    setMessages((prev) => [...prev, optimistic]);
     setInputMessage('');
+    setAttachments([]);
     setSending(true);
     setSendError(null);
-
     try {
-      const sent = await conversationsApi.sendMessage(conversation.id, text, {
-        client_message_id: clientMessageId,
-      });
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === optimisticId || m.client_message_id === clientMessageId
-            ? {
-                ...m,
-                id: sent.id,
-                sendStatus: sent.read_at ? 'read' : 'sent',
-                read: !!sent.read_at,
-                read_at: sent.read_at,
-              }
-            : m
-        )
-      );
-    } catch {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === optimisticId || m.client_message_id === clientMessageId
-            ? { ...m, sendStatus: 'failed' }
-            : m
-        )
-      );
-      setSendError('Falha no envio da mensagem. Verifique sua conexão e tente novamente.');
+      await deliver(clientMessageId, text, files);
     } finally {
       setSending(false);
+      composerRef.current?.focus();
     }
   };
 
   const handleRetryMessage = async (msg: ChatMessage) => {
-    if (!conversation?.id || sending) return;
-
+    if (!conversation?.id || sending || !msg.client_message_id) return;
+    const clientMessageId = msg.client_message_id;
     setMessages((prev) =>
-      prev.map((m) => (m.id === msg.id ? { ...m, sendStatus: 'sending' } : m))
+      prev.map((m) => (m.client_message_id === clientMessageId ? { ...m, sendStatus: 'sending' } : m))
     );
     setSending(true);
     setSendError(null);
-
     try {
-      const sent = await conversationsApi.sendMessage(conversation.id, msg.text, {
-        client_message_id: msg.client_message_id || undefined,
-      });
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id
-            ? {
-                ...m,
-                id: sent.id,
-                sendStatus: sent.read_at ? 'read' : 'sent',
-                read: !!sent.read_at,
-                read_at: sent.read_at,
-              }
-            : m
-        )
-      );
-    } catch {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msg.id ? { ...m, sendStatus: 'failed' } : m))
-      );
-      setSendError('Falha ao reenviar mensagem. Tente novamente.');
+      // Mesmo client_message_id: o backend devolve a mensagem existente se o 1º envio chegou.
+      await deliver(clientMessageId, msg.text, msg.pendingAttachments || []);
     } finally {
       setSending(false);
     }
   };
 
-  const isPublished = hasPublishedVersion(proposal);
+  const handleComposerKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter envia só no desktop; no touch o envio é explícito. Respeita composição IME.
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (isMobile) return;
+    event.preventDefault();
+    void handleSendMessage();
+  };
+
+  const applyQuickReply = (reply: string) => {
+    // Sugestões preenchem o rascunho; o envio continua explícito.
+    setInputMessage((current) => (current.trim() ? `${current.trim()} ${reply}` : reply));
+    composerRef.current?.focus();
+  };
 
   const quickReplies = isPublished
-    ? [
-        'Podemos melhorar o preço?',
-        'Tem desconto à vista?',
-        'Quais as condições de financiamento?',
-      ]
+    ? ['Podemos melhorar o preço?', 'Tem desconto à vista?', 'Quais as condições de financiamento?']
     : [
         'Quando a proposta deve ficar pronta?',
         'Vocês precisam de alguma informação adicional?',
@@ -371,633 +502,624 @@ export function ProposalConversation({
 
   const sharedFiles = Array.from(
     new Map(
-      messages
-        .flatMap((message) => {
-          if (message.attachments && message.attachments.length > 0) {
-            return message.attachments.map((att) => [
-              att.filename,
-              {
-                name: att.filename,
-                size: att.byte_size ? `${Math.round(att.byte_size / 1024)} KB` : '',
-                url: att.url || undefined,
-              },
-            ]);
-          }
-          if (message.attachment) {
-            return [[message.attachment.name, message.attachment]];
-          }
-          return [];
-        })
+      messages.flatMap((message) =>
+        (message.attachments || []).map(
+          (att) =>
+            [
+              att.url || att.filename,
+              { name: att.filename, size: formatBytes(att.byte_size), url: att.url || undefined },
+            ] as const
+        )
+      )
     ).values()
   );
 
+  const linkedProposals = conversation?.linked_proposals || [];
+  const canCompose = Boolean(conversation?.id) && !sending;
+
+  // No mobile o shell é fixo e acompanha o visual viewport (teclado aberto no iOS).
+  const mobileShellStyle =
+    isMobile && viewportHeight
+      ? { height: `${viewportHeight}px`, top: `${viewportOffsetTop}px`, bottom: 'auto' }
+      : undefined;
+
   return (
-    <div className="space-y-6">
-      {/* 1. Header com botão Voltar, título e subtítulo */}
-      <div className="space-y-1">
+    <section
+      data-chat-immersive="true"
+      aria-label={`Conversa com ${proposal.company.name}`}
+      style={mobileShellStyle}
+      className={cn(
+        'fixed inset-0 z-[70] flex flex-col overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100',
+        'pt-[env(safe-area-inset-top,0px)]',
+        'lg:static lg:z-auto lg:h-[calc(100dvh-var(--app-navbar-height,64px)-2.5rem)] lg:min-h-[560px] lg:rounded-xl lg:border lg:border-slate-200 lg:pt-0 dark:lg:border-slate-800'
+      )}
+    >
+      {/* Header contextual (56 px) */}
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800 lg:px-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+          aria-label="Voltar para a proposta"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-300 dark:hover:bg-slate-800"
         >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Voltar para a proposta</span>
+          <ArrowLeft className="h-5 w-5" />
         </button>
-
-        <div className="pt-2">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Conversa com a empresa
-          </h1>
-          <p className="text-xs text-slate-500 sm:text-sm mt-0.5">
-            Tire dúvidas, negocie condições e acompanhe o andamento da sua proposta.
+        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white p-0.5 dark:border-slate-700">
+          <CompanyMark proposal={proposal} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h1 className="truncate text-[15px] font-semibold leading-5">{proposal.company.name}</h1>
+            {proposal.company.verified && (
+              <span
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                title="Empresa verificada"
+              >
+                <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">Verificada</span>
+              </span>
+            )}
+          </div>
+          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+            Proposta #{proposal.reference}
           </p>
         </div>
-      </div>
+        <button
+          type="button"
+          onClick={() => setContextOpen(true)}
+          aria-label="Detalhes da proposta e arquivos"
+          aria-expanded={contextOpen}
+          aria-controls="proposal-chat-context"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+        >
+          <Info className="h-5 w-5" />
+        </button>
+      </header>
 
-      {/* 2. Context Card: Empresa (esq) + Proposta (dir) - Imagem 1 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Card Empresa */}
-        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-          <CompanyMark proposal={proposal} />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base font-bold text-slate-900 truncate">
-                {proposal.company.name}
-              </h3>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200/60">
-                <Check className="h-3 w-3 stroke-[3]" />
-                <span>Empresa verificada</span>
+      {/* Propostas vinculadas (uma conversa por comprador/empresa, N propostas) */}
+      {linkedProposals.length > 1 && (
+        <div className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-slate-200 px-3 scrollbar-none dark:border-slate-800">
+          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Propostas vinculadas ({linkedProposals.length})
+          </span>
+          {linkedProposals.map((lp) => {
+            const isCurrent = lp.id === proposal.id;
+            return (
+              <span
+                key={lp.id}
+                aria-current={isCurrent ? 'true' : undefined}
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs tabular-nums',
+                  isCurrent
+                    ? 'border-blue-200 bg-blue-50 font-semibold text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200'
+                    : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                )}
+              >
+                <span>#{lp.reference}</span>
+                <span className="text-[10px] font-normal text-slate-400">
+                  {lp.status === 'draft' ? 'Em preparação' : 'Recebida'}
+                </span>
               </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">{getProposalLocation(proposal)}</p>
-            {proposal.company.rating_avg ? (
-              <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                <span>{proposal.company.rating_avg.toFixed(1)}</span>
-                {proposal.company.reviews_count ? (
-                  <span className="font-normal text-slate-400">({proposal.company.reviews_count} avaliações)</span>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+            );
+          })}
         </div>
+      )}
 
-        {/* Card Proposta */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-900 truncate">
-                Proposta #{proposal.reference}
-              </h3>
-              <p className="text-xs text-slate-500 truncate mt-0.5">
-                {isPublished
-                  ? (proposal.version?.title || 'Proposta comercial')
-                  : (getProposalSolutionLabel(proposal) || 'Solicitação em preparação')}
-              </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {isPublished
-                  ? `Recebida em ${formatDate(proposal.published_at || proposal.created_at)}`
-                  : `Solicitação enviada em ${formatDate(proposal.created_at)}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onViewProposal}
-              className="h-8 rounded-xl border-slate-200 text-xs font-semibold text-blue-600 hover:bg-blue-50"
-            >
-              <span>{isPublished ? 'Ver proposta' : 'Ver solicitação'}</span>
-              <span className="ml-1">↗</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-slate-400 hover:text-slate-600 rounded-xl"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Área Central: 3 Colunas (Tópicos ~240px | Chat central 1fr | Aside ~320px) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Coluna 1: contexto da conversa */}
-        <aside className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs lg:col-span-3">
-          <h3 className="px-2 pt-1 text-sm font-bold text-slate-900">Conversa</h3>
-          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3">
-            <div className="flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-              <span className="truncate text-xs font-bold text-slate-900">Proposta #{proposal.reference}</span>
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              {messages.length ? `${messages.length} mensagens registradas` : 'Nenhuma mensagem registrada ainda'}
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 w-full gap-1.5 rounded-xl border-dashed border-slate-300 text-xs font-semibold text-blue-600 hover:bg-blue-50/60"
-            onClick={() => handleSendMessage('Gostaria de abrir uma nova dúvida sobre o projeto.')}
-            disabled={!conversation}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Nova mensagem</span>
-          </Button>
-
-          {conversation?.linked_proposals && conversation.linked_proposals.length > 1 && (
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              <h4 className="px-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Propostas vinculadas ({conversation.linked_proposals.length})
-              </h4>
-              <div className="space-y-1.5">
-                {conversation.linked_proposals.map((lp) => {
-                  const isCurrent = lp.id === proposal.id;
-                  return (
-                    <div
-                      key={lp.id}
-                      className={cn(
-                        'flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors',
-                        isCurrent
-                          ? 'bg-blue-100/70 text-blue-900 font-semibold'
-                          : 'bg-slate-50 text-slate-600'
-                      )}
-                    >
-                      <span className="truncate">#{lp.reference}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {lp.status === 'draft' ? 'Em preparação' : 'Recebida'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </aside>
-
-        {/* Coluna 2: Chat Central (6 cols no grid 12) */}
-        <div className="lg:col-span-5 flex flex-col h-[650px] rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
-          <div className="border-b border-slate-100 bg-slate-50/50 py-2.5 text-center">
-            <span className="text-[11px] font-semibold text-slate-400">Histórico da conversa</span>
-          </div>
-
+      <div className="relative flex min-h-0 flex-1">
+        {/* Coluna principal: timeline + composer */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {loadError && (
-            <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+            <div
+              role="alert"
+              className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
                 <span>{loadError}</span>
               </span>
               <button
                 type="button"
                 onClick={() => void loadConversation()}
-                className="rounded-md bg-white border border-amber-300 px-2 py-0.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                className="min-h-9 shrink-0 rounded-md border border-amber-300 bg-white px-2 text-[11px] font-bold hover:bg-amber-100"
               >
-                Tentar novamente
+                Recarregar conversa
               </button>
             </div>
           )}
 
-          {/* Área de Mensagens com scroll */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {!messages.length && (
-              <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-                <MessageCircle className="h-8 w-8 text-slate-300" />
-                <p className="mt-3 text-sm font-semibold text-slate-700">
-                  {loadingConversation ? 'Carregando conversa...' : 'Nenhuma mensagem ainda'}
-                </p>
-                <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
-                  {loadingConversation
-                    ? 'Buscando histórico oficial com a empresa.'
-                    : 'Envie uma mensagem para iniciar a conversa com a empresa.'}
-                </p>
-              </div>
-            )}
-            {messages.map((m) => {
-              const isCompany = m.sender === 'company';
-              return (
-                <div
-                  key={m.id}
-                  className={cn(
-                    'flex items-end gap-2.5 max-w-[88%]',
-                    isCompany ? 'self-start mr-auto' : 'self-end ml-auto flex-row-reverse'
-                  )}
-                >
-                  {/* Avatar da empresa */}
-                  {isCompany && (
-                    <div className="h-7 w-7 shrink-0 rounded-full border border-slate-200 bg-white p-0.5 overflow-hidden shadow-2xs mb-1">
-                      <CompanyMark proposal={proposal} />
-                    </div>
-                  )}
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={timelineRef}
+              onScroll={handleTimelineScroll}
+              role="log"
+              aria-live="polite"
+              aria-label="Histórico da conversa"
+              className="h-full overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
+            >
+              {!messages.length && (
+                <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                  <MessageCircle className="h-8 w-8 text-slate-300" aria-hidden="true" />
+                  <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {loadingConversation ? 'Carregando conversa...' : 'Nenhuma mensagem ainda'}
+                  </p>
+                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+                    {loadingConversation
+                      ? 'Buscando histórico oficial com a empresa.'
+                      : 'Envie uma mensagem para iniciar a conversa com a empresa.'}
+                  </p>
+                </div>
+              )}
 
-                  <div className="space-y-1.5">
-                    {/* Balão de mensagem */}
-                    <div
-                      className={cn(
-                        'rounded-2xl p-3.5 text-xs leading-relaxed whitespace-pre-line shadow-2xs',
-                        isCompany
-                          ? 'rounded-bl-xs bg-slate-100/90 text-slate-800'
-                          : m.sendStatus === 'failed'
-                          ? 'rounded-br-xs bg-red-50 text-red-900 border border-red-200'
-                          : 'rounded-br-xs bg-blue-600 text-white'
-                      )}
-                    >
-                      <p>{m.text}</p>
-
-                      {/* Card de anexo dentro da mensagem */}
-                      {m.attachment && (
-                        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-2.5 text-slate-800">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-500 text-[10px] font-extrabold text-white">
-                              PDF
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-slate-900">
-                                {m.attachment.name}
-                              </p>
-                              {m.attachment.size && (
-                                <p className="text-[10px] text-slate-400">
-                                  {m.attachment.size}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          {m.attachment.url ? (
-                            <a
-                              href={m.attachment.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="h-7 w-7 shrink-0 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 transition-colors"
-                              title="Baixar arquivo"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </a>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              disabled
-                              className="h-7 w-7 shrink-0 text-slate-400"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
+              <ol className="flex flex-col">
+                {messages.map((m, index) => {
+                  const isCompany = m.sender === 'company';
+                  const previous = messages[index - 1];
+                  const day = dayLabel(m.created_at);
+                  const showDay = Boolean(day) && day !== dayLabel(previous?.created_at);
+                  const grouped = !showDay && previous?.sender === m.sender;
+                  const files = m.attachments?.length
+                    ? m.attachments.map((att) => ({
+                        key: att.url || att.filename,
+                        name: att.filename,
+                        size: formatBytes(att.byte_size),
+                        url: att.url || undefined,
+                      }))
+                    : (m.pendingAttachments || []).map((att) => ({
+                        key: att.filename,
+                        name: att.filename,
+                        size: formatBytes(att.byte_size),
+                        url: undefined as string | undefined,
+                      }));
+                  return (
+                    <li key={m.client_message_id || m.id} className="flex flex-col">
+                      {showDay && (
+                        <div className="my-3 flex justify-center">
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                            {day}
+                          </span>
                         </div>
                       )}
-                    </div>
+                      <div
+                        className={cn(
+                          'flex max-w-[85%] items-end gap-2',
+                          grouped ? 'mt-0.5' : 'mt-2',
+                          isCompany ? 'self-start' : 'flex-row-reverse self-end'
+                        )}
+                      >
+                        {isCompany && (
+                          <div
+                            className={cn(
+                              'h-7 w-7 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white p-0.5',
+                              grouped && 'invisible'
+                            )}
+                            aria-hidden="true"
+                          >
+                            <CompanyMark proposal={proposal} />
+                          </div>
+                        )}
+                        <div className="min-w-0 space-y-1">
+                          <div
+                            className={cn(
+                              'whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-[15px] leading-[22px]',
+                              isCompany
+                                ? 'rounded-bl-md bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
+                                : m.sendStatus === 'failed'
+                                  ? 'rounded-br-md border border-red-200 bg-red-50 text-red-900'
+                                  : 'rounded-br-md bg-blue-600 text-white'
+                            )}
+                          >
+                            {m.text && <p>{m.text}</p>}
+                            {files.map((att) => (
+                              <div
+                                key={att.key}
+                                className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-2 text-slate-800"
+                              >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <FileText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-semibold">{att.name}</p>
+                                    {att.size && (
+                                      <p className="text-[11px] tabular-nums text-slate-500">{att.size}</p>
+                                    )}
+                                  </div>
+                                </div>
+                                {att.url && (
+                                  <a
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Baixar ${att.name}`}
+                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                                  >
+                                    <Download className="h-4 w-4" />
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                          <div
+                            className={cn(
+                              'flex items-center gap-1 px-1 text-[11px] tabular-nums text-slate-500',
+                              isCompany ? 'justify-start' : 'justify-end'
+                            )}
+                          >
+                            <span>{m.time}</span>
+                            {!isCompany && (
+                              <span className="ml-0.5 inline-flex items-center">
+                                {m.sendStatus === 'sending' && (
+                                  <>
+                                    <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                                    <span className="sr-only">Enviando</span>
+                                  </>
+                                )}
+                                {m.sendStatus === 'sent' && (
+                                  <>
+                                    <Check className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                                    <span className="sr-only">Enviada</span>
+                                  </>
+                                )}
+                                {m.sendStatus === 'read' && (
+                                  <>
+                                    <CheckCheck className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                                    <span className="sr-only">Lida</span>
+                                  </>
+                                )}
+                                {m.sendStatus === 'failed' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRetryMessage(m)}
+                                    className="inline-flex min-h-8 items-center gap-1 font-semibold text-red-600 hover:text-red-700"
+                                  >
+                                    <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                                    <span>Tentar novamente</span>
+                                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
 
-                    {/* Horário e status de envio/leitura */}
-                    <div
-                      className={cn(
-                        'flex items-center gap-1 text-[10px] px-1 font-medium',
-                        isCompany ? 'justify-start text-slate-400' : 'justify-end text-slate-400'
-                      )}
-                    >
-                      <span>{m.time}</span>
-                      {!isCompany && (
-                        <span className="inline-flex items-center ml-0.5">
-                          {m.sendStatus === 'sending' && (
-                            <Clock className="h-3 w-3 animate-spin text-slate-400" />
-                          )}
-                          {m.sendStatus === 'sent' && (
-                            <Check className="h-3 w-3 text-slate-400" />
-                          )}
-                          {m.sendStatus === 'read' && (
-                            <CheckCheck className="h-3.5 w-3.5 text-blue-600" />
-                          )}
-                          {m.sendStatus === 'failed' && (
-                            <button
-                              type="button"
-                              onClick={() => void handleRetryMessage(m)}
-                              className="inline-flex items-center gap-1 text-red-500 hover:text-red-700 font-bold"
-                              title="Falha no envio. Clique para tentar novamente."
-                            >
-                              <AlertCircle className="h-3 w-3" />
-                              <span className="text-[9px]">Tentar novamente</span>
-                              <RefreshCw className="h-2.5 w-2.5" />
-                            </button>
-                          )}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            <div ref={messagesEndRef} />
+            {unseenCount > 0 && (
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                className="absolute bottom-3 left-1/2 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white shadow-lg hover:bg-blue-700"
+              >
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                {unseenCount === 1 ? '1 nova mensagem' : `${unseenCount} novas mensagens`}
+              </button>
+            )}
           </div>
 
-          {/* Chips de Resposta Rápida */}
-          <div className="border-t border-slate-100 px-4 py-2 bg-slate-50/50 flex items-center gap-2 overflow-x-auto scrollbar-none">
+          {/* Sugestões: preenchem o rascunho, não enviam */}
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-slate-100 px-3 py-2 scrollbar-none dark:border-slate-800">
             {quickReplies.map((reply) => (
               <button
                 key={reply}
                 type="button"
-                onClick={() => void handleSendMessage(reply)}
-                className="shrink-0 rounded-full border border-blue-200 bg-white px-3 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 transition-colors shadow-2xs"
+                onClick={() => applyQuickReply(reply)}
+                disabled={!conversation?.id}
+                className="min-h-8 shrink-0 whitespace-nowrap rounded-full border border-blue-200 bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
               >
                 {reply}
               </button>
             ))}
           </div>
 
-          {/* Alerta de erro de envio */}
-          {sendError && (
-            <div className="border-t border-red-100 bg-red-50 px-3 py-1.5 text-[11px] text-red-600 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
+          {(sendError || attachmentError) && (
+            <div
+              role="alert"
+              className="flex shrink-0 items-center justify-between gap-2 border-t border-red-100 bg-red-50 px-3 py-1.5 text-xs text-red-700"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{sendError}</span>
+                <span>{sendError || attachmentError}</span>
               </span>
               <button
                 type="button"
-                onClick={() => setSendError(null)}
-                className="text-[10px] font-bold text-red-700 hover:underline"
+                onClick={() => {
+                  setSendError(null);
+                  setAttachmentError(null);
+                }}
+                className="min-h-8 shrink-0 text-[11px] font-bold hover:underline"
               >
                 Dispensar
               </button>
             </div>
           )}
 
-          {/* Barra de Input Inferior */}
+          {attachments.length > 0 && (
+            <ul
+              aria-label="Anexos selecionados"
+              className="flex shrink-0 gap-2 overflow-x-auto border-t border-slate-100 px-3 py-2 dark:border-slate-800"
+            >
+              {attachments.map((file, index) => (
+                <li
+                  key={`${file.filename}-${index}`}
+                  className="flex max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-2 pr-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                  <span className="truncate">{file.filename}</span>
+                  <span className="shrink-0 tabular-nums text-slate-400">{formatBytes(file.byte_size)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
+                    aria-label={`Remover ${file.filename}`}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Composer ancorado */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void handleSendMessage();
             }}
-            className="border-t border-slate-100 p-3 bg-white flex items-center gap-2"
+            className="flex shrink-0 items-end gap-2 border-t border-slate-200 bg-white px-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pt-2 dark:border-slate-800 dark:bg-slate-950 lg:px-3"
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0 text-slate-400 hover:text-slate-600 rounded-xl"
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
-
             <input
-              type="text"
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept={ACCEPTED_ATTACHMENT_TYPES.join(',')}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              data-testid="proposal-chat-file-input"
+              onChange={(e) => void handleFilesSelected(e.target.files)}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!canCompose || attachments.length >= MAX_ATTACHMENTS}
+              aria-label="Anexar arquivo"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-slate-800"
+            >
+              <Paperclip className="h-5 w-5" />
+            </button>
+
+            <label htmlFor="proposal-chat-composer" className="sr-only">
+              Mensagem para {proposal.company.name}
+            </label>
+            <textarea
+              id="proposal-chat-composer"
+              ref={composerRef}
+              rows={1}
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              placeholder={
-                !conversation?.id ? 'Inicializando canal seguro...' : 'Digite sua mensagem...'
-              }
+              onKeyDown={handleComposerKeyDown}
+              placeholder={!conversation?.id ? 'Inicializando canal seguro...' : 'Digite sua mensagem...'}
               disabled={!conversation?.id || sending}
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+              className="min-h-11 flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base leading-6 text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 lg:text-[15px]"
+              style={{ maxHeight: COMPOSER_MAX_HEIGHT }}
             />
 
             <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0 text-slate-400 hover:text-slate-600 rounded-xl"
-            >
-              <Smile className="h-4 w-4" />
-            </Button>
-
-            <Button
               type="submit"
-              disabled={!inputMessage.trim() || sending || !conversation?.id}
+              disabled={(!inputMessage.trim() && !attachments.length) || !canCompose}
               size="icon"
               aria-label="Enviar mensagem"
-              className="h-9 w-9 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-2xs disabled:opacity-50"
+              className="h-11 w-11 shrink-0 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </Button>
           </form>
         </div>
 
-        {/* Coluna 3: Aside Lateral Direita (320px -> 4 cols no grid 12) */}
-        <aside className="lg:col-span-4 space-y-4">
-          {/* Card 1: Resumo da proposta ou solicitação */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3.5">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                <FileText className="h-4 w-4" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
+        {/* Backdrop do painel de contexto (mobile) */}
+        {contextOpen && (
+          <button
+            type="button"
+            aria-label="Fechar detalhes"
+            onClick={() => setContextOpen(false)}
+            className="absolute inset-0 z-10 bg-slate-950/40 lg:hidden"
+          />
+        )}
+
+        {/* Painel de contexto: lateral no desktop, drawer no mobile */}
+        <aside
+          id="proposal-chat-context"
+          aria-label="Contexto da conversa"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setContextOpen(false);
+          }}
+          className={cn(
+            'absolute inset-y-0 right-0 z-20 flex w-[min(360px,90vw)] flex-col overflow-y-auto border-l border-slate-200 bg-white transition-transform duration-200 motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-950',
+            contextOpen ? 'translate-x-0' : 'invisible translate-x-full lg:visible',
+            'lg:static lg:z-auto lg:w-80 lg:translate-x-0 xl:w-[340px]'
+          )}
+        >
+          <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800 lg:hidden">
+            <span className="text-sm font-semibold">Detalhes</span>
+            <button
+              type="button"
+              onClick={() => setContextOpen(false)}
+              aria-label="Fechar painel de detalhes"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="space-y-5 p-4">
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">
                 {isPublished ? 'Resumo da proposta' : 'Resumo da solicitação'}
-              </h3>
-            </div>
+              </h2>
 
-            {!isPublished ? (
-              <div className="space-y-3.5">
-                <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
-                    <Clock className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span>Sua proposta está em preparação</span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    A empresa recebeu sua solicitação e está elaborando as condições comerciais. Você já pode tirar dúvidas sobre o projeto pelo chat.
-                  </p>
-                </div>
-
-                <div className="divide-y divide-slate-100 border-t border-slate-100 pt-1 text-xs">
-                  <div className="flex items-center justify-between py-2">
-                    <span className="text-slate-500 font-medium">Local do projeto</span>
-                    <span className="font-semibold text-slate-900">{getProposalLocation(proposal)}</span>
-                  </div>
-
-                  {proposal.request?.project_profile && (
-                    <div className="flex items-center justify-between py-2">
-                      <span className="text-slate-500 font-medium">Tipo de projeto</span>
-                      <span className="font-semibold text-slate-900">
-                        {getProposalSolutionLabel(proposal) || proposal.request.project_profile}
-                      </span>
+              {!isPublished ? (
+                <>
+                  <div className="space-y-1 rounded-lg border border-blue-100 bg-blue-50/70 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-900">
+                      <Clock className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+                      <span>Sua proposta está em preparação</span>
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between py-2">
-                    <span className="text-slate-500 font-medium">Solicitação criada</span>
-                    <span className="font-semibold text-slate-900">{formatDate(proposal.created_at)}</span>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      A empresa recebeu sua solicitação e está elaborando as condições comerciais.
+                      Você já pode tirar dúvidas sobre o projeto pelo chat.
+                    </p>
                   </div>
-                </div>
-
-                <Button
-                  variant="outline"
-                  onClick={onViewProposal}
-                  className="w-full text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50 rounded-xl h-9"
-                >
-                  <span>Ver detalhes da solicitação</span>
-                  <span className="ml-1">→</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                {/* Foto e Título */}
-                <div className="space-y-2">
+                  <dl className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                    <ContextRow label="Local do projeto" value={getProposalLocation(proposal)} />
+                    {proposal.request?.project_profile && (
+                      <ContextRow
+                        label="Tipo de projeto"
+                        value={getProposalSolutionLabel(proposal) || proposal.request.project_profile}
+                      />
+                    )}
+                    <ContextRow label="Solicitação criada" value={formatDate(proposal.created_at)} />
+                  </dl>
+                  <Button
+                    variant="outline"
+                    onClick={onViewProposal}
+                    className="h-11 w-full rounded-lg text-xs font-semibold text-blue-700"
+                  >
+                    Ver detalhes da solicitação
+                  </Button>
+                </>
+              ) : (
+                <>
                   {proposal.company.banner_url ? (
-                    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-100">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border border-slate-100 bg-slate-100">
                       <Image
                         src={proposal.company.banner_url}
                         alt={`Imagem da proposta de ${proposal.company.name}`}
                         fill
                         unoptimized
-                        className="h-full w-full object-cover"
+                        className="object-cover"
                       />
                     </div>
                   ) : null}
-
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      {proposal.version?.title || 'Proposta comercial'}
-                    </h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{getProposalLocation(proposal)}</p>
-                    {proposal.request?.project_profile && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <span className="rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                          {getProposalSolutionLabel(proposal) || proposal.request.project_profile}
-                        </span>
-                      </div>
-                    )}
+                    <h3 className="text-sm font-semibold">{proposal.version?.title || 'Proposta comercial'}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">{getProposalLocation(proposal)}</p>
+                    {proposal.company.rating_avg ? (
+                      <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">
+                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                        <span className="tabular-nums">{proposal.company.rating_avg.toFixed(1)}</span>
+                        {proposal.company.reviews_count ? (
+                          <span className="text-slate-400">({proposal.company.reviews_count} avaliações)</span>
+                        ) : null}
+                      </p>
+                    ) : null}
                   </div>
-                </div>
-
-                {/* Linhas de KPIs técnicos */}
-                <div className="divide-y divide-slate-100 border-t border-slate-100 pt-2 text-xs">
-                  {power && (
-                    <div className="flex items-center justify-between py-2">
-                      <span className="text-slate-500 font-medium flex items-center gap-1.5">
-                        <Zap className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Potência do sistema</span>
-                      </span>
-                      <span className="font-bold text-slate-900">{power}</span>
-                    </div>
-                  )}
-
-                  {generation && (
-                    <div className="flex items-center justify-between py-2">
-                      <span className="text-slate-500 font-medium flex items-center gap-1.5">
-                        <Zap className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Geração estimada</span>
-                      </span>
-                      <span className="font-bold text-slate-900">{generation}</span>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between py-2">
-                    <span className="text-slate-500 font-medium flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-blue-600" />
-                      <span>Valor total</span>
-                    </span>
-                    <span className="font-bold text-slate-900">{price.isAvailable ? price.formatted : 'Sob consulta'}</span>
-                  </div>
-
-                  {deadline && (
-                    <div className="flex items-center justify-between py-2">
-                      <span className="text-slate-500 font-medium flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Prazo de instalação</span>
-                      </span>
-                      <span className="font-bold text-slate-900">{deadline}</span>
-                    </div>
-                  )}
-                </div>
-
-                <Button
-                  variant="outline"
-                  onClick={onViewProposal}
-                  className="w-full text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50 rounded-xl h-9"
-                >
-                  <span>Ver proposta completa</span>
-                  <span className="ml-1">→</span>
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Card 2: Arquivos compartilhados */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3.5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900">Arquivos compartilhados ({sharedFiles.length})</h3>
-              </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400">
-                <Download className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <div className="space-y-2">
-              {sharedFiles.length ? sharedFiles.map((f) => (
-                <div
-                  key={f.name}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 p-2.5"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-500 text-[10px] font-extrabold text-white">
-                      PDF
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">{f.name}</p>
-                      <p className="text-[10px] text-slate-400">{f.size}</p>
-                    </div>
-                  </div>
+                  <dl className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                    {power && <ContextRow icon label="Potência do sistema" value={power} />}
+                    {generation && <ContextRow icon label="Geração estimada" value={generation} />}
+                    <ContextRow label="Valor total" value={price.isAvailable ? price.formatted : 'Sob consulta'} />
+                    {deadline && <ContextRow label="Prazo de instalação" value={deadline} />}
+                    <ContextRow
+                      label="Recebida em"
+                      value={formatDate(proposal.published_at || proposal.created_at)}
+                    />
+                  </dl>
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 shrink-0 text-slate-500 hover:text-blue-600"
+                    variant="outline"
+                    onClick={onViewProposal}
+                    className="h-11 w-full rounded-lg text-xs font-semibold text-blue-700"
                   >
-                    <Download className="h-4 w-4" />
+                    Ver proposta completa
                   </Button>
-                </div>
-              )) : (
-                <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-500">
+                </>
+              )}
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">Arquivos compartilhados ({sharedFiles.length})</h2>
+              {sharedFiles.length ? (
+                <ul className="space-y-1.5">
+                  {sharedFiles.map((f) => (
+                    <li
+                      key={f.url || f.name}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 p-2 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold">{f.name}</p>
+                          {f.size && <p className="text-[11px] tabular-nums text-slate-400">{f.size}</p>}
+                        </div>
+                      </div>
+                      {f.url && (
+                        <a
+                          href={f.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Baixar ${f.name}`}
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                        >
+                          <Download className="h-4 w-4" />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-700">
                   Nenhum arquivo compartilhado nesta conversa.
                 </p>
               )}
-            </div>
-          </div>
+            </section>
 
-          {/* Card 3: Ações rápidas */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Ações rápidas
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onMeeting}
-                className="h-9 px-2 text-[11px] font-semibold text-slate-700 border-slate-200 rounded-xl gap-1 hover:bg-slate-50"
-              >
-                <CalendarClock className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">Agendar reunião</span>
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onNegotiate}
-                className="h-9 px-2 text-[11px] font-semibold text-slate-700 border-slate-200 rounded-xl gap-1 hover:bg-slate-50"
-              >
-                <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">Solicitar ajuste</span>
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                asChild
-                className="h-9 px-2 text-[11px] font-semibold text-slate-700 border-slate-200 rounded-xl gap-1 hover:bg-slate-50"
-              >
-                <a href={(proposal.company as { phone?: string | null }).phone ? `tel:${(proposal.company as { phone?: string | null }).phone}` : '#'}>
-                  <Phone className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">Ligar para empresa</span>
-                </a>
-              </Button>
-            </div>
+            {(onMeeting || (onNegotiate && isPublished) || companyPhone) && (
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold">Ações</h2>
+                <div className="grid gap-2">
+                  {onMeeting && (
+                    <Button
+                      variant="outline"
+                      onClick={onMeeting}
+                      className="h-11 justify-start gap-2 rounded-lg text-xs font-semibold"
+                    >
+                      <CalendarClock className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                      Agendar reunião
+                    </Button>
+                  )}
+                  {onNegotiate && isPublished && (
+                    <Button
+                      variant="outline"
+                      onClick={onNegotiate}
+                      className="h-11 justify-start gap-2 rounded-lg text-xs font-semibold"
+                    >
+                      <FileText className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                      Solicitar ajuste
+                    </Button>
+                  )}
+                  {companyPhone && (
+                    <Button variant="outline" asChild className="h-11 justify-start gap-2 rounded-lg text-xs font-semibold">
+                      <a href={`tel:${companyPhone}`}>Ligar para empresa</a>
+                    </Button>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
         </aside>
       </div>
+    </section>
+  );
+}
+
+function ContextRow({ label, value, icon }: { label: string; value: string; icon?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="flex items-center gap-1.5 text-slate-500">
+        {icon && <Zap className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />}
+        {label}
+      </dt>
+      <dd className="whitespace-nowrap text-right font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }

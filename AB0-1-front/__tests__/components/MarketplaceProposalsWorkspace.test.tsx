@@ -5,11 +5,12 @@ import { marketplaceProposalsApi, type MarketplaceProposal } from '@/lib/api';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockSearch = new URLSearchParams();
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
   usePathname: () => '/review-dashboard/proposals',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mockSearch,
 }));
 
 jest.mock('@/lib/api', () => ({
@@ -91,6 +92,7 @@ const mockProposalAccepted: MarketplaceProposal = {
 describe('MarketplaceProposalsWorkspace', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSearch = new URLSearchParams();
   });
 
   it('exibe estado de lista vazia legítima', async () => {
@@ -174,5 +176,32 @@ describe('MarketplaceProposalsWorkspace', () => {
         screen.getByText(/Não foi possível carregar suas propostas/i)
       ).toBeInTheDocument();
     });
+  });
+
+  // Spec 034 — G-NAV-05/G-NAV-08
+  it('aplica o filtro da lista a partir da URL (voltar/avançar)', async () => {
+    mockSearch = new URLSearchParams('tab=awaiting');
+    (marketplaceProposalsApi.list as jest.Mock).mockResolvedValueOnce({
+      proposals: [mockProposalPublished, mockProposalDraft],
+    });
+
+    render(<MarketplaceProposalsWorkspace />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'EcoEnergy Soluções' })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('heading', { name: 'Solar Top SC' })).not.toBeInTheDocument();
+  });
+
+  it('não troca silenciosamente um projeto inexistente pelo primeiro', async () => {
+    mockSearch = new URLSearchParams('project=999999');
+    (marketplaceProposalsApi.list as jest.Mock).mockResolvedValueOnce({
+      proposals: [mockProposalPublished],
+    });
+
+    render(<MarketplaceProposalsWorkspace />);
+
+    expect(await screen.findByTestId('buyer-project-not-found')).toBeInTheDocument();
+    expect(screen.queryByTestId('buyer-project-header')).not.toBeInTheDocument();
   });
 });
