@@ -536,3 +536,39 @@ export function getProposalConsultant(proposal: MarketplaceProposal): {
   };
 }
 
+
+export type ProposalSortOption = 'recent' | 'oldest' | 'highest' | 'lowest';
+
+/**
+ * Ordena propostas sem tratar preço desconhecido como zero (Spec 034, G-PRO-02):
+ * propostas sem valor publicado ficam sempre no fim nas ordenações por preço.
+ */
+export function sortProposals(
+  proposals: MarketplaceProposal[],
+  sortBy: ProposalSortOption
+): MarketplaceProposal[] {
+  const time = (p: MarketplaceProposal) => new Date(p.created_at).getTime();
+  const price = (p: MarketplaceProposal) => {
+    const display = getProposalDisplayPrice(p);
+    return display.isAvailable ? display.rawCents : null;
+  };
+  return [...proposals].sort((a, b) => {
+    if (sortBy === 'oldest') return time(a) - time(b);
+    if (sortBy === 'highest' || sortBy === 'lowest') {
+      const pa = price(a);
+      const pb = price(b);
+      if (pa == null && pb == null) return time(b) - time(a);
+      if (pa == null) return 1;
+      if (pb == null) return -1;
+      return sortBy === 'highest' ? pb - pa : pa - pb;
+    }
+    return time(b) - time(a);
+  });
+}
+
+/** Extrai potência em kWp de um texto; ignora consumo (kWh) para não confundir unidades. */
+export function extractPowerKwp(text: string | null | undefined): string | null {
+  if (!text || /kwh/i.test(text)) return null;
+  const match = text.match(/(\d+(?:[.,]\d+)?)/);
+  return match ? match[1].replace('.', ',') : null;
+}
