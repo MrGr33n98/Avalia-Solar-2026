@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import HomeHeroBanner from '@/components/home/HomeHeroBanner';
 import { HOME_COPY, HOME_RESOURCES, loadHomeSections } from '@/lib/i18n/international-home';
 import { LIST_COPY } from '@/lib/i18n/international-list-copy';
 import { getInternationalList } from '@/lib/server/i18n/international-list';
@@ -26,18 +27,18 @@ export default function InternationalHomePage({ params }: Props) {
   if (!locale || process.env.I18N_PUBLIC_ROUTES_PREVIEW_ENABLED !== 'true') notFound();
   const copy = INTERNATIONAL_COPY[locale];
   return (
-    <main lang={locale} className="mx-auto max-w-5xl px-4 py-12 md:px-8 md:py-20">
-      <p className="text-sm font-semibold text-slate-600">Avalia Solar</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">{copy.title}</h1>
-      <p className="mt-4 max-w-3xl text-lg leading-relaxed">{copy.intro}</p>
-      <p className="mt-4 text-sm text-slate-600">{copy.preview}</p>
-      <div className="mt-8 grid gap-3 sm:grid-cols-2">
+    <main lang={locale} className="mx-auto w-full max-w-[1330px] px-4 py-4 md:px-6 md:py-6">
+      {/* Only the institutional creative is eligible until campaign translations are reviewed. */}
+      <HomeHeroBanner headline={copy.title} subheadline={copy.intro}
+        ctaText={copy.companies} ctaHref={`${internationalHome(locale)}/companies`} />
+      <p className="mt-3 text-sm leading-relaxed text-slate-600">{copy.preview}</p>
+      <nav aria-label={copy.home} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
         {HOME_RESOURCES.map((resource) => (
-          <Link key={resource} href={`${internationalHome(locale)}/${resource}`} className="rounded-lg border p-4 text-sm font-semibold hover:bg-slate-50">
+          <Link key={resource} href={`${internationalHome(locale)}/${resource}`} className="flex min-h-11 items-center rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
             {copy[resource]}
           </Link>
         ))}
-      </div>
+      </nav>
       <Suspense fallback={null}>
         <HomeDiscovery locale={locale} />
       </Suspense>
@@ -52,7 +53,7 @@ export default function InternationalHomePage({ params }: Props) {
           ))}
         </div>
       </section>
-      <nav className="mt-8 flex flex-wrap gap-4" aria-label={copy.home}>
+      <nav className="mt-8 flex flex-wrap gap-4" aria-label={LOCALE_LABELS[locale]}>
         {LOCALES.map((item) => (
           <Link key={item} href={internationalHome(item)} lang={item} aria-current={locale === item ? 'page' : undefined}
             className="text-sm underline underline-offset-4">{LOCALE_LABELS[item]}</Link>
