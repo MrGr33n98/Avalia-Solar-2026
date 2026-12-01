@@ -5,8 +5,8 @@ Baseline: PR #267, fd5124e. Todos os checks executados desse SHA passaram (dois 
 | EPIC | Entrega existente | Pendência mínima para aceite |
 |---|---|---|
 | 01 | Seletor, preferência local, navegação de prévia | Screenshots 320–1440, preferência autenticada, E2E com flags |
-| 02 | Navegação, ribbon/footer, busca/autocomplete e cards localizados; Home SSR piloto com até quatro registros revistos por seção | Paridade integral da Home original (hero, ribbon, recomendações, comparação, CTAs), drawer, auth, E2E e validação visual |
-| 03 | Prévia empresa, FAQ, serviços | Paridade Brand Page, reputação, projetos, CTAs |
+| 02 | Navegação, ribbon/footer, busca/autocomplete e cards localizados; Home SSR piloto com hero institucional localizado, atalhos compactos e até quatro registros revistos por seção | Paridade integral da Home original (campanhas de banner, ribbon completo, recomendações, comparação, CTAs), drawer, auth, E2E e validação visual |
+| 03 | Prévia empresa, FAQ, serviços; reputação e localização públicas validadas | Paridade Brand Page, reviews individuais, projetos, produtos, CTAs com gating, validação visual |
 | 04 | Produto/descrições piloto | Especificações, dados reais, paridade funcional |
 | 05 | Busca produto, MCP, Web e autocomplete piloto por tradução atual | Serviços, benchmark, tokenização chinês, paridade OpenSearch e homologação do autocomplete |
 | 06 | Workflow, hash, jobs, limites | Demais recursos, cancelamento, retries, segurança e escala |
