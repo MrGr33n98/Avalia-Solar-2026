@@ -34,6 +34,7 @@ module Api
                        available_locales: available_locales(type, record, locale),
                        faqs: ::LocalizedContent::PublicPageSections.faqs(record, locale),
                        services: ::LocalizedContent::PublicPageSections.services(record, locale),
+                       reviews: ::LocalizedContent::PublicPageSections.reviews(record, locale),
                        article_body: type == 'Article' ? ::LocalizedContent::ArticleBody.published_body(record, fields['content']) : nil }
       end
 
