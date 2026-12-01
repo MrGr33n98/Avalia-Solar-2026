@@ -22,7 +22,9 @@ module Mcp
           case name
           when 'list_integrators'
             search(args)
-          when 'show_integrator_profile', 'get_integrator_reputation', 'show_storefront_profile'
+          when 'show_integrator_profile'
+            with_locale(reference(args), args)
+          when 'get_integrator_reputation', 'show_storefront_profile'
             reference(args)
           when 'get_company_services'
             result = reference(args)
@@ -31,7 +33,7 @@ module Mcp
 
             result.merge('limit' => limit)
           when 'list_solar_categories'
-            categories(args)
+            with_locale(categories(args), args)
           when 'compare_integrators'
             comparison(args)
           else
@@ -40,6 +42,17 @@ module Mcp
         end
 
         private
+
+        def with_locale(result, args)
+          return result unless args.key?('locale')
+
+          locale = args['locale']
+          unless ['pt-BR', *LocalizedContent::Registry::LOCALES].include?(locale)
+            raise Invalid, 'Unsupported locale.'
+          end
+
+          result.merge('locale' => locale)
+        end
 
         def string!(value, label, max: MAX_STRING)
           raise Invalid, "Invalid #{label}." unless value.is_a?(String) && value.strip.present? && value.length <= max

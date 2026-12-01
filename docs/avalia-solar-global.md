@@ -41,3 +41,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - LocalizedContentAttempt registra tentativas antes do provedor e impede duplicação no mesmo dia; limite diário global explícito (0 por padrão, máximo 100). Uma tentativa pode consumir duas chamadas via fallback; isso não é um teto monetário.
 - Rake localized_content:batch opera em dry-run por padrão; APPLY=true exige REASON e flags. localized_content:stage importa tradução manual revisável de JSON com digest. Não existe callback automático de cadastro ainda.
 - Não executar backfill real até homologar migrations, testes, visibilidade, orçamento, curadoria, fila e consumo de tokens.
+
+## MCP público — piloto
+- Flag MCP_PUBLIC_LOCALIZATION_ENABLED (desligada por padrão) adiciona locale opcional a list_solar_categories e show_integrator_profile. Validação por allowlist; uso de tradução publicada e atual; campos de fallback identificados. Não muda nomes, autorização, cursor de outros endpoints ou schema de ferramentas privadas.
+- Traduções da descrição do perfil e nome/descrição da categoria apenas. Limitações, busca, demais tools, SDK, interface e documentação multilíngue permanecem pendentes.

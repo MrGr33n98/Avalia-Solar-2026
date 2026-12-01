@@ -148,9 +148,15 @@ module Mcp
 
       def show_integrator_profile(args)
         company = company_reference(args)
+        integrator = public_company(company, detailed: true)
+        locale = args['locale']
+        if LocalizedContent::Registry::LOCALES.include?(locale)
+          overlays = LocalizedContent::Reader.overlays([company], locale)
+          localize_fields(integrator, overlays.fetch(company.id, {}), locale, { description: 1200 })
+        end
         payload = envelope(
           source_type: 'company_declared',
-          data: { integrator: public_company(company, detailed: true) },
+          data: { integrator: integrator },
           limitations: ['Cobertura geográfica informada pela empresa, não necessariamente verificada.']
         )
         enforce_preview_budget(payload)
@@ -197,6 +203,24 @@ module Mcp
         }
       end
 
+      # Metadados por objeto identificam fallback sem alterar o envelope público.
+      def localize_fields(payload, overlays, locale, limits)
+        translated = []
+        fallback = []
+        limits.each do |field, max|
+          if overlays.key?(field.to_s)
+            payload[field] = overlays.fetch(field.to_s).first(max)
+            translated << field.to_s
+          elsif payload[field].present?
+            fallback << field.to_s
+          end
+        end
+        payload[:translation] = {
+          requested_locale: locale, source_locale: 'pt-BR',
+          translated_fields: translated, fallback_fields: fallback
+        }
+      end
+
       def list_solar_categories(args)
         filters = args.except('limit', 'cursor')
         limit = args.fetch('limit')
@@ -210,12 +234,19 @@ module Mcp
                         Cursor.encode(offset: offset + limit, scope: 'list_solar_categories',
                                       filters: filters, principal: @principal)
                       end
-        categories = page.first(limit).map do |category|
-          {
+        records = page.first(limit)
+        locale = args['locale']
+        overlays = LocalizedContent::Reader.overlays(records, locale)
+        categories = records.map do |category|
+          payload = {
             id: category.id, name: category.name, slug: category.seo_url,
             description: ActionController::Base.helpers.strip_tags(category.description.to_s).first(500),
             parent_id: category.parent_id, vertical: nil
           }
+          if LocalizedContent::Registry::LOCALES.include?(locale)
+            localize_fields(payload, overlays.fetch(category.id, {}), locale, { name: 200, description: 500 })
+          end
+          payload
         end
         envelope(source_type: 'platform_derived',
                  data: { categories: categories, next_cursor: next_cursor },
