@@ -89,3 +89,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## Wizard — detalhes, revisão, OTP e sucesso
 - 78 frases com quatro traduções adicionais; rótulos dos campos e opções, resumo de revisão, OTP, confirmação, consentimento com aviso de documentos legais em português. Valores canônicos e validações não mudam; mensagens desconhecidas do backend permanecem originais. Textos jurídicos completos e revisão profissional das traduções ainda pendentes.
 - CI dedicado do commit 9957b14: frontend, PostgreSQL/Rails e CLI passaram. Novo commit requer validação própria.
+
+## Curadoria de traduções
+- Edição de rascunhos no ActiveAdmin com Pundit, validação de origem/números, bloqueio de edição de publicados e controle otimista pelo digest de texto. Revisão não publica automaticamente. Log de operação inclui ID e revisor, sem texto.
+- CLI R0: avalia i18n queue --locale en --limit 25; avalia i18n attempts --days 7. O segundo mede reservas, não custo monetário. Operações de escrita continuam no Rails/ActiveAdmin; não criar UPDATE SQL que contorne Workflow e revisão.
+- Testes de revisão e import/registro adicionados. Validar formulário e autorização administrativa em staging.

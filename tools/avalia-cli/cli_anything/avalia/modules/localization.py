@@ -112,3 +112,41 @@ def register_localization_module(
             return {"scope": "eligible_plain_text_fields_only", "items": items}
 
         execute_command(ctx, "i18n.audit", "R0", run, render_generic("Auditoria multilíngue"))
+
+    @i18n_group.command("queue")
+    @click.option("--locale", type=click.Choice(list(_LOCALES)))
+    @click.option("--limit", type=click.IntRange(1, 100), default=25)
+    @pass_ctx
+    def queue_cmd(ctx: Any, locale: str | None, limit: int) -> None:
+        """Lista rascunhos aguardando revisão, sem publicar ou enviar dados a IA."""
+        def run() -> dict:
+            condition = f"AND locale = '{locale}'" if locale in _LOCALES else ""
+            rows = query_rows(ctx.backend, f"""
+                SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
+                  SELECT id, entity_type, entity_id, field, locale, provider, created_at, updated_at
+                  FROM localized_content_entries
+                  WHERE status = 'draft' {condition}
+                  ORDER BY created_at, id LIMIT {int(limit)}
+                ) c;
+            """)
+            return {"items": rows, "returned": len(rows), "scope": "draft_review_queue"}
+
+        execute_command(ctx, "i18n.queue", "R0", run, render_generic("Fila de revisão"))
+
+    @i18n_group.command("attempts")
+    @click.option("--days", type=click.IntRange(1, 30), default=7)
+    @pass_ctx
+    def attempts_cmd(ctx: Any, days: int) -> None:
+        """Exibe tentativas reservadas; não equivale ao custo faturado pelo provedor."""
+        def run() -> dict:
+            rows = query_rows(ctx.backend, f"""
+                SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
+                  SELECT attempted_on, locale, COUNT(*) AS attempts
+                  FROM localized_content_attempts
+                  WHERE attempted_on >= (NOW() AT TIME ZONE 'UTC')::date - {int(days) - 1}
+                  GROUP BY attempted_on, locale ORDER BY attempted_on DESC, locale
+                ) c;
+            """)
+            return {"items": rows, "total_attempts": sum(int(r["attempts"]) for r in rows)}
+
+        execute_command(ctx, "i18n.attempts", "R0", run, render_generic("Tentativas de tradução"))

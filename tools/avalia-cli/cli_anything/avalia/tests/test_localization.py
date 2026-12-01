@@ -40,5 +40,5 @@ def test_cli_import_and_registration():
 
     result = CliRunner().invoke(cli, ["i18n", "--help"])
     assert result.exit_code == 0, result.output
-    for command in ("locales", "status", "coverage", "audit"):
+    for command in ("locales", "status", "coverage", "audit", "queue", "attempts"):
         assert command in result.output

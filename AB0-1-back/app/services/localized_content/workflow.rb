@@ -21,6 +21,23 @@ module LocalizedContent
       end
     end
 
+    def revise!(entry, text:, reviewer:, expected_digest:)
+      raise ArgumentError, 'Revisor obrigatório' if reviewer.to_s.strip.blank?
+
+      record = Registry.scope(entry.entity_type).find(entry.entity_id)
+      record.with_lock do
+        entry.with_lock do
+          raise ArgumentError, 'Somente rascunhos podem ser editados' unless entry.status == 'draft'
+          raise ArgumentError, 'Rascunho alterado por outro operador' unless Registry.digest(entry.translated_text) == expected_digest
+
+          validate_pair!(Registry.source(record, entry.field), text, entry.source_digest)
+          entry.update!(translated_text: text, provider: 'manual', reviewed_by: nil, reviewed_at: nil)
+        end
+      end
+      Rails.logger.info("localized_content.revise entry_id=#{entry.id} reviewer=#{reviewer}")
+      entry
+    end
+
     def publish!(entry, reviewer:)
       raise ArgumentError, 'Revisor obrigatório' if reviewer.to_s.strip.blank?
 

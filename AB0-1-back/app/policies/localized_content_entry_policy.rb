@@ -13,7 +13,11 @@ class LocalizedContentEntryPolicy < ApplicationPolicy
     false
   end
 
-  alias update? create?
+  def update?
+    user.is_a?(AdminUser) && record.is_a?(LocalizedContentEntry) && record.status == 'draft'
+  end
+
+  alias edit? update?
   alias destroy? create?
 
   class Scope < ApplicationPolicy::Scope

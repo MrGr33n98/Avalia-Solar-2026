@@ -2,13 +2,40 @@
 
 ActiveAdmin.register LocalizedContentEntry do
   menu label: 'Traduções', if: proc { ENV['LOCALIZED_CONTENT_ADMIN_ENABLED'] == 'true' }
-  actions :index, :show
+  actions :index, :show, :edit, :update
+  permit_params :translated_text
+  scope :all, default: true
+  scope('Rascunhos') { |entries| entries.where(status: 'draft') }
+  scope('Publicadas') { |entries| entries.where(status: 'published') }
+  scope('Revogadas') { |entries| entries.where(status: 'revoked') }
   config.batch_actions = false
 
   controller do
     before_action do
       head :not_found unless ENV['LOCALIZED_CONTENT_ADMIN_ENABLED'] == 'true'
     end
+
+    def update
+      authorize! :update, resource
+      text = params.require(:localized_content_entry).permit(:translated_text).fetch(:translated_text)
+      LocalizedContent::Workflow.revise!(
+        resource, text: text, reviewer: "admin:#{current_admin_user.id}",
+        expected_digest: params[:expected_text_digest]
+      )
+      redirect_to resource_path, notice: 'Rascunho atualizado. Aprovação ainda necessária.'
+    rescue ArgumentError, ActiveRecord::RecordNotFound => e
+      redirect_to resource_path, alert: e.message
+    end
+  end
+
+  form do |f|
+    f.semantic_errors
+    f.inputs 'Rascunho de tradução' do
+      f.input :translated_text, as: :text
+      input type: 'hidden', name: 'expected_text_digest',
+            value: LocalizedContent::Registry.digest(f.object.translated_text)
+    end
+    f.actions
   end
 
   filter :entity_type, as: :select, collection: LocalizedContent::Registry::FIELDS.keys
