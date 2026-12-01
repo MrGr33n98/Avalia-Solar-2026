@@ -708,6 +708,228 @@ const COPY: Record<string, readonly string[]> = {
     "Gestionar preferencias",
     "Gerir preferências",
     "管理偏好"
+  ],
+  "Meu painel": [
+    "My dashboard",
+    "Mi panel",
+    "O meu painel",
+    "我的控制台"
+  ],
+  "MEU PAINEL": [
+    "MY DASHBOARD",
+    "MI PANEL",
+    "O MEU PAINEL",
+    "我的控制台"
+  ],
+  "Painel": [
+    "Dashboard",
+    "Panel",
+    "Painel",
+    "控制台"
+  ],
+  "Meu perfil": [
+    "My profile",
+    "Mi perfil",
+    "O meu perfil",
+    "我的资料"
+  ],
+  "Favoritos": [
+    "Favorites",
+    "Favoritos",
+    "Favoritos",
+    "收藏"
+  ],
+  "Minhas propostas": [
+    "My proposals",
+    "Mis propuestas",
+    "As minhas propostas",
+    "我的报价"
+  ],
+  "Chat": [
+    "Chat",
+    "Chat",
+    "Chat",
+    "聊天"
+  ],
+  "Soluções que uso": [
+    "Solutions I use",
+    "Soluciones que utilizo",
+    "Soluções que utilizo",
+    "我使用的方案"
+  ],
+  "Conquistas": [
+    "Achievements",
+    "Logros",
+    "Conquistas",
+    "成就"
+  ],
+  "Recompensas": [
+    "Rewards",
+    "Recompensas",
+    "Recompensas",
+    "奖励"
+  ],
+  "Ajuda e suporte": [
+    "Help and support",
+    "Ayuda y soporte",
+    "Ajuda e apoio",
+    "帮助与支持"
+  ],
+  "Visão geral": [
+    "Overview",
+    "Vista general",
+    "Visão geral",
+    "概览"
+  ],
+  "Minhas avaliações": [
+    "My reviews",
+    "Mis reseñas",
+    "As minhas avaliações",
+    "我的评价"
+  ],
+  "Produtos que uso": [
+    "Products I use",
+    "Productos que utilizo",
+    "Produtos que utilizo",
+    "我使用的产品"
+  ],
+  "Detalhes do perfil": [
+    "Profile details",
+    "Detalles del perfil",
+    "Dados do perfil",
+    "资料详情"
+  ],
+  "Perfil": [
+    "Profile",
+    "Perfil",
+    "Perfil",
+    "资料"
+  ],
+  "Fechar menu de navegação": [
+    "Close navigation menu",
+    "Cerrar menú de navegación",
+    "Fechar menu de navegação",
+    "关闭导航菜单"
+  ],
+  "Abrir menu de navegação": [
+    "Open navigation menu",
+    "Abrir menú de navegación",
+    "Abrir menu de navegação",
+    "打开导航菜单"
+  ],
+  "Central de Ajuda e Suporte Avalia Solar": [
+    "Avalia Solar help and support center",
+    "Centro de ayuda y soporte Avalia Solar",
+    "Centro de ajuda e apoio Avalia Solar",
+    "Avalia Solar 帮助中心"
+  ],
+  "Abrir Central de Ajuda e Suporte": [
+    "Open help and support center",
+    "Abrir centro de ayuda y soporte",
+    "Abrir centro de ajuda e apoio",
+    "打开帮助中心"
+  ],
+  "Ajuda": [
+    "Help",
+    "Ayuda",
+    "Ajuda",
+    "帮助"
+  ],
+  "Abrir perfil da conta": [
+    "Open account profile",
+    "Abrir perfil de la cuenta",
+    "Abrir perfil da conta",
+    "打开账户资料"
+  ],
+  "Minha conta": [
+    "My account",
+    "Mi cuenta",
+    "A minha conta",
+    "我的账户"
+  ],
+  "Administrador": [
+    "Administrator",
+    "Administrador",
+    "Administrador",
+    "管理员"
+  ],
+  "Empresa": [
+    "Company",
+    "Empresa",
+    "Empresa",
+    "企业"
+  ],
+  "Avaliador": [
+    "Reviewer",
+    "Evaluador",
+    "Avaliador",
+    "评价者"
+  ],
+  "Telefone": [
+    "Phone",
+    "Teléfono",
+    "Telefone",
+    "电话"
+  ],
+  "Local": [
+    "Location",
+    "Ubicación",
+    "Local",
+    "所在地"
+  ],
+  "Status": [
+    "Status",
+    "Estado",
+    "Estado",
+    "状态"
+  ],
+  "Aprovado": [
+    "Approved",
+    "Aprobado",
+    "Aprovado",
+    "已批准"
+  ],
+  "Pendente": [
+    "Pending",
+    "Pendiente",
+    "Pendente",
+    "待处理"
+  ],
+  "Aparência": [
+    "Appearance",
+    "Apariencia",
+    "Aparência",
+    "外观"
+  ],
+  "Adicionar empresa": [
+    "Add company",
+    "Añadir empresa",
+    "Adicionar empresa",
+    "添加企业"
+  ],
+  "Coletar QR": [
+    "Collect via QR",
+    "Recopilar por QR",
+    "Recolher por QR",
+    "通过二维码收集"
+  ],
+  "Ações da notificação": [
+    "Notification actions",
+    "Acciones de notificación",
+    "Ações da notificação",
+    "通知操作"
+  ],
+  "Notificações do tipo {category} pausadas.": [
+    "Notifications of type {category} paused.",
+    "Notificaciones de tipo {category} pausadas.",
+    "Notificações do tipo {category} em pausa.",
+    "已暂停 {category} 类型的通知。"
+  ],
+  "Reportado ao time de suporte.": [
+    "Reported to support.",
+    "Comunicado al equipo de soporte.",
+    "Comunicado à equipa de apoio.",
+    "已向支持团队报告。"
   ]
 };
 export function dashboardText(locale: Locale, source: string): string {

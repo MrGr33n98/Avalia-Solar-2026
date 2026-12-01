@@ -98,3 +98,6 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## SaaS, CRM e notificações — primeira etapa
 - 118 frases com quatro traduções adicionais. Flag independente NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW, desligada por padrão. Navegação de empresa, CRM e mobile, filtros e telas de notificações. IDs, URLs, regras de acesso e chamadas API não mudam. Mensagens dinâmicas do servidor e conteúdo privado não são enviados a IA. Outras telas e e-mails ainda pendentes.
 - CI dedicado no commit df363bd: frontend, Rails e CLI aprovados. Novo head requer novos testes.
+
+## Navegação e ações de notificações
+- Mais 37 entradas para a sidebar real do reviewer, toolbar do painel empresarial e ações de notificação. Seletor de idioma na toolbar quando as flags de dashboard e navegação estão ativas. Datas relativas nos idiomas adicionais via Intl, comportamento pt-BR mantido. Título/corpo das notificações permanecem originais; não há envio externo de dados privados. Ações existentes de desativar/reportar exibem alertas locais e não comprovam persistência; não alterar comportamento sem implementação própria.

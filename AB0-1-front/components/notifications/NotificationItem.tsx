@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -35,6 +36,7 @@ interface NotificationItemProps {
 }
 
 export const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onUndoArchive }) => {
+  const { t, locale } = useDashboardCopy();
   const router = useRouter();
   const { markAsRead, archiveNotification } = useNotificationStore();
 
@@ -63,6 +65,13 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
     const diffHours = Math.floor(diffMins / 60);
     const diffDays = Math.floor(diffHours / 24);
 
+    if (locale !== 'pt-BR' && Number.isFinite(diffMins)) {
+      const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+      if (diffMins < 1) return t('Agora');
+      if (diffMins < 60) return relative.format(-diffMins, 'minute');
+      if (diffHours < 24) return relative.format(-diffHours, 'hour');
+      return relative.format(-diffDays, 'day');
+    }
     if (diffMins < 1) return 'Agora';
     if (diffMins < 60) return `(há ${diffMins} min)`;
     if (diffHours < 24) return `(há ${diffHours} h)`;
@@ -90,7 +99,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
 
   return (
     <article
-      aria-label={!notification.read ? 'Notificação não lida' : 'Notificação'}
+      aria-label={!notification.read ? t('Notificação não lida') : t('Notificação')}
       className={cn(
         'group relative flex items-center gap-4 p-4 transition-all duration-200 border-none rounded-2xl shadow-sm hover:shadow-md cursor-pointer',
         !notification.read ? 'bg-slate-50 dark:bg-slate-800/50 ring-1 ring-blue-500/20' : 'bg-slate-100/50 dark:bg-slate-900/50'
@@ -112,7 +121,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
             {notification.title}
           </h3>
           {!notification.read && (
-            <span className="h-2 w-2 rounded-full bg-blue-600 shrink-0" title="Não lida" />
+            <span className="h-2 w-2 rounded-full bg-blue-600 shrink-0" title={t('Não lida')} />
           )}
         </div>
 
@@ -134,6 +143,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
           <Button
             variant="ghost"
             size="icon"
+            aria-label={t('Ações da notificação')}
             className="h-8 w-8 text-slate-400 hover:text-slate-700 rounded-lg shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
             onClick={(e) => e.stopPropagation()}
           >
@@ -144,23 +154,23 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); markAsRead(notification.id); }}>
             {notification.read ? (
               <>
-                <EyeOff className="mr-2 h-4 w-4 text-slate-500" /> Marcar como não lida
+                <EyeOff className="mr-2 h-4 w-4 text-slate-500" /> {t('Marcar como não lida')}
               </>
             ) : (
               <>
-                <Eye className="mr-2 h-4 w-4 text-slate-500" /> Marcar como lida
+                <Eye className="mr-2 h-4 w-4 text-slate-500" /> {t('Marcar como lida')}
               </>
             )}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleArchive(e); }}>
-            <Archive className="mr-2 h-4 w-4 text-slate-500" /> Arquivar
+            <Archive className="mr-2 h-4 w-4 text-slate-500" /> {t('Arquivar')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); alert(`Notificações do tipo ${notification.category} pausadas.`); }}>
-            <BellOff className="mr-2 h-4 w-4 text-slate-500" /> Desativar deste tipo
+            <BellOff className="mr-2 h-4 w-4 text-slate-500" /> {t('Desativar deste tipo')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); alert('Reportado ao time de suporte.'); }}>
-            <Flag className="mr-2 h-4 w-4 text-slate-500" /> Reportar problema
+            <Flag className="mr-2 h-4 w-4 text-slate-500" /> {t('Reportar problema')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
