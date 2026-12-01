@@ -3,7 +3,7 @@
 module LocalizedContent
   # Interface para operadores com acesso ao container Rails, não exposta por HTTP ou MCP.
   module OperatorCommand
-    ACTIONS = %w[inspect generate batch publish revoke].freeze
+    ACTIONS = %w[inspect generate batch publish revoke import revise].freeze
     module_function
 
     def call(payload)
@@ -19,6 +19,8 @@ module LocalizedContent
                when 'generate' then generate(payload, apply)
                when 'batch' then batch(payload, apply)
                when 'publish', 'revoke' then review(payload, apply, operator)
+               when 'import' then import_draft(payload, apply, operator)
+               when 'revise' then revise_draft(payload, apply, operator)
                end
       Rails.logger.info({ event: 'localized_content.operator', action: action, operator: operator,
                           reason: payload['reason'], result_id: result[:id] }.to_json) if apply
@@ -88,6 +90,48 @@ module LocalizedContent
       plan.merge(plan_digest: digest)
     end
 
+    def import_draft(payload, apply, operator)
+      type, field, locale, text = payload.values_at('type', 'field', 'locale', 'text')
+      raise ArgumentError, 'Idioma inválido' unless Registry::LOCALES.include?(locale)
+
+      record = Registry.scope(type).find(positive_integer(payload.fetch('entity_id')))
+      source = Registry.source(record, field)
+      source_digest = Registry.digest(source)
+      Workflow.validate_pair!(source, text, payload['source_digest'])
+      args = { type: type, id: record.id, field: field, locale: locale,
+               text: text, expected_digest: source_digest }
+      existing = LocalizedContentEntry.exists?(entity_type: type, entity_id: record.id, field: field,
+                                               locale: locale, source_digest: source_digest)
+      raise ArgumentError, 'Tradução já existe; use revisão' if existing
+
+      digest = Registry.digest(args.to_json)
+      result = { entity_type: type, entity_id: record.id, field: field, locale: locale,
+                 source_digest: source_digest, text_digest: Registry.digest(text), plan_digest: digest }
+      return result unless apply
+
+      raise ArgumentError, 'Plano alterado; simule novamente' unless payload['plan_digest'] == digest
+
+      entry = Workflow.stage!(**args, create_only: true, actor: operator, reason: payload['reason'])
+      snapshot(entry).merge(plan_digest: digest)
+    end
+
+    def revise_draft(payload, apply, operator)
+      entry = entry_for(payload)
+      raise ArgumentError, 'Somente rascunhos podem ser editados' unless entry.status == 'draft'
+
+      text = payload['text']
+      record = Registry.scope(entry.entity_type).find(entry.entity_id)
+      Workflow.validate_pair!(Registry.source(record, entry.field), text, entry.source_digest)
+      old_digest = Registry.digest(entry.translated_text)
+      digest = Registry.digest([entry.id, entry.source_digest, old_digest, Registry.digest(text)].to_json)
+      return snapshot(entry).merge(plan_digest: digest, proposed_text_digest: Registry.digest(text)) unless apply
+
+      raise ArgumentError, 'Plano alterado; simule novamente' unless payload['plan_digest'] == digest
+
+      Workflow.revise!(entry, text: text, reviewer: operator, expected_digest: old_digest, reason: payload['reason'])
+      snapshot(entry).merge(plan_digest: digest)
+    end
+
     def review(payload, apply, operator)
       entry = entry_for(payload)
       action = payload.fetch('action')
@@ -102,9 +146,9 @@ module LocalizedContent
         digest = payload['text_digest']
         Workflow.verify_text_digest!(entry, digest)
         if action == 'publish'
-          Workflow.publish!(entry, reviewer: operator, expected_text_digest: digest)
+          Workflow.publish!(entry, reviewer: operator, expected_text_digest: digest, reason: payload['reason'])
         else
-          Workflow.revoke!(entry, reviewer: operator, expected_text_digest: digest)
+          Workflow.revoke!(entry, reviewer: operator, expected_text_digest: digest, reason: payload['reason'])
         end
       end
       snapshot(entry)

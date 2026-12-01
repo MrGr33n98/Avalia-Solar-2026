@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Callable
+from pathlib import Path
 
 import click
 
@@ -160,7 +161,8 @@ def register_localization_module(
             if not dry_run and (not operator.strip() or len(reason.strip()) < 10):
                 raise AvaliaValidationError("--apply exige --operator e --reason (mínimo 10 caracteres)")
             if not dry_run and not args.get({"generate": "source_digest", "batch": "plan_digest",
-                                            "publish": "text_digest", "revoke": "text_digest"}[action]):
+                                            "publish": "text_digest", "revoke": "text_digest",
+                                            "import": "plan_digest", "revise": "plan_digest"}[action]):
                 raise AvaliaValidationError("Execute --dry-run e informe o digest retornado")
             return operator_call(ctx.env, {"action": action, "apply": not dry_run,
                                            "operator": operator, "reason": reason, **args})
@@ -223,3 +225,67 @@ def register_localization_module(
 
     register_review_action("publish")
     register_review_action("revoke")
+
+
+    @i18n_group.command("history")
+    @click.argument("entry_id", type=click.IntRange(1, 10**18 - 1))
+    @click.option("--limit", type=click.IntRange(1, 100), default=25)
+    @pass_ctx
+    def history_cmd(ctx: Any, entry_id: int, limit: int) -> None:
+        """Histórico persistente de mudanças, sem texto traduzido [R0]."""
+        def run() -> dict:
+            rows = query_rows(ctx.backend, f"""
+              SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
+                SELECT id, action, actor, reason, before_status, after_status,
+                       before_text_digest, after_text_digest, created_at
+                FROM localized_content_events
+                WHERE localized_content_entry_id = {int(entry_id)}
+                ORDER BY id DESC LIMIT {int(limit)}
+              ) c;
+            """)
+            return {"entry_id": entry_id, "items": rows, "returned": len(rows)}
+        execute_command(ctx, "i18n.history", "R0", run, render_generic("Histórico de traduções"))
+
+    def read_translation(path: str) -> str:
+        with Path(path).open("rb") as handle:
+            raw = handle.read(4001)
+        if not raw or len(raw) > 4000:
+            raise click.BadParameter("Arquivo de tradução deve ter entre 1 e 4000 bytes")
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise click.BadParameter("Arquivo precisa estar em UTF-8") from exc
+
+    @i18n_group.command("import")
+    @click.option("--resource", type=click.Choice(list(_CATALOG)), required=True)
+    @click.option("--id", "entity_id", type=click.IntRange(1, 10**18 - 1), required=True)
+    @click.option("--field", required=True)
+    @click.option("--locale", type=click.Choice(list(_LOCALES)), required=True)
+    @click.option("--source-digest", required=True)
+    @click.option("--file", "file_path", type=click.Path(exists=True, dir_okay=False), required=True)
+    @click.option("--plan-digest")
+    @click.option("--operator", default="")
+    @click.option("--reason", default="")
+    @click.option("--dry-run/--apply", default=True)
+    @pass_ctx
+    def import_cmd(ctx: Any, resource: str, entity_id: int, field: str, locale: str,
+                   source_digest: str, file_path: str, plan_digest: str | None,
+                   operator: str, reason: str, dry_run: bool) -> None:
+        """Importa texto UTF-8 como novo rascunho; nunca sobrescreve [R2]."""
+        run_operator(ctx, "import", dry_run, operator, reason, type=_CATALOG[resource][0],
+                     entity_id=entity_id, field=field, locale=locale,
+                     source_digest=source_digest, text=read_translation(file_path), plan_digest=plan_digest)
+
+    @i18n_group.command("revise")
+    @click.argument("entry_id", type=click.IntRange(1, 10**18 - 1))
+    @click.option("--file", "file_path", type=click.Path(exists=True, dir_okay=False), required=True)
+    @click.option("--plan-digest")
+    @click.option("--operator", default="")
+    @click.option("--reason", default="")
+    @click.option("--dry-run/--apply", default=True)
+    @pass_ctx
+    def revise_cmd(ctx: Any, entry_id: int, file_path: str, plan_digest: str | None,
+                   operator: str, reason: str, dry_run: bool) -> None:
+        """Edita rascunho com confirmação de versão; não publica [R2]."""
+        run_operator(ctx, "revise", dry_run, operator, reason, entry_id=entry_id,
+                     text=read_translation(file_path), plan_digest=plan_digest)
