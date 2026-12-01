@@ -4113,6 +4113,11 @@ class AvaliaBackend(IntelligenceBackendMixin):
         dry_run: bool = True,
     ) -> Dict[str, Any]:
         cleaned_reason = validate_reason(reason)
+        if not dry_run:
+            raise AvaliaValidationError(
+                "Launch plan --apply bloqueado antes de qualquer alteração: "
+                "as etapas de SEO e geolocalização exigem aprovação individual."
+            )
         s1 = self.curation_infer_uf_from_ddd(reason=cleaned_reason, fill_regional_city=True, dry_run=dry_run)
         s2 = self.company_fix_corrupted_coords(reason=cleaned_reason, quarantine_outside_brazil=True, dry_run=dry_run)
         s3 = self.curation_resolve_invalid_ufs(reason=cleaned_reason, quarantine_foreign=True, dry_run=dry_run)
@@ -4122,7 +4127,8 @@ class AvaliaBackend(IntelligenceBackendMixin):
         s7 = self.ads_auto_clean_expired(reason=cleaned_reason, dry_run=dry_run)
         s8 = self.reputation_sync_ratings(reason=cleaned_reason, dry_run=dry_run)
         s9 = self.reputation_recalculate_trust(reason=cleaned_reason, dry_run=dry_run)
-        s10 = self.seo_autofill_metadata(target="all", limit=500, reason=cleaned_reason, dry_run=dry_run)
+        s10_companies = self.seo_autofill_metadata(target="companies", limit=500, reason=cleaned_reason, dry_run=True)
+        s10_categories = self.seo_autofill_metadata(target="categories", limit=500, reason=cleaned_reason, dry_run=True)
         s11 = self.seo_generate_landing_pages(reason=cleaned_reason, limit=30, dry_run=dry_run)
         s12 = self.system_sync_all_counters(reason=cleaned_reason, dry_run=dry_run)
 
@@ -4147,8 +4153,9 @@ class AvaliaBackend(IntelligenceBackendMixin):
                 "8_sync_ratings": {"drifted_companies_count": s8.get("drifted_companies_count", 0)},
                 "9_recalculate_trust": {"companies_to_update_count": s9.get("companies_to_update_count", 0)},
                 "10_seo_autofill_metadata": {
-                    "companies_to_fill_count": s10.get("companies_to_fill_count", 0),
-                    "categories_to_fill_count": s10.get("categories_to_fill_count", 0),
+                    "companies_to_fill_count": s10_companies.get("records_to_update_count", 0),
+                    "categories_to_fill_count": s10_categories.get("records_to_update_count", 0),
+                    "publication_status": "blocked_pending_editorial_approval",
                 },
                 "11_seo_generate_landing_pages": {"pages_to_generate_count": s11.get("pages_to_generate_count", 0)},
                 "12_sync_all_counters": {"total_drifted_records": s12.get("total_drifted_records", 0)},
