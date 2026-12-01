@@ -29,3 +29,9 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - Conteúdo HTML e acima dos limites não é aceito neste piloto. Revisão humana obrigatória; validação numérica é apenas um guardrail.
 - ActiveAdmin de revisão protegido por flag LOCALIZED_CONTENT_ADMIN_ENABLED. Rake localized_content:status e localized_content:generate (simulação padrão).
 - Antes de liberar: rodar migrations e regenerar schema em ambiente Rails; testes de persistência, autorização e concorrência; orçamento/limites, filas e auditoria de conteúdo; revisar visibilidade de origem e configuração do provedor. Nenhuma página ou API pública foi integrada por este commit.
+
+## Piloto de consumo do catálogo e CLI (em revisão)
+- API de listagem e detalhe de produtos aceita locale explícito quando LOCALIZED_CONTENT_PRODUCT_API_ENABLED=true. As traduções revisadas são aplicadas por campo e os fallbacks são informados; respostas localizadas são no-store. Busca ainda usa os textos originais.
+- CLI R0: avalia i18n locales; avalia i18n status; avalia i18n coverage --resource products --locale en (ou categories). Cobertura conta somente campos de texto simples elegíveis, não representa toda a plataforma.
+- Helper de caminhos e hreflang testado por contrato, mas ainda não conectado às rotas, metadados ou sitemaps. Não emitir alternates sem tradução completa e rota publicada.
+- Pendências: integração Web/PWA do catálogo, empresas, categorias, conteúdo HTML, revisão de privacidade, filas e orçamento de tradução, cobertura real, URLs localizadas, SEO, MCP, SaaS/CRM, E2E e rollout.

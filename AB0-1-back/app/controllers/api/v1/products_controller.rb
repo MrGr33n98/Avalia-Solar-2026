@@ -48,8 +48,9 @@ class Api::V1::ProductsController < Api::V1::BaseController
     total_pages = (total.to_f / per_page).ceil
     paginated   = scope.limit(per_page).offset((page - 1) * per_page)
 
+    prevent_localized_product_cache
     render json: {
-      data: paginated.map { |p| p.as_json(include_specs: include_specs) },
+      data: LocalizedContent::ProductPresenter.call(paginated, locale: params[:locale], include_specs: include_specs),
       meta: { total: total, page: page, per_page: per_page, total_pages: total_pages }
     }
   rescue StandardError => e
@@ -59,7 +60,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   def show
-    render json: @product.as_json(include_specs: true)
+    prevent_localized_product_cache
+    render json: LocalizedContent::ProductPresenter.call([@product], locale: params[:locale], include_specs: true).first
   rescue ActiveRecord::RecordNotFound
     render json: { error: 'Produto nao encontrado' }, status: :not_found
   rescue StandardError => e
@@ -225,6 +227,13 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   private
+
+  def prevent_localized_product_cache
+    return unless ENV['LOCALIZED_CONTENT_PRODUCT_API_ENABLED'] == 'true' &&
+                  LocalizedContent::Registry::LOCALES.include?(params[:locale])
+
+    response.headers['Cache-Control'] = 'no-store'
+  end
 
   def set_product
     @product = Product.find(params[:id])

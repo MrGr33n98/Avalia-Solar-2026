@@ -1,0 +1,91 @@
+"""Operações somente leitura para o catálogo multilíngue."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+import click
+
+from cli_anything.avalia.modules.db_helpers import query_rows, render_generic
+
+_LOCALES = ("en", "es", "pt-PT", "zh-CN")
+_CATALOG = {
+    "products": ("Product", ("description", "short_description", "seo_title", "seo_description")),
+    "categories": ("Category", ("name", "description", "short_description", "seo_title", "seo_description")),
+}
+
+
+def coverage_sql(resource: str, locale: str) -> str:
+    """SQL exclusivamente derivado de allowlists; verifica hash da origem atual."""
+    if resource not in _CATALOG or locale not in _LOCALES:
+        raise ValueError("Recurso ou idioma inválido")
+    entity, fields = _CATALOG[resource]
+    values = ", ".join(f"('{field}', src.{field}::text)" for field in fields)
+    return f"""
+      SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
+        SELECT fields.field, COUNT(*) AS eligible,
+          COUNT(e.id) AS published,
+          COUNT(*) - COUNT(e.id) AS missing
+        FROM {resource} src
+        CROSS JOIN LATERAL (VALUES {values}) AS fields(field, source)
+        LEFT JOIN localized_content_entries e ON e.entity_type = '{entity}'
+          AND e.entity_id = src.id AND e.field = fields.field AND e.locale = '{locale}'
+          AND e.status = 'published'
+          AND e.source_digest = encode(digest(convert_to(fields.source, 'UTF8'), 'sha256'), 'hex')
+        WHERE src.status = 'active' AND fields.source IS NOT NULL
+          AND fields.source ~ '[^[:space:]]' AND octet_length(fields.source) <= 4000
+          AND fields.source !~ '[<>]'
+        GROUP BY fields.field ORDER BY fields.field
+      ) c;
+    """
+
+
+def register_localization_module(
+    cli: click.Group, pass_ctx: Callable[..., Any], execute_command: Callable[..., None]
+) -> None:
+    @cli.group("i18n")
+    def i18n_group() -> None:
+        """Internacionalização: auditoria e cobertura [R0]."""
+
+    @i18n_group.command("locales")
+    @pass_ctx
+    def locales_cmd(ctx: Any) -> None:
+        execute_command(
+            ctx, "i18n.locales", "R0",
+            lambda: {"source_locale": "pt-BR", "target_locales": list(_LOCALES)},
+            render_generic("Idiomas configurados"),
+        )
+
+    @i18n_group.command("status")
+    @pass_ctx
+    def status_cmd(ctx: Any) -> None:
+        def run() -> dict:
+            rows = query_rows(ctx.backend, """
+                SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json) FROM (
+                  SELECT entity_type, locale, status, COUNT(*) AS count
+                  FROM localized_content_entries
+                  GROUP BY entity_type, locale, status ORDER BY entity_type, locale, status
+                ) c;
+            """)
+            return {"items": rows, "total_entries": sum(int(r["count"]) for r in rows)}
+
+        execute_command(ctx, "i18n.status", "R0", run, render_generic("Status de traduções"))
+
+    @i18n_group.command("coverage")
+    @click.option("--resource", type=click.Choice(list(_CATALOG)), required=True)
+    @click.option("--locale", type=click.Choice(list(_LOCALES)), required=True)
+    @pass_ctx
+    def coverage_cmd(ctx: Any, resource: str, locale: str) -> None:
+        def run() -> dict:
+            rows = query_rows(ctx.backend, coverage_sql(resource, locale))
+            eligible = sum(int(r["eligible"]) for r in rows)
+            published = sum(int(r["published"]) for r in rows)
+            return {
+                "resource": resource, "locale": locale,
+                "eligible_plain_text_fields": eligible,
+                "published_current_fields": published,
+                "coverage_pct": round(100 * published / eligible, 2) if eligible else None,
+                "items": rows,
+            }
+
+        execute_command(ctx, "i18n.coverage", "R0", run, render_generic("Cobertura de traduções"))
