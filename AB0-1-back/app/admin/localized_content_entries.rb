@@ -46,8 +46,9 @@ ActiveAdmin.register LocalizedContentEntry do
   sidebar 'Localization Center', only: :index do
     # Uses the existing authenticated and authorized translation index.
     filters = params[:q]
-    type = filters.respond_to?(:[]) ? filters[:entity_type_eq] : nil
-    locale = filters.respond_to?(:[]) ? filters[:locale_eq] : nil
+    filters = {} unless filters.is_a?(ActionController::Parameters) || filters.is_a?(Hash)
+    type = filters[:entity_type_eq]
+    locale = filters[:locale_eq]
     type = 'Product' unless LocalizedContent::Registry::FIELDS.key?(type)
     locale = 'en' unless LocalizedContent::Registry::LOCALES.include?(locale)
     inventory = LocalizedContent::Operations.inventory(type: type, locale: locale, limit: 25)
