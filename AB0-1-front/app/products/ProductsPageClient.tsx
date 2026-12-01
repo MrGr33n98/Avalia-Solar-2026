@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef, Suspense, useTransition } from 'react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
 import ProductCard from '@/components/ProductCard';
@@ -29,10 +31,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     title: 'Produtos - Avalia Solar',
   });
 
+  const { locale } = useLocale();
+  const catalogLocale = process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const searchParams = useSearchParams();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const hydratedInitial = initialSearchParamsKey === searchParams.toString() ? initialData : null;
+  const hydratedInitial = !catalogLocale && initialSearchParamsKey === searchParams.toString() ? initialData : null;
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(() => {
@@ -73,6 +77,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   // Build backend params — search/category/sort delegated to backend
   const hookParams = useMemo(() => ({
     q: debouncedSearchQuery || undefined,
+    ...(catalogLocale ? { locale: catalogLocale } : {}),
     category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
     brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
@@ -82,7 +87,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     page: currentPage,
     per_page: itemsPerPage,
     include_specs: hasActiveSpecFilters || undefined,
-  }), [debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
 
   const {
     products,
@@ -295,6 +300,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         </span>
       )}
       <ProductsHeader />
+      {catalogLocale ? (
+        <p lang={catalogLocale} className="mx-auto max-w-7xl px-4 pt-3 text-xs text-slate-600">
+          {PREVIEW_MESSAGES[catalogLocale].partial}
+        </p>
+      ) : null}
       {/* Categorias compactas em carrossel horizontal: mobile, PWA e desktop. */}
       <ProductCategoryRail
         categories={categoriesMeta}

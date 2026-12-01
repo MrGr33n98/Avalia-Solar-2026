@@ -56,3 +56,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - Glossário fotovoltaico inicial com 10 conceitos nos quatro idiomas adicionais, integrado ao prompt de geração. Revisão terminológica humana pendente.
 - Busca na API de produtos inclui descrições traduzidas publicadas e atuais quando flag PRODUCT_API está ativa e locale é explícito. O comportamento original permanece por padrão. Ainda não conectado à pesquisa geral Web/PWA; validar custo do EXISTS em volume.
 - Rótulos principais de detalhe de produto traduzidos sob flag de prévia. Não representa tradução integral da interface nem de especificações.
+
+## Catálogo de produtos — conexão Web/PWA
+- O seletor passa o locale à listagem e busca de produtos quando a prévia de conteúdo está ativa. A API preserva identificação, preços e especificações, e informa os campos traduzidos e em fallback.
+- Requisições localizadas desabilitam cache de cliente e usam a chave de idioma para indicar carregamento na troca. A listagem original continua SSR/ISR; não há alteração de canonical ou novas URLs.
+- Filtros, banners, cards e detalhes ainda contêm rótulos portugueses. Testar alternância rápida, falhas de rede, paginação e integridade dos dados em staging.

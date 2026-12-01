@@ -7,6 +7,7 @@ import type { InitialProducts } from '@/lib/server/performance/products';
 
 interface UseProductsParams {
   q?: string;
+  locale?: string;
   category_id?: number | null;
   company_id?: number | null;
   brand_id?: number | null;
@@ -85,6 +86,7 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
   const [brandsMeta, setBrandsMeta] = useState<ProductBrandFilter[]>((initialData?.filters?.brands ?? []) as ProductBrandFilter[]);
   const [priceRangeMeta, setPriceRangeMeta] = useState<ProductPriceRange>(initialData?.filters?.price_range ?? { min: 0, max: 0 });
   const [loading, setLoading] = useState<boolean>(!initialData);
+  const [loadedLocale, setLoadedLocale] = useState<string | undefined>(initialData ? undefined : params?.locale);
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState<number>(initialData?.meta.total ?? 0);
   const [totalPages, setTotalPages] = useState<number>(initialData?.meta.total_pages ?? 1);
@@ -140,7 +142,10 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
         console.error('Error fetching products:', err);
         setError(err instanceof Error ? err.message : 'An unknown error occurred');
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoadedLocale(params?.locale);
+          setLoading(false);
+        }
       }
     };
 
@@ -159,7 +164,7 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
     companiesMeta,
     brandsMeta,
     priceRangeMeta,
-    loading,
+    loading: loading || loadedLocale !== params?.locale,
     error,
     total,
     totalPages,

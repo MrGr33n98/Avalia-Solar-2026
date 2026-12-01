@@ -651,6 +651,12 @@ export interface CampaignReviewProject {
 }
 
 export interface Product {
+  translation?: {
+    requested_locale: string;
+    source_locale: string;
+    translated_fields: string[];
+    fallback_fields: string[];
+  };
   id: number;
   name: string;
   description: string;
