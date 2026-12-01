@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { ReviewerSidebar } from './ReviewerSidebar';
 import { ReviewerMobileNav } from './ReviewerMobileNav';
@@ -17,8 +17,10 @@ export function ReviewerDashboardShell({ children }: { children: React.ReactNode
 
   return (
     <div className="review-dashboard-enterprise flex min-h-[calc(100dvh-var(--app-navbar-height))] w-full flex-col overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#020617] dark:text-slate-100 lg:flex-row">
-      {/* Sidebar desktop */}
-      <ReviewerSidebar />
+      {/* Sidebar desktop (useSearchParams exige Suspense no App Router) */}
+      <Suspense fallback={null}>
+        <ReviewerSidebar />
+      </Suspense>
 
       {/* Main content wrapper */}
       <div className="flex-1 min-w-0 w-full flex flex-col overflow-x-clip bg-slate-50 dark:bg-[#020617]">
@@ -39,7 +41,9 @@ export function ReviewerDashboardShell({ children }: { children: React.ReactNode
       </div>
 
       {/* Bottom nav mobile */}
-      <ReviewerMobileNav />
+      <Suspense fallback={null}>
+        <ReviewerMobileNav />
+      </Suspense>
     </div>
   );
 }

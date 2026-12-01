@@ -4,6 +4,13 @@ export const CREATOR_EXPERIENCE_ENABLED =
   !REVIEWS_ONLY_MVP && process.env.NEXT_PUBLIC_CREATOR_EXPERIENCE_ENABLED === 'true';
 export const SOCIAL_FEED_ENABLED =
   !REVIEWS_ONLY_MVP && process.env.NEXT_PUBLIC_SOCIAL_FEED_ENABLED === 'true';
+/**
+ * Capability comercial do comprador (Propostas + Chat), independente de Creator/Social.
+ * Só controla a navegação; a autorização real continua no backend (buyer_scope + Pundit).
+ * Default OFF até o rollout ser aprovado (Spec 034, G-NAV-01).
+ */
+export const BUYER_PROPOSALS_ENABLED =
+  !REVIEWS_ONLY_MVP || process.env.NEXT_PUBLIC_BUYER_PROPOSALS_ENABLED === 'true';
 
 const inRoute = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);

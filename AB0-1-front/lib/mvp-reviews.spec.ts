@@ -24,3 +24,10 @@ describe('Reviews-only launch routing', () => {
     (path) => { expect(suspendedSocialDestination(path)).toBeNull(); }
   );
 });
+
+describe('Buyer commerce capability (Spec 034)', () => {
+  it('fica desligada por default no modo reviews-only', async () => {
+    const { BUYER_PROPOSALS_ENABLED } = await import('./mvp-reviews');
+    expect(BUYER_PROPOSALS_ENABLED).toBe(false);
+  });
+});
