@@ -211,7 +211,8 @@ export function MarketplaceProposalsWorkspace() {
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [requestSupplier, setRequestSupplier] = useState<string>('Empresas parceiras');
   const [requestCompanyId, setRequestCompanyId] = useState<number | undefined>(undefined);
-  const [requestDefaultPower, setRequestDefaultPower] = useState<string>('8,5');
+  // Sem potência arbitrária: só pré-preenche a partir do projeto real do comprador (G-REQ-01).
+  const [requestDefaultPower, setRequestDefaultPower] = useState<string>('');
 
   const rawProjectParam = params.get('project');
   const projectGroups = useMemo(() => groupProposalsByProject(proposals), [proposals]);

@@ -16,7 +16,6 @@ import {
   MoreHorizontal,
   ShieldCheck,
   Star,
-  Upload,
   Wrench,
 } from 'lucide-react';
 import { reviewsApi, type MarketplaceProposal } from '@/lib/api';
@@ -45,15 +44,15 @@ export function ProposalReview({
   onViewProposal,
   onConversation,
 }: ProposalReviewProps) {
-  const [overallRating, setOverallRating] = useState(5);
-  const [equipmentRating, setEquipmentRating] = useState(5);
-  const [deadlineRating, setDeadlineRating] = useState(5);
-  const [communicationRating, setCommunicationRating] = useState(5);
-  const [installationRating, setInstallationRating] = useState(5);
-  const [postSaleRating, setPostSaleRating] = useState(5);
-  const [costBenefitRating, setCostBenefitRating] = useState(5);
+  // Spec 034 (G-REV-01): nenhuma nota pré-selecionada; 0 = não avaliado.
+  const [overallRating, setOverallRating] = useState(0);
+  const [equipmentRating, setEquipmentRating] = useState(0);
+  const [deadlineRating, setDeadlineRating] = useState(0);
+  const [communicationRating, setCommunicationRating] = useState(0);
+  const [installationRating, setInstallationRating] = useState(0);
+  const [postSaleRating, setPostSaleRating] = useState(0);
+  const [costBenefitRating, setCostBenefitRating] = useState(0);
   const [comment, setComment] = useState('');
-  const [isPublic, setIsPublic] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -99,6 +98,22 @@ export function ProposalReview({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting || submitted) return;
+    if (overallRating < 1) {
+      setSubmitError('Selecione sua avaliação geral da empresa antes de enviar.');
+      return;
+    }
+    // Critérios não avaliados ficam fora do payload (nada de nota implícita).
+    const criteria = Object.fromEntries(
+      Object.entries({
+        equipment_rating: equipmentRating,
+        deadline_rating: deadlineRating,
+        communication_rating: communicationRating,
+        installation_rating: installationRating,
+        post_sale_rating: postSaleRating,
+        cost_benefit_rating: costBenefitRating,
+      }).filter(([, value]) => value > 0)
+    );
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -107,12 +122,7 @@ export function ProposalReview({
         rating: overallRating,
         comment: comment.trim(),
         content_metadata: {
-          equipment_rating: equipmentRating,
-          deadline_rating: deadlineRating,
-          communication_rating: communicationRating,
-          installation_rating: installationRating,
-          post_sale_rating: postSaleRating,
-          cost_benefit_rating: costBenefitRating,
+          ...criteria,
           proposal_id: proposal.id,
           project_id: proposal.project?.id,
           proposal_code: proposal.reference,
@@ -134,10 +144,12 @@ export function ProposalReview({
     value,
     onChange,
     size = 'md',
+    label,
   }: {
     value: number;
     onChange: (val: number) => void;
     size?: 'sm' | 'md' | 'lg';
+    label: string;
   }) {
     const starClass =
       size === 'lg'
@@ -147,11 +159,13 @@ export function ProposalReview({
         : 'h-4 w-4';
 
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1" role="group" aria-label={label}>
         {[1, 2, 3, 4, 5].map((star) => (
           <button
             key={star}
             type="button"
+            aria-label={`${label}: ${star} de 5`}
+            aria-pressed={star === value}
             onClick={() => onChange(star)}
             className="p-0.5 text-amber-400 hover:scale-110 transition-transform focus:outline-none"
           >
@@ -317,9 +331,9 @@ export function ProposalReview({
                 Qual a sua avaliação geral da empresa?
               </label>
               <div className="flex items-center gap-4">
-                <StarPicker value={overallRating} onChange={setOverallRating} size="lg" />
+                <StarPicker value={overallRating} onChange={setOverallRating} label="Avaliação geral" size="lg" />
                 <span className="text-sm font-extrabold text-slate-900 bg-white px-3 py-1 rounded-xl border border-slate-200 shadow-2xs">
-                  {ratingLabels[overallRating]}
+                  {ratingLabels[overallRating] ?? 'Selecione uma nota'}
                 </span>
               </div>
             </div>
@@ -328,32 +342,32 @@ export function ProposalReview({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-800">Qualidade dos equipamentos</span>
-                <StarPicker value={equipmentRating} onChange={setEquipmentRating} size="sm" />
+                <StarPicker value={equipmentRating} onChange={setEquipmentRating} label="Qualidade dos equipamentos" size="sm" />
               </div>
 
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-800">Qualidade da instalação</span>
-                <StarPicker value={installationRating} onChange={setInstallationRating} size="sm" />
+                <StarPicker value={installationRating} onChange={setInstallationRating} label="Qualidade da instalação" size="sm" />
               </div>
 
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-800">Cumprimento de prazos</span>
-                <StarPicker value={deadlineRating} onChange={setDeadlineRating} size="sm" />
+                <StarPicker value={deadlineRating} onChange={setDeadlineRating} label="Cumprimento de prazos" size="sm" />
               </div>
 
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-800">Suporte pós-venda</span>
-                <StarPicker value={postSaleRating} onChange={setPostSaleRating} size="sm" />
+                <StarPicker value={postSaleRating} onChange={setPostSaleRating} label="Suporte pós-venda" size="sm" />
               </div>
 
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-800">Atendimento e comunicação</span>
-                <StarPicker value={communicationRating} onChange={setCommunicationRating} size="sm" />
+                <StarPicker value={communicationRating} onChange={setCommunicationRating} label="Atendimento e comunicação" size="sm" />
               </div>
 
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-800">Custo-benefício</span>
-                <StarPicker value={costBenefitRating} onChange={setCostBenefitRating} size="sm" />
+                <StarPicker value={costBenefitRating} onChange={setCostBenefitRating} label="Custo-benefício" size="sm" />
               </div>
             </div>
 
@@ -374,57 +388,11 @@ export function ProposalReview({
               </div>
             </div>
 
-            {/* Upload de fotos */}
-            <div className="space-y-3 border-t border-slate-100 pt-5">
-              <div className="flex items-center gap-2">
-                <Upload className="h-4 w-4 text-blue-600" />
-                <span className="text-xs font-bold text-slate-800">Adicionar fotos (opcional)</span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                As fotos ajudam outros usuários a conhecerem melhor a empresa e a qualidade do serviço.
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-                <div className="col-span-2 flex min-h-24 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center text-[11px] font-semibold text-slate-400 sm:col-span-3">
-                  Nenhuma foto adicionada.
-                </div>
-
-                <button
-                  type="button"
-                  className="flex flex-col items-center justify-center h-24 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-300 text-slate-400 hover:text-blue-600 transition-colors cursor-pointer"
-                >
-                  <span className="text-xl font-bold">+</span>
-                  <span className="text-[11px] font-bold">Adicionar fotos</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Toggle público */}
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 border-t pt-5">
-              <div className="space-y-0.5">
-                <span className="text-xs font-bold text-slate-900 block">
-                  Permitir que minha avaliação seja pública
-                </span>
-                <span className="text-[11px] text-slate-500 block">
-                  Sua avaliação ficará visível no perfil da empresa e ajudará outros usuários.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPublic(!isPublic)}
-                className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                  isPublic ? 'bg-blue-600' : 'bg-slate-300'
-                )}
-              >
-                <span
-                  className={cn(
-                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                    isPublic ? 'translate-x-5' : 'translate-x-0'
-                  )}
-                />
-              </button>
-            </div>
+            {/* Sem toggle de visibilidade: o backend não tem esse contrato (G-REV-02). */}
+            <p className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 text-[12px] text-slate-600">
+              Sua avaliação passa por moderação antes de aparecer no perfil da empresa. Os critérios
+              que você não avaliar não serão enviados.
+            </p>
 
             {submitError && (
               <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">

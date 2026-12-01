@@ -55,6 +55,10 @@ describe('ProposalReview', () => {
       />
     );
 
+    // Spec 034 (G-REV-01): a nota é escolhida explicitamente pelo comprador.
+    fireEvent.click(screen.getByRole('button', { name: 'Avaliação geral: 5 de 5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Qualidade dos equipamentos: 4 de 5' }));
+
     const commentInput = screen.getByPlaceholderText(/Como foi o atendimento/i);
     fireEvent.change(commentInput, {
       target: { value: 'Excelente atendimento e instalação muito rápida!' },
@@ -74,12 +78,7 @@ describe('ProposalReview', () => {
             proposal_id: 99,
             project_id: 501,
             proposal_code: 'AS-2026-D00000099',
-            equipment_rating: 5,
-            deadline_rating: 5,
-            communication_rating: 5,
-            installation_rating: 5,
-            post_sale_rating: 5,
-            cost_benefit_rating: 5,
+            equipment_rating: 4,
           }),
         })
       );
@@ -96,6 +95,7 @@ describe('ProposalReview', () => {
 
     render(<ProposalReview proposal={mockProposal} onBack={jest.fn()} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Avaliação geral: 3 de 5' }));
     const submitBtn = screen.getByRole('button', { name: /Enviar avaliação/i });
     fireEvent.click(submitBtn);
 
@@ -104,5 +104,38 @@ describe('ProposalReview', () => {
         screen.getByText('Você já avaliou esta empresa nesta categoria.')
       ).toBeInTheDocument();
     });
+  });
+
+  it('não pré-seleciona notas e bloqueia o envio sem avaliação geral', () => {
+    render(<ProposalReview proposal={mockProposal} onBack={jest.fn()} />);
+
+    expect(
+      screen.queryAllByRole('button', { pressed: true, name: /de 5$/ })
+    ).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Enviar avaliação/i }));
+
+    expect(reviewsApi.create).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Selecione sua avaliação geral/);
+  });
+
+  it('não envia critérios que o comprador não avaliou', async () => {
+    (reviewsApi.create as jest.Mock).mockResolvedValueOnce({ id: 2 });
+    render(<ProposalReview proposal={mockProposal} onBack={jest.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Avaliação geral: 2 de 5' }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar avaliação/i }));
+
+    await waitFor(() => expect(reviewsApi.create).toHaveBeenCalledTimes(1));
+    const payload = (reviewsApi.create as jest.Mock).mock.calls[0][0];
+    expect(payload.rating).toBe(2);
+    expect(payload.content_metadata).not.toHaveProperty('equipment_rating');
+    expect(payload.content_metadata).not.toHaveProperty('cost_benefit_rating');
+  });
+
+  it('não exibe controle de visibilidade sem contrato no backend', () => {
+    render(<ProposalReview proposal={mockProposal} onBack={jest.fn()} />);
+    expect(screen.queryByText(/Permitir que minha avaliação seja pública/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Adicionar fotos/ })).not.toBeInTheDocument();
   });
 });
