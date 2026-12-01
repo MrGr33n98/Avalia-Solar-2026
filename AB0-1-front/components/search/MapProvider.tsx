@@ -27,6 +27,7 @@ export interface MapCompany {
   ratingCount?: number;
   financingEnabled?: boolean;
   whatsappEnabled?: boolean;
+  geoPrecision?: 'unknown' | 'country' | 'state' | 'municipality' | 'postal_code' | 'street' | 'address' | 'verified_coordinates' | 'city_fallback';
 }
 
 type MapCluster = {
@@ -108,7 +109,20 @@ export default function MapProvider({
     const grouped = new Map<string, MapCompany[]>();
 
     companies.forEach((company) => {
-      const key = `${company.latitude.toFixed(precision)}:${company.longitude.toFixed(precision)}`;
+      const lat = Number(company.latitude);
+      const lng = Number(company.longitude);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) ||
+        Math.abs(lat - lng) < 0.0001 ||
+        company.geoPrecision === 'state' ||
+        company.geoPrecision === 'country' ||
+        company.geoPrecision === 'unknown'
+      ) {
+        return;
+      }
+      const key = `${lat.toFixed(precision)}:${lng.toFixed(precision)}`;
       const group = grouped.get(key) || [];
       group.push(company);
       grouped.set(key, group);
@@ -295,6 +309,11 @@ export default function MapProvider({
                   <h3 className="font-bold text-slate-900 dark:text-white text-[15px] leading-tight truncate" title={company.name}>{company.name}</h3>
                   {company.city && (
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">{company.city} · {company.state}</p>
+                  )}
+                  {(company.geoPrecision === 'municipality' || company.geoPrecision === 'city_fallback') && (
+                    <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium mt-0.5">
+                      Localização aproximada (município)
+                    </p>
                   )}
                 </div>
               </div>

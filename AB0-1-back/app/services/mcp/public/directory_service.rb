@@ -76,6 +76,7 @@ module Mcp
           slug: company.slug, profile_url: "#{PROFILE_ORIGIN}/companies/#{company.slug}",
           logo_url: safe_logo_url(company),
           headquarters: { city: company.city, state: company.state },
+          geo_metadata: company_geo_metadata(company),
           declared_coverage: {
             states: company.coverage_state_list.first(27),
             cities: company.coverage_city_list.first(80)
@@ -165,6 +166,35 @@ module Mcp
           payload[:limitations] << "Prévia #{field} omitida pelo limite de tamanho; consulte o perfil oficial."
         end
         payload
+      end
+
+      def company_geo_metadata(company)
+        valid_ufs = Locations::BrLocations.states.map { |s| s['acronym'] }
+        state = company.state.to_s.strip.upcase
+        lat = company.latitude&.to_f
+        lng = company.longitude&.to_f
+        outside_br = lat && lng && (lat < -34.0 || lat > 5.5 || lng < -74.5 || lng > -32.0)
+        is_international = outside_br || (state.present? && !valid_ufs.include?(state))
+        precision = if lat.nil? || lng.nil?
+                      'unknown'
+                    elsif is_international
+                      company.city.present? ? 'municipality' : 'country'
+                    elsif company.geocoding_status == 'success' && company.address.present?
+                      'address'
+                    else
+                      'municipality'
+                    end
+        limitations = []
+        limitations << 'Coordenadas aproximadas em nível municipal; não representam endereço exato.' if precision == 'municipality'
+        limitations << 'Sede internacional; área de atendimento no Brasil deve ser validada em declared_coverage.' if is_international
+        limitations << 'Empresa sem coordenadas geocodificadas.' if precision == 'unknown'
+        {
+          precision: precision,
+          is_international: is_international,
+          service_area_independent: true,
+          geocoding_status: company.geocoding_status || 'pending',
+          limitations: limitations
+        }
       end
 
       def list_solar_categories(args)
