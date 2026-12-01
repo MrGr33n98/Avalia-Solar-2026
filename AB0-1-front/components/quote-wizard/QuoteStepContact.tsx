@@ -1,6 +1,7 @@
 'use client';
 
 import { useConversionUi } from '@/components/i18n/useConversionUi';
+import { useWizardCopy } from '@/components/i18n/useWizardCopy';
 import React from 'react';
 import Link from 'next/link';
 import { User, Phone, Mail, AlertCircle } from 'lucide-react';
@@ -23,6 +24,7 @@ export function QuoteStepContact({
   onClearError,
 }: QuoteStepContactProps) {
   const labels = useConversionUi();
+  const { t, locale } = useWizardCopy();
   const handleConsentToggle = (checked: boolean) => {
     onUpdate({ consent: checked });
     if (checked && onClearError) {
@@ -61,7 +63,7 @@ export function QuoteStepContact({
         {errors.fullName && (
           <p id="fullname-error" className="text-[11px] text-rose-600 flex items-center gap-1 font-medium">
             <AlertCircle className="h-3 w-3" />
-            <span>{errors.fullName}</span>
+            <span>{t(errors.fullName)}</span>
           </p>
         )}
       </div>
@@ -98,7 +100,7 @@ export function QuoteStepContact({
           {errors.phone && (
             <p id="phone-error" className="text-[11px] text-rose-600 flex items-center gap-1 font-medium">
               <AlertCircle className="h-3 w-3" />
-              <span>{errors.phone}</span>
+              <span>{t(errors.phone)}</span>
             </p>
           )}
         </div>
@@ -133,7 +135,7 @@ export function QuoteStepContact({
           {errors.email && (
             <p id="email-error" className="text-[11px] text-rose-600 flex items-center gap-1 font-medium">
               <AlertCircle className="h-3 w-3" />
-              <span>{errors.email}</span>
+              <span>{t(errors.email)}</span>
             </p>
           )}
         </div>
@@ -154,7 +156,7 @@ export function QuoteStepContact({
             htmlFor="wizard-consent"
             className="text-[11px] text-slate-600 leading-relaxed cursor-pointer select-none font-normal"
           >
-            Concordo com os{' '}
+            {t("Concordo com os")}{' '}
             <Link
               href="/termos"
               target="_blank"
@@ -162,9 +164,9 @@ export function QuoteStepContact({
               className="text-blue-600 font-bold hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
-              Termos de Uso
+              {t("Termos de Uso")}
             </Link>{' '}
-            e a{' '}
+            {t("e a")}{' '}
             <Link
               href="/privacidade"
               target="_blank"
@@ -172,16 +174,17 @@ export function QuoteStepContact({
               className="text-blue-600 font-bold hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
-              Política de Privacidade
+              {t("Política de Privacidade")}
             </Link>
-            . Autorizo o envio da solicitação para instaladoras e integradores credenciados.
+            {t(". Autorizo o envio da solicitação para instaladoras e integradores credenciados.")}
           </Label>
         </div>
 
+        {locale !== 'pt-BR' && <p className="mt-1.5 ml-6 text-[11px] text-slate-500">{t('Os documentos legais vinculados estão em português do Brasil.')}</p>}
         {errors.consent && (
           <p id="consent-error" className="text-[11px] text-rose-600 flex items-center gap-1 font-bold mt-1.5 ml-6">
             <AlertCircle className="h-3 w-3" />
-            <span>O consentimento é obrigatório para continuar.</span>
+            <span>{t("O consentimento é obrigatório para continuar.")}</span>
           </p>
         )}
       </div>

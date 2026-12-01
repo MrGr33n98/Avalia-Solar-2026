@@ -85,3 +85,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## Conversão e comparação
 - 56 chaves em cinco idiomas para QuoteCTA, cabeçalho/stepper/rodapé do wizard, seleção de solução/perfil, campos de contato, checkbox e resumo comparativo. Provider envolve os modais globais. Valores enviados, LGPD, OTP, validações, preços e regras comerciais não mudam. Consentimento, detalhes, revisão, OTP, erros e sucesso do wizard continuam em português; não é cobertura integral.
 - CI inicial: corrigida expectativa do cabeçalho X-Robots-Tag para aceitar noarchive adicional, mantendo noindex/nofollow obrigatórios. Corrigido import circular da CLI movendo ReplSkin para o momento de uso. Validação de import/registro adicionada. Resultado do novo CI pendente.
+
+## Wizard — detalhes, revisão, OTP e sucesso
+- 78 frases com quatro traduções adicionais; rótulos dos campos e opções, resumo de revisão, OTP, confirmação, consentimento com aviso de documentos legais em português. Valores canônicos e validações não mudam; mensagens desconhecidas do backend permanecem originais. Textos jurídicos completos e revisão profissional das traduções ainda pendentes.
+- CI dedicado do commit 9957b14: frontend, PostgreSQL/Rails e CLI passaram. Novo commit requer validação própria.

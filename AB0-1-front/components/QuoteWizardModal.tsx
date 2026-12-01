@@ -1,6 +1,7 @@
 'use client';
 
 import { useConversionUi } from '@/components/i18n/useConversionUi';
+import { useWizardCopy } from '@/components/i18n/useWizardCopy';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -54,6 +55,7 @@ type QuoteWizardOpenDetail = {
 
 export default function QuoteWizardModal() {
   const labels = useConversionUi();
+  const { t } = useWizardCopy();
   const stepLabels: Record<number, string> = { 1: labels.solution, 2: labels.project, 3: labels.contact, 4: labels.review };
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -536,7 +538,7 @@ export default function QuoteWizardModal() {
           {error && (
             <div className="mb-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/80 p-2.5 text-xs font-bold text-rose-700 animate-in fade-in">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-              <span>{error}</span>
+              <span>{t(error)}</span>
             </div>
           )}
 
