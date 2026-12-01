@@ -156,6 +156,27 @@ def register_localization_module(
         execute_command(ctx, "i18n.attempts", "R0", run, render_generic("Tentativas de tradução"))
 
 
+    @i18n_group.command("inventory")
+    @click.option("--type", "entity_type", type=click.Choice(["Product", "Category", "Company", "Article", "CompanyService", "CompanyFaq", "CategoryFaq", "Review"]), required=True)
+    @click.option("--locale", type=click.Choice(list(_LOCALES)), required=True)
+    @click.option("--after-id", type=click.IntRange(0, 10**18 - 1), default=0)
+    @click.option("--limit", type=click.IntRange(1, 100), default=25)
+    @pass_ctx
+    def inventory_cmd(ctx: Any, entity_type: str, locale: str, after_id: int, limit: int) -> None:
+        """Inventário paginado de campos elegíveis, status e hashes atuais, sem texto [R0]."""
+        execute_command(ctx, "i18n.inventory", "R0",
+                        lambda: operator_call(ctx.env, {"action": "inventory", "apply": False,
+                            "type": entity_type, "locale": locale, "after_id": after_id, "limit": limit}),
+                        render_generic("Inventário de internacionalização"))
+
+    @i18n_group.command("readiness")
+    @pass_ctx
+    def readiness_cmd(ctx: Any) -> None:
+        """Flags efetivas do Rails e reservas; não confirma deploy nem faturamento [R0]."""
+        execute_command(ctx, "i18n.readiness", "R0",
+                        lambda: operator_call(ctx.env, {"action": "readiness", "apply": False}),
+                        render_generic("Prontidão operacional de internacionalização"))
+
     def run_operator(ctx: Any, action: str, dry_run: bool, operator: str, reason: str, **args: Any) -> None:
         def run() -> dict:
             if not dry_run and (not operator.strip() or len(reason.strip()) < 10):

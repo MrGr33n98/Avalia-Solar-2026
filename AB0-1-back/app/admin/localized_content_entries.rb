@@ -43,6 +43,34 @@ ActiveAdmin.register LocalizedContentEntry do
   filter :locale, as: :select, collection: LocalizedContent::Registry::LOCALES
   filter :status, as: :select, collection: %w[draft published revoked]
 
+  sidebar 'Localization Center', only: :index do
+    # Uses the existing authenticated and authorized translation index.
+    filters = params[:q]
+    filters = {} unless filters.is_a?(ActionController::Parameters) || filters.is_a?(Hash)
+    type = filters[:entity_type_eq]
+    locale = filters[:locale_eq]
+    type = 'Product' unless LocalizedContent::Registry::FIELDS.key?(type)
+    locale = 'en' unless LocalizedContent::Registry::LOCALES.include?(locale)
+    inventory = LocalizedContent::Operations.inventory(type: type, locale: locale, limit: 25)
+    readiness = LocalizedContent::Operations.readiness
+
+    h4 "Amostra: #{type} / #{locale}"
+    para 'Primeiros 25 registros elegíveis por escopo. Não representa a cobertura integral.'
+    para "Registros examinados: #{inventory[:records_scanned]}"
+    para "Campos elegíveis: #{inventory[:eligible_fields]}"
+    para "Cobertura na amostra: #{inventory[:coverage_pct].nil? ? 'Não aplicável' : "#{inventory[:coverage_pct]}%"}"
+    inventory[:counts].each do |state, count|
+      para "#{state}: #{count}"
+    end
+    h4 'Prontidão de geração'
+    para(readiness[:generation_budget_ready] ? 'Orçamento configurado e disponível' : 'Geração não pronta')
+    readiness[:blockers].each { |blocker| para blocker }
+    para "Tentativas UTC hoje: #{readiness[:daily_attempts]} / #{readiness[:daily_attempt_limit]}"
+    para "Reservas UTC hoje (milionésimos de USD): #{readiness[:daily_reserved_usd_micros]}"
+    para "Reservas no mês (milionésimos de USD): #{readiness[:monthly_reserved_usd_micros]}"
+    para 'Reservas não equivalem à fatura do provedor.'
+  end
+
   index do
     id_column
     column :entity_type

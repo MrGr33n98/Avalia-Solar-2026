@@ -94,3 +94,26 @@ def test_revise_uses_file_and_dry_run(tmp_path, monkeypatch):
     result = CliRunner().invoke(cli, ["--json", "i18n", "revise", "42", "--file", str(path)])
     assert result.exit_code != 0
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("args,expected", [
+    (["i18n", "readiness"], {"action": "readiness", "apply": False}),
+    (["i18n", "inventory", "--type", "CompanyService", "--locale", "en", "--after-id", "42", "--limit", "10"],
+     {"action": "inventory", "apply": False, "type": "CompanyService", "locale": "en", "after_id": 42, "limit": 10}),
+])
+def test_operational_commands_are_read_only(monkeypatch, args, expected):
+    from click.testing import CliRunner
+    from cli_anything.avalia.avalia_cli import cli
+    from cli_anything.avalia.modules import localization
+
+    calls = []
+    def fake(env, payload):
+        calls.append(payload)
+        return {"action": payload["action"], "applied": False}
+    monkeypatch.setattr(localization, "operator_call", fake)
+    result = CliRunner().invoke(cli, ["--json", *args])
+    assert result.exit_code == 0, result.output
+    assert calls == [expected]
+    denied = CliRunner().invoke(cli, ["--json", *args, "--apply"])
+    assert denied.exit_code != 0
+    assert calls == [expected]
