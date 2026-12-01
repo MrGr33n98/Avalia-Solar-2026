@@ -77,3 +77,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## Interface do catálogo e Brand Pages
 - Dicionário tipado com 60 rótulos em cinco idiomas: filtros estáticos de produtos, ordenação, estados vazio/erro, alternador de visualização, abas de empresa e CTAs. Flag de conteúdo existente preservada, sem mudanças em valores de filtros, moeda BRL, IDs, permissões ou analytics.
 - Atributos técnicos dinâmicos, nomes de categorias sem tradução aprovada, conteúdo de abas, formulário de orçamento e outros componentes ainda requerem cobertura. Testes de dicionário adicionados.
+
+## FAQ internacional e CI dedicado
+- Cinco perguntas e respostas adaptadas do conteúdo público da home nos quatro idiomas adicionais, renderizadas no servidor em elementos details/summary. Sem dados privados, preços fictícios ou nova promessa comercial. Ainda não equivale à home brasileira completa.
+- Workflow i18n-contracts.yml executa testes dedicados de frontend/SEO, Rails/PostgreSQL isolado com migrations e Zeitwerk, e CLI. Geração externa desativada no CI. Não modifica gates obrigatórios existentes nem publica conteúdo. Aguardar resultados do workflow para validar a implementação.

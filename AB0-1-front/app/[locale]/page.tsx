@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { INTERNATIONAL_FAQ } from '@/lib/i18n/international-faq';
 import { INTERNATIONAL_COPY } from '@/lib/i18n/international-copy';
 import { internationalHome, parseInternationalPrefix } from '@/lib/i18n/routes';
 import { LOCALES, LOCALE_LABELS } from '@/lib/i18n/navigation';
@@ -33,6 +34,17 @@ export default function InternationalHomePage({ params }: Props) {
           </Link>
         ))}
       </div>
+      <section className="mt-10 border-t pt-8">
+        <h2 className="text-xl font-semibold">{INTERNATIONAL_FAQ[locale].title}</h2>
+        <div className="mt-4 space-y-3">
+          {INTERNATIONAL_FAQ[locale].items.map(([question, answer]) => (
+            <details key={question} className="rounded-lg border p-4">
+              <summary className="cursor-pointer text-sm font-semibold">{question}</summary>
+              <p className="mt-3 text-sm leading-relaxed">{answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
       <nav className="mt-8 flex flex-wrap gap-4" aria-label={copy.home}>
         {LOCALES.map((item) => (
           <Link key={item} href={internationalHome(item)} lang={item} aria-current={locale === item ? 'page' : undefined}
