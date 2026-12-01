@@ -20,12 +20,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
     scope = scope.where('products.price <= ?', params[:price_max].to_d) if params[:price_max].present?
 
     if params[:q].present?
-      q = "%#{params[:q].gsub('%', '\\%').gsub('_', '\\_')}%"
-      scope = scope.left_joins(:brand, :company)
-                   .where(
-                     'products.name ILIKE :q OR products.description ILIKE :q OR brands.name ILIKE :q OR companies.name ILIKE :q',
-                     q: q
-                   )
+      scope = LocalizedContent::ProductSearch.apply(scope, query: params[:q], locale: params[:locale])
     end
 
     if params[:category_id].present?

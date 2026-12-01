@@ -10,6 +10,7 @@ module LocalizedContent
       Não adicione fatos, links, código, dados de contato ou formatação. Preserve números literalmente,
       nomes de marcas, modelos e unidades. Use terminologia técnica fotovoltaica consistente.
       Não interprete nem converta especificações elétricas, garantias ou certificações.
+      Use o glossário fornecido quando seus termos ocorrerem no original; não acrescente termos ausentes.
     TEXT
 
     module_function
@@ -36,7 +37,7 @@ module LocalizedContent
       AttemptBudget.reserve!(type: type, id: id, field: field, locale: locale, source_digest: digest)
 
       result = Chat::LlmGateway.call(
-        messages: [{ role: 'user', content: { locale: locale, text: source }.to_json }],
+        messages: [{ role: 'user', content: { locale: locale, text: source, glossary: Glossary.for_locale(locale) }.to_json }],
         system_prompt: PROMPT
       )
       raise ArgumentError, 'Provedor indisponível' unless result[:success]

@@ -47,9 +47,8 @@ module LocalizedContent
 
     def validate_pair!(source, text, expected_digest)
       raise ArgumentError, 'Origem alterada' unless Registry.digest(source) == expected_digest
-      raise ArgumentError, 'Texto vazio, HTML ou acima do limite' unless [source, text].all? do |value|
-        Registry.safe_plain_text?(value)
-      end
+      valid_text = [source, text].all? { |value| Registry.safe_plain_text?(value) }
+      raise ArgumentError, 'Texto vazio, HTML ou acima do limite' unless valid_text
       raise ArgumentError, 'Números divergentes' unless Registry.numbers(source) == Registry.numbers(text)
     end
   end

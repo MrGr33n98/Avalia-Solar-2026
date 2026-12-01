@@ -51,3 +51,8 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - Flag de backend LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED e flag de frontend NEXT_PUBLIC_I18N_CONTENT_PREVIEW, ambas desligadas por padrão. Requer também prévia de navegação para escolha de locale.
 - Bloco acessível de prévia em páginas de detalhe, com indicação de conteúdo original preservado e fallback. Não substitui a página inteira, não muda SEO e não traduz texto integral de artigos.
 - Testes de contrato no frontend e testes de rejeição no endpoint. Validar com registros reais em staging antes da ativação.
+
+## Terminologia e busca
+- Glossário fotovoltaico inicial com 10 conceitos nos quatro idiomas adicionais, integrado ao prompt de geração. Revisão terminológica humana pendente.
+- Busca na API de produtos inclui descrições traduzidas publicadas e atuais quando flag PRODUCT_API está ativa e locale é explícito. O comportamento original permanece por padrão. Ainda não conectado à pesquisa geral Web/PWA; validar custo do EXISTS em volume.
+- Rótulos principais de detalhe de produto traduzidos sob flag de prévia. Não representa tradução integral da interface nem de especificações.

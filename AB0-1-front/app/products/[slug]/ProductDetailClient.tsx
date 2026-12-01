@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { PRODUCT_LABELS } from '@/lib/i18n/product-labels';
 import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -392,6 +394,8 @@ export default function ProductDetailClient({
   projects,
   relatedProducts,
 }: ProductDetailClientProps) {
+  const { locale } = useLocale();
+  const labels = PRODUCT_LABELS[process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' ? locale : 'pt-BR'];
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -565,7 +569,7 @@ export default function ProductDetailClient({
             className="inline-flex items-center gap-2 text-[13px] text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Voltar para produtos
+            {labels.back}
           </Link>
         </div>
 
@@ -651,15 +655,15 @@ export default function ProductDetailClient({
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
-                      <p className={hintClass}>Preço base</p>
+                      <p className={hintClass}>{labels.basePrice}</p>
                       <p className="mt-2 text-[20px] font-medium leading-none text-[#f5a623]">
-                        {priceAvailable ? formatCurrency(priceValue) : 'Consultar preço'}
+                        {priceAvailable ? formatCurrency(priceValue) : labels.askPrice}
                       </p>
                     </div>
                     <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
-                      <p className={hintClass}>Fabricante</p>
+                      <p className={hintClass}>{labels.manufacturer}</p>
                       <p className="mt-2 text-[15px] font-medium leading-[1.4] text-[var(--color-text-primary)]">
-                        {company?.name || product.company?.name || 'Não informado'}
+                        {company?.name || product.company?.name || labels.unknown}
                       </p>
                     </div>
                   </div>
@@ -684,9 +688,9 @@ export default function ProductDetailClient({
             <section className={cn(surfaceClass, 'p-4')}>
               <div className="flex flex-wrap gap-2 border-b-[0.5px] border-[var(--color-border-tertiary)] pb-3">
                 {[
-                  { id: 'description', label: 'Descrição' },
-                  { id: 'specifications', label: 'Especificações' },
-                  { id: 'projects', label: 'Projetos' },
+                  { id: 'description', label: labels.description },
+                  { id: 'specifications', label: labels.specifications },
+                  { id: 'projects', label: labels.projects },
                 ].map((tab) => {
                   const isSelected = activeTab === tab.id;
 
@@ -713,11 +717,11 @@ export default function ProductDetailClient({
                   <div className="space-y-8">
                     <div className="space-y-4">
                       <p className="whitespace-pre-wrap text-[13px] leading-[1.8] text-[var(--color-text-secondary)]">
-                          {product.description || 'Sem descrição disponível no momento.'}
+                          {product.description || labels.noDescription}
                         </p>
 
                         <div className="space-y-3">
-                          <p className="text-[15px] font-medium text-[var(--color-text-primary)]">Compatibilidade</p>
+                          <p className="text-[15px] font-medium text-[var(--color-text-primary)]">{labels.compatibility}</p>
                           {compatibilityCompanies.length ? (
                             <div className="flex flex-wrap gap-2">
                               {compatibilityCompanies.map((chip) => {
@@ -857,7 +861,7 @@ export default function ProductDetailClient({
                     {projects.length > 0 && (
                       <div className="space-y-4">
                         <p className="text-[15px] font-medium text-[var(--color-text-primary)]">
-                          Projetos com este produto
+                          {labels.projectsWithProduct}
                         </p>
                         {projects.map((project) => (
                           <ProjectCard key={project.id} project={project} />
@@ -887,7 +891,7 @@ export default function ProductDetailClient({
             {relatedProducts.length ? (
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-[15px] font-medium text-[var(--color-text-primary)]">Produtos relacionados</p>
+                  <p className="text-[15px] font-medium text-[var(--color-text-primary)]">{labels.related}</p>
                   <Link
                     href="/products"
                     className="inline-flex items-center gap-2 text-[13px] text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
@@ -943,7 +947,7 @@ export default function ProductDetailClient({
                             </Link>
                           </div>
                           <p className="text-[15px] font-medium text-[#f5a623]">
-                            {itemPriceAvailable ? formatCurrency(itemPrice) : 'Consultar preço'}
+                            {itemPriceAvailable ? formatCurrency(itemPrice) : labels.askPrice}
                           </p>
                         </div>
                       </div>
@@ -959,7 +963,7 @@ export default function ProductDetailClient({
               <div className="space-y-4">
                 <div className="space-y-2">
                   <p className="text-[28px] font-medium leading-none text-[#f5a623]">
-                    {priceAvailable ? formatCurrency(priceValue) : 'Consultar preço'}
+                    {priceAvailable ? formatCurrency(priceValue) : labels.askPrice}
                   </p>
                   <p className={labelClass}>
                     {isActive ? 'Produto ativo para orçamento e comparação.' : 'Produto indisponível no momento.'}
@@ -983,14 +987,14 @@ export default function ProductDetailClient({
               </div>
             </SidebarCard>
 
-            <SidebarCard title="Fabricante">
+            <SidebarCard title={labels.manufacturer}>
               <div className="space-y-4">
                 <div className="flex items-start gap-3">
                   <AvatarBadge name={company?.name || product.company?.name} logoUrl={company?.logo_url} />
                   <div className="min-w-0 space-y-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <p className="text-[14px] font-medium leading-[1.5] text-[var(--color-text-primary)]">
-                        {company?.name || product.company?.name || 'Fabricante não informado'}
+                        {company?.name || product.company?.name || labels.manufacturerUnknown}
                       </p>
                       {company?.verified ? (
                         <VerificationBadge verified={company.verified} size="sm" />
@@ -1020,7 +1024,7 @@ export default function ProductDetailClient({
                     </p>
                   </div>
                   <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
-                    <p className={hintClass}>Projetos</p>
+                    <p className={hintClass}>{labels.projects}</p>
                     <p className="mt-2 text-[15px] font-medium text-[var(--color-text-primary)]">
                       {projects.length ? formatNumber(projects.length) : formatNumber(company?.reviews_count || 0)}
                     </p>
@@ -1046,7 +1050,7 @@ export default function ProductDetailClient({
               </div>
             </SidebarCard>
 
-            <SidebarCard title="Avaliações">
+            <SidebarCard title={labels.reviews}>
               <div className="space-y-4">
                 <div className="flex items-end gap-3">
                   <span className="text-[28px] font-medium leading-none text-[#f5a623]">
@@ -1087,7 +1091,7 @@ export default function ProductDetailClient({
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] text-[var(--color-text-secondary)]">{product.name}</p>
               <p className="text-[15px] font-medium text-[#f5a623]">
-                {priceAvailable ? formatCurrency(priceValue) : 'Consultar preço'}
+                {priceAvailable ? formatCurrency(priceValue) : labels.askPrice}
               </p>
             </div>
             <QuoteCTA context="sticky" source="product-detail-sticky" onRequest={handleQuoteRequest} />
