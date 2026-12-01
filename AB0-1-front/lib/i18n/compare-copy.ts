@@ -812,3 +812,13 @@ export function compareText(locale: Locale, source: string, values: Record<strin
 export function compareNumber(locale: Locale, value: number, fractionDigits?: number): string {
   return new Intl.NumberFormat(locale, fractionDigits === undefined ? {} : { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }).format(value);
 }
+
+/** Localize only the canonical warranty presentation, never arbitrary provider text. */
+export function compareWarrantyLabel(locale: Locale, canonical: string | null): string | null {
+  if (locale === 'pt-BR' || !canonical) return canonical;
+  const match = canonical.match(/^([0-9]+(?:\.[0-9]+)?) anos? \((declarada pela empresa|não confirmada)\)$/);
+  if (!match) return canonical;
+  const years = Number(match[1]);
+  const duration = compareText(locale, years === 1 ? '{years} ano' : '{years} anos', { years: compareNumber(locale, years) });
+  return compareText(locale, match[2] === 'declarada pela empresa' ? '{duration} (declarada pela empresa)' : '{duration} (não confirmada)', { duration });
+}
