@@ -14,7 +14,8 @@ module LocalizedContent
       'Article' => %w[title excerpt seo_title seo_description content],
       'CompanyService' => %w[name description],
       'CompanyFaq' => %w[question answer],
-      'CategoryFaq' => %w[question answer]
+      'CategoryFaq' => %w[question answer],
+      'Review' => %w[comment]
     }.transform_values(&:freeze).freeze
 
     module_function
@@ -28,6 +29,10 @@ module LocalizedContent
       when 'CompanyService' then CompanyService.visible.where(company_id: Company.active.select(:id))
       when 'CompanyFaq' then CompanyFaq.published_only.where(company_id: Company.active.select(:id))
       when 'CategoryFaq' then CategoryFaq.published_only.where(category_id: Category.active.select(:id))
+      when 'Review'
+        return Review.none unless ENV['LOCALIZED_CONTENT_REVIEW_PREVIEW_ENABLED'] == 'true'
+
+        Review.approved_only.where(company_id: Company.active.select(:id), reviewable_type: ['Company', nil])
       else raise ArgumentError, 'Tipo não permitido'
       end
     end
