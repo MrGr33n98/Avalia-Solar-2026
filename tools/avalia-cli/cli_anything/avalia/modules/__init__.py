@@ -10,6 +10,7 @@ from cli_anything.avalia.modules.analytics_intent import register_analytics_inte
 from cli_anything.avalia.modules.billing_proposals import register_billing_proposals_module
 from cli_anything.avalia.modules.crm_enterprise import register_crm_and_waha_modules
 from cli_anything.avalia.modules.devops_automation import register_devops_automation_module
+from cli_anything.avalia.modules.geo_enterprise import register_geo_enterprise_module
 from cli_anything.avalia.modules.governance import register_governance_module
 from cli_anything.avalia.modules.growth_enterprise import register_growth_enterprise_module
 from cli_anything.avalia.modules.identity_community import register_identity_community_module
@@ -63,3 +64,5 @@ def register_enterprise_modules(
     register_identity_community_module(cli=cli, pass_ctx=pass_ctx, execute_command=execute_command)
     # Pillar 11: DevOps, Infrastructure, Workflows, Cron, Jobs & MCP Governance
     register_devops_automation_module(cli=cli, ops_group=ops_group, pass_ctx=pass_ctx, execute_command=execute_command)
+    # Geographic Data Quality & Official Geocoding Engine (11 commands)
+    register_geo_enterprise_module(cli=cli, pass_ctx=pass_ctx, execute_command=execute_command)

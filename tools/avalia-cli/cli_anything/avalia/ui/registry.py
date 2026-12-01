@@ -75,6 +75,7 @@ GROUP_LABELS: Dict[str, str] = {
     "social": "Distribuição social",
     "groups": "Comunidades",
     "ops": "Infraestrutura e observabilidade",
+    "geo": "Camada geográfica, IBGE e mapas",
     "waha": "WhatsApp Gateway",
     "workflow": "Workflows de IA",
     "cron": "Crons e timers",
@@ -101,7 +102,7 @@ WELCOME_SECTIONS: List[Tuple[str, List[str]]] = [
     ("CONFIANÇA & REPUTAÇÃO", ["reviews", "reputation", "trust", "ranking", "badge", "curation", "moderation"]),
     ("INTELIGÊNCIA", ["seo", "aeo", "gsc", "research", "news", "knowledge", "content", "ai"]),
     ("COMUNIDADE & IDENTIDADE", ["users", "privacy", "notifications", "messaging", "chat", "reviewer", "social", "groups"]),
-    ("OPERAÇÕES", ["ops", "waha", "workflow", "cron", "jobs", "mcp"]),
+    ("OPERAÇÕES", ["ops", "geo", "waha", "workflow", "cron", "jobs", "mcp"]),
     ("GOVERNANÇA", ["tools", "auth", "context", "policy", "plan", "audit"]),
     ("INTERATIVO", ["shell", "menu", "tree", "completion"]),
 ]

@@ -3006,79 +3006,60 @@ class AvaliaBackend(IntelligenceBackendMixin):
         state: Optional[str] = None,
         dry_run: bool = True,
     ) -> Dict[str, Any]:
-        cleaned_reason = validate_reason(reason)
-        state_filter = f"AND c.state = {sql_literal(state.upper())}" if state else ""
-        sql = f"""
-        WITH city_centroids AS (
-          SELECT UPPER(TRIM(state)) AS st,
-                 LOWER(TRIM(city)) AS ct,
-                 ROUND(AVG(latitude)::numeric, 6)::float AS lat,
-                 ROUND(AVG(longitude)::numeric, 6)::float AS lng
-          FROM companies
-          WHERE latitude IS NOT NULL AND longitude IS NOT NULL
-            AND latitude BETWEEN -34.0 AND 5.5
-            AND longitude BETWEEN -74.5 AND -32.0
-            AND city IS NOT NULL AND TRIM(city) <> ''
-            AND state IS NOT NULL AND TRIM(state) <> ''
-          GROUP BY 1, 2
-        ),
-        state_centroids AS (
-          SELECT UPPER(TRIM(state)) AS st,
-                 ROUND(AVG(latitude)::numeric, 6)::float AS lat,
-                 ROUND(AVG(longitude)::numeric, 6)::float AS lng
-          FROM companies
-          WHERE latitude IS NOT NULL AND longitude IS NOT NULL
-            AND latitude BETWEEN -34.0 AND 5.5
-            AND longitude BETWEEN -74.5 AND -32.0
-            AND state IS NOT NULL AND TRIM(state) <> ''
-          GROUP BY 1
+        """Resolve missing coordinates ONLY via official IBGE municipal seats (NEVER company averages or state centroids)."""
+        from cli_anything.avalia.utils.geo_engine import (
+            lookup_ibge_municipality,
+            save_rollback_manifest,
         )
+
+        cleaned_reason = validate_reason(reason)
+        state_filter = f"AND UPPER(TRIM(c.state)) = {sql_literal(state.upper())}" if state else ""
+        sql = f"""
         SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
-          SELECT c.id, c.name, c.city, c.state,
-                 COALESCE(cc.lat, sc.lat) AS resolved_lat,
-                 COALESCE(cc.lng, sc.lng) AS resolved_lng,
-                 CASE WHEN cc.lat IS NOT NULL THEN 'city_centroid'
-                      WHEN sc.lat IS NOT NULL THEN 'state_centroid'
-                      ELSE NULL END AS resolution_source
+          SELECT c.id, c.name, c.city, c.state, c.updated_at
           FROM companies c
-          LEFT JOIN city_centroids cc
-            ON cc.st = UPPER(TRIM(COALESCE(c.state, '')))
-           AND cc.ct = LOWER(TRIM(COALESCE(c.city, '')))
-          LEFT JOIN state_centroids sc
-            ON sc.st = UPPER(TRIM(COALESCE(c.state, '')))
           WHERE c.status = 'active'
             AND (c.latitude IS NULL OR c.longitude IS NULL)
             {state_filter}
-          ORDER BY c.verified DESC, c.id ASC
+          ORDER BY c.verified DESC, COALESCE(c.plan_id, 0) DESC, c.id ASC
         ) t;
         """
         rows = self.run_sql_json(sql)
         resolvable: List[Dict[str, Any]] = []
+        unresolved: List[Dict[str, Any]] = []
         for r in rows:
-            lat = r.get("resolved_lat")
-            lng = r.get("resolved_lng")
-            src = r.get("resolution_source")
-            if lat is None or lng is None:
-                key = (str(r.get("city") or "").strip().lower(), str(r.get("state") or "").strip().upper())
-                if key in KNOWN_CITY_COORDS:
-                    lat, lng = KNOWN_CITY_COORDS[key]
-                    src = "canonical_hub_dict"
-            if lat is not None and lng is not None:
+            ibge = lookup_ibge_municipality(r.get("city"), r.get("state"))
+            if ibge:
                 resolvable.append({
                     "id": int(r["id"]),
                     "name": r["name"],
                     "city": r.get("city"),
                     "state": r.get("state"),
-                    "latitude": float(lat),
-                    "longitude": float(lng),
-                    "source": src,
+                    "latitude": ibge["latitude"],
+                    "longitude": ibge["longitude"],
+                    "precision": ibge["precision"],
+                    "source": ibge["source"],
+                    "method": ibge["method"],
+                    "confidence": ibge["confidence"],
+                    "ibge_code": ibge["ibge_code"],
+                    "updated_at": r.get("updated_at"),
+                })
+            else:
+                unresolved.append({
+                    "id": int(r["id"]),
+                    "name": r["name"],
+                    "city": r.get("city"),
+                    "state": r.get("state"),
+                    "reason": "no_official_ibge_municipality_match_state_centroid_blocked",
                 })
 
         preview = {
             "action": "company.autofill-coords",
+            "policy": "OFFICIAL_IBGE_MUNICIPALITY_ONLY_NO_COMPANY_AVG_NO_STATE_CENTROID",
             "state_filter": state,
             "missing_coords_evaluated": len(rows),
             "resolvable_companies_count": len(resolvable),
+            "unresolved_companies_count": len(unresolved),
             "sample_resolutions": resolvable[:15],
             "reason": cleaned_reason,
             "applied": not dry_run,
@@ -3086,28 +3067,39 @@ class AvaliaBackend(IntelligenceBackendMixin):
         if dry_run or not resolvable:
             return preview
 
+        manifest_path = save_rollback_manifest(
+            "company.autofill-coords",
+            [{"id": item["id"], "before": {"latitude": None, "longitude": None, "updated_at": item["updated_at"]}, "after": item} for item in resolvable],
+        )
         stmts = ["BEGIN;"]
         for item in resolvable:
+            ua = str(item.get("updated_at") or "")
+            guard = f"AND updated_at = {sql_literal(ua)}::timestamp" if ua else ""
             stmts.append(
                 f"UPDATE companies SET latitude = {item['latitude']}, longitude = {item['longitude']}, "
-                f"updated_at = NOW() WHERE id = {item['id']};"
+                f"geocoding_status = 'city_fallback', geocoded_at = NOW(), updated_at = NOW() "
+                f"WHERE id = {item['id']} {guard};"
             )
         stmts.append("COMMIT;")
         stmts.append(f"SELECT json_build_object('geocoded_count', {len(resolvable)})::text;")
         self.run_sql_json("\n".join(stmts))
+        preview["rollback_manifest"] = manifest_path
         return preview
 
     def curation_resolve_invalid_ufs(
         self,
         reason: str,
-        quarantine_foreign: bool = True,
+        quarantine_foreign: bool = False,
         dry_run: bool = True,
     ) -> Dict[str, Any]:
+        """Classify invalid/missing UFs WITHOUT auto-deactivating international or incomplete companies."""
+        from cli_anything.avalia.utils.geo_engine import LEGACY_FOREIGN_STATE_TO_ISO
+
         cleaned_reason = validate_reason(reason)
         valid_ufs_sql = ", ".join(sql_literal(uf) for uf in VALID_IBGE_UFS)
         sql = f"""
         SELECT COALESCE(json_agg(row_to_json(c)), '[]'::json)::text FROM (
-          SELECT id, name, city, state, status
+          SELECT id, name, city, state, status, website, latitude::float AS latitude, longitude::float AS longitude
           FROM companies
           WHERE status = 'active'
             AND (state IS NULL OR TRIM(state) = '' OR UPPER(TRIM(state)) NOT IN ({valid_ufs_sql}))
@@ -3115,44 +3107,35 @@ class AvaliaBackend(IntelligenceBackendMixin):
         ) c;
         """
         invalid_list = self.run_sql_json(sql)
-        foreign_records = [
-            c for c in invalid_list if str(c.get("state") or "").strip() != ""
-        ]
-        empty_uf_records = [
-            c for c in invalid_list if str(c.get("state") or "").strip() == ""
-        ]
+        foreign_records = []
+        empty_uf_records = []
+        for c in invalid_list:
+            st = str(c.get("state") or "").strip().upper()
+            if st:
+                iso = LEGACY_FOREIGN_STATE_TO_ISO.get(st)
+                foreign_records.append({
+                    **c,
+                    "suggested_iso_country": iso[0] if iso else "INTL",
+                    "suggested_country_name": iso[1] if iso else "Unknown",
+                    "recommended_action": "preserve_active_map_country_code",
+                })
+            else:
+                empty_uf_records.append({**c, "recommended_action": "research_and_enrich_uf"})
 
-        preview = {
+        return {
             "action": "curation.resolve-invalid-ufs",
+            "policy": "ZERO_AUTO_DEACTIVATION_PRESERVE_INTERNATIONAL_AND_MISSING_UF",
             "total_invalid_active": len(invalid_list),
             "foreign_code_active_count": len(foreign_records),
             "empty_uf_active_count": len(empty_uf_records),
-            "quarantine_foreign": quarantine_foreign,
+            "quarantine_foreign": False,
+            "auto_deactivated_count": 0,
             "foreign_companies": foreign_records,
-            "empty_uf_companies": empty_uf_records[:15],
+            "empty_uf_companies": empty_uf_records[:20],
             "reason": cleaned_reason,
-            "applied": not dry_run,
+            "applied": False,
+            "note": "Desativação automática removida (Wave 1). Use `avalia geo international-audit` e `avalia geo research <id>`.",
         }
-        if dry_run or not invalid_list:
-            return preview
-
-        target_ids = [int(c["id"]) for c in (invalid_list if quarantine_foreign else empty_uf_records)]
-        if not target_ids:
-            return preview
-
-        id_list = ", ".join(str(i) for i in target_ids)
-        mutate_sql = f"""
-        BEGIN;
-        UPDATE companies
-        SET status = 'inactive',
-            rejected_reason = {sql_literal(f"Quarentena UF inválida/estrangeira: {cleaned_reason}")},
-            updated_at = NOW()
-        WHERE id IN ({id_list});
-        COMMIT;
-        SELECT json_build_object('quarantined_count', {len(target_ids)})::text;
-        """
-        self.run_sql_json(mutate_sql)
-        return preview
 
     def curation_normalize_whatsapp_links(
         self,
@@ -3656,94 +3639,84 @@ class AvaliaBackend(IntelligenceBackendMixin):
     def company_fix_corrupted_coords(
         self,
         reason: str,
-        quarantine_outside_brazil: bool = True,
+        quarantine_outside_brazil: bool = False,
         dry_run: bool = True,
     ) -> Dict[str, Any]:
+        """Fix genuinely corrupted Brazilian coordinates while NEVER auto-deactivating international companies."""
+        from cli_anything.avalia.utils.geo_engine import (
+            classify_company_geo,
+            save_rollback_manifest,
+        )
+
         cleaned_reason = validate_reason(reason)
         sql = """
         SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text FROM (
-          SELECT id, name, city, state, latitude::float AS latitude, longitude::float AS longitude, status
+          SELECT id, name, city, state, address, latitude::float AS latitude, longitude::float AS longitude,
+                 geocoding_status, plan_id, reviews_count, updated_at
           FROM companies
           WHERE status = 'active'
             AND latitude IS NOT NULL AND longitude IS NOT NULL
-            AND (latitude NOT BETWEEN -34.0 AND 5.5 OR longitude NOT BETWEEN -74.5 AND -32.0)
           ORDER BY id ASC
         ) t;
         """
-        anomalies = self.run_sql_json(sql)
+        rows = self.run_sql_json(sql)
         fixes: List[Dict[str, Any]] = []
-        quarantines: List[Dict[str, Any]] = []
+        international_preserved: List[Dict[str, Any]] = []
 
-        for c in anomalies:
-            lat = float(c["latitude"])
-            lng = float(c["longitude"])
-            city_raw = str(c.get("city") or "").strip()
-            state_raw = str(c.get("state") or "").strip().upper()
-            city_key = (city_raw.lower(), state_raw)
-
-            # Case 1: Swapped Latitude and Longitude (e.g. Grupo Lethan in Cuiabá/MT: lat=-56.115, lng=-15.575)
-            if (-34.0 <= lng <= 5.5) and (-74.5 <= lat <= -32.0):
-                fixes.append({
-                    "id": int(c["id"]),
+        for r in rows:
+            c = classify_company_geo(r)
+            if c["is_international"]:
+                international_preserved.append({
+                    "id": c["id"],
                     "name": c["name"],
-                    "city": city_raw,
-                    "state": state_raw,
-                    "issue": "swapped_lat_lng",
-                    "before": {"latitude": lat, "longitude": lng},
-                    "after": {"latitude": lng, "longitude": lat},
+                    "legacy_state": c["state"],
+                    "iso_country": c["country_code"],
+                    "latitude": c["latitude"],
+                    "longitude": c["longitude"],
+                    "issues": c["issues"],
+                    "policy_action": "preserved_active",
                 })
-            # Case 2: Duplicated Lat=Lng or corrupted coord for a known Brazilian city
-            elif city_key in KNOWN_CITY_COORDS:
-                new_lat, new_lng = KNOWN_CITY_COORDS[city_key]
+            elif c["suggested_fix"] is not None:
                 fixes.append({
-                    "id": int(c["id"]),
+                    "id": c["id"],
                     "name": c["name"],
-                    "city": city_raw,
-                    "state": state_raw,
-                    "issue": "corrupted_city_coord",
-                    "before": {"latitude": lat, "longitude": lng},
-                    "after": {"latitude": new_lat, "longitude": new_lng},
-                })
-            else:
-                quarantines.append({
-                    "id": int(c["id"]),
-                    "name": c["name"],
-                    "city": city_raw,
-                    "state": state_raw,
-                    "latitude": lat,
-                    "longitude": lng,
-                    "issue": "foreign_outside_brazil_bbox",
+                    "city": c["city"],
+                    "state": c["state"],
+                    "issue": ", ".join(c["issues"]),
+                    "before": {"latitude": c["latitude"], "longitude": c["longitude"], "updated_at": c["updated_at"]},
+                    "after": c["suggested_fix"],
                 })
 
         preview = {
             "action": "company.fix-corrupted-coords",
-            "anomalies_evaluated": len(anomalies),
+            "policy": "FIX_CORRUPTED_ONLY_NEVER_AUTO_DEACTIVATE_INTERNATIONAL",
+            "anomalies_evaluated": len(fixes) + len(international_preserved),
             "coords_fixed_count": len(fixes),
-            "foreign_quarantined_count": len(quarantines) if quarantine_outside_brazil else 0,
+            "foreign_quarantined_count": 0,
+            "international_preserved_count": len(international_preserved),
             "coord_fixes": fixes,
-            "foreign_quarantines": quarantines,
+            "foreign_quarantines": [],
+            "international_preserved": international_preserved,
             "reason": cleaned_reason,
             "applied": not dry_run,
         }
-        if dry_run or (not fixes and not (quarantine_outside_brazil and quarantines)):
+        if dry_run or not fixes:
             return preview
 
+        manifest_path = save_rollback_manifest("company.fix-corrupted-coords", fixes)
         stmts = ["BEGIN;"]
         for f in fixes:
+            ua = str(f["before"].get("updated_at") or "")
+            guard = f"AND updated_at = {sql_literal(ua)}::timestamp" if ua else ""
             stmts.append(
                 f"UPDATE companies SET latitude = {f['after']['latitude']}, longitude = {f['after']['longitude']}, "
-                f"updated_at = NOW() WHERE id = {f['id']};"
-            )
-        if quarantine_outside_brazil and quarantines:
-            q_ids = ", ".join(str(q["id"]) for q in quarantines)
-            stmts.append(
-                f"UPDATE companies SET status = 'inactive', "
-                f"rejected_reason = {sql_literal(f'Coordenadas fora do Brasil (seed estrangeiro): {cleaned_reason}')}, "
-                f"updated_at = NOW() WHERE id IN ({q_ids});"
+                f"geocoding_status = 'city_fallback', geocoded_at = NOW(), updated_at = NOW() "
+                f"WHERE id = {f['id']} {guard};"
             )
         stmts.append("COMMIT;")
-        stmts.append(f"SELECT json_build_object('fixed', {len(fixes)}, 'quarantined', {len(quarantines)})::text;")
+        stmts.append(f"SELECT json_build_object('fixed', {len(fixes)}, 'quarantined', 0)::text;")
         self.run_sql_json("\n".join(stmts))
+        preview["rollback_manifest"] = manifest_path
         return preview
 
     def curation_batch_deduplicate(

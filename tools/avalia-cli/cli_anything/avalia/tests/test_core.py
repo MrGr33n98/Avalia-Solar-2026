@@ -261,7 +261,8 @@ def test_company_fix_corrupted_coords_swaps_and_quarantines() -> None:
     res = backend.company_fix_corrupted_coords(reason="Corrigir coords corrompidas", quarantine_outside_brazil=True, dry_run=True)
     assert res["applied"] is False
     assert res["coords_fixed_count"] == 2
-    assert res["foreign_quarantined_count"] == 1
+    assert res["foreign_quarantined_count"] == 0
+    assert res["international_preserved_count"] == 1
     assert res["coord_fixes"][0]["after"]["latitude"] == -15.575
 
 
