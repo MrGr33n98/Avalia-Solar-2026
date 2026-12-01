@@ -73,6 +73,60 @@ RSpec.describe CategoryDiscovery::IndexabilityPolicy do
       expect(decision.reason_codes).to include(:empty_without_editorial_utility)
     end
 
+    it 'R06b: in enforced mode, does not index an empty leaf category solely because seo_description >= 70 chars' do
+      long_copy = 'Proteja sistemas fotovoltaicos e carregadores EV contra danos elétricos e climáticos no Brasil.'
+      empty_with_meta = build(
+        :category,
+        id: 16,
+        name: 'Seguradoras para Solar e VE',
+        seo_url: 'seguradoras',
+        status: 'active',
+        description: long_copy,
+        seo_description: long_copy,
+        companies_count: 0,
+        products_count: 0
+      )
+
+      decision = described_class.evaluate(empty_with_meta, enforced: true)
+
+      expect(decision.mode).to eq(:enforced)
+      expect(decision.publicly_accessible?).to be(true)
+      expect(decision.indexable?).to be(false)
+      expect(decision.include_in_sitemap?).to be(false)
+      expect(decision.robots_directive).to eq('noindex,follow')
+      expect(decision.reason_codes).to eq([:empty_inventory])
+      expect(decision.advisory_warnings).to include(:empty_inventory)
+    end
+
+    it 'R06c: in enforced mode, keeps root hub category indexable when an active child has real inventory' do
+      hub_copy = 'Ecossistema de soluções para autonomia energética residencial e sistemas solares isolados.'
+      root_hub = create(
+        :category,
+        name: 'Casa Sustentável e Off-Grid',
+        seo_url: 'casa-sustentavel-offgrid-hub',
+        status: 'active',
+        description: hub_copy,
+        companies_count: 0,
+        products_count: 0
+      )
+      create(
+        :category,
+        name: 'Kits Solares Off-Grid',
+        seo_url: 'kits-offgrid-hub-child',
+        status: 'active',
+        parent: root_hub,
+        companies_count: 2
+      )
+
+      decision = described_class.evaluate(root_hub.reload, enforced: true)
+
+      expect(decision.publicly_accessible?).to be(true)
+      expect(decision.indexable?).to be(true)
+      expect(decision.include_in_sitemap?).to be(true)
+      expect(decision.robots_directive).to eq('index,follow')
+      expect(decision.reason_codes).to eq([:eligible])
+    end
+
     it 'R07: marks inactive or nil categories as not publicly accessible and noindex,nofollow' do
       inactive_category = build(
         :category,

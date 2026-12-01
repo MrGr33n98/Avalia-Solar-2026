@@ -12,7 +12,7 @@ module CategoryDiscovery
         scope = ::Category.active.order(id: :asc)
         scope = scope.where('categories.id > ?', after_id) if after_id
 
-        rows = scope.preload(:category_faqs, :category_solution_types)
+        rows = scope.preload(:category_faqs, :category_solution_types, :children)
                     .limit(page_limit + 1)
                     .to_a
 

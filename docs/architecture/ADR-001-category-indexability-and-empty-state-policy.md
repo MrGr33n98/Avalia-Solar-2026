@@ -31,8 +31,8 @@ Centralizamos a decisão no Value Object imutável [`CategoryDiscovery::Indexabi
    - **Nunca retorna HTTP 404** se `status == 'active'` (`publicly_accessible: true`), pois a taxonomia existe e usuários humanos podem navegar por subcategorias, conteúdos ou solicitar orçamento.
    - **Modo `:shadow` (padrão seguro — `CATEGORY_INDEXABILITY_GATE_ENFORCED=false`):**
      - Permanece `indexable: true` e `include_in_sitemap: true` (`reason_codes: [:legacy_active_fallback]`), emitindo `advisory_warnings` (`:thin_editorial_copy`, `:empty_without_editorial_utility`) para auditoria sem desindexar páginas legadas em massa.
-   - **Modo `:enforced` (`CATEGORY_INDEXABILITY_GATE_ENFORCED=true`, ativado apenas após revisão editorial):**
-     - Se a categoria não tiver empresas **nem** utilidade editorial substancial (descrição ≥ 70 caracteres distinta do nome, FAQs publicadas ou tipos de solução ativos), recebe `publicly_accessible: true` (HTTP 200), mas `indexable: false`, `include_in_sitemap: false` e `robots_directive: 'noindex,follow'`.
+   - **Modo `:enforced` (`CATEGORY_INDEXABILITY_GATE_ENFORCED=true`, padrão de produção em `docker-compose.yml`):**
+     - Exige inventário real (`companies_count > 0`, `products_count > 0` ou subcategoria filha ativa com inventário) para indexação. Categorias ativas sem inventário (mesmo quando possuem `seo_description >= 70` caracteres) recebem `publicly_accessible: true` (HTTP 200), porém `indexable: false`, `include_in_sitemap: false`, `robots_directive: 'noindex,follow'` e `reason_codes: [:empty_inventory]` ou `[:empty_without_editorial_utility]`.
 
 ## Consequências
 

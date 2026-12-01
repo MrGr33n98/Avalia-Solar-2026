@@ -69,6 +69,33 @@ RSpec.describe CategoryDiscovery::SitemapExporter do
       expect(cat.reload.views_count).to eq(11)
       expect(after_export[:lastmod]).to eq(before_export[:lastmod])
     end
+
+    it 'excludes active categories with zero inventory in enforced mode even when seo_description is >= 70 chars' do
+      populated = create(
+        :category,
+        status: 'active',
+        seo_url: 'paineis-solares-enforced',
+        name: 'Painéis Solares',
+        description: 'Compare fabricantes de painéis solares e módulos fotovoltaicos homologados no Brasil.',
+        companies_count: 5
+      )
+      create(
+        :category,
+        status: 'active',
+        seo_url: 'categoria-vazia-com-meta',
+        name: 'Categoria Vazia com Meta',
+        description: 'Descrição longa com mais de setenta caracteres porém sem empresa cadastrada no diretório.',
+        seo_description: 'Meta description longa com mais de setenta caracteres porém sem inventário ativo.',
+        companies_count: 0,
+        products_count: 0
+      )
+
+      result = described_class.call(limit: 50, enforced: true)
+      slugs = result[:data].map { |item| item[:slug] }
+
+      expect(slugs).to include(populated.seo_url)
+      expect(slugs).not_to include('categoria-vazia-com-meta')
+    end
   end
 end
 
