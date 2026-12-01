@@ -41,4 +41,28 @@ RSpec.describe 'International SSR preview', type: :request do
     get path
     expect(response).to have_http_status(:not_found)
   end
+  it 'lists only current reviewed entries in the requested locale and excludes inactive records' do
+    allow(ENV).to receive(:[]).with('LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED').and_return('true')
+    category = create(:category, status: 'active', name: 'Inversores', description: 'Potência 10 kW')
+    { 'name' => 'Inverters', 'description' => 'Power 10 kW' }.each do |field, value|
+      entry = LocalizedContent::Workflow.stage!(
+        type: 'Category', id: category.id, field: field, locale: 'en',
+        text: value, expected_digest: LocalizedContent::Registry.digest(category[field])
+      )
+      LocalizedContent::Workflow.publish!(entry, reviewer: 'spec')
+    end
+    path = '/api/v1/localized_pages/en/categories'
+    get path
+    expect(response).to have_http_status(:ok)
+    expect(JSON.parse(response.body).fetch('items')).to include(
+      a_hash_including('id' => category.id, 'title' => 'Inverters', 'slug' => category.seo_url)
+    )
+    get path, params: { after_id: 'invalid' }
+    expect(response).to have_http_status(:bad_request)
+    get path, params: { after_id: category.id.to_s }
+    expect(JSON.parse(response.body).fetch('items').map { |item| item['id'] }).not_to include(category.id)
+    category.update_column(:description, 'Potência 12 kW')
+    get path
+    expect(JSON.parse(response.body).fetch('items').map { |item| item['id'] }).not_to include(category.id)
+  end
 end

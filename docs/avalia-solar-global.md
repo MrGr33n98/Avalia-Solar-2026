@@ -153,3 +153,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 
 ## Ajuste de performance do MCP UI
 - Build do commit 97aec46 falhou no gate existente de 120 KiB gzip: search 128304 bytes > 122880. Dicionário estático transferido para resposta MCP em data.ui_copy, somente locale solicitado, com limite de envelope preservado e fallback pt-BR se exceder. Widget valida shape/tamanho e locale; textos renderizados como strings. Não ampliar limite de bundle. Sem tradução externa ou rede adicional. Testes do build ainda necessários para comprovar correção.
+
+## Listagens SSR internacionais e correção de CI
+- Rotas /{en,es,pt-pt,zh-cn}/{companies,products,categories,blog}: listagem paginada de conteúdo aprovado e atual, até 25 candidatos por página, cursor por ID. Candidatos desatualizados são descartados (página pode ser vazia com próxima página). Home internacional aponta para listagens localizadas; detalhe preserva URL canônica original. Flags e noindex/no-store mantidos; sem hreflang ou sitemap até publicação integral. Sem cópia de dados privados ou tradução automática.
+- CI 65f10c1: Rails, frontend e CLI dedicados passaram; MCP UI falhou por import React não utilizado e bundle search 123237 > 122880 bytes. Removido import e alinhado target Vite ES2022 ao tsconfig existente; limite mantido. Compatibilidade de WebViews e build ainda requerem CI. Não há evidência de que tamanho já passou.

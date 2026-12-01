@@ -33,5 +33,6 @@ export function isInternationalPreviewPath(path: string): boolean {
   const parts = path.split('/').slice(1);
   if (!parseInternationalPrefix(parts[0] || '')) return false;
   if (parts.length === 1 || (parts.length === 2 && parts[1] === '')) return true;
+  if (parts.length === 2) return !!parseInternationalResource(parts[1]);
   return parts.length === 3 && !!parseInternationalResource(parts[1]) && validInternationalSlug(parts[2]);
 }

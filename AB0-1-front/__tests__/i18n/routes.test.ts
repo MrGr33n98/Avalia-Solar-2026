@@ -5,7 +5,7 @@ describe('international preview route allowlist', () => {
     expect(localeFromPath('/pt-pt/products/42-model')).toBe('pt-PT');
     expect(internationalHome('zh-CN')).toBe('/zh-cn');
     expect(internationalHome('pt-BR')).toBe('/');
-    for (const path of ['/en', '/es/products/42-model', '/pt-pt/companies/weg', '/zh-cn/blog/solar', '/en/categories/inversores']) {
+    for (const path of ['/en', '/en/products', '/es/companies', '/pt-pt/categories', '/zh-cn/blog', '/es/products/42-model', '/pt-pt/companies/weg', '/zh-cn/blog/solar', '/en/categories/inversores']) {
       expect(isInternationalPreviewPath(path)).toBe(true);
     }
   });

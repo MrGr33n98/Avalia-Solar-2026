@@ -29,7 +29,7 @@ export default function InternationalHomePage({ params }: Props) {
       <p className="mt-4 text-sm text-slate-600">{copy.preview}</p>
       <div className="mt-8 grid gap-3 sm:grid-cols-2">
         {(['companies', 'products', 'categories', 'blog'] as const).map((resource) => (
-          <Link key={resource} href={`/${resource}`} className="rounded-lg border p-4 text-sm font-semibold hover:bg-slate-50">
+          <Link key={resource} href={`${internationalHome(locale)}/${resource}`} className="rounded-lg border p-4 text-sm font-semibold hover:bg-slate-50">
             {copy[resource]}
           </Link>
         ))}

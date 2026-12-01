@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import { createContext, useContext } from 'react';
 export const LOCALES = ['pt-BR', 'en', 'es', 'pt-PT', 'zh-CN'] as const;
 export type Locale = (typeof LOCALES)[number];
 export function explicitLocale(value: unknown): Locale | undefined {
