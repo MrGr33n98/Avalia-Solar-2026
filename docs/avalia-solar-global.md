@@ -146,3 +146,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 ## MCP UI SDK — localização da interface
 - Dicionário de 117 frases para quatro idiomas adicionais. Locale explícito de toolInput (não inferido pelo navegador), propagado às consultas subsequentes dos sete tools, mantendo contrato original sem locale. Contexto React com fallback pt-BR e lang no documento. Zod mantém metadados de tradução para categorias, perfil e storefront.
 - Rótulos principais de busca/categorias/perfil/comparador/reputação/storefront, cards, verificação, rating, carregamento/erro e evidências. Moeda BRL e fuso BRT preservados. Aviso de fallback em descrição/headline. Ainda faltam blocos especializados (matriz, reviews, galeria, simuladores adicionais, catálogo, FAQ), revisão humana e E2E localizado. Testes unitários adicionados; não implica deploy dos bundles.
+
+## Busca MCP localizada e gate de SDK
+- list_integrators mantém pesquisa por nome/slug e, somente com locale adicional e flag MCP, consulta descrição traduzida publicada cujo hash corresponde à origem atual (pgcrypto). Escopo ativo, filtros, ordenação e cursor preservados. Sem tradução externa da consulta, sinônimos, stemming ou busca semântica. Busca Web geral continua pendente.
+- Testes PostgreSQL de rascunho, publicação, idioma, origem alterada, escopo e flag. CI dedicado inclui npm run verify do pacote MCP UI (TypeScript, Vitest e build). Medir latência/EXPLAIN com volume real em staging antes de ativar.

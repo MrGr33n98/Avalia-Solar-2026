@@ -119,8 +119,7 @@ module Mcp
                               filters: filters, principal: @principal)
         scope = active_scope
         if args['query'].present?
-          q = "%#{ActiveRecord::Base.sanitize_sql_like(args['query'])}%"
-          scope = scope.where('companies.name ILIKE :q OR companies.slug ILIKE :q', q: q)
+          scope = LocalizedContent::CompanySearch.apply(scope, query: args['query'], locale: args['locale'])
         end
         if args['category_slug'].present?
           category = Category.active.find_by(seo_url: args['category_slug'])

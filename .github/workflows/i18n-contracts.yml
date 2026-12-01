@@ -6,6 +6,7 @@ on:
       - 'AB0-1-front/**'
       - 'AB0-1-back/**'
       - 'tools/avalia-cli/**'
+      - 'packages/mcp-ui/**'
       - '.github/workflows/i18n-contracts.yml'
   workflow_dispatch:
 
@@ -92,3 +93,20 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -e '.[dev]'
       - run: python -m pytest cli_anything/avalia/tests/test_localization.py -q
+
+  mcp-ui:
+    name: i18n MCP UI contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/mcp-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: packages/mcp-ui/package-lock.json
+      - run: npm ci
+      - run: npm run verify
