@@ -34,6 +34,9 @@ jobs:
     name: Quality Gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
 
     defaults:
       run:
@@ -54,6 +57,27 @@ jobs:
           node-version: '20.x'
           cache: 'npm'
           cache-dependency-path: AB0-1-front/package-lock.json
+
+      - name: Require approved main CI for Global MVP staging
+        if: inputs.i18n_mode != 'configured'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            echo "::error::Global MVP staging must use an approved main revision."
+            exit 1
+          fi
+          # Check the latest exact-SHA push run, not a PR run or a previous release.
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci-web-backend.yml/runs" \
+            -f branch=main -f event=push -f head_sha="$RELEASE_SHA" -f per_page=10 \
+            --jq '.workflow_runs | sort_by(.run_number) | last | {head_sha, status, conclusion}' > "$RUNNER_TEMP/i18n-ci.json"
+          jq -e --arg sha "$RELEASE_SHA" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' "$RUNNER_TEMP/i18n-ci.json" >/dev/null || {
+            echo "::error::Exact main CI must complete successfully before Global MVP staging."
+            exit 1
+          }
 
       - name: Validate Global MVP staging configuration
         if: inputs.i18n_mode != 'configured'
@@ -123,7 +147,7 @@ jobs:
           NEXT_PUBLIC_ENABLE_ANALYTICS: "false"
           NEXT_PUBLIC_ENABLE_REALTIME: "false"
           NEXT_PUBLIC_GTM_ID: ""
-          NEXT_PUBLIC_BETTER_AUTH_URL: "https://avaliasolar.com.br"
+          NEXT_PUBLIC_BETTER_AUTH_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
           NEXT_PUBLIC_GROUPS_ENABLED: ${{ vars.NEXT_PUBLIC_GROUPS_ENABLED || 'false' }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET || 'staging-placeholder-secret' }}
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY || 'staging-placeholder-key' }}
