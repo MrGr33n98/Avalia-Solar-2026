@@ -643,6 +643,162 @@ export const COMPARE_COPY: Record<string, readonly string[]> = {
     " años",
     " anos",
     " 年"
+  ],
+  "Empresas recomendadas": [
+    "Recommended companies",
+    "Empresas recomendadas",
+    "Empresas recomendadas",
+    "推荐企业"
+  ],
+  "Ver mais": [
+    "See more",
+    "Ver más",
+    "Ver mais",
+    "查看更多"
+  ],
+  "Baseadas na sua cidade, categoria e empresas selecionadas.": [
+    "Based on your city, category and selected companies.",
+    "Según tu ciudad, categoría y empresas seleccionadas.",
+    "Com base na sua cidade, categoria e empresas selecionadas.",
+    "根据您的城市、分类和所选企业推荐。"
+  ],
+  "Não foi possível carregar recomendações.": [
+    "Could not load recommendations.",
+    "No se pudieron cargar las recomendaciones.",
+    "Não foi possível carregar recomendações.",
+    "无法加载推荐。"
+  ],
+  "Nenhuma recomendação disponível agora.": [
+    "No recommendations available right now.",
+    "No hay recomendaciones disponibles ahora.",
+    "Sem recomendações disponíveis de momento.",
+    "暂时没有推荐。"
+  ],
+  "Energia Solar": [
+    "Solar energy",
+    "Energía solar",
+    "Energia solar",
+    "太阳能"
+  ],
+  "Substituir {name} por {replacement}": [
+    "Replace {name} with {replacement}",
+    "Sustituir {name} por {replacement}",
+    "Substituir {name} por {replacement}",
+    "将 {name} 替换为 {replacement}"
+  ],
+  "empresa recomendada": [
+    "recommended company",
+    "empresa recomendada",
+    "empresa recomendada",
+    "推荐企业"
+  ],
+  "Substituir por {name}": [
+    "Replace with {name}",
+    "Sustituir por {name}",
+    "Substituir por {name}",
+    "替换为 {name}"
+  ],
+  "Adicionar {name}": [
+    "Add {name}",
+    "Añadir {name}",
+    "Adicionar {name}",
+    "添加 {name}"
+  ],
+  "Substituir": [
+    "Replace",
+    "Sustituir",
+    "Substituir",
+    "替换"
+  ],
+  "Adicionar": [
+    "Add",
+    "Añadir",
+    "Adicionar",
+    "添加"
+  ],
+  "Substituir qual empresa?": [
+    "Which company should be replaced?",
+    "¿Qué empresa quieres sustituir?",
+    "Qual empresa pretende substituir?",
+    "要替换哪家企业？"
+  ],
+  "Escolha uma empresa para remover da comparação.": [
+    "Choose a company to remove from comparison.",
+    "Elige una empresa para quitar de la comparación.",
+    "Escolha uma empresa para remover da comparação.",
+    "选择一家要从比较中移除的企业。"
+  ],
+  "Melhor match para sua comparação": [
+    "Best match for your comparison",
+    "Mejor coincidencia para tu comparación",
+    "Melhor correspondência para a sua comparação",
+    "最符合当前比较的企业"
+  ],
+  "parece ser a opção mais aderente com base nos dados disponíveis de {factors}.": [
+    "appears to be the closest match based on available data for {factors}.",
+    "parece ser la opción más adecuada según los datos disponibles de {factors}.",
+    "parece ser a opção mais adequada com base nos dados disponíveis de {factors}.",
+    "根据现有的 {factors} 数据，似乎是最符合需求的选项。"
+  ],
+  "nota": [
+    "rating",
+    "puntuación",
+    "classificação",
+    "评分"
+  ],
+  "verificação": [
+    "verification",
+    "verificación",
+    "verificação",
+    "认证"
+  ],
+  "avaliações": [
+    "reviews",
+    "reseñas",
+    "avaliações",
+    "评价"
+  ],
+  "cobertura": [
+    "coverage",
+    "cobertura",
+    "cobertura",
+    "覆盖范围"
+  ],
+  "tempo de resposta": [
+    "response time",
+    "tiempo de respuesta",
+    "tempo de resposta",
+    "响应时间"
+  ],
+  "Ver perfil": [
+    "View profile",
+    "Ver perfil",
+    "Ver perfil",
+    "查看资料"
+  ],
+  "{years} ano": [
+    "{years} year",
+    "{years} año",
+    "{years} ano",
+    "{years} 年"
+  ],
+  "{years} anos": [
+    "{years} years",
+    "{years} años",
+    "{years} anos",
+    "{years} 年"
+  ],
+  "{duration} (declarada pela empresa)": [
+    "{duration} (company-declared)",
+    "{duration} (declarada por la empresa)",
+    "{duration} (declarada pela empresa)",
+    "{duration}（企业申报）"
+  ],
+  "{duration} (não confirmada)": [
+    "{duration} (unconfirmed)",
+    "{duration} (no confirmada)",
+    "{duration} (não confirmada)",
+    "{duration}（未确认）"
   ]
 };
 
