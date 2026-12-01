@@ -21,6 +21,7 @@ import ReviewCard from '@/components/ReviewCard';
 import { ProductCardEnhanced } from '@/components/search/ProductCardEnhanced';
 import { SearchHero } from '@/components/search/SearchHero';
 import { favoritesApi } from '@/lib/api/favorites';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   defaultSearchFilters,
@@ -91,6 +92,8 @@ const mergeUniqueCompanies = (primary: Company[], fallback: Company[]) => {
 function SearchPageContent({ initialData, initialSearchParamsKey }: { initialData: SearchAllResponse | null; initialSearchParamsKey: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { enabled, locale } = useLocale();
+  const searchLocale = enabled && process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : null;
   const [isPending, startTransition] = useTransition();
   const seeded = initialSearchParamsKey === searchParams.toString() ? initialData : null;
   const query = searchParams.get('q') || '';
@@ -214,6 +217,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
         ...(urlState ? { state: urlState } : {}),
         ...(urlVerified ? { verified: true } : {}),
         ...(urlCategory ? { category: urlCategory } : {}),
+        ...(searchLocale ? { locale: searchLocale } : {}),
         sort: toApiSort(sort),
         page: pageParam,
         per_page: pageSize,
@@ -222,7 +226,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
       if (signal?.aborted) return;
       const companies = response.companies || [];
       const fallbackCompanies =
-        query.trim() && companies.length === 0 && !urlVerified && !urlCategory
+        !searchLocale && query.trim() && companies.length === 0 && !urlVerified && !urlCategory
           ? await companiesApiSafe.getAll({
               q: query.trim(),
               ...(urlCity ? { city: urlCity } : {}),
@@ -282,11 +286,11 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [query, sort, urlCity, urlState, urlVerified, urlCategory, pageParam, pageSize]);
+  }, [query, sort, urlCity, urlState, urlVerified, urlCategory, pageParam, pageSize, searchLocale]);
 
   useEffect(() => {
     const routeKey = searchParams.toString();
-    if (initialData && initialSearchParamsKey === routeKey) {
+    if (!searchLocale && initialData && initialSearchParamsKey === routeKey) {
       // App Router reuses Client Components across navigation. Reconcile the
       // fresh server payload instead of firing a duplicate browser fetch.
       if (lastServerKeyRef.current !== routeKey) {
@@ -325,10 +329,11 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
       }
       return;
     }
+    lastServerKeyRef.current = null;
     const controller = new AbortController();
     void performSearch(controller.signal);
     return () => controller.abort();
-  }, [performSearch, initialSearchParamsKey, searchParams, initialData, pageParam, pageSize, query, urlCity]);
+  }, [performSearch, initialSearchParamsKey, searchParams, initialData, pageParam, pageSize, query, urlCity, searchLocale]);
 
   // Avoid trapping users on an out-of-range deep link after a filter changes.
   useEffect(() => {

@@ -4,9 +4,12 @@ module Api
     class SearchController < BaseController
       def all
         @search_error_stages = []
+        @locale = ::LocalizedContent::WebSearch.locale(params[:locale])
+        response.headers['Cache-Control'] = 'no-store' if params[:locale].present?
 
         filters = ::Search::CompanySearchParams.new(params)
         query = filters.query
+        return head :bad_request if @locale && query.bytesize > 640
         state = filters.state
         city = filters.city
         sort = filters.sort
@@ -45,7 +48,7 @@ module Api
         )
         # Legacy fallback is retained for unfiltered searches only. It must never
         # bypass a verification/category filter that intentionally matches no company.
-        allow_legacy_fallback = verified.nil? && params[:category].blank? && params[:category_id].blank?
+        allow_legacy_fallback = @locale.nil? && verified.nil? && params[:category].blank? && params[:category_id].blank?
         company_results = legacy_company_results(legacy_results[:companies], page: page, per: per) if
           allow_legacy_fallback && safe_company_total_count(company_results).zero? && safe_count(legacy_results[:companies]).positive?
 
@@ -82,6 +85,11 @@ module Api
         categories_json = serialize_categories(categories)
         articles_json = serialize_articles(articles)
         reviews_json = serialize_reviews(reviews)
+        if @locale
+          apply_search_overlays(companies_json, company_results[:nodes], %w[description])
+          apply_search_overlays(products_json, products, %w[description])
+          apply_search_overlays(articles_json, articles, %w[title])
+        end
 
         meta = {
           total_count: {
@@ -94,6 +102,7 @@ module Api
           page: page,
           per_page: per
         }
+        meta[:locale] = @locale || 'pt-BR' if params[:locale].present?
         meta[:error_stage] = @search_error_stages.uniq.join(',') if @search_error_stages.present?
 
         render json: {
@@ -230,8 +239,20 @@ module Api
       end
 
 
+      def apply_search_overlays(payloads, records, fields)
+        overlays = ::LocalizedContent::Reader.overlays(records, @locale)
+        payloads.each do |payload|
+          localized = overlays.fetch(payload[:id] || payload['id'], {}).slice(*fields)
+          localized.each do |field, value|
+            key = payload.key?(field.to_sym) ? field.to_sym : field
+            payload[key] = value
+          end
+        end
+      end
+
       def safe_legacy_results(query, state:, city:, category_id:)
-        ::SearchService.new(query, state: state, city: city, category_id: category_id).call
+        ::SearchService.new(query, state: state, city: city, category_id: category_id,
+                            **(@locale ? { locale: @locale } : {})).call
       rescue StandardError => e
         record_search_error(
           'legacy_search',
@@ -256,7 +277,8 @@ module Api
         raw_results = ::Search::CompanySearchService.new(
           q: query, state: state, city: city, category_id: category_id,
           verified: verified, sort: sort, page: page, limit: per,
-          latitude: latitude, longitude: longitude, radius_km: radius_km
+          latitude: latitude, longitude: longitude, radius_km: radius_km,
+          **(@locale ? { locale: @locale } : {})
         ).call
         normalize_company_results(raw_results, page: page, per: per)
       rescue StandardError => e

@@ -48,4 +48,15 @@ RSpec.describe 'GET /api/v1/search/all pagination and facets', type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body['companies']).to be_empty
   end
+  it 'passes explicit supported locale into the existing filtered search and prevents caching' do
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with('LOCALIZED_CONTENT_WEB_SEARCH_ENABLED').and_return('true')
+    expect(Search::CompanySearchService).to receive(:new).with(hash_including(
+      locale: 'en', verified: true, state: 'SC'
+    )).and_return(service)
+    get '/api/v1/search/all', params: { q: 'solar', locale: 'en', state: 'SC', verified: 'true' }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig('meta', 'locale')).to eq('en')
+    expect(response.headers['Cache-Control']).to include('no-store')
+  end
 end

@@ -1121,6 +1121,7 @@ export interface SearchAllResponse {
     per_page?: number;
     total_pages?: number;
     error_stage?: string;
+    locale?: string;
   };
   counts?: {
     all?: number;
@@ -3730,6 +3731,7 @@ export const searchApi = {
         silentStatusCodes: [500, 502, 503, 504],
         tag: 'search',
         signal,
+        ...(filters?.locale ? { noCache: true, cache: 'no-store' } : {}),
       });
     } catch (error) {
       console.error('Search error:', error);

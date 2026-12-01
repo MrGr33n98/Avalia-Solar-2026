@@ -1,7 +1,8 @@
 # app/services/search_service.rb
 class SearchService
-  def initialize(query, state: nil, city: nil, category_id: nil)
+  def initialize(query, state: nil, city: nil, category_id: nil, locale: nil)
     @query = query
+    @locale = LocalizedContent::WebSearch.locale(locale)
     @state = state
     @city = city
     @category_id = category_id
@@ -55,8 +56,9 @@ class SearchService
           COALESCE(companies.address, '') ILIKE :q OR
           COALESCE(categories.name, '') ILIKE :q OR
           COALESCE(categories.description, '') ILIKE :q
+          #{LocalizedContent::WebSearch.additional_match('Company', @locale)}
         SQL
-        q: "%#{@query}%"
+        q: LocalizedContent::WebSearch.pattern(@query, @locale)
       )
     end
 
@@ -97,8 +99,9 @@ class SearchService
           COALESCE(companies.name, '') ILIKE :q OR
           COALESCE(companies.city, '') ILIKE :q OR
           COALESCE(companies.state, '') ILIKE :q
+          #{LocalizedContent::WebSearch.additional_match('Product', @locale)}
         SQL
-        q: "%#{@query}%"
+        q: LocalizedContent::WebSearch.pattern(@query, @locale)
       )
     end
 
@@ -124,8 +127,9 @@ class SearchService
           categories.name ILIKE :q OR
           COALESCE(categories.short_description, '') ILIKE :q OR
           COALESCE(categories.description, '') ILIKE :q
+          #{LocalizedContent::WebSearch.additional_match('Category', @locale)}
         SQL
-        q: "%#{@query}%"
+        q: LocalizedContent::WebSearch.pattern(@query, @locale)
       )
     end
   end
@@ -141,8 +145,8 @@ class SearchService
       )
     else
       scope.where(
-        'articles.title ILIKE :q OR COALESCE(articles.content, \'\') ILIKE :q',
-        q: "%#{@query}%"
+        "articles.title ILIKE :q OR COALESCE(articles.content, '') ILIKE :q #{LocalizedContent::WebSearch.additional_match('Article', @locale)}",
+        q: LocalizedContent::WebSearch.pattern(@query, @locale)
       )
     end
   end
@@ -171,7 +175,7 @@ class SearchService
                COALESCE(companies.name, '') ILIKE :q OR
                COALESCE(categories.name, '') ILIKE :q
              SQL
-             q: "%#{@query}%"
+             q: LocalizedContent::WebSearch.pattern(@query, @locale)
            )
            .distinct
     end
