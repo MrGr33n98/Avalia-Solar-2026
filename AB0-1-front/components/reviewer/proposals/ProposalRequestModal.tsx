@@ -35,7 +35,7 @@ export function ProposalRequestModal({
   onClose,
   targetSupplier = 'Empresas parceiras',
   targetCompanyId,
-  defaultPower = '8,5',
+  defaultPower = '',
   onSubmitted,
   onSuccessNavigateChat,
   onSuccessNavigateCompare,
@@ -45,17 +45,32 @@ export function ProposalRequestModal({
   const [wizardStep, setWizardStep] = useState<number>(2);
   const [desiredPower, setDesiredPower] = useState<string>(defaultPower);
   const [customPower, setCustomPower] = useState<string>('');
-  const [installType, setInstallType] = useState<'Telhado' | 'Solo' | 'Carport'>('Telhado');
-  const [needsFinancing, setNeedsFinancing] = useState<boolean>(true);
-  const [requestNotes, setRequestNotes] = useState<string>(
-    'Gostaria de incluir monitoramento por aplicativo e visita técnica gratuita.'
-  );
+  // Spec 034 (G-REQ-01): nada comercial pré-escolhido; o comprador decide cada campo.
+  const [installType, setInstallType] = useState<'Telhado' | 'Solo' | 'Carport' | null>(null);
+  const [needsFinancing, setNeedsFinancing] = useState<boolean | null>(null);
+  const [requestNotes, setRequestNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
+  const validationError = (): string | null => {
+    const finalPower = desiredPower === 'Outro' ? customPower.trim() : desiredPower;
+    if (!finalPower || !(Number(finalPower.replace(',', '.')) > 0)) {
+      return 'Informe a potência desejada.';
+    }
+    if (!installType) return 'Escolha o tipo de instalação.';
+    if (needsFinancing === null) return 'Informe se precisa de financiamento.';
+    return null;
+  };
+
   const handleSend = async () => {
+    if (isSubmitting) return;
+    const invalid = validationError();
+    if (invalid) {
+      setSubmitError(invalid);
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -69,10 +84,15 @@ export function ProposalRequestModal({
         message: requestNotes.trim(),
         product_vertical: 'solar_photovoltaic',
       });
-      if (onSubmitted) {
-        await onSubmitted();
-      }
+      // O lead já foi criado: falha no refresh não pode parecer falha de envio (G-REQ-02).
       setStep('confirmed');
+      if (onSubmitted) {
+        try {
+          await onSubmitted();
+        } catch (refreshErr: unknown) {
+          console.error('[ProposalRequestModal] Falha ao atualizar a lista após envio:', refreshErr);
+        }
+      }
     } catch (err: unknown) {
       console.error('[ProposalRequestModal] Falha ao enviar solicitação:', err);
       setSubmitError(
@@ -185,6 +205,7 @@ export function ProposalRequestModal({
                     <button
                       key={val}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setDesiredPower(val)}
                       className={cn(
                         'py-2 rounded-xl text-xs font-bold border transition',
@@ -245,6 +266,7 @@ export function ProposalRequestModal({
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setInstallType(item.id as 'Telhado' | 'Solo' | 'Carport')}
                       className={cn(
                         'relative rounded-2xl border p-3 flex flex-col items-center justify-center gap-1.5 transition',
@@ -286,6 +308,7 @@ export function ProposalRequestModal({
                   <button
                     key={opt.label}
                     type="button"
+                    aria-pressed={needsFinancing === opt.val}
                     onClick={() => setNeedsFinancing(opt.val)}
                     className={cn(
                       'py-2 rounded-xl text-xs font-bold border transition',
@@ -351,7 +374,7 @@ export function ProposalRequestModal({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 A <strong className="text-slate-700">{targetSupplier}</strong> recebeu sua solicitação de{' '}
-                <strong>{desiredPower === 'Outro' ? customPower || 'Personalizada' : desiredPower} kWp</strong> ({installType}) e entrará em contato em breve.
+                <strong>{desiredPower === 'Outro' ? customPower || 'Personalizada' : desiredPower} kWp</strong>{installType ? ` (${installType})` : ''} e entrará em contato em breve.
               </p>
             </div>
 

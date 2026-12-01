@@ -47,3 +47,4 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
     expect(isNavItemActive('/review-dashboard/profile', achievements!)).toBe(false);
   });
 });
+

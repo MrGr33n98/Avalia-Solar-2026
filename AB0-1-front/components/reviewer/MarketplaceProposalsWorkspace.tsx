@@ -74,6 +74,8 @@ import {
   classifyProposalError,
   type ClassifiedProposalError,
   proposalStateMessages,
+  normalizeProposalTab,
+  type ProposalTab,
 } from './proposals/proposal-state';
 import {
   ProposalStatusSummary,
@@ -154,6 +156,8 @@ export function MarketplaceProposalsWorkspace() {
     rawProposalParam && Number.isSafeInteger(parsedId) && parsedId > 0 ? parsedId : null;
   const requestedScreen = params.get('view') as Screen;
   const screen = screens.includes(requestedScreen) ? requestedScreen : 'summary';
+  // Aba interna na URL (?section=); `view=complete` é alias legado de summary (G-NAV-06/07).
+  const activeSection = normalizeProposalTab(params.get('section'));
 
   const {
     proposals,
@@ -207,7 +211,8 @@ export function MarketplaceProposalsWorkspace() {
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [requestSupplier, setRequestSupplier] = useState<string>('Empresas parceiras');
   const [requestCompanyId, setRequestCompanyId] = useState<number | undefined>(undefined);
-  const [requestDefaultPower, setRequestDefaultPower] = useState<string>('8,5');
+  // Sem potência arbitrária: só pré-preenche a partir do projeto real do comprador (G-REQ-01).
+  const [requestDefaultPower, setRequestDefaultPower] = useState<string>('');
 
   const rawProjectParam = params.get('project');
   const projectGroups = useMemo(() => groupProposalsByProject(proposals), [proposals]);
@@ -259,10 +264,20 @@ export function MarketplaceProposalsWorkspace() {
     }
     if (id) query.set('proposal', String(id));
     else query.delete('proposal');
+    if (id !== selectedId) query.delete('section');
     if (view !== 'summary') query.set('view', view);
     else query.delete('view');
     const search = query.toString();
     router.push(pathname + (search ? '?' + search : ''), { scroll: false });
+  }
+
+  function handleSectionChange(tab: ProposalTab) {
+    const query = new URLSearchParams(params.toString());
+    if (tab === 'summary') query.delete('section');
+    else query.set('section', tab);
+    const search = query.toString();
+    // replace: trocar de aba não deve poluir o histórico do voltar.
+    router.replace(pathname + (search ? '?' + search : ''), { scroll: false });
   }
 
   function openProposal(proposal: MarketplaceProposal) {
@@ -621,9 +636,10 @@ export function MarketplaceProposalsWorkspace() {
             <>
               {(screen === 'summary' || screen === 'complete') && (
                 <ProposalSummary
-                  key={`${selected.id}-${screen}`}
+                  key={selected.id}
                   proposal={selected}
-                  initialTab={screen === 'complete' ? 'complete' : 'summary'}
+                  activeTab={activeSection}
+                  onTabChange={handleSectionChange}
                   onMeeting={() => navigate(selected.id, 'meeting')}
                   onChoose={() => navigate(selected.id, 'choose')}
                   onNegotiate={() => navigate(selected.id, 'negotiation')}

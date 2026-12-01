@@ -1,4 +1,4 @@
-import { REVIEWS_ONLY_MVP } from '@/lib/mvp-reviews';
+import { BUYER_PROPOSALS_ENABLED, REVIEWS_ONLY_MVP } from '@/lib/mvp-reviews';
 import {
   Home,
   User,
@@ -166,12 +166,23 @@ const fullReviewerNavItems: ReviewerNavItem[] = [
  */
 // Achievements remains part of the core reviewer identity, even in reviews-only mode.
 const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'solutions', 'achievements', 'profile'];
-const REVIEWER_MVP_IDS = new Set(REVIEWER_MVP_ORDER);
+// Capability comercial (Spec 034): Propostas e Chat entram sem reativar Creator/Social.
+const BUYER_COMMERCE_MVP_ORDER = [
+  'dashboard',
+  'proposals',
+  'chat',
+  'reviews',
+  'solutions',
+  'achievements',
+  'profile',
+];
+const mvpOrder = BUYER_PROPOSALS_ENABLED ? BUYER_COMMERCE_MVP_ORDER : REVIEWER_MVP_ORDER;
+const REVIEWER_MVP_IDS = new Set(mvpOrder);
 
 export const reviewerNavItems: ReviewerNavItem[] = (REVIEWS_ONLY_MVP
   ? fullReviewerNavItems
       .filter(item => REVIEWER_MVP_IDS.has(item.id))
-      .sort((a, b) => REVIEWER_MVP_ORDER.indexOf(a.id) - REVIEWER_MVP_ORDER.indexOf(b.id))
+      .sort((a, b) => mvpOrder.indexOf(a.id) - mvpOrder.indexOf(b.id))
   : fullReviewerNavItems
 ).map(item => item.id === 'dashboard'
   ? { ...item, label: 'Visão geral', shortLabel: 'Início' }
@@ -180,7 +191,13 @@ export const reviewerNavItems: ReviewerNavItem[] = (REVIEWS_ONLY_MVP
     : item.id === 'solutions'
       ? { ...item, label: 'Produtos que uso' }
       : item.id === 'profile'
-        ? { ...item, label: 'Detalhes do perfil', shortLabel: 'Perfil' }
+        ? {
+            ...item,
+            label: 'Detalhes do perfil',
+            shortLabel: 'Perfil',
+            // Com Propostas + Chat na barra inferior, Perfil vai para "Mais".
+            mobilePriority: REVIEWS_ONLY_MVP && BUYER_PROPOSALS_ENABLED ? 6 : item.mobilePriority,
+          }
         : item);
 
 /** Items para o bottom nav mobile (mobilePriority 1-5 + "Mais") */
@@ -189,14 +206,59 @@ export const mobileBottomNavItems = reviewerNavItems.filter((item) => item.mobil
 /** Items para o drawer "Mais" no mobile */
 export const mobileDrawerItems = reviewerNavItems.filter((item) => item.mobilePriority > 5);
 
-/** Verifica se um pathname está ativo para um item de navegação */
-export function isNavItemActive(pathname: string, item: ReviewerNavItem): boolean {
-  const paths = Array.isArray(item.matchPath) ? item.matchPath : [item.matchPath];
-  // Rota raiz: match exato
-  if (item.id === 'dashboard') {
-    return pathname === '/review-dashboard' || pathname === '/review-dashboard/';
+type SearchParamsLike = { get(name: string): string | null } | null | undefined;
+
+const PROPOSALS_PATH = '/review-dashboard/proposals';
+
+/**
+ * Resolve o item ativo considerando pathname E query (Spec 034, G-NAV-03/04).
+ * `pathname` nunca contém query; por isso a conversa da proposta é tratada aqui.
+ */
+export function resolveActiveNavId(
+  pathname: string,
+  searchParams?: SearchParamsLike,
+  items: ReviewerNavItem[] = reviewerNavItems
+): string | null {
+  const ids = new Set(items.map((item) => item.id));
+  const inProposals = pathname === PROPOSALS_PATH || pathname.startsWith(`${PROPOSALS_PATH}/`);
+  if (inProposals) {
+    if (searchParams?.get('view') === 'conversation' && ids.has('chat')) return 'chat';
+    if (ids.has('proposals')) return 'proposals';
   }
-  return paths.some((p) => pathname.startsWith(p));
+  if (pathname === '/chat' || pathname.startsWith('/chat/')) return ids.has('chat') ? 'chat' : null;
+  if (pathname === '/review-dashboard' || pathname === '/review-dashboard/') {
+    return ids.has('dashboard') ? 'dashboard' : null;
+  }
+
+  let best: { id: string; length: number } | null = null;
+  for (const item of items) {
+    if (item.id === 'dashboard') continue;
+    const paths = Array.isArray(item.matchPath) ? item.matchPath : [item.matchPath];
+    for (const raw of paths) {
+      const path = raw.split('?')[0];
+      const matches = pathname === path || pathname.startsWith(`${path}/`);
+      if (matches && (!best || path.length > best.length)) best = { id: item.id, length: path.length };
+    }
+  }
+  return best?.id ?? null;
+}
+
+/** Verifica se um item está ativo; informe `searchParams` quando houver estado na query. */
+export function isNavItemActive(
+  pathname: string,
+  item: ReviewerNavItem,
+  searchParams?: SearchParamsLike
+): boolean {
+  return resolveActiveNavId(pathname, searchParams, fullReviewerNavItems) === item.id;
+}
+
+/** Destino do item considerando o contexto atual (Chat volta à conversa da proposta aberta). */
+export function resolveNavHref(item: ReviewerNavItem, searchParams?: SearchParamsLike): string {
+  const proposal = searchParams?.get('proposal');
+  if (item.id === 'chat' && proposal && /^\d+$/.test(proposal)) {
+    return `${PROPOSALS_PATH}?proposal=${proposal}&view=conversation`;
+  }
+  return item.href;
 }
 
 /** Mapa de redirects para rotas legadas */

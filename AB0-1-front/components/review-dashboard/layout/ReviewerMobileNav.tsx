@@ -1,25 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { MoreHorizontal, X } from 'lucide-react';
-import { mobileBottomNavItems, mobileDrawerItems, isNavItemActive } from '../reviewerNavigation';
+import {
+  mobileBottomNavItems,
+  mobileDrawerItems,
+  resolveActiveNavId,
+  resolveNavHref,
+} from '../reviewerNavigation';
 
 export function ReviewerMobileNav() {
   const pathname = usePathname();
+  // useSearchParams reage a mudanças só de query (G-NAV-03); window.location não reagia.
+  const searchParams = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [proposalParam, setProposalParam] = useState<string | null>(null);
-  const [isConvView, setIsConvView] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const search = new URLSearchParams(window.location.search);
-      setProposalParam(search.get('proposal'));
-      setIsConvView(search.get('view') === 'conversation');
-    }
-  }, [pathname]);
+  const activeId = resolveActiveNavId(pathname, searchParams);
 
   return (
     <>
@@ -34,17 +32,8 @@ export function ReviewerMobileNav() {
         <div className="flex h-14 items-center justify-around px-1">
           {mobileBottomNavItems.map((item) => {
             const Icon = item.icon;
-            let targetHref = item.href;
-            if (item.id === 'chat' && proposalParam) {
-              targetHref = `/review-dashboard/proposals?proposal=${proposalParam}&view=conversation`;
-            }
-
-            const active =
-              item.id === 'chat'
-                ? pathname === '/chat' || (pathname.startsWith('/review-dashboard/proposals') && isConvView)
-                : item.id === 'proposals'
-                ? pathname.startsWith('/review-dashboard/proposals') && !isConvView
-                : isNavItemActive(pathname, item);
+            const targetHref = resolveNavHref(item, searchParams);
+            const active = activeId === item.id;
 
             const labelText = item.shortLabel || item.label;
 
@@ -52,6 +41,7 @@ export function ReviewerMobileNav() {
               <Link
                 key={item.id}
                 href={targetHref}
+                aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[44px] min-h-[44px] transition-colors group',
                   active
@@ -156,7 +146,7 @@ export function ReviewerMobileNav() {
           <ul className="space-y-0.5">
             {mobileDrawerItems.map((item) => {
               const Icon = item.icon;
-              const active = isNavItemActive(pathname, item);
+              const active = activeId === item.id;
               return (
                 <li key={item.id}>
                   <Link

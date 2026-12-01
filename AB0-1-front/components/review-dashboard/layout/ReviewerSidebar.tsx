@@ -2,12 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ChevronLeft } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Separator } from '@/components/ui/separator';
-import { reviewerNavItems, isNavItemActive, type ReviewerNavItem } from '../reviewerNavigation';
+import {
+  reviewerNavItems,
+  resolveActiveNavId,
+  resolveNavHref,
+  type ReviewerNavItem,
+} from '../reviewerNavigation';
 import { layout } from '../tokens';
 import { ReviewerIdentityCard } from './ReviewerIdentityCard';
 
@@ -15,6 +20,8 @@ const STORAGE_KEY = 'reviewer_sidebar_collapsed';
 
 export function ReviewerSidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeId = resolveActiveNavId(pathname, searchParams);
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -59,7 +66,8 @@ export function ReviewerSidebar() {
               <SidebarItem
                 key={item.id}
                 item={item}
-                active={isNavItemActive(pathname, item)}
+                active={activeId === item.id}
+                href={resolveNavHref(item, searchParams)}
                 collapsed={collapsed}
               />
             ))}
@@ -74,7 +82,8 @@ export function ReviewerSidebar() {
               <SidebarItem
                 key={item.id}
                 item={item}
-                active={isNavItemActive(pathname, item)}
+                active={activeId === item.id}
+                href={resolveNavHref(item, searchParams)}
                 collapsed={collapsed}
               />
             ))}
@@ -109,16 +118,19 @@ function SidebarItem({
   item,
   active,
   collapsed,
+  href,
 }: {
   item: ReviewerNavItem;
   active: boolean;
   collapsed: boolean;
+  href: string;
 }) {
   const Icon = item.icon;
 
   const content = (
     <Link
-      href={item.href}
+      href={href}
+      aria-current={active ? 'page' : undefined}
       className={cn(
         'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
         active
