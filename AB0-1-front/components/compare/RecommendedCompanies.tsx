@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { MapPin, RefreshCw, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -39,6 +40,7 @@ export default function RecommendedCompanies({
   onAdd,
   onReplace,
 }: RecommendedCompaniesProps) {
+  const { t, number } = useCompareCopy();
   const [replacement, setReplacement] = useState<CompareCompany | null>(null);
   const isMobile = useIsMobile(768);
   const effectiveMax =
@@ -63,7 +65,7 @@ export default function RecommendedCompanies({
           type="button"
           onClick={() => chooseReplacement(company.id)}
           className="flex w-full items-center gap-3 rounded-lg border border-slate-200 p-3 text-left hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
-          aria-label={`Substituir ${company.name} por ${replacement?.name || 'empresa recomendada'}`}
+          aria-label={t('Substituir {name} por {replacement}', { name: company.name, replacement: replacement?.name || t('empresa recomendada') })}
         >
           <CompanyLogo logoUrl={company.logoUrl} name={company.name} size="sm" badges={company.badges} />
           <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">
@@ -81,17 +83,17 @@ export default function RecommendedCompanies({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="recommended-companies-title" className="text-base font-bold text-slate-950">
-          Empresas recomendadas
+          {t('Empresas recomendadas')}
         </h2>
         <a
           href="/companies"
           className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800"
         >
-          Ver mais <span aria-hidden="true">&rarr;</span>
+          {t('Ver mais')} <span aria-hidden="true">&rarr;</span>
         </a>
       </div>
       <p className="mt-1 text-xs text-slate-500">
-        Baseadas na sua cidade, categoria e empresas selecionadas.
+        {t('Baseadas na sua cidade, categoria e empresas selecionadas.')}
       </p>
 
       <div data-testid="compare-recommendations-grid" className="mt-3 grid grid-cols-2 items-stretch gap-2 xl:grid-cols-1" aria-live="polite" aria-busy={loading}>
@@ -102,17 +104,17 @@ export default function RecommendedCompanies({
         {!loading && error && (
           <div className="col-span-full rounded-lg bg-red-50 p-4 text-center">
             <p className="text-sm font-semibold text-red-800">
-              Não foi possível carregar recomendações.
+              {t('Não foi possível carregar recomendações.')}
             </p>
             <Button size="sm" variant="outline" className="mt-3 rounded-lg" onClick={onRetry}>
-              <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> Tentar novamente
+              <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {t('Tentar novamente')}
             </Button>
           </div>
         )}
 
         {!loading && !error && companies.length === 0 && (
           <p className="col-span-full rounded-lg bg-slate-50 p-4 text-center text-xs text-slate-500">
-            Nenhuma recomendação disponível agora.
+            {t('Nenhuma recomendação disponível agora.')}
           </p>
         )}
 
@@ -139,13 +141,13 @@ export default function RecommendedCompanies({
                       <h3 title={company.name} className="min-w-0 flex-1 line-clamp-2 break-words text-[12px] leading-4 font-semibold text-slate-950">{company.name}</h3>
                       {company.verified && <CompanyVerifiedBadge size="sm" />}
                     </div>
-                    <p title={company.categoryNames[0] || 'Energia Solar'} className="mt-0.5 truncate text-[11px] leading-4 text-slate-500">
+                    <p title={company.categoryNames[0] || t('Energia Solar')} className="mt-0.5 truncate text-[11px] leading-4 text-slate-500">
                       {company.categoryNames[0] || 'Energia Solar'}
                     </p>
                     <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] leading-4 text-slate-500">
                       <MapPin className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
                       <span className="truncate">
-                        {[company.city, company.state].filter(Boolean).join(', ') || 'Local não informado'}
+                        {[company.city, company.state].filter(Boolean).join(', ') || t('Local não informado')}
                       </span>
                     </p>
                   </div>
@@ -153,7 +155,7 @@ export default function RecommendedCompanies({
                 {company.rating > 0 && (
                   <div className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-slate-800">
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0" aria-hidden="true" />
-                    <span>{company.rating.toFixed(1).replace('.', ',')}</span>
+                    <span>{number(company.rating, 1)}</span>
                   </div>
                 )}
               </div>
@@ -162,9 +164,9 @@ export default function RecommendedCompanies({
                 variant="outline"
                 className="mt-2 h-11 min-h-11 shrink-0 w-full rounded-lg border-blue-200 px-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
                 onClick={() => (isFull ? setReplacement(company) : onAdd(company))}
-                aria-label={`${isFull ? 'Substituir por' : 'Adicionar'} ${company.name}`}
+                aria-label={t(isFull ? 'Substituir por {name}' : 'Adicionar {name}', { name: company.name })}
               >
-                {isFull ? 'Substituir' : 'Adicionar'}
+                {t(isFull ? 'Substituir' : 'Adicionar')}
               </Button>
             </article>
           ))}
@@ -174,8 +176,8 @@ export default function RecommendedCompanies({
         <Sheet open={Boolean(replacement)} onOpenChange={(open) => !open && setReplacement(null)}>
           <SheetContent side="bottom" className="rounded-t-2xl">
             <SheetHeader>
-              <SheetTitle>Substituir qual empresa?</SheetTitle>
-              <SheetDescription>Escolha uma empresa para remover da comparação.</SheetDescription>
+              <SheetTitle>{t('Substituir qual empresa?')}</SheetTitle>
+              <SheetDescription>{t('Escolha uma empresa para remover da comparação.')}</SheetDescription>
             </SheetHeader>
             <div className="mt-5">{pickerContent}</div>
           </SheetContent>
@@ -184,7 +186,7 @@ export default function RecommendedCompanies({
         <Dialog open={Boolean(replacement)} onOpenChange={(open) => !open && setReplacement(null)}>
           <DialogContent className="max-w-sm">
             <DialogHeader>
-              <DialogTitle>Substituir qual empresa?</DialogTitle>
+              <DialogTitle>{t('Substituir qual empresa?')}</DialogTitle>
             </DialogHeader>
             {pickerContent}
           </DialogContent>
