@@ -7,8 +7,9 @@ import type { InternationalLocale, InternationalResource } from '@/lib/i18n/rout
 import { validInternationalSlug } from '@/lib/i18n/routes';
 
 import { readPublicSections } from '@/lib/i18n/public-sections';
+import { readCompanyProfile } from '@/lib/i18n/international-company-profile';
 
-type InternationalPage = { title: string; description: string; originalPath: string; articleBody: string | null } & ReturnType<typeof readPublicSections>;
+type InternationalPage = { title: string; description: string; originalPath: string; articleBody: string | null; companyProfile: ReturnType<typeof readCompanyProfile> } & ReturnType<typeof readPublicSections>;
 
 export const getInternationalPage = cache(async (
   locale: InternationalLocale, resource: InternationalResource, slug: string
@@ -35,5 +36,5 @@ export const getInternationalPage = cache(async (
   if (originalPath !== `/${resource}/${slug}`) return null;
   const articleBody = resource === 'blog' && typeof record.article_body === 'string' &&
     record.article_body.trim() && record.article_body.length <= 32000 ? record.article_body : null;
-  return { title: record.title, description: record.description, originalPath, articleBody, ...readPublicSections(record) };
+  return { title: record.title, description: record.description, originalPath, articleBody, companyProfile: resource === 'companies' ? readCompanyProfile(record.company_profile) : null, ...readPublicSections(record) };
 });
