@@ -8,9 +8,19 @@ on:
         description: 'Reason for manual staging deploy'
         required: false
         default: 'Manual deploy requested'
+      i18n_mode:
+        description: 'Global MVP — staging only (mvp enables preview; disabled rolls it back)'
+        type: choice
+        options: [configured, mvp, disabled]
+        default: configured
+        required: true
+      confirm_staging_isolation:
+        description: 'I verified staging uses isolated DB, Redis, API and recoverable backup'
+        type: boolean
+        default: false
 
 concurrency:
-  group: deploy-staging-${{ github.ref }}
+  group: deploy-staging
   cancel-in-progress: false
 
 permissions:
@@ -35,6 +45,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -42,6 +54,36 @@ jobs:
           node-version: '20.x'
           cache: 'npm'
           cache-dependency-path: AB0-1-front/package-lock.json
+
+      - name: Validate Global MVP staging configuration
+        if: inputs.i18n_mode != 'configured'
+        env:
+          MODE: ${{ inputs.i18n_mode }}
+          ISOLATION_CONFIRMED: ${{ inputs.confirm_staging_isolation }}
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+          STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+          STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+        run: |
+          node <<'NODE'
+          const { MODE, ISOLATION_CONFIRMED, STAGING_API_URL, STAGING_API_BASE_URL, STAGING_SITE_URL } = process.env;
+          if (!['mvp', 'disabled'].includes(MODE) || ISOLATION_CONFIRMED !== 'true') {
+            throw new Error('Confirm isolated staging and recoverable backup before changing preview flags.');
+          }
+          function stageUrl(value, name) {
+            let url;
+            try { url = new URL(value); } catch { throw new Error(name + ' must be explicitly configured.'); }
+            if (url.protocol !== 'https:' || url.username || url.password ||
+                !/(^|[.-])(staging|stage|stg)([.-]|$)/i.test(url.hostname) || url.search || url.hash) {
+              throw new Error(name + ' must be a dedicated HTTPS staging endpoint.');
+            }
+            return url;
+          }
+          const api = stageUrl(STAGING_API_URL, 'STAGING_API_URL');
+          const base = stageUrl(STAGING_API_BASE_URL, 'STAGING_API_BASE_URL');
+          stageUrl(STAGING_SITE_URL, 'STAGING_SITE_URL');
+          if (api.origin !== base.origin) throw new Error('Staging API URL/base must share the same origin.');
+          console.log('Explicit staging endpoint configuration validated; no production fallback in preview modes.');
+          NODE
 
       - name: Install dependencies
         run: npm ci
@@ -70,9 +112,14 @@ jobs:
 
       - name: Build check
         env:
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://api.avaliasolar.com.br/api/v1' }}
-          NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL || 'https://api.avaliasolar.com.br' }}
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://avaliasolar.com.br' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.STAGING_API_URL || vars.NEXT_PUBLIC_API_URL || 'https://api.avaliasolar.com.br/api/v1' }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL || vars.NEXT_PUBLIC_API_BASE_URL || 'https://api.avaliasolar.com.br' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+          NEXT_PUBLIC_I18N_NAV_PREVIEW: ${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_NAV_PREVIEW || 'false' }}
+          NEXT_PUBLIC_I18N_CONTENT_PREVIEW: ${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_CONTENT_PREVIEW || 'false' }}
+          NEXT_PUBLIC_I18N_ROUTES_PREVIEW: ${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_ROUTES_PREVIEW || 'false' }}
+          NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW: ${{ inputs.i18n_mode != 'configured' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW || 'false' }}
+          NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED: ${{ inputs.i18n_mode != 'configured' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED || 'false' }}
           NEXT_PUBLIC_ENABLE_ANALYTICS: "false"
           NEXT_PUBLIC_ENABLE_REALTIME: "false"
           NEXT_PUBLIC_GTM_ID: ""
@@ -184,11 +231,11 @@ jobs:
             NEXT_PUBLIC_ENABLE_ANALYTICS=false
             NEXT_PUBLIC_GROUPS_ENABLED=${{ vars.NEXT_PUBLIC_GROUPS_ENABLED || 'false' }}
             NEXT_PUBLIC_COMPANY_AI_STUDIO_ENABLED=${{ vars.NEXT_PUBLIC_COMPANY_AI_STUDIO_ENABLED || 'false' }}
-            NEXT_PUBLIC_I18N_NAV_PREVIEW=${{ vars.STAGING_NEXT_PUBLIC_I18N_NAV_PREVIEW || 'false' }}
-            NEXT_PUBLIC_I18N_CONTENT_PREVIEW=${{ vars.STAGING_NEXT_PUBLIC_I18N_CONTENT_PREVIEW || 'false' }}
-            NEXT_PUBLIC_I18N_ROUTES_PREVIEW=${{ vars.STAGING_NEXT_PUBLIC_I18N_ROUTES_PREVIEW || 'false' }}
-            NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW=${{ vars.STAGING_NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW || 'false' }}
-            NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED=${{ vars.STAGING_NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED || 'false' }}
+            NEXT_PUBLIC_I18N_NAV_PREVIEW=${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_NAV_PREVIEW || 'false' }}
+            NEXT_PUBLIC_I18N_CONTENT_PREVIEW=${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_CONTENT_PREVIEW || 'false' }}
+            NEXT_PUBLIC_I18N_ROUTES_PREVIEW=${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_ROUTES_PREVIEW || 'false' }}
+            NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW=${{ inputs.i18n_mode != 'configured' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW || 'false' }}
+            NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED=${{ inputs.i18n_mode != 'configured' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED || 'false' }}
             NEXT_PUBLIC_ENABLE_REALTIME=${{ vars.STAGING_ENABLE_REALTIME || 'false' }}
             NEXT_PUBLIC_GTM_ID=
             NEXT_PUBLIC_BETTER_AUTH_URL=${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
@@ -244,6 +291,7 @@ jobs:
           DOCKER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GIT_SHA: ${{ github.sha }}
           GH_REPOSITORY: ${{ github.repository }}
+          I18N_MODE: ${{ inputs.i18n_mode }}
         with:
           host: ${{ secrets.STAGING_SSH_HOST }}
           username: ${{ secrets.STAGING_SSH_USER }}
@@ -251,7 +299,7 @@ jobs:
           port: ${{ secrets.STAGING_SSH_PORT || '22' }}
           command_timeout: 15m
           script_stop: false
-          envs: DOCKER_USER,DOCKER_TOKEN,GIT_SHA,GH_REPOSITORY
+          envs: DOCKER_USER,DOCKER_TOKEN,GIT_SHA,GH_REPOSITORY,I18N_MODE
           script: |
             set -Eeuo pipefail
             STAGING_DIR="${STAGING_DIR:-${HOME:-}/avaliasolar-staging}"
@@ -262,13 +310,23 @@ jobs:
             fi
             cd "$STAGING_DIR"
 
+            I18N_OVERRIDE=''
             DOCKER_CONFIG=$(mktemp -d)
             export DOCKER_CONFIG
             cleanup_registry_auth() {
               docker logout ghcr.io >/dev/null 2>&1 || true
               rm -rf "$DOCKER_CONFIG"
+              if [ -n "$I18N_OVERRIDE" ]; then rm -f "$I18N_OVERRIDE"; fi
             }
             trap cleanup_registry_auth EXIT
+
+            compose() {
+              if [ -n "$I18N_OVERRIDE" ]; then
+                docker compose -f "$COMPOSE_FILE" -f "$I18N_OVERRIDE" "$@"
+              else
+                docker compose -f "$COMPOSE_FILE" "$@"
+              fi
+            }
             printf '%s' "$DOCKER_TOKEN" | docker login ghcr.io -u "$DOCKER_USER" --password-stdin
 
             REPO=$(printf '%s' "$GH_REPOSITORY" | tr '[:upper:]' '[:lower:]')
@@ -276,22 +334,99 @@ jobs:
             FRONTEND_IMAGE="ghcr.io/${REPO}-frontend:staging-${GIT_SHA}"
             export BACKEND_IMAGE FRONTEND_IMAGE
 
+            if [ "$I18N_MODE" != 'configured' ]; then
+              case "$I18N_MODE" in
+                mvp) PREVIEW=true ;;
+                disabled) PREVIEW=false ;;
+                *) echo "Invalid Global MVP mode"; exit 1 ;;
+              esac
+              I18N_OVERRIDE=$(mktemp "$STAGING_DIR/.i18n-preview.XXXXXX.yml")
+              chmod 600 "$I18N_OVERRIDE"
+              cat > "$I18N_OVERRIDE" <<EOF
+            services:
+              backend:
+                environment: &i18n_backend
+                  LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED: "$PREVIEW"
+                  LOCALIZED_CONTENT_PRODUCT_API_ENABLED: "$PREVIEW"
+                  LOCALIZED_CONTENT_GENERATION_ENABLED: "false"
+                  LOCALIZED_CONTENT_MEMORY_ENABLED: "false"
+                  LOCALIZED_CONTENT_CLI_WRITE_ENABLED: "false"
+                  LOCALIZED_CONTENT_ARTICLE_HTML_ENABLED: "false"
+                  LOCALIZED_CONTENT_REVIEW_PREVIEW_ENABLED: "false"
+                  LOCALIZED_TRANSACTIONAL_EMAIL_ENABLED: "false"
+                  MCP_PUBLIC_LOCALIZATION_ENABLED: "false"
+              worker:
+                environment: *i18n_backend
+              frontend:
+                environment:
+                  I18N_PUBLIC_ROUTES_PREVIEW_ENABLED: "$PREVIEW"
+            EOF
+              # No secrets or resolved Compose configuration printed to logs.
+              compose config --format json | python3 -c '
+            import json, sys
+            from urllib.parse import urlsplit
+            cfg = json.load(sys.stdin)
+            services = cfg.get("services", {})
+            required = {"db", "redis", "backend", "worker", "frontend"}
+            if not required <= services.keys():
+                sys.exit("Staging services missing.")
+            if cfg.get("name", "").lower() in {"ab0", "avalia-solar-2026", "avaliasolar"}:
+                sys.exit("Refusing a production-like Compose project.")
+            for key in required:
+                name = services[key].get("container_name", "")
+                if name in {"ab0-backend", "ab0-worker", "ab0-frontend", "ab0-postgres", "ab0-redis"}:
+                    sys.exit("Refusing production container names in staging.")
+            for key in ("db", "redis"):
+                for mount in services[key].get("volumes", []):
+                    if mount.get("type") == "bind":
+                        sys.exit("Verify isolated staging data volumes; bind mounts are not accepted by this gate.")
+                    source = mount.get("source")
+                    vol = cfg.get("volumes", {}).get(source, {})
+                    if vol.get("external") or (source and not vol.get("name", "").startswith(cfg["name"] + "_")):
+                        sys.exit("Refusing non-project-scoped data volumes.")
+            for key in ("backend", "worker"):
+                env = services[key].get("environment", {})
+                for var, target in (("DATABASE_URL", "db"), ("REDIS_URL", "redis")):
+                    raw = env.get(var) or ""
+                    host = urlsplit(raw).hostname
+                    allowed = {target, services[target].get("container_name")}
+                    if not host or host not in allowed:
+                        sys.exit("Staging DB/Redis must target isolated Compose services.")
+            print("Staging Compose isolation checks passed.")
+            '
+            fi
+
             docker pull -q "$BACKEND_IMAGE"
             docker pull -q "$FRONTEND_IMAGE"
 
-            docker compose -f "$COMPOSE_FILE" config --images | grep -Fx "$BACKEND_IMAGE" >/dev/null
-            docker compose -f "$COMPOSE_FILE" config --images | grep -Fx "$FRONTEND_IMAGE" >/dev/null
+            compose config --images | grep -Fx "$BACKEND_IMAGE" >/dev/null
+            compose config --images | grep -Fx "$FRONTEND_IMAGE" >/dev/null
 
-            docker compose -f "$COMPOSE_FILE" up -d --no-build --wait --wait-timeout 120 db redis
-            docker compose -f "$COMPOSE_FILE" stop -t 60 worker || true
-            if ! docker compose -f "$COMPOSE_FILE" run --rm --no-deps --entrypoint bundle backend exec rails db:migrate; then
-              docker compose -f "$COMPOSE_FILE" start worker || true
+            compose up -d --no-build --wait --wait-timeout 120 db redis
+            compose stop -t 60 worker || true
+            if ! compose run --rm --no-deps --entrypoint bundle backend exec rails db:migrate; then
+              compose start worker || true
               exit 1
             fi
-            docker compose -f "$COMPOSE_FILE" up -d --no-deps --no-build --wait --wait-timeout 240 backend
-            docker compose -f "$COMPOSE_FILE" up -d --no-deps --no-build --wait --wait-timeout 240 frontend
-            docker compose -f "$COMPOSE_FILE" up -d --no-deps --no-build worker
+            if [ "$I18N_MODE" != "configured" ]; then
+              compose run --rm --no-deps --entrypoint bundle backend exec rails runner script/schema_contract_check.rb
+            fi
+            compose up -d --no-deps --no-build --wait --wait-timeout 240 backend
+            compose up -d --no-deps --no-build --wait --wait-timeout 240 frontend
+            compose up -d --no-deps --no-build worker
 
+            if [ "$I18N_MODE" != 'configured' ]; then
+              compose exec -T -e EXPECTED_PREVIEW="$PREVIEW" backend bundle exec rails runner '
+                expected = ENV.fetch("EXPECTED_PREVIEW")
+                abort("I18N_BACKEND_FLAG_MISMATCH") unless %w[LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED LOCALIZED_CONTENT_PRODUCT_API_ENABLED].all? { |key| ENV[key] == expected }
+                abort("I18N_PAID_GENERATION_UNSAFE") unless %w[LOCALIZED_CONTENT_GENERATION_ENABLED LOCALIZED_CONTENT_MEMORY_ENABLED LOCALIZED_CONTENT_CLI_WRITE_ENABLED].all? { |key| ENV[key] == "false" }
+                puts "I18N_BACKEND_FLAGS_OK"
+              '
+              compose exec -T -e EXPECTED_PREVIEW="$PREVIEW" frontend node -e '
+                if (process.env.I18N_PUBLIC_ROUTES_PREVIEW_ENABLED !== process.env.EXPECTED_PREVIEW) process.exit(1);
+                console.log("I18N_FRONTEND_RUNTIME_FLAG_OK");
+              '
+            fi
             echo "Staging deploy concluido para SHA: $GIT_SHA"
 
   # ─────────────────────────────────────────────
