@@ -31,6 +31,8 @@ module Api
                        original_name: type == 'Article' ? record.title : record.name,
                        title: title, description: description,
                        company_profile: type == 'Company' ? company_profile(record) : nil,
+                       specifications: ::LocalizedContent::PublicTechnicalCatalog.specifications(record),
+                       catalog_products: ::LocalizedContent::PublicTechnicalCatalog.company_products(record, locale),
                        available_locales: available_locales(type, record, locale),
                        faqs: ::LocalizedContent::PublicPageSections.faqs(record, locale),
                        services: ::LocalizedContent::PublicPageSections.services(record, locale),
