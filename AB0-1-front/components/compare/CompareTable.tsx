@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
+import { compareWarrantyLabel } from '@/lib/i18n/compare-copy';
 import { CheckCircle2, ChevronDown, MinusCircle, Star, X } from 'lucide-react';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { CompanyLogo } from '@/components/CompanyLogo';
@@ -21,6 +22,7 @@ interface Criterion {
   value: (company: CompareCompany) => Value;
   suffix?: string;
   localizedValue?: boolean;
+  warranty?: boolean;
 }
 interface Group {
   id: string;
@@ -155,6 +157,7 @@ const groups: Group[] = [
       },
       {
         label: 'Garantia',
+        warranty: true,
         value: (company) => companyWarrantyLabel(
           company.comparison_profile?.warranty_years ?? company.warrantyYears,
           company.comparison_profile?.warranty_confirmed ?? company.warranty_confirmed
@@ -188,7 +191,7 @@ const groups: Group[] = [
   },
 ];
 
-function DisplayValue({ value, suffix = '', localizedValue = false }: { value: Value; suffix?: string; localizedValue?: boolean }) {
+function DisplayValue({ value, suffix = '', localizedValue = false, warranty = false }: { value: Value; suffix?: string; localizedValue?: boolean; warranty?: boolean }) {
   const { t, number, locale } = useCompareCopy();
   if (value === null || value === undefined || value === '') {
     return <span className="text-slate-400 font-normal">{t('Não informado')}</span>;
@@ -206,7 +209,7 @@ function DisplayValue({ value, suffix = '', localizedValue = false }: { value: V
   }
   const stringValue = String(value);
   // Free-text fields remain verbatim. Translate only known UI enum labels.
-  const displayValue = typeof value === 'number' && locale !== 'pt-BR' ? number(value) : localizedValue && typeof value === 'string' ? t(value) : value;
+  const displayValue = warranty && typeof value === 'string' ? compareWarrantyLabel(locale, value) : typeof value === 'number' && locale !== 'pt-BR' ? number(value) : localizedValue && typeof value === 'string' ? t(value) : value;
   const displaySuffix = suffix === ' anos' ? t(suffix) : suffix;
   if (/\d+\s*regi/i.test(stringValue)) {
     return (
@@ -485,7 +488,7 @@ function TableGroup({
                   isFluid ? 'min-w-0' : 'min-w-[180px]'
                 }`}
               >
-                <DisplayValue value={criterion.value(company)} suffix={criterion.suffix} localizedValue={criterion.localizedValue} />
+                <DisplayValue value={criterion.value(company)} suffix={criterion.suffix} localizedValue={criterion.localizedValue} warranty={criterion.warranty} />
               </td>
             ))}
           </tr>
