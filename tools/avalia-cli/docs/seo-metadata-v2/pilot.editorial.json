@@ -1,0 +1,310 @@
+{
+  "kind": "editorial_pilot_not_executable",
+  "schema_version": 2,
+  "review_date": "2026-12-01",
+  "environment": "prod",
+  "baseline_source": "User-provided production SEO audit and dry run; no direct DB access.",
+  "status": "review_required",
+  "gsc": {
+    "status": "not_queried",
+    "reason": "Production credentials and runtime not available in this session."
+  },
+  "approval": null,
+  "notes": [
+    "Official public sources support sector descriptions, not the exact match to every production entity.",
+    "Existing seo_description and updated_at not available; obtain fresh full manifest before approval or rollback.",
+    "The sample spans several segments; not ten unique verticals."
+  ],
+  "proposals": [
+    {
+      "id": 1,
+      "name": "Volvo Recharge",
+      "slug": "volvo-recharge",
+      "classification": "manufacturer/electric_vehicles",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Volvo Recharge: carros elétricos | Avalia Solar",
+        "meta_description": "Conheça o perfil da Volvo Recharge e a linha eletrificada da Volvo, com veículos elétricos e tecnologias de recarga.",
+        "seo_description": "Conheça o perfil da Volvo Recharge e a linha eletrificada da Volvo, com veículos elétricos e tecnologias de recarga."
+      },
+      "sources": [
+        {
+          "url": "https://www.volvocars.com/br/cars/electric-cars/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Volvo também renomeou modelos Recharge; reconciliar identidade da Brand Page antes de publicar.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 2,
+      "name": "Raízen Power (Shell Recharge)",
+      "slug": "raizen-power-shell-recharge",
+      "classification": "charging_operator",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Raízen Power e Shell Recharge | Avalia Solar",
+        "meta_description": "Conheça a Raízen Power e a infraestrutura de recarga de veículos elétricos Shell Recharge, com soluções para mobilidade elétrica.",
+        "seo_description": "Conheça a Raízen Power e a infraestrutura de recarga de veículos elétricos Shell Recharge, com soluções para mobilidade elétrica."
+      },
+      "sources": [
+        {
+          "url": "https://www.raizen.com/nossos-negocios/distribuicao-de-combustiveis",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Confirmar nome comercial vigente e vínculo com Shell Recharge.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 3,
+      "name": "Neoenergia (Iberdrola)",
+      "slug": "neoenergia-iberdrola",
+      "classification": "integrated_energy",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Neoenergia: geração e distribuição | Avalia Solar",
+        "meta_description": "Conheça a Neoenergia e sua atuação em geração, transmissão, distribuição e comercialização de energia elétrica.",
+        "seo_description": "Conheça a Neoenergia e sua atuação em geração, transmissão, distribuição e comercialização de energia elétrica."
+      },
+      "sources": [
+        {
+          "url": "https://ri.neoenergia.com/a-companhia/atuacao/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Confirmar identidade do registro e apresentação do grupo.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 7,
+      "name": "Zletric",
+      "slug": "zletric",
+      "classification": "charging_operator",
+      "before_observed": {
+        "seo_title": "",
+        "meta_description": ""
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Zletric: recarga de veículos elétricos | Avalia Solar",
+        "meta_description": "Conheça a Zletric, sua rede de recarga de veículos elétricos e soluções de carregamento para empreendimentos e motoristas.",
+        "seo_description": "Conheça a Zletric, sua rede de recarga de veículos elétricos e soluções de carregamento para empreendimentos e motoristas."
+      },
+      "sources": [
+        {
+          "url": "https://www.zletric.com.br/zletric-network-lp-jbz",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Confirmar cobertura e serviços que constam da página.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 11,
+      "name": "Schneider Electric Brasil",
+      "slug": "schneider-electric-brasil",
+      "classification": "energy_automation",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Schneider Electric Brasil: gestão de energia e automação",
+        "meta_description": "Conheça a Schneider Electric Brasil, com tecnologias de automação, gestão de energia e software para instalações elétricas.",
+        "seo_description": "Conheça a Schneider Electric Brasil, com tecnologias de automação, gestão de energia e software para instalações elétricas."
+      },
+      "sources": [
+        {
+          "url": "https://www.se.com/br/pt/work/software/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Validar escopo do perfil e padrão de marca no título.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 15,
+      "name": "Evolua Energia",
+      "slug": "evolua-energia",
+      "classification": "distributed_generation_subscription",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Evolua Energia: energia por assinatura | Avalia Solar",
+        "meta_description": "Conheça a Evolua Energia e o modelo de energia por assinatura baseado em geração distribuída e créditos de energia.",
+        "seo_description": "Conheça a Evolua Energia e o modelo de energia por assinatura baseado em geração distribuída e créditos de energia."
+      },
+      "sources": [
+        {
+          "url": "https://evoluaenergia.com.br/quem-somos/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Não prometer economia, condições ou cobertura não verificadas.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 22,
+      "name": "Allego",
+      "slug": "allego",
+      "classification": "charging_operator",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Allego: rede de recarga elétrica | Avalia Solar",
+        "meta_description": "Conheça a Allego, operadora de uma rede europeia de recarga de veículos elétricos, com estações de diferentes potências.",
+        "seo_description": "Conheça a Allego, operadora de uma rede europeia de recarga de veículos elétricos, com estações de diferentes potências."
+      },
+      "sources": [
+        {
+          "url": "https://www.allego.eu/about/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Não sugerir presença física no Brasil.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 23,
+      "name": "Ionity",
+      "slug": "ionity",
+      "classification": "charging_operator",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "IONITY: rede de recarga de alta potência | Avalia Solar",
+        "meta_description": "Conheça a IONITY e sua infraestrutura de recarga de alta potência para veículos elétricos em rodovias europeias.",
+        "seo_description": "Conheça a IONITY e sua infraestrutura de recarga de alta potência para veículos elétricos em rodovias europeias."
+      },
+      "sources": [
+        {
+          "url": "https://www.ionity.eu/ionity/about",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Não utilizar o campo estadual AL como localização brasileira.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 26,
+      "name": "Kempower",
+      "slug": "kempower",
+      "classification": "manufacturer/charging_equipment",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Kempower: carregadores rápidos DC | Avalia Solar",
+        "meta_description": "Conheça as soluções Kempower de recarga em corrente contínua para veículos elétricos, incluindo sistemas de potência e carregadores.",
+        "seo_description": "Conheça as soluções Kempower de recarga em corrente contínua para veículos elétricos, incluindo sistemas de potência e carregadores."
+      },
+      "sources": [
+        {
+          "url": "https://kempower.com/charging-solutions/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Confirmar produtos presentes na página e mercado atendido.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    },
+    {
+      "id": 46,
+      "name": "Monta",
+      "slug": "monta",
+      "classification": "software/charging_management",
+      "before_observed": {
+        "seo_title": null,
+        "meta_description": null
+      },
+      "before_missing_fields": [
+        "seo_description",
+        "updated_at"
+      ],
+      "proposed": {
+        "seo_title": "Monta: software de gestão de recarga elétrica | Avalia Solar",
+        "meta_description": "Conheça a plataforma Monta de gestão de recarga de veículos elétricos, com gerenciamento de pontos e sessões de carregamento.",
+        "seo_description": "Conheça a plataforma Monta de gestão de recarga de veículos elétricos, com gerenciamento de pontos e sessões de carregamento."
+      },
+      "sources": [
+        {
+          "url": "https://monta.com/en/",
+          "kind": "official_institutional_page",
+          "review_date": "2026-12-01"
+        }
+      ],
+      "quality_gate": "review_required",
+      "review_note": "Não sugerir operação de eletropostos próprios ou presença física brasileira.",
+      "rollback": "not_executable_until_fresh_before_snapshot"
+    }
+  ]
+}

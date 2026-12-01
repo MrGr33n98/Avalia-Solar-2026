@@ -23,6 +23,9 @@ def register_intel_commands(
 ) -> None:
     """Attach all zero-cost intelligence, SEO/AEO, News, Knowledge, Ops & MCP commands."""
 
+    from cli_anything.avalia.brand_cli import register_brand_commands
+    register_brand_commands(cli, seo_group, pass_ctx, execute_command)
+
     # ==================================================================
     # 1. avalia gsc (Google Search Console API — $0)
     # ==================================================================
