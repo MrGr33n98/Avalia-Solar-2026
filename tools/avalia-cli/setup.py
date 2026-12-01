@@ -10,7 +10,7 @@ long_description = README.read_text(encoding="utf-8") if README.exists() else ""
 
 setup(
     name="cli-anything-avalia",
-    version="0.1.0",
+    version="0.15.0",
     description="Agent-Native CLI harness for Avalia Solar 2026 Founder & Backoffice Operations",
     long_description=long_description,
     long_description_content_type="text/markdown",
@@ -23,6 +23,7 @@ setup(
     install_requires=[
         "click>=8.0.0",
         "prompt-toolkit>=3.0.0",
+        "rich>=13.0.0",
     ],
     extras_require={
         "dev": [

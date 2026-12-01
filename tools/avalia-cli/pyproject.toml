@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cli-anything-avalia"
-version = "0.1.0"
+version = "0.15.0"
 description = "Agent-Native CLI harness for Avalia Solar 2026 Founder & Backoffice Operations (CLI-Anything pattern)"
 readme = "cli_anything/avalia/README.md"
 license = {text = "MIT"}
@@ -16,6 +16,7 @@ keywords = ["avalia-solar", "cli", "cli-anything", "ai-agent", "solar", "backoff
 dependencies = [
     "click>=8.0.0",
     "prompt-toolkit>=3.0.0",
+    "rich>=13.0.0",
 ]
 
 [project.optional-dependencies]

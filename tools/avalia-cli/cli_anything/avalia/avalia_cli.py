@@ -10,14 +10,20 @@ Follows the HKUDS/CLI-Anything 7-Phase methodology:
 from __future__ import annotations
 
 import json
-import shlex
+import os
+import subprocess
 import sys
 import time
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 import click
 
 from cli_anything.avalia import __version__
+from cli_anything.avalia.ui.components import ascli_execution_summary
+from cli_anything.avalia.ui.menus import render_command_tree, render_group_menu, render_welcome
+from cli_anything.avalia.ui.registry import build_tree, stats as registry_stats
+from cli_anything.avalia.ui.smart_shell import run_smart_shell
+from cli_anything.avalia.ui.theme import get_console
 from cli_anything.avalia.utils.avalia_backend import (
     AvaliaBackend,
     AvaliaBackendError,
@@ -76,6 +82,16 @@ class CliContext:
 pass_ctx = click.make_pass_decorator(CliContext)
 
 
+def _suggested_recovery(command_name: str, error_msg: str) -> str:
+    low = (error_msg or "").lower()
+    if "--reason" in low or "motivo" in low:
+        return f"avalia {command_name.replace('.', ' ')} --apply --reason \"<descreva o motivo operacional>\""
+    if "ssh" in low or "psql" in low or "docker" in low:
+        return "avalia system doctor"
+    top = command_name.split(".")[0] if "." in command_name else command_name
+    return f"avalia {top} --help"
+
+
 def execute_command(
     ctx: CliContext,
     command_name: str,
@@ -103,6 +119,17 @@ def execute_command(
             click.echo(json.dumps(envelope, ensure_ascii=False, indent=2))
         else:
             human_renderer(data, skin)
+            get_console().print()
+            get_console().print(
+                ascli_execution_summary(
+                    command=command_name,
+                    duration_ms=duration_ms,
+                    env=ctx.env,
+                    risk_tier=risk_tier,
+                    dry_run=dry_run,
+                    ok=True,
+                )
+            )
     except AvaliaValidationError as exc:
         duration_ms = round((time.monotonic() - t0) * 1000)
         if ctx.as_json:
@@ -117,7 +144,18 @@ def execute_command(
             )
             click.echo(json.dumps(envelope, ensure_ascii=False, indent=2))
         else:
-            skin.error(str(exc))
+            get_console(stderr=True).print(
+                ascli_execution_summary(
+                    command=command_name,
+                    duration_ms=duration_ms,
+                    env=ctx.env,
+                    risk_tier=risk_tier,
+                    dry_run=dry_run,
+                    ok=False,
+                    error_message=str(exc),
+                    suggestion=_suggested_recovery(command_name, str(exc)),
+                )
+            )
         sys.exit(2)
     except (AvaliaBackendError, Exception) as exc:
         duration_ms = round((time.monotonic() - t0) * 1000)
@@ -133,7 +171,18 @@ def execute_command(
             )
             click.echo(json.dumps(envelope, ensure_ascii=False, indent=2))
         else:
-            skin.error(str(exc))
+            get_console(stderr=True).print(
+                ascli_execution_summary(
+                    command=command_name,
+                    duration_ms=duration_ms,
+                    env=ctx.env,
+                    risk_tier=risk_tier,
+                    dry_run=dry_run,
+                    ok=False,
+                    error_message=str(exc),
+                    suggestion=_suggested_recovery(command_name, str(exc)),
+                )
+            )
         sys.exit(1)
 
 
@@ -152,54 +201,123 @@ def execute_command(
     default=False,
     help="Emite saída determinística em JSON estruturado para consumo por agentes de IA.",
 )
+@click.option(
+    "--no-color",
+    "no_color",
+    is_flag=True,
+    default=False,
+    help="Desativa cores ANSI e usa bordas ASCII simples (compatível com NO_COLOR).",
+)
+@click.option(
+    "--theme",
+    type=click.Choice(["dark", "light", "mono"], case_sensitive=False),
+    default=None,
+    help="Tema visual da CLI (dark, light ou mono).",
+)
 @click.version_option(version=__version__, prog_name="cli-anything-avalia")
 @click.pass_context
-def cli(click_ctx: click.Context, env: str, as_json: bool) -> None:
-    """Avalia Solar 2026 — Agent-Native Founder & Backoffice CLI (CLI-Anything)."""
+def cli(
+    click_ctx: click.Context,
+    env: str,
+    as_json: bool,
+    no_color: bool,
+    theme: Optional[str],
+) -> None:
+    """Avalia Solar 2026 — Agent-Native Enterprise & Growth Operating System CLI."""
+    if no_color:
+        os.environ["AVALIA_NO_COLOR"] = "1"
+    else:
+        os.environ.pop("AVALIA_NO_COLOR", None)
+    if theme:
+        os.environ["AVALIA_THEME"] = theme.lower()
+
     click_ctx.obj = CliContext(env=env, as_json=as_json)
     if click_ctx.invoked_subcommand is None:
-        click_ctx.invoke(repl)
+        if as_json:
+            st = registry_stats(build_tree(cli))
+            payload = build_envelope(
+                command="avalia.welcome",
+                env=env,
+                risk_tier="R0",
+                data={
+                    "version": __version__,
+                    "commands": st.commands,
+                    "unique_commands": st.unique,
+                    "groups": st.groups,
+                    "subgroups": st.subgroups,
+                    "risk_breakdown": st.risk,
+                },
+                dry_run=False,
+                ok=True,
+                duration_ms=0,
+            )
+            click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            render_welcome(cli, version=__version__, env=env)
+
+
+@cli.command("shell")
+@pass_ctx
+def shell_cmd(ctx: CliContext) -> None:
+    """Inicia o Avalia Solar Smart Shell com autocomplete em tempo real [R0]."""
+    run_smart_shell(cli, version=__version__, initial_env=ctx.env)
 
 
 @cli.command("repl")
 @pass_ctx
 def repl(ctx: CliContext) -> None:
-    """Inicia o console interativo REPL do Avalia Solar OS."""
-    skin = ReplSkin("avalia", version=__version__)
-    skin.print_banner()
-    skin.status("Ambiente", ctx.env)
-    pt_session = skin.create_prompt_session()
+    """Alias do Avalia Solar Smart Shell com autocomplete ao vivo [R0]."""
+    run_smart_shell(cli, version=__version__, initial_env=ctx.env)
 
-    while True:
-        try:
-            line = skin.get_input(pt_session, project_name=ctx.env)
-        except (EOFError, KeyboardInterrupt):
-            skin.print_goodbye()
-            break
 
-        if not line:
-            continue
-        if line in ("exit", "quit", "q"):
-            skin.print_goodbye()
-            break
-        if line in ("help", "?"):
-            skin.help(REPL_COMMANDS_HELP)
-            continue
+@cli.command("menu")
+@click.argument("path", nargs=-1)
+@pass_ctx
+def menu_cmd(ctx: CliContext, path: Tuple[str, ...]) -> None:
+    """Exibe a Welcome Screen ou o menu contextual de qualquer domínio/subdomínio [R0]."""
+    if not path:
+        render_welcome(cli, version=__version__, env=ctx.env)
+        return
+    if not render_group_menu(cli, path=path, env=ctx.env):
+        get_console(stderr=True).print(f"[as.error]Domínio não encontrado: {' '.join(path)}[/as.error]")
+        sys.exit(2)
 
-        try:
-            args = shlex.split(line)
-        except ValueError as exc:
-            skin.error(f"Erro de sintaxe: {exc}")
-            continue
 
-        try:
-            cli.main(args=["--env", ctx.env] + args, standalone_mode=False)
-        except SystemExit:
-            pass
-        except click.ClickException as exc:
-            skin.error(exc.format_message())
-        except Exception as exc:
-            skin.error(str(exc))
+@cli.command("tree")
+@click.argument("domain", required=False, default=None)
+@click.option("--depth", default=3, type=int, show_default=True, help="Profundidade máxima da árvore.")
+def tree_cmd(domain: Optional[str], depth: int) -> None:
+    """Exibe a árvore hierárquica de grupos e comandos registrados [R0]."""
+    render_command_tree(cli, domain=domain, max_depth=depth)
+
+
+@cli.command("completion")
+@click.argument("shell_type", type=click.Choice(["bash", "zsh", "fish"], case_sensitive=False))
+@click.option("--install-hint", is_flag=True, default=False, help="Mostra apenas o comando de instalação no shell.")
+def completion_cmd(shell_type: str, install_hint: bool) -> None:
+    """Gera script nativo de autocomplete do Click para Bash, Zsh ou Fish [R0]."""
+    sh = shell_type.lower()
+    if install_hint:
+        hints = {
+            "bash": 'eval "$(_AVALIA_COMPLETE=bash_source avalia)"  # adicione ao ~/.bashrc',
+            "zsh": 'eval "$(_AVALIA_COMPLETE=zsh_source avalia)"    # adicione ao ~/.zshrc',
+            "fish": "_AVALIA_COMPLETE=fish_source avalia | source   # adicione ao ~/.config/fish/completions/avalia.fish",
+        }
+        click.echo(hints[sh])
+        return
+    env_map = os.environ.copy()
+    env_map["_AVALIA_COMPLETE"] = f"{sh}_source"
+    proc = subprocess.run(
+        [sys.executable, "-m", "cli_anything.avalia"],
+        env=env_map,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        click.echo(f"# Adicione ao seu perfil de shell ({sh}):\neval \"$(_AVALIA_COMPLETE={sh}_source avalia)\"")
+        return
+    click.echo(proc.stdout)
 
 
 # =============================================================================
@@ -5410,6 +5528,11 @@ register_enterprise_modules(
     pass_ctx=pass_ctx,
     execute_command=execute_command,
 )
+
+# Attach Spec 035 Rich CLI Design System (contextual group menus + premium --help)
+from cli_anything.avalia.ui.help_formatter import attach_rich_ui_to_tree
+
+attach_rich_ui_to_tree(cli)
 
 
 def main() -> None:

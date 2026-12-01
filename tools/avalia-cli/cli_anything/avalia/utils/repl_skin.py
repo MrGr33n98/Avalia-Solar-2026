@@ -1,162 +1,52 @@
-"""cli-anything REPL Skin — Unified terminal interface for all CLI harnesses.
+"""Avalia Solar ReplSkin — Unified Rich-backed terminal renderer (Spec 035).
 
-Copy this file into your CLI package at:
-    cli_anything/<software>/utils/repl_skin.py
-
-Usage:
-    from cli_anything.<software>.utils.repl_skin import ReplSkin
-
-    skin = ReplSkin("shotcut", version="1.0.0")
-    skin.print_banner()  # auto-detects repo-root or packaged SKILL.md
-    prompt_text = skin.prompt(project_name="my_video.mlt", modified=True)
-    skin.success("Project saved")
-    skin.error("File not found")
-    skin.warning("Unsaved changes")
-    skin.info("Processing 24 clips...")
-    skin.status("Track 1", "3 clips, 00:02:30")
-    skin.table(headers, rows)
-    skin.print_goodbye()
+Mantém 100% de compatibilidade com a API pública original de `ReplSkin` para que todos
+os 197 renderers existentes e `render_generic()` herdem o CLI Design System (Rich)
+sem alterações individuais, respeitando `--no-color`, `NO_COLOR`, TTY e temas.
 """
+
+from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
+from typing import Dict, List, Optional
 
-# ── ANSI color codes (no external deps for core styling) ──────────────
+from rich.text import Text
 
-_RESET = "\033[0m"
-_BOLD = "\033[1m"
-_DIM = "\033[2m"
-_ITALIC = "\033[3m"
-_UNDERLINE = "\033[4m"
-
-# Brand colors
-_CYAN = "\033[38;5;80m"       # cli-anything brand cyan
-_CYAN_BG = "\033[48;5;80m"
-_WHITE = "\033[97m"
-_GRAY = "\033[38;5;245m"
-_DARK_GRAY = "\033[38;5;240m"
-_LIGHT_GRAY = "\033[38;5;250m"
-
-# Software accent colors — each software gets a unique accent
-_ACCENT_COLORS = {
-    "gimp":        "\033[38;5;214m",   # warm orange
-    "blender":     "\033[38;5;208m",   # deep orange
-    "inkscape":    "\033[38;5;39m",    # bright blue
-    "audacity":    "\033[38;5;33m",    # navy blue
-    "libreoffice": "\033[38;5;40m",    # green
-    "obs_studio":  "\033[38;5;55m",    # purple
-    "kdenlive":    "\033[38;5;69m",    # slate blue
-    "shotcut":     "\033[38;5;35m",    # teal green
-}
-_DEFAULT_ACCENT = "\033[38;5;75m"      # default sky blue
-
-# Status colors
-_GREEN = "\033[38;5;78m"
-_YELLOW = "\033[38;5;220m"
-_RED = "\033[38;5;196m"
-_BLUE = "\033[38;5;75m"
-_MAGENTA = "\033[38;5;176m"
+from cli_anything.avalia.ui.components import ascli_banner, ascli_table
+from cli_anything.avalia.ui.theme import get_console, glyph, palette, plain_mode
 
 _SKILL_SOURCE_REPO = os.environ.get("CLI_ANYTHING_SKILL_REPO", "HKUDS/CLI-Anything")
 
-# ── Brand icon ────────────────────────────────────────────────────────
-
-# The cli-anything icon: a small colored diamond/chevron mark
-_ICON = f"{_CYAN}{_BOLD}◆{_RESET}"
-_ICON_SMALL = f"{_CYAN}▸{_RESET}"
-
-# ── Box drawing characters ────────────────────────────────────────────
-
-_H_LINE = "─"
-_V_LINE = "│"
-_TL = "╭"
-_TR = "╮"
-_BL = "╰"
-_BR = "╯"
-_T_DOWN = "┬"
-_T_UP = "┴"
-_T_RIGHT = "├"
-_T_LEFT = "┤"
-_CROSS = "┼"
-
-
-def _strip_ansi(text: str) -> str:
-    """Remove ANSI escape codes for length calculation."""
-    import re
-    return re.sub(r"\033\[[^m]*m", "", text)
-
-
-def _visible_len(text: str) -> int:
-    """Get visible length of text (excluding ANSI codes)."""
-    return len(_strip_ansi(text))
-
-
-def _display_home_path(path: str) -> str:
-    """Display a path relative to the home directory when possible."""
-    expanded = Path(path).expanduser().resolve()
-    home = Path.home().resolve()
-    try:
-        relative = expanded.relative_to(home)
-        return f"~/{relative.as_posix()}"
-    except ValueError:
-        return str(expanded)
-
 
 class ReplSkin:
-    """Unified REPL skin for cli-anything CLIs.
+    """Unified REPL & CLI output skin powered by Rich (Spec 035)."""
 
-    Provides consistent branding, prompts, and message formatting
-    across all CLI harnesses built with the cli-anything methodology.
-    """
-
-    def __init__(self, software: str, version: str = "1.0.0",
-                 history_file: str | None = None, skill_path: str | None = None):
-        """Initialize the REPL skin.
-
-        Args:
-            software: Software name (e.g., "gimp", "shotcut", "blender").
-            version: CLI version string.
-            history_file: Path for persistent command history.
-                         Defaults to ~/.cli-anything-<software>/history
-            skill_path: Path to the SKILL.md file for agent discovery.
-                        Auto-detected from the repo-root skills/ tree when present,
-                        otherwise from the package's skills/ directory.
-                        Displayed in banner for AI agents to know where to read skill info.
-        """
+    def __init__(
+        self,
+        software: str,
+        version: str = "1.0.0",
+        history_file: Optional[str] = None,
+        skill_path: Optional[str] = None,
+    ) -> None:
         self.software = software.lower().replace("-", "_")
         self.display_name = software.replace("_", " ").title()
         self.version = version
-        software_aliases = {"iterm2_ctl": "iterm2"}
-        self.skill_slug = software_aliases.get(self.software, self.software).replace("_", "-")
+        self.skill_slug = self.software.replace("_", "-")
         self.skill_id = f"cli-anything-{self.skill_slug}"
-        self.skill_install_cmd = (
-            f"npx skills add {_SKILL_SOURCE_REPO} --skill {self.skill_id} -g -y"
-        )
+        self.skill_install_cmd = f"npx skills add {_SKILL_SOURCE_REPO} --skill {self.skill_id} -g -y"
         global_skill_root = Path(
             os.environ.get("CLI_ANYTHING_GLOBAL_SKILLS_DIR", str(Path.home() / ".agents" / "skills"))
         ).expanduser()
         self.global_skill_path = str(global_skill_root / self.skill_id / "SKILL.md")
 
-        # Prefer repo-root canonical skills/<skill-id>/SKILL.md when running
-        # inside the CLI-Anything monorepo. Fall back to the packaged
-        # cli_anything/<software>/skills/SKILL.md for installed harnesses.
         if skill_path is None:
             package_skill = Path(__file__).resolve().parent.parent / "skills" / "SKILL.md"
-            repo_skill = None
-            for parent in Path(__file__).resolve().parents:
-                candidate = parent / "skills" / self.skill_id / "SKILL.md"
-                if candidate.is_file():
-                    repo_skill = candidate
-                    break
-            if repo_skill and repo_skill.is_file():
-                skill_path = str(repo_skill)
-            elif package_skill.is_file():
+            if package_skill.is_file():
                 skill_path = str(package_skill)
         self.skill_path = skill_path
-        self.accent = _ACCENT_COLORS.get(self.software, _DEFAULT_ACCENT)
 
-        # History file
         if history_file is None:
             hist_dir = Path.home() / f".cli-anything-{self.software}"
             hist_dir.mkdir(parents=True, exist_ok=True)
@@ -164,383 +54,180 @@ class ReplSkin:
         else:
             self.history_file = history_file
 
-        # Detect terminal capabilities
-        self._color = self._detect_color_support()
+        self._color = not plain_mode() and hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
 
-    def _detect_color_support(self) -> bool:
-        """Check if terminal supports color."""
-        if os.environ.get("NO_COLOR"):
-            return False
-        if os.environ.get("CLI_ANYTHING_NO_COLOR"):
-            return False
-        if not hasattr(sys.stdout, "isatty"):
-            return False
-        return sys.stdout.isatty()
+    # ── Banner ───────────────────────────────────────────────────────────────
 
-    def _c(self, code: str, text: str) -> str:
-        """Apply color code if colors are supported."""
-        if not self._color:
-            return text
-        return f"{code}{text}{_RESET}"
+    def print_banner(self, env: str = "local") -> None:
+        get_console().print(ascli_banner(version=self.version, env=env))
 
-    # ── Banner ────────────────────────────────────────────────────────
+    # ── Prompt ───────────────────────────────────────────────────────────────
 
-    def print_banner(self):
-        """Print the startup banner with branding."""
-        import textwrap
+    def prompt(self, project_name: str = "", modified: bool = False, context: str = "") -> str:
+        ctx = context or project_name
+        mod = "*" if modified else ""
+        ctx_part = f" [{ctx}{mod}]" if ctx else ""
+        return f"{glyph('logo')} {self.software}{ctx_part} {glyph('prompt')} "
 
-        inner = 72
-
-        def _box_line(content: str) -> str:
-            """Wrap content in box drawing, padding to inner width."""
-            pad = inner - _visible_len(content)
-            vl = self._c(_DARK_GRAY, _V_LINE)
-            return f"{vl}{content}{' ' * max(0, pad)}{vl}"
-
-        def _meta_lines(label: str, value: str) -> list[str]:
-            """Wrap a metadata line for the banner box."""
-            icon = self._c(_MAGENTA, "◇")
-            label_text = self._c(_DARK_GRAY, label)
-            prefix = f" {icon} {label_text} "
-            available = max(12, inner - _visible_len(prefix))
-            wrapped = textwrap.wrap(
-                value,
-                width=available,
-                break_long_words=True,
-                break_on_hyphens=False,
-            ) or [""]
-            lines = [f"{prefix}{self._c(_LIGHT_GRAY, wrapped[0])}"]
-            continuation_prefix = " " * _visible_len(prefix)
-            for chunk in wrapped[1:]:
-                lines.append(f"{continuation_prefix}{self._c(_LIGHT_GRAY, chunk)}")
-            return lines
-
-        top = self._c(_DARK_GRAY, f"{_TL}{_H_LINE * inner}{_TR}")
-        bot = self._c(_DARK_GRAY, f"{_BL}{_H_LINE * inner}{_BR}")
-
-        # Title:  ◆  cli-anything · Shotcut
-        icon = self._c(_CYAN + _BOLD, "◆")
-        brand = self._c(_CYAN + _BOLD, "cli-anything")
-        dot = self._c(_DARK_GRAY, "·")
-        name = self._c(self.accent + _BOLD, self.display_name)
-        title = f" {icon}  {brand} {dot} {name}"
-
-        ver = f" {self._c(_DARK_GRAY, f'   v{self.version}')}"
-        tip = f" {self._c(_DARK_GRAY, '   Type help for commands, quit to exit')}"
-        empty = ""
-
-        meta_lines: list[str] = []
-        meta_lines.extend(_meta_lines("Install:", self.skill_install_cmd))
-        meta_lines.extend(_meta_lines("Global skill:", _display_home_path(self.global_skill_path)))
-        print(top)
-        print(_box_line(title))
-        print(_box_line(ver))
-        for line in meta_lines:
-            print(_box_line(line))
-        print(_box_line(empty))
-        print(_box_line(tip))
-        print(bot)
-        print()
-
-    # ── Prompt ────────────────────────────────────────────────────────
-
-    def prompt(self, project_name: str = "", modified: bool = False,
-               context: str = "") -> str:
-        """Build a styled prompt string for prompt_toolkit or input().
-
-        Args:
-            project_name: Current project name (empty if none open).
-            modified: Whether the project has unsaved changes.
-            context: Optional extra context to show in prompt.
-
-        Returns:
-            Formatted prompt string.
-        """
-        parts = []
-
-        # Icon
-        if self._color:
-            parts.append(f"{_CYAN}◆{_RESET} ")
-        else:
-            parts.append("> ")
-
-        # Software name
-        parts.append(self._c(self.accent + _BOLD, self.software))
-
-        # Project context
-        if project_name or context:
-            ctx = context or project_name
-            mod = "*" if modified else ""
-            parts.append(f" {self._c(_DARK_GRAY, '[')}")
-            parts.append(self._c(_LIGHT_GRAY, f"{ctx}{mod}"))
-            parts.append(self._c(_DARK_GRAY, ']'))
-
-        parts.append(self._c(_GRAY, " ❯ "))
-
-        return "".join(parts)
-
-    def prompt_tokens(self, project_name: str = "", modified: bool = False,
-                      context: str = ""):
-        """Build prompt_toolkit formatted text tokens for the prompt.
-
-        Use with prompt_toolkit's FormattedText for proper ANSI handling.
-
-        Returns:
-            list of (style, text) tuples for prompt_toolkit.
-        """
-        accent_hex = _ANSI_256_TO_HEX.get(self.accent, "#5fafff")
-        tokens = []
-
-        tokens.append(("class:icon", "◆ "))
-        tokens.append(("class:software", self.software))
-
-        if project_name or context:
-            ctx = context or project_name
+    def prompt_tokens(self, project_name: str = "", modified: bool = False, context: str = ""):
+        tokens = [
+            ("class:icon", f"{glyph('logo')} "),
+            ("class:software", self.software),
+        ]
+        ctx = context or project_name
+        if ctx:
             mod = "*" if modified else ""
             tokens.append(("class:bracket", " ["))
             tokens.append(("class:context", f"{ctx}{mod}"))
             tokens.append(("class:bracket", "]"))
-
-        tokens.append(("class:arrow", " ❯ "))
-
+        tokens.append(("class:arrow", f" {glyph('prompt')} "))
         return tokens
 
     def get_prompt_style(self):
-        """Get a prompt_toolkit Style object matching the skin.
-
-        Returns:
-            prompt_toolkit.styles.Style
-        """
         try:
             from prompt_toolkit.styles import Style
         except ImportError:
             return None
 
-        accent_hex = _ANSI_256_TO_HEX.get(self.accent, "#5fafff")
+        p = palette()
+        primary = p.primary if p.primary.startswith("#") else "#4C9AFF"
+        accent = p.accent if p.accent.startswith("#") else "#FFC21A"
+        return Style.from_dict(
+            {
+                "icon": f"{accent} bold",
+                "software": f"{primary} bold",
+                "bracket": "#585858",
+                "context": "#E6EDF3",
+                "arrow": f"{accent} bold",
+                "completion-menu.completion": "bg:#1F2630 #E6EDF3",
+                "completion-menu.completion.current": f"bg:{primary} #000000 bold",
+                "completion-menu.meta.completion": "bg:#1F2630 #8B949E",
+                "completion-menu.meta.completion.current": f"bg:{primary} #000000",
+                "auto-suggest": "#6E7681",
+                "bottom-toolbar": "bg:#161B22 #E6EDF3",
+                "bottom-toolbar.text": "bg:#161B22 #8B949E",
+            }
+        )
 
-        return Style.from_dict({
-            "icon": "#5fdfdf bold",     # cyan brand color
-            "software": f"{accent_hex} bold",
-            "bracket": "#585858",
-            "context": "#bcbcbc",
-            "arrow": "#808080",
-            # Completion menu
-            "completion-menu.completion": "bg:#303030 #bcbcbc",
-            "completion-menu.completion.current": f"bg:{accent_hex} #000000",
-            "completion-menu.meta.completion": "bg:#303030 #808080",
-            "completion-menu.meta.completion.current": f"bg:{accent_hex} #000000",
-            # Auto-suggest
-            "auto-suggest": "#585858",
-            # Bottom toolbar
-            "bottom-toolbar": "bg:#1c1c1c #808080",
-            "bottom-toolbar.text": "#808080",
-        })
+    # ── Messages ─────────────────────────────────────────────────────────────
 
-    # ── Messages ──────────────────────────────────────────────────────
+    def success(self, message: str) -> None:
+        t = Text("  ")
+        t.append(f"{glyph('ok')} ", style="as.success")
+        t.append(str(message), style="as.success")
+        get_console().print(t)
 
-    def success(self, message: str):
-        """Print a success message with green checkmark."""
-        icon = self._c(_GREEN + _BOLD, "✓")
-        print(f"  {icon} {self._c(_GREEN, message)}")
+    def error(self, message: str) -> None:
+        t = Text("  ")
+        t.append(f"{glyph('fail')} ", style="as.error")
+        t.append(str(message), style="as.error")
+        get_console(stderr=True).print(t)
 
-    def error(self, message: str):
-        """Print an error message with red cross."""
-        icon = self._c(_RED + _BOLD, "✗")
-        print(f"  {icon} {self._c(_RED, message)}", file=sys.stderr)
+    def warning(self, message: str) -> None:
+        t = Text("  ")
+        t.append(f"{glyph('warn')} ", style="as.warning")
+        t.append(str(message), style="as.warning")
+        get_console().print(t)
 
-    def warning(self, message: str):
-        """Print a warning message with yellow triangle."""
-        icon = self._c(_YELLOW + _BOLD, "⚠")
-        print(f"  {icon} {self._c(_YELLOW, message)}")
+    def info(self, message: str) -> None:
+        t = Text("  ")
+        t.append(f"{glyph('info')} ", style="as.primary")
+        t.append(str(message), style="as.text")
+        get_console().print(t)
 
-    def info(self, message: str):
-        """Print an info message with blue dot."""
-        icon = self._c(_BLUE, "●")
-        print(f"  {icon} {self._c(_LIGHT_GRAY, message)}")
+    def hint(self, message: str) -> None:
+        get_console().print(Text(f"  {message}", style="as.muted"))
 
-    def hint(self, message: str):
-        """Print a subtle hint message."""
-        print(f"  {self._c(_DARK_GRAY, message)}")
+    def section(self, title: str) -> None:
+        c = get_console()
+        c.print()
+        t = Text("  ")
+        t.append(f"{glyph('logo')} ", style="as.accent")
+        t.append(str(title), style="as.primary")
+        c.print(t)
+        c.print(Text(f"  {'─' * min(len(str(title)) + 2, 72)}", style="as.subtle"))
 
-    def section(self, title: str):
-        """Print a section header."""
-        print()
-        print(f"  {self._c(self.accent + _BOLD, title)}")
-        print(f"  {self._c(_DARK_GRAY, _H_LINE * len(title))}")
+    # ── Status & Progress ────────────────────────────────────────────────────
 
-    # ── Status display ────────────────────────────────────────────────
+    def status(self, label: str, value: str) -> None:
+        t = Text(f"  {label}: ", style="as.key")
+        t.append(str(value), style="as.value")
+        get_console().print(t)
 
-    def status(self, label: str, value: str):
-        """Print a key-value status line."""
-        lbl = self._c(_GRAY, f"  {label}:")
-        val = self._c(_WHITE, f" {value}")
-        print(f"{lbl}{val}")
-
-    def status_block(self, items: dict[str, str], title: str = ""):
-        """Print a block of status key-value pairs.
-
-        Args:
-            items: Dict of label -> value pairs.
-            title: Optional title for the block.
-        """
+    def status_block(self, items: Dict[str, str], title: str = "") -> None:
         if title:
             self.section(title)
-
-        max_key = max(len(k) for k in items) if items else 0
+        max_key = max((len(k) for k in items), default=0)
+        c = get_console()
         for label, value in items.items():
-            lbl = self._c(_GRAY, f"  {label:<{max_key}}")
-            val = self._c(_WHITE, f"  {value}")
-            print(f"{lbl}{val}")
+            t = Text(f"  {label:<{max_key}}  ", style="as.key")
+            t.append(str(value), style="as.value")
+            c.print(t)
 
-    def progress(self, current: int, total: int, label: str = ""):
-        """Print a simple progress indicator.
-
-        Args:
-            current: Current step number.
-            total: Total number of steps.
-            label: Optional label for the progress.
-        """
+    def progress(self, current: int, total: int, label: str = "") -> None:
         pct = int(current / total * 100) if total > 0 else 0
-        bar_width = 20
+        bar_width = 24
         filled = int(bar_width * current / total) if total > 0 else 0
-        bar = "█" * filled + "░" * (bar_width - filled)
-        text = f"  {self._c(_CYAN, bar)} {self._c(_GRAY, f'{pct:3d}%')}"
+        bar = glyph("bar_full") * filled + glyph("bar_empty") * (bar_width - filled)
+        t = Text("  ")
+        t.append(bar, style="as.accent")
+        t.append(f" {pct:3d}%", style="as.value")
         if label:
-            text += f" {self._c(_LIGHT_GRAY, label)}"
-        print(text)
+            t.append(f"  {label}", style="as.muted")
+        get_console().print(t)
 
-    # ── Table display ─────────────────────────────────────────────────
+    # ── Table & Help ─────────────────────────────────────────────────────────
 
-    def table(self, headers: list[str], rows: list[list[str]],
-              max_col_width: int = 40):
-        """Print a formatted table with box-drawing characters.
-
-        Args:
-            headers: Column header strings.
-            rows: List of rows, each a list of cell strings.
-            max_col_width: Maximum column width before truncation.
-        """
+    def table(self, headers: List[str], rows: List[List[str]], max_col_width: int = 40) -> None:
         if not headers:
             return
+        get_console().print(ascli_table(headers, rows, max_col_width=max_col_width))
 
-        # Calculate column widths
-        col_widths = [min(len(h), max_col_width) for h in headers]
-        for row in rows:
-            for i, cell in enumerate(row):
-                if i < len(col_widths):
-                    col_widths[i] = min(
-                        max(col_widths[i], len(str(cell))), max_col_width
-                    )
+    def help(self, commands: Dict[str, str]) -> None:
+        self.section("Comandos")
+        rows = [[cmd, desc] for cmd, desc in commands.items()]
+        self.table(["COMANDO", "DESCRIÇÃO"], rows, max_col_width=64)
 
-        def pad(text: str, width: int) -> str:
-            t = str(text)[:width]
-            return t + " " * (width - len(t))
+    def print_goodbye(self) -> None:
+        t = Text(f"\n  {glyph('arrow')} ", style="as.accent")
+        t.append("Até logo!\n", style="as.muted")
+        get_console().print(t)
 
-        # Header
-        header_cells = [
-            self._c(_CYAN + _BOLD, pad(h, col_widths[i]))
-            for i, h in enumerate(headers)
-        ]
-        sep = self._c(_DARK_GRAY, f" {_V_LINE} ")
-        header_line = f"  {sep.join(header_cells)}"
-        print(header_line)
-
-        # Separator
-        sep_parts = [self._c(_DARK_GRAY, _H_LINE * w) for w in col_widths]
-        sep_line = self._c(_DARK_GRAY, f"  {'───'.join([_H_LINE * w for w in col_widths])}")
-        print(sep_line)
-
-        # Rows
-        for row in rows:
-            cells = []
-            for i, cell in enumerate(row):
-                if i < len(col_widths):
-                    cells.append(self._c(_LIGHT_GRAY, pad(str(cell), col_widths[i])))
-            row_sep = self._c(_DARK_GRAY, f" {_V_LINE} ")
-            print(f"  {row_sep.join(cells)}")
-
-    # ── Help display ──────────────────────────────────────────────────
-
-    def help(self, commands: dict[str, str]):
-        """Print a formatted help listing.
-
-        Args:
-            commands: Dict of command -> description pairs.
-        """
-        self.section("Commands")
-        max_cmd = max(len(c) for c in commands) if commands else 0
-        for cmd, desc in commands.items():
-            cmd_styled = self._c(self.accent, f"  {cmd:<{max_cmd}}")
-            desc_styled = self._c(_GRAY, f"  {desc}")
-            print(f"{cmd_styled}{desc_styled}")
-        print()
-
-    # ── Goodbye ───────────────────────────────────────────────────────
-
-    def print_goodbye(self):
-        """Print a styled goodbye message."""
-        print(f"\n  {_ICON_SMALL} {self._c(_GRAY, 'Goodbye!')}\n")
-
-    # ── Prompt toolkit session factory ────────────────────────────────
+    # ── Prompt Toolkit helpers ───────────────────────────────────────────────
 
     def create_prompt_session(self):
-        """Create a prompt_toolkit PromptSession with skin styling.
-
-        Returns:
-            A configured PromptSession, or None if prompt_toolkit unavailable.
-        """
         try:
             from prompt_toolkit import PromptSession
-            from prompt_toolkit.history import FileHistory
             from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
-            from prompt_toolkit.formatted_text import FormattedText
+            from prompt_toolkit.history import FileHistory
 
-            style = self.get_prompt_style()
-
-            session = PromptSession(
+            return PromptSession(
                 history=FileHistory(self.history_file),
                 auto_suggest=AutoSuggestFromHistory(),
-                style=style,
+                style=self.get_prompt_style(),
                 enable_history_search=True,
             )
-            return session
         except ImportError:
             return None
 
-    def get_input(self, pt_session, project_name: str = "",
-                  modified: bool = False, context: str = "") -> str:
-        """Get input from user using prompt_toolkit or fallback.
-
-        Args:
-            pt_session: A prompt_toolkit PromptSession (or None).
-            project_name: Current project name.
-            modified: Whether project has unsaved changes.
-            context: Optional context string.
-
-        Returns:
-            User input string (stripped).
-        """
+    def get_input(
+        self,
+        pt_session,
+        project_name: str = "",
+        modified: bool = False,
+        context: str = "",
+    ) -> str:
         if pt_session is not None:
             from prompt_toolkit.formatted_text import FormattedText
+
             tokens = self.prompt_tokens(project_name, modified, context)
             return pt_session.prompt(FormattedText(tokens)).strip()
-        else:
-            raw_prompt = self.prompt(project_name, modified, context)
-            return input(raw_prompt).strip()
+        return input(self.prompt(project_name, modified, context)).strip()
 
-    # ── Toolbar builder ───────────────────────────────────────────────
-
-    def bottom_toolbar(self, items: dict[str, str]):
-        """Create a bottom toolbar callback for prompt_toolkit.
-
-        Args:
-            items: Dict of label -> value pairs to show in toolbar.
-
-        Returns:
-            A callable that returns FormattedText for the toolbar.
-        """
+    def bottom_toolbar(self, items: Dict[str, str]):
         def toolbar():
             from prompt_toolkit.formatted_text import FormattedText
+
             parts = []
             for i, (k, v) in enumerate(items.items()):
                 if i > 0:
@@ -548,20 +235,5 @@ class ReplSkin:
                 parts.append(("class:bottom-toolbar.text", f" {k}: "))
                 parts.append(("class:bottom-toolbar", v))
             return FormattedText(parts)
+
         return toolbar
-
-
-# ── ANSI 256-color to hex mapping (for prompt_toolkit styles) ─────────
-
-_ANSI_256_TO_HEX = {
-    "\033[38;5;33m":  "#0087ff",  # audacity navy blue
-    "\033[38;5;35m":  "#00af5f",  # shotcut teal
-    "\033[38;5;39m":  "#00afff",  # inkscape bright blue
-    "\033[38;5;40m":  "#00d700",  # libreoffice green
-    "\033[38;5;55m":  "#5f00af",  # obs purple
-    "\033[38;5;69m":  "#5f87ff",  # kdenlive slate blue
-    "\033[38;5;75m":  "#5fafff",  # default sky blue
-    "\033[38;5;80m":  "#5fd7d7",  # brand cyan
-    "\033[38;5;208m": "#ff8700",  # blender deep orange
-    "\033[38;5;214m": "#ffaf00",  # gimp warm orange
-}

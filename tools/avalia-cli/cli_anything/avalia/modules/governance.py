@@ -166,7 +166,7 @@ def register_governance_module(
                 ctx.backend,
                 "SELECT json_build_object('total_tables', (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'));",
             )
-            return {
+            res = {
                 "cli_version": VERSION,
                 "total_cli_commands": len(all_t),
                 "total_top_groups": len(by_group),
@@ -177,6 +177,10 @@ def register_governance_module(
                 "risk_r3": by_risk["R3"],
                 "items": [{"domain": k, "commands": v} for k, v in sorted(by_group.items(), key=lambda kv: kv[1], reverse=True)],
             }
+            from cli_anything.avalia.ui.registry import save_coverage_cache
+
+            save_coverage_cache(res)
+            return res
 
         execute_command(ctx, "tools.coverage", "R0", run, render_generic("CLI Coverage & Parity Matrix"))
 
