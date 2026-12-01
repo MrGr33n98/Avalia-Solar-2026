@@ -1,0 +1,33 @@
+name: SEO Metadata V2 isolated tests
+on:
+  push:
+    branches: [feat/seo-metadata-engine-v2]
+    paths:
+      - 'tools/avalia-cli/**'
+      - '.github/workflows/ci-seo-metadata-v2.yml'
+  pull_request:
+    branches: [feat/spec-028-avalia-cli-anything]
+    paths:
+      - 'tools/avalia-cli/**'
+      - '.github/workflows/ci-seo-metadata-v2.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: tools/avalia-cli
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install CLI in isolated environment
+        run: |
+          python3 -m venv /tmp/avalia-seo-ci
+          /tmp/avalia-seo-ci/bin/python -m pip install -e '.[dev]'
+      - name: Compile changed modules
+        run: /tmp/avalia-seo-ci/bin/python -m compileall -q cli_anything/avalia
+      - name: Focused regression tests (mocked network and database)
+        run: /tmp/avalia-seo-ci/bin/python -m pytest cli_anything/avalia/tests/test_seo_metadata_v2.py -q
