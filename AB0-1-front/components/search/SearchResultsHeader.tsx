@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 import Link from 'next/link';
 import { ArrowUpDown, ChevronRight } from 'lucide-react';
@@ -26,6 +27,8 @@ export function SearchResultsHeader({
   onSortChange,
 }: SearchResultsHeaderProps) {
   const t = useSearchCopy();
+  const { enabled, locale } = useLocale();
+  const fmt = (count: number) => count.toLocaleString(enabled ? locale : 'pt-BR');
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
@@ -52,10 +55,11 @@ export function SearchResultsHeader({
           {query ? t('Resultados para “{query}”', { query }) : t('Todos os resultados')}
         </h2>
         <p className="mt-1 text-xs text-slate-600 sm:text-sm" aria-live="polite">
-          {companiesCount} empresa{companiesCount === 1 ? '' : 's'} encontrada
-          {companiesCount === 1 ? '' : 's'} <span aria-hidden="true">•</span> {productsCount}{' '}
-          produto{productsCount === 1 ? '' : 's'} encontrado{productsCount === 1 ? '' : 's'}{' '}
-          <span aria-hidden="true">•</span> {reviewsCount} avaliações
+          {t(companiesCount === 1 ? '{count} empresa encontrada' : '{count} empresas encontradas', { count: fmt(companiesCount) })}{' '}
+          <span aria-hidden="true">•</span>{' '}
+          {t(productsCount === 1 ? '{count} produto encontrado' : '{count} produtos encontrados', { count: fmt(productsCount) })}{' '}
+          <span aria-hidden="true">•</span>{' '}
+          {t(reviewsCount === 1 ? '{count} avaliação' : '{count} avaliações', { count: fmt(reviewsCount) })}
         </p>
       </div>
 

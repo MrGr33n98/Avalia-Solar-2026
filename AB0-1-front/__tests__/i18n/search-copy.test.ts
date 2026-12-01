@@ -6,4 +6,10 @@ describe('localized search interface', () => {
     expect(searchText('pt-BR', 'Filtros')).toBe('Filtros');
     expect(searchText('es', 'Marca')).toBe('Marca');
   });
+  it('localizes card counts, prices and fallback labels without changing numbers', () => {
+    expect(searchText('en', 'Preço sob consulta')).toBe('Price on request');
+    expect(searchText('en', '{count} empresa encontrada', { count: '1' })).toBe('1 company found');
+    expect(searchText('zh-CN', '{count} avaliações', { count: '2' })).toBe('2 条评价');
+    expect(searchText('es', 'Fundada em {year}', { year: '2020' })).toBe('Fundada en 2020');
+  });
 });
