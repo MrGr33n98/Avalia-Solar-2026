@@ -105,6 +105,8 @@ def execute_command(
     skin = ReplSkin("avalia", version=__version__)
     try:
         data = fn()
+        successful = (bool(data.get('all_endpoints_healthy')) if command_name == 'seo.verify-live-urls'
+                      else bool(data.get('ok')) if command_name == 'seo.metadata-inspect' else True)
         duration_ms = round((time.monotonic() - t0) * 1000)
         if ctx.as_json:
             envelope = build_envelope(
@@ -113,7 +115,7 @@ def execute_command(
                 risk_tier=risk_tier,
                 data=data,
                 dry_run=dry_run,
-                ok=True,
+                ok=successful,
                 duration_ms=duration_ms,
             )
             click.echo(json.dumps(envelope, ensure_ascii=False, indent=2))
@@ -127,9 +129,11 @@ def execute_command(
                     env=ctx.env,
                     risk_tier=risk_tier,
                     dry_run=dry_run,
-                    ok=True,
+                    ok=successful,
                 )
             )
+        if not successful:
+            sys.exit(1)
     except AvaliaValidationError as exc:
         duration_ms = round((time.monotonic() - t0) * 1000)
         if ctx.as_json:
@@ -1236,6 +1240,7 @@ def seo_audit_metadata_cmd(ctx: CliContext, state: Optional[str], limit: int) ->
 @click.option("--target", type=click.Choice(["companies", "categories"]), default="companies", show_default=True)
 @click.option("--state", type=str, default=None, help="Filtra empresas por UF.")
 @click.option("--limit", type=int, default=100, show_default=True)
+@click.option("--with-gsc", is_flag=True, default=False, help="Consulta queries/páginas do GSC, se credenciais disponíveis.")
 @click.option("--reason", type=str, required=True, help="Motivo obrigatório para auditoria.")
 @click.option("--dry-run/--apply", default=True, show_default=True, help="Simula (Plan) ou aplica (Apply).")
 @pass_ctx
@@ -1246,18 +1251,21 @@ def seo_autofill_metadata_cmd(
     limit: int,
     reason: str,
     dry_run: bool,
+    with_gsc: bool,
 ) -> None:
-    """Preenche automaticamente seo_title e meta_description vazios em lote [R2]."""
+    """Gera manifesto SEO V2 para revisão (publicação direta bloqueada) [R2]."""
 
     def render(data: Dict[str, Any], skin: ReplSkin) -> None:
         skin.section(f"SEO Autofill [{target.upper()}] ({'DRY-RUN' if dry_run else 'APLICADO'})")
-        skin.status("Registros a Preencher", str(data.get("records_to_update_count", 0)))
+        skin.status("Propostas para revisão", str(data.get("records_to_update_count", 0)))
+        skin.status("Publicáveis automaticamente", str(data.get("publishable_count", 0)))
+        skin.info("Use --json para exportar o manifesto completo.")
 
     execute_command(
         ctx,
         "seo.autofill-metadata",
         "R2",
-        lambda: ctx.backend.seo_autofill_metadata(target=target, reason=reason, state=state, limit=limit, dry_run=dry_run),
+        lambda: ctx.backend.seo_autofill_metadata(target=target, reason=reason, state=state, limit=limit, dry_run=dry_run, with_gsc=with_gsc),
         render,
         dry_run=dry_run,
     )
@@ -2685,6 +2693,19 @@ def curation_sanitize_strings_and_cities_cmd(ctx: CliContext, reason: str, dry_r
         render,
         dry_run=dry_run,
     )
+
+
+@seo_group.command("metadata-inspect")
+@click.option("--path", required=True, help="Rota pública relativa (/companies/..., /categories/..., /products/...).")
+@pass_ctx
+def seo_metadata_inspect_cmd(ctx: CliContext, path: str) -> None:
+    """Inspeciona title, description, canonical e robots do HTML público [R0]."""
+    def render(data: Dict[str, Any], skin: ReplSkin) -> None:
+        skin.section("Public HTML Metadata")
+        skin.status("HTTP", str(data.get("status_code") or "-"))
+        skin.info(json.dumps(data.get("metadata"), ensure_ascii=False, indent=2))
+    execute_command(ctx, "seo.metadata-inspect", "R0",
+                    lambda: ctx.backend.seo_inspect_metadata(path), render)
 
 
 @seo_group.command("verify-live-urls")
