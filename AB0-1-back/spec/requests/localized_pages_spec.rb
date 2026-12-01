@@ -66,4 +66,28 @@ RSpec.describe 'International SSR preview', type: :request do
     get path
     expect(JSON.parse(response.body).fetch('items').map { |item| item['id'] }).not_to include(category.id)
   end
+  it 'returns only allowlisted public company profile facts and suppresses invalid ratings' do
+    allow(ENV).to receive(:[]).with('LOCALIZED_CONTENT_PUBLIC_PREVIEW_ENABLED').and_return('true')
+    company = create(:company, status: 'active', description: 'Energia solar')
+    company.update_columns(city: 'Florianópolis', state: 'SC', verified: true, rating_avg: 4.5, rating_count: 12)
+    entry = LocalizedContent::Workflow.stage!(
+      type: 'Company', id: company.id, field: 'description', locale: 'en',
+      text: 'Solar energy', expected_digest: LocalizedContent::Registry.digest(company.description)
+    )
+    LocalizedContent::Workflow.publish!(entry, reviewer: 'spec')
+    path = "/api/v1/localized_pages/en/companies/#{company.slug}"
+    get path
+    expect(response).to have_http_status(:ok)
+    expect(JSON.parse(response.body).fetch('company_profile')).to eq(
+      'city' => 'Florianópolis', 'state' => 'SC', 'verified' => true,
+      'rating' => 4.5, 'rating_count' => 12
+    )
+
+    company.update_columns(rating_count: 0)
+    get path
+    expect(JSON.parse(response.body).fetch('company_profile')).to include('rating' => nil, 'rating_count' => nil)
+    company.update_column(:status, 'inactive')
+    get path
+    expect(response).to have_http_status(:not_found)
+  end
 end
