@@ -29,7 +29,10 @@ module Api
         # Only the approved, current text and minimal public identity are returned.
         render json: { resource: params[:resource], locale: locale, id: record.id,
                        original_name: type == 'Article' ? record.title : record.name,
-                       title: title, description: description }
+                       title: title, description: description,
+                       available_locales: available_locales(type, record, locale),
+                       faqs: ::LocalizedContent::PublicPageSections.faqs(record, locale),
+                       services: ::LocalizedContent::PublicPageSections.services(record, locale) }
       end
 
       # Paginação por ID, apenas candidatos com campos publicados; Reader descarta versões obsoletas.
@@ -62,6 +65,16 @@ module Api
       end
 
       private
+
+      # Navigation only: available reviewed previews are not SEO alternates.
+      def available_locales(type, record, current_locale)
+        ['pt-BR', *::LocalizedContent::Registry::LOCALES.select do |locale|
+          next true if locale == current_locale
+
+          fields = ::LocalizedContent::Reader.overlays([record], locale).fetch(record.id, {})
+          translated_page_fields(type, record, fields).all?(&:present?)
+        end]
+      end
 
       def list_item(type, record, fields)
         title, description = translated_page_fields(type, record, fields)

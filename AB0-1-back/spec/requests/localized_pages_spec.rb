@@ -34,7 +34,8 @@ RSpec.describe 'International SSR preview', type: :request do
     path = "/api/v1/localized_pages/en/categories/#{category.seo_url}"
     get path
     expect(response).to have_http_status(:ok)
-    expect(JSON.parse(response.body)).to include('title' => 'Inverters', 'description' => 'Rated power 10 kW')
+    expect(JSON.parse(response.body)).to include('title' => 'Inverters', 'description' => 'Rated power 10 kW',
+                                                  'available_locales' => %w[pt-BR en], 'faqs' => [], 'services' => [])
     expect(response.headers['X-Robots-Tag'].split(',').map(&:strip)).to include('noindex', 'nofollow')
 
     category.update_column(:description, 'Potência de 12 kW')
