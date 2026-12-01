@@ -3,7 +3,8 @@
 module LocalizedContent
   # Interface para operadores com acesso ao container Rails, não exposta por HTTP ou MCP.
   module OperatorCommand
-    ACTIONS = %w[inspect source generate batch publish revoke import revise].freeze
+    ACTIONS = %w[inspect source generate batch publish revoke import revise inventory readiness].freeze
+    READ_ONLY_ACTIONS = %w[inspect source inventory readiness].freeze
     module_function
 
     def call(payload)
@@ -11,12 +12,16 @@ module LocalizedContent
       action = payload.fetch('action')
       apply = payload.fetch('apply', false)
       raise ArgumentError, 'apply inválido' unless [true, false].include?(apply)
-      raise ArgumentError, 'Inspeção é somente leitura' if %w[inspect source].include?(action) && apply
+      raise ArgumentError, 'Inspeção é somente leitura' if READ_ONLY_ACTIONS.include?(action) && apply
 
       operator = validate_operator!(payload) if apply
       result = case action
                when 'inspect' then snapshot(entry_for(payload))
                when 'source' then source_snapshot(payload)
+               when 'inventory'
+                 Operations.inventory(type: payload['type'], locale: payload['locale'],
+                                      after_id: payload.fetch('after_id', 0), limit: payload.fetch('limit', 25))
+               when 'readiness' then Operations.readiness
                when 'generate' then generate(payload, apply)
                when 'batch' then batch(payload, apply)
                when 'publish', 'revoke' then review(payload, apply, operator)
