@@ -166,7 +166,7 @@ def register_localization_module(
                 raise AvaliaValidationError("Execute --dry-run e informe o digest retornado")
             return operator_call(ctx.env, {"action": action, "apply": not dry_run,
                                            "operator": operator, "reason": reason, **args})
-        execute_command(ctx, f"i18n.{action}", "R2" if action != "inspect" else "R0",
+        execute_command(ctx, f"i18n.{action}", "R0" if action in ("inspect", "source") else "R2",
                         run, render_generic("Workflow de tradução"), dry_run=dry_run)
 
     @i18n_group.command("inspect")
@@ -246,11 +246,12 @@ def register_localization_module(
             return {"entry_id": entry_id, "items": rows, "returned": len(rows)}
         execute_command(ctx, "i18n.history", "R0", run, render_generic("Histórico de traduções"))
 
-    def read_translation(path: str) -> str:
+    def read_translation(path: str, article_html: bool = False) -> str:
+        limit = 32000 if article_html else 4000
         with Path(path).open("rb") as handle:
-            raw = handle.read(4001)
-        if not raw or len(raw) > 4000:
-            raise click.BadParameter("Arquivo de tradução deve ter entre 1 e 4000 bytes")
+            raw = handle.read(limit + 1)
+        if not raw or len(raw) > limit:
+            raise click.BadParameter(f"Arquivo de tradução deve ter entre 1 e {limit} bytes")
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError as exc:
@@ -274,21 +275,22 @@ def register_localization_module(
         """Importa texto UTF-8 como novo rascunho; nunca sobrescreve [R2]."""
         run_operator(ctx, "import", dry_run, operator, reason, type=_CATALOG[resource][0],
                      entity_id=entity_id, field=field, locale=locale,
-                     source_digest=source_digest, text=read_translation(file_path), plan_digest=plan_digest)
+                     source_digest=source_digest, text=read_translation(file_path, resource == 'articles' and field == 'content'), plan_digest=plan_digest)
 
     @i18n_group.command("revise")
     @click.argument("entry_id", type=click.IntRange(1, 10**18 - 1))
+    @click.option("--article-html", is_flag=True, help="Permite arquivo HTML de artigo de até 32000 bytes.")
     @click.option("--file", "file_path", type=click.Path(exists=True, dir_okay=False), required=True)
     @click.option("--plan-digest")
     @click.option("--operator", default="")
     @click.option("--reason", default="")
     @click.option("--dry-run/--apply", default=True)
     @pass_ctx
-    def revise_cmd(ctx: Any, entry_id: int, file_path: str, plan_digest: str | None,
+    def revise_cmd(ctx: Any, entry_id: int, article_html: bool, file_path: str, plan_digest: str | None,
                    operator: str, reason: str, dry_run: bool) -> None:
         """Edita rascunho com confirmação de versão; não publica [R2]."""
         run_operator(ctx, "revise", dry_run, operator, reason, entry_id=entry_id,
-                     text=read_translation(file_path), plan_digest=plan_digest)
+                     text=read_translation(file_path, article_html), plan_digest=plan_digest)
 
 
     @i18n_group.command("costs")
@@ -313,3 +315,14 @@ def register_localization_module(
                     "reported_tokens": sum(int(r["reported_tokens"]) for r in rows),
                     "scope": "configured_reservations_not_provider_billing"}
         execute_command(ctx, "i18n.costs", "R0", run, render_generic("Reservas de tradução"))
+
+
+    @i18n_group.command("source")
+    @click.option("--resource", type=click.Choice(list(_CATALOG)), required=True)
+    @click.option("--id", "entity_id", type=click.IntRange(1, 10**18 - 1), required=True)
+    @click.option("--field", required=True)
+    @pass_ctx
+    def source_cmd(ctx: Any, resource: str, entity_id: int, field: str) -> None:
+        """Consulta origem pública elegível e hash para importação manual [R0]."""
+        run_operator(ctx, "source", True, "", "", type=_CATALOG[resource][0],
+                     entity_id=entity_id, field=field)

@@ -24,6 +24,10 @@ class LocalizedContentEntry < ApplicationRecord
     unless LocalizedContent::Registry::FIELDS.fetch(entity_type, []).include?(field)
       errors.add(:field, 'não permitido')
     end
+    if LocalizedContent::ArticleBody.field?(entity_type, field)
+      errors.add(:translated_text, 'HTML de artigo inválido') unless LocalizedContent::ArticleBody.safe?(translated_text)
+      return
+    end
     return if LocalizedContent::Registry.safe_plain_text?(translated_text)
 
     errors.add(:translated_text, 'deve ser texto simples válido e limitado')

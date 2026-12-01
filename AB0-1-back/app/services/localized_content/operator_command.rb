@@ -3,7 +3,7 @@
 module LocalizedContent
   # Interface para operadores com acesso ao container Rails, não exposta por HTTP ou MCP.
   module OperatorCommand
-    ACTIONS = %w[inspect generate batch publish revoke import revise].freeze
+    ACTIONS = %w[inspect source generate batch publish revoke import revise].freeze
     module_function
 
     def call(payload)
@@ -11,11 +11,12 @@ module LocalizedContent
       action = payload.fetch('action')
       apply = payload.fetch('apply', false)
       raise ArgumentError, 'apply inválido' unless [true, false].include?(apply)
-      raise ArgumentError, 'Inspeção é somente leitura' if action == 'inspect' && apply
+      raise ArgumentError, 'Inspeção é somente leitura' if %w[inspect source].include?(action) && apply
 
       operator = validate_operator!(payload) if apply
       result = case action
                when 'inspect' then snapshot(entry_for(payload))
+               when 'source' then source_snapshot(payload)
                when 'generate' then generate(payload, apply)
                when 'batch' then batch(payload, apply)
                when 'publish', 'revoke' then review(payload, apply, operator)
@@ -53,6 +54,19 @@ module LocalizedContent
       { id: entry.id, entity_type: entry.entity_type, entity_id: entry.entity_id,
         field: entry.field, locale: entry.locale, status: entry.status,
         source_digest: entry.source_digest, text_digest: Registry.digest(entry.translated_text) }
+    end
+
+    def source_snapshot(payload)
+      type, field = payload.values_at('type', 'field')
+      record = Registry.scope(type).find(positive_integer(payload.fetch('entity_id')))
+      source = Registry.source(record, field)
+      eligible = if ArticleBody.field?(type, field)
+                   ArticleBody.enabled? && ArticleBody.safe?(source)
+                 else
+                   Registry.safe_plain_text?(source)
+                 end
+      { entity_type: type, entity_id: record.id, field: field, source_digest: Registry.digest(source),
+        bytes: source.bytesize, eligible: eligible, source: eligible ? source : nil }
     end
 
     def generate(payload, apply)
@@ -98,7 +112,7 @@ module LocalizedContent
       record = Registry.scope(type).find(positive_integer(payload.fetch('entity_id')))
       source = Registry.source(record, field)
       source_digest = Registry.digest(source)
-      Workflow.validate_pair!(source, text, payload['source_digest'])
+      Workflow.validate_pair!(source, text, payload['source_digest'], type: type, field: field)
       args = { type: type, id: record.id, field: field, locale: locale,
                text: text, expected_digest: source_digest }
       existing = LocalizedContentEntry.exists?(entity_type: type, entity_id: record.id, field: field,
@@ -122,7 +136,7 @@ module LocalizedContent
 
       text = payload['text']
       record = Registry.scope(entry.entity_type).find(entry.entity_id)
-      Workflow.validate_pair!(Registry.source(record, entry.field), text, entry.source_digest)
+      Workflow.validate_pair!(Registry.source(record, entry.field), text, entry.source_digest, type: entry.entity_type, field: entry.field)
       old_digest = Registry.digest(entry.translated_text)
       digest = Registry.digest([entry.id, entry.source_digest, old_digest, Registry.digest(text)].to_json)
       return snapshot(entry).merge(plan_digest: digest, proposed_text_digest: Registry.digest(text)) unless apply
@@ -141,7 +155,7 @@ module LocalizedContent
 
       if action == 'publish'
         record = Registry.scope(entry.entity_type).find(entry.entity_id)
-        Workflow.validate_pair!(Registry.source(record, entry.field), entry.translated_text, entry.source_digest)
+        Workflow.validate_pair!(Registry.source(record, entry.field), entry.translated_text, entry.source_digest, type: entry.entity_type, field: entry.field)
       end
       if apply
         digest = payload['text_digest']

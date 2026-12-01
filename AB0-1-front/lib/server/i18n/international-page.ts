@@ -8,7 +8,7 @@ import { validInternationalSlug } from '@/lib/i18n/routes';
 
 import { readPublicSections } from '@/lib/i18n/public-sections';
 
-type InternationalPage = { title: string; description: string; originalPath: string } & ReturnType<typeof readPublicSections>;
+type InternationalPage = { title: string; description: string; originalPath: string; articleBody: string | null } & ReturnType<typeof readPublicSections>;
 
 export const getInternationalPage = cache(async (
   locale: InternationalLocale, resource: InternationalResource, slug: string
@@ -33,5 +33,7 @@ export const getInternationalPage = cache(async (
     ? buildProductPath(record.id, record.original_name)
     : `/${resource}/${slug}`;
   if (originalPath !== `/${resource}/${slug}`) return null;
-  return { title: record.title, description: record.description, originalPath, ...readPublicSections(record) };
+  const articleBody = resource === 'blog' && typeof record.article_body === 'string' &&
+    record.article_body.trim() && record.article_body.length <= 32000 ? record.article_body : null;
+  return { title: record.title, description: record.description, originalPath, articleBody, ...readPublicSections(record) };
 });

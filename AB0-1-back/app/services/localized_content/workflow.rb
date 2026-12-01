@@ -10,7 +10,7 @@ module LocalizedContent
       record = Registry.scope(type).find(id)
       record.with_lock do
         source = Registry.source(record, field)
-        validate_pair!(source, text, expected_digest)
+        validate_pair!(source, text, expected_digest, type: type, field: field)
         entry = LocalizedContentEntry.find_or_initialize_by(
           entity_type: type, entity_id: id, field: field, locale: locale, source_digest: expected_digest
         )
@@ -34,7 +34,7 @@ module LocalizedContent
           raise ArgumentError, 'Somente rascunhos podem ser editados' unless entry.status == 'draft'
           raise ArgumentError, 'Rascunho alterado por outro operador' unless Registry.digest(entry.translated_text) == expected_digest
 
-          validate_pair!(Registry.source(record, entry.field), text, entry.source_digest)
+          validate_pair!(Registry.source(record, entry.field), text, entry.source_digest, type: entry.entity_type, field: entry.field)
           before = event_state(entry)
           entry.update!(translated_text: text, provider: 'manual', reviewed_by: nil, reviewed_at: nil)
           record_event!(entry, 'revise', reviewer, reason, before)
@@ -53,7 +53,7 @@ module LocalizedContent
           raise ArgumentError, 'Somente rascunhos podem ser publicados' unless entry.status == 'draft'
           verify_text_digest!(entry, expected_text_digest) if expected_text_digest
 
-          validate_pair!(Registry.source(record, entry.field), entry.translated_text, entry.source_digest)
+          validate_pair!(Registry.source(record, entry.field), entry.translated_text, entry.source_digest, type: entry.entity_type, field: entry.field)
           before = event_state(entry)
           entry.update!(status: 'published', reviewed_by: reviewer, reviewed_at: Time.current)
           record_event!(entry, 'publish', reviewer, reason, before)
@@ -94,8 +94,9 @@ module LocalizedContent
       raise ArgumentError, 'Texto alterado desde a revisão' unless Registry.digest(entry.translated_text) == expected_text_digest
     end
 
-    def validate_pair!(source, text, expected_digest)
+    def validate_pair!(source, text, expected_digest, type: nil, field: nil)
       raise ArgumentError, 'Origem alterada' unless Registry.digest(source) == expected_digest
+      return ArticleBody.validate!(source, text) if ArticleBody.field?(type, field)
       valid_text = [source, text].all? { |value| Registry.safe_plain_text?(value) }
       raise ArgumentError, 'Texto vazio, HTML ou acima do limite' unless valid_text
       raise ArgumentError, 'Números divergentes' unless Registry.numbers(source) == Registry.numbers(text)

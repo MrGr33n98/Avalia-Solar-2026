@@ -7,6 +7,7 @@ import { internationalHome, parseInternationalPrefix, parseInternationalResource
 import { LOCALE_LABELS } from '@/lib/i18n/navigation';
 import { localizedCatalogPath } from '@/lib/i18n/seo';
 import { SECTION_COPY } from '@/lib/i18n/public-sections';
+import { ArticleHtmlRenderer } from '@/components/blog/ArticleHtmlRenderer';
 import { getInternationalPage } from '@/lib/server/i18n/international-page';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +38,9 @@ export default async function InternationalDetailPage({ params }: Props) {
       <h1 className="mt-5 text-3xl font-semibold tracking-tight">{page.title}</h1>
       <p className="mt-3 text-sm font-medium text-slate-600">{copy.summary}</p>
       <p className="mt-4 whitespace-pre-wrap break-words leading-relaxed">{page.description}</p>
+      {resource === 'blog' && page.articleBody && (
+        <ArticleHtmlRenderer content={page.articleBody} articleSlug={params.slug} className="mt-8" />
+      )}
       {page.services.length > 0 && (
         <section className="mt-8 space-y-3">
           <h2 className="text-xl font-semibold">{sections.services}</h2>
@@ -69,7 +73,7 @@ export default async function InternationalDetailPage({ params }: Props) {
           ))}
         </nav>
       )}
-      <p className="mt-6 text-sm text-slate-600">{resource === 'blog' ? copy.articlePreview : copy.preview}</p>
+      <p className="mt-6 text-sm text-slate-600">{resource === 'blog' && !page.articleBody ? copy.articlePreview : copy.preview}</p>
       <Link href={page.originalPath} className="mt-5 inline-flex rounded-lg border px-4 py-3 text-sm font-semibold">
         {copy.original}
       </Link>

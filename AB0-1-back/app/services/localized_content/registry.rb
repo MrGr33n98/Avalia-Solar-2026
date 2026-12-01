@@ -11,7 +11,7 @@ module LocalizedContent
       'Product' => %w[description short_description seo_title seo_description],
       'Company' => %w[description seo_title seo_description],
       'Category' => %w[name description short_description seo_title seo_description],
-      'Article' => %w[title excerpt seo_title seo_description],
+      'Article' => %w[title excerpt seo_title seo_description content],
       'CompanyService' => %w[name description],
       'CompanyFaq' => %w[question answer],
       'CategoryFaq' => %w[question answer]
