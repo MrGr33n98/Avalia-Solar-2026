@@ -610,8 +610,14 @@ module Api
 
       # GET /api/v1/companies/locations
       def locations
-        locations = ::Company.distinct.pluck(:state, :city).compact
-                             .map { |state, city| { state: state, city: city } }
+        valid_ufs = Locations::BrLocations.states.map { |s| s['acronym'] }
+        locations = ::Company.active
+                             .where('UPPER(TRIM(state)) IN (?)', valid_ufs)
+                             .where("NULLIF(TRIM(city), '') IS NOT NULL")
+                             .distinct
+                             .pluck(:state, :city)
+                             .map { |state, city| { state: state.to_s.strip.upcase, city: city.to_s.strip } }
+                             .uniq
                              .sort_by { |loc| [loc[:state], loc[:city]] }
         render json: { locations: locations }
       end

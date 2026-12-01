@@ -95,27 +95,60 @@ export function buildCompanyLocalBusinessJsonLd({
   reviews?: ReviewJsonLdSource[];
   canonicalUrl: string;
 }) {
+  const BR_UFS = new Set([
+    'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA',
+    'PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO',
+  ]);
+  const LEGACY_FOREIGN_ISO: Record<string, string> = {
+    HO: 'NL', FI: 'FI', SU: 'CH', EU: 'US', TA: 'TW', CH: 'CN', IT: 'IT', DI: 'DK',
+  };
+
+  const latitude = toFiniteNumber(company.latitude);
+  const longitude = toFiniteNumber(company.longitude);
+  const coordsPresent = latitude !== null && longitude !== null;
+  const coordsCorrupted =
+    coordsPresent &&
+    ((Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001) ||
+      Math.abs(latitude - longitude) < 0.0001 ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180);
+  const coordsOutsideBrazil =
+    coordsPresent &&
+    !coordsCorrupted &&
+    (latitude < -34 || latitude > 5.5 || longitude < -74.5 || longitude > -32);
+
+  const rawState = cleanString(company.state)?.toUpperCase();
+  const isInternational = Boolean(
+    coordsOutsideBrazil || (rawState && !BR_UFS.has(rawState))
+  );
+  const addressCountry = isInternational
+    ? (rawState && LEGACY_FOREIGN_ISO[rawState]) || undefined
+    : 'BR';
+
   const address =
-    company.address || company.city || company.state
+    company.address || company.city || (!isInternational && rawState)
       ? compactRecord({
           '@type': 'PostalAddress',
           streetAddress: cleanString(company.address),
           addressLocality: cleanString(company.city),
-          addressRegion: cleanString(company.state),
-          addressCountry: 'BR',
+          addressRegion: !isInternational ? rawState : undefined,
+          addressCountry,
         })
       : undefined;
 
-  const latitude = toFiniteNumber(company.latitude);
-  const longitude = toFiniteNumber(company.longitude);
-  const geo =
-    latitude !== null && longitude !== null
-      ? {
-          '@type': 'GeoCoordinates',
-          latitude,
-          longitude,
-        }
-      : undefined;
+  const geocodingStatus = (company as unknown as { geocoding_status?: string }).geocoding_status;
+  const allowGeoCoords =
+    coordsPresent &&
+    !coordsCorrupted &&
+    geocodingStatus !== 'failed' &&
+    Boolean(cleanString(company.address) || geocodingStatus === 'success');
+
+  const geo = allowGeoCoords
+    ? {
+        '@type': 'GeoCoordinates',
+        latitude,
+        longitude,
+      }
+    : undefined;
 
   const sameAs = [
     normalizeUrl(company.website),

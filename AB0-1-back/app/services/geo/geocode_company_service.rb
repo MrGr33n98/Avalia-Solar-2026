@@ -70,28 +70,33 @@ module Geo
       @company.city.present? || @company.state.present?
     end
 
-    # Tenta geocodificar com endereço completo
+    # Tenta geocodificar com endereço completo (exige street_address real; não hardcoda Brasil para internacionais)
     def geocode_with_full_address
+      street = @company.try(:street_address).presence || @company.try(:address).presence
+      return nil if street.blank?
+
+      valid_br_uf = Locations::BrLocations.states.any? { |s| s['acronym'] == @company.state.to_s.strip.upcase }
       address_parts = [
-        @company.try(:street_address),
+        street,
         @company.city,
         @company.state,
-        'Brasil'
+        (valid_br_uf ? 'Brasil' : nil)
       ].compact.select(&:present?).join(', ')
 
-      return nil if address_parts == 'Brasil'
+      return nil if address_parts.blank?
 
       coords = nominatim_search(address_parts)
       coords&.merge(status: STATUS_SUCCESS)
     end
 
-    # Tenta geocodificar com apenas cidade + estado
+    # Tenta geocodificar com apenas cidade + estado (precisão municipal — nunca marca como endereço exato)
     def geocode_with_city_state
       return nil if @company.city.blank? || @company.state.blank?
 
-      query = "#{@company.city}, #{@company.state}, Brasil"
+      valid_br_uf = Locations::BrLocations.states.any? { |s| s['acronym'] == @company.state.to_s.strip.upcase }
+      query = valid_br_uf ? "#{@company.city}, #{@company.state}, Brasil" : "#{@company.city}, #{@company.state}"
       coords = nominatim_search(query)
-      coords&.merge(status: STATUS_SUCCESS)
+      coords&.merge(status: STATUS_CITY_FALLBACK)
     end
 
     # Fallback: usa centroide da cidade (offline, sem API)

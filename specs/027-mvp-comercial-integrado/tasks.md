@@ -10,8 +10,8 @@ Convenções:
 
 ## F0 — Parar o sangramento (configuração, sem deploy)
 
-- [ ] **T001** 👤 Criar no Stripe prices distintos de 6m e 12m para Essencial e Pro; atualizar os price IDs no admin. **Aceite:** campos diferentes; checkout de teste mostra o valor certo. **US-01**
-- [ ] **T002** 👤🔒(D1, D2) Unificar o Essencial (planos 2 e 4) com os mesmos recursos; desativar o plano 4 (`is_public = false`). **Aceite:** só um Essencial no `/pricing`. **US-02**
+- [x] **T001** 👤 Criar no Stripe prices distintos de 6m e 12m para Essencial e Pro; atualizar os price IDs no admin. **Aceite:** campos diferentes; checkout de teste mostra o valor certo. **US-01** — *Concluído em 27/11 via SSH/Rails Runner em produção (`price_1U5HEBAyddIZ7JJT2g5qrXKv`, `price_1U5HEBAyddIZ7JJTQ5obUkFq`, `price_1U5HJBAyddIZ7JJTRT2265bB`, `price_1U5HJBAyddIZ7JJTQKtHgyYx`).*
+- [x] **T002** 👤🔒(D1, D2) Unificar o Essencial (planos 2 e 4) com os mesmos recursos; desativar o plano 4 (`is_public = false`). **Aceite:** só um Essencial no `/pricing`. **US-02** — *Concluído em 27/11: Plano 4 desativado e price IDs liberados; `/api/v1/billing/plans` retorna apenas Free, Essential e Pro.*
 - [ ] **T003** 👤🔒(D4) Confirmar a inexistência do Enterprise e registrar a decisão no README.
 - [ ] **T004** 👤 Ligar `social_proof_enabled` para os 3 clientes Pro, se D3 = "o plano libera". **US-05**
 
