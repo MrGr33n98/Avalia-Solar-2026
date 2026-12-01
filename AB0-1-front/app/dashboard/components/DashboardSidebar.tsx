@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -60,6 +61,7 @@ const menuItems = [
 ];
 
 export default function DashboardSidebar() {
+  const { t } = useDashboardCopy();
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const isSalesContext = pathname.startsWith('/dashboard/sales');
@@ -126,7 +128,7 @@ export default function DashboardSidebar() {
                 )}
               >
                 <Icon className={cn("h-5 w-5", collapsed ? "" : "flex-shrink-0")} />
-                {!collapsed && <span>{item.label}</span>}
+                {!collapsed && <span>{t(item.label)}</span>}
               </Link>
             );
           })}

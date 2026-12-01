@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { ChevronRight, LockKeyhole } from 'lucide-react';
@@ -28,6 +29,7 @@ export function DashboardNavigationFlyout({
   lockedTabIds,
   onLockedTabClick,
 }: DashboardNavigationFlyoutProps) {
+  const { t } = useDashboardCopy();
   const [open, setOpen] = useState(false);
   const closeTimerRef = useRef<NodeJS.Timeout | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -130,8 +132,8 @@ export function DashboardNavigationFlyout({
             onKeyDown={handleTriggerKeyDown}
             aria-haspopup="menu"
             aria-expanded={open}
-            aria-label={`${item.label} (submenu)`}
-            title={item.label}
+            aria-label={`${t(item.label)} (submenu)`}
+            title={t(item.label)}
             className={cn(
               'group relative flex w-full items-center rounded-xl border border-transparent text-left outline-none transition-all duration-150',
               isGroupActive
@@ -163,7 +165,7 @@ export function DashboardNavigationFlyout({
                   : 'ml-3 flex-1 text-sm text-left truncate'
               )}
             >
-              {item.label}
+              {t(item.label)}
             </span>
 
             {/* Chevron Right indicator for desktop lateral flyout */}
@@ -206,7 +208,7 @@ export function DashboardNavigationFlyout({
               {/* Header com o título do grupo */}
               <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  {item.label}
+                  {t(item.label)}
                 </span>
               </div>
 
@@ -244,12 +246,12 @@ export function DashboardNavigationFlyout({
                         )}
                       />
 
-                      <span className="flex-1 truncate">{child.label}</span>
+                      <span className="flex-1 truncate">{t(child.label)}</span>
 
                       {isLocked && (
                         <LockKeyhole
                           className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-400"
-                          aria-label="Recurso bloqueado"
+                          aria-label={t("Recurso bloqueado")}
                           data-testid={`navigation-lock-${child.id}`}
                         />
                       )}
@@ -263,7 +265,7 @@ export function DashboardNavigationFlyout({
                       {hasMessageBadge && (
                         <span
                           className="ml-auto h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-900"
-                          aria-label="Novas mensagens"
+                          aria-label={t("Novas mensagens")}
                         />
                       )}
                     </button>

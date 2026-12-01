@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useState } from 'react';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
 import { MetricCard } from '@/components/review-dashboard/cards/MetricCard';
@@ -22,6 +23,7 @@ const tabs = [
 type TabId = (typeof tabs)[number]['id'];
 
 export default function NotificacoesPage() {
+  const { t, locale } = useDashboardCopy();
   const { loading } = useDashboardContext();
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const { notifications, unreadCount, fetchNotifications, markAllAsRead } = useNotificationStore();
@@ -37,9 +39,9 @@ export default function NotificacoesPage() {
   return (
     <div className="space-y-6">
       <ReviewerPageHeader
-        title="Notificações"
-        description="Fique por dentro de tudo o que acontece na plataforma Avalia Solar."
-        breadcrumbs={[{ label: 'Dashboard', href: '/review-dashboard' }, { label: 'Notificações' }]}
+        title={t("Notificações")}
+        description={t("Fique por dentro de tudo o que acontece na plataforma Avalia Solar.")}
+        breadcrumbs={[{ label: t('Dashboard'), href: '/review-dashboard' }, { label: t('Notificações') }]}
         action={
           <button
             onClick={() => {
@@ -51,7 +53,7 @@ export default function NotificacoesPage() {
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <CheckSquare className="h-4 w-4" />
-            Marcar todas como lidas
+            {t("Marcar todas como lidas")}
           </button>
         }
       />
@@ -59,34 +61,34 @@ export default function NotificacoesPage() {
       {/* KPIs */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
         <MetricCard
-          label="Notificações"
+          label={t("Notificações")}
           value={notifications.length}
-          caption="Total recebido"
+          caption={t("Total recebido")}
           icon={Bell}
           iconColor="text-slate-500"
           iconBgColor="bg-slate-50"
         />
         <MetricCard
-          label="Não lidas"
+          label={t("Não lidas")}
           value={unreadCount}
-          caption="Aguardando leitura"
+          caption={t("Aguardando leitura")}
           icon={Bell}
           iconColor="text-blue-600"
           iconBgColor="bg-blue-50"
           highlight
         />
         <MetricCard
-          label="Lidas"
+          label={t("Lidas")}
           value={notifications.filter((n) => n.read).length}
-          caption="Histórico de leitura"
+          caption={t("Histórico de leitura")}
           icon={CheckSquare}
           iconColor="text-green-600"
           iconBgColor="bg-green-50"
         />
         <MetricCard
-          label="Preferências"
-          value="Ativas"
-          caption="E-mail / Push ativado"
+          label={t("Preferências")}
+          value={t("Ativas")}
+          caption={t("E-mail / Push ativado")}
           icon={Shield}
           iconColor="text-purple-600"
           iconBgColor="bg-purple-50"
@@ -109,7 +111,7 @@ export default function NotificacoesPage() {
                     : 'border-transparent text-slate-500 hover:text-slate-700'
                 )}
               >
-                {tab.label}
+                {t(tab.label)}
               </button>
             ))}
           </div>
@@ -118,8 +120,8 @@ export default function NotificacoesPage() {
           {filtered.length === 0 ? (
             <EmptyStateCard
               icon={BellOff}
-              title="Sem notificações por aqui"
-              description="Nós avisaremos você quando receber novas respostas, conquistas ou novidades."
+              title={t("Sem notificações por aqui")}
+              description={t("Nós avisaremos você quando receber novas respostas, conquistas ou novidades.")}
             />
           ) : (
             <div className="rounded-xl border border-slate-200 bg-white overflow-hidden divide-y divide-slate-100">
@@ -151,7 +153,7 @@ export default function NotificacoesPage() {
                       <p className="text-sm font-bold text-slate-900 leading-5">{n.title}</p>
                       <p className="mt-0.5 text-xs text-slate-500 leading-4">{n.body}</p>
                       <span className="mt-1.5 inline-block text-[11px] text-slate-400">
-                        {new Date(n.created_at).toLocaleString('pt-BR')}
+                        {new Date(n.created_at).toLocaleString(locale)}
                       </span>
                     </div>
 
@@ -167,7 +169,7 @@ export default function NotificacoesPage() {
                       }}
                       className="shrink-0 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
                     >
-                      Ver detalhe
+                      {t("Ver detalhe")}
                     </button>
                   </div>
                 );
@@ -178,13 +180,13 @@ export default function NotificacoesPage() {
 
         {/* Rail lateral */}
         <div className="space-y-6">
-          <TipCard title="Configurações de alerta">
-            Ative notificações push no navegador ou por e-mail para receber alertas em tempo real.
+          <TipCard title={t("Configurações de alerta")}>
+            {t("Ative notificações push no navegador ou por e-mail para receber alertas em tempo real.")}
           </TipCard>
 
           {/* Preferências rápidas */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <SectionHeader title="Notificações por e-mail" />
+            <SectionHeader title={t("Notificações por e-mail")} />
             <div className="space-y-3">
               <label className="flex items-center gap-3 text-xs text-slate-600">
                 <input
@@ -192,7 +194,7 @@ export default function NotificacoesPage() {
                   defaultChecked
                   className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                Respostas de empresas
+                {t("Respostas de empresas")}
               </label>
               <label className="flex items-center gap-3 text-xs text-slate-600">
                 <input
@@ -200,7 +202,7 @@ export default function NotificacoesPage() {
                   defaultChecked
                   className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                Novas conquistas
+                {t("Novas conquistas")}
               </label>
               <label className="flex items-center gap-3 text-xs text-slate-600">
                 <input
@@ -208,14 +210,14 @@ export default function NotificacoesPage() {
                   defaultChecked
                   className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                Atualizações de sistema
+                {t("Atualizações de sistema")}
               </label>
             </div>
             <a
               href="/review-dashboard/settings"
               className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-blue-600 hover:text-blue-700"
             >
-              Gerenciar preferências
+              {t("Gerenciar preferências")}
               <ArrowRight className="h-3 w-3" />
             </a>
           </div>

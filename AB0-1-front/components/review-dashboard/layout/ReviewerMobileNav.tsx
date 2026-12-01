@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -13,6 +14,7 @@ import {
 } from '../reviewerNavigation';
 
 export function ReviewerMobileNav() {
+  const { t } = useDashboardCopy();
   const pathname = usePathname();
   // useSearchParams reage a mudanças só de query (G-NAV-03); window.location não reagia.
   const searchParams = useSearchParams();
@@ -27,7 +29,7 @@ export function ReviewerMobileNav() {
           'fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 lg:hidden',
           'pb-[max(0px,env(safe-area-inset-bottom,0px))]'
         )}
-        aria-label="Navegação do painel"
+        aria-label={t("Navegação do painel")}
       >
         <div className="flex h-14 items-center justify-around px-1">
           {mobileBottomNavItems.map((item) => {
@@ -35,7 +37,7 @@ export function ReviewerMobileNav() {
             const targetHref = resolveNavHref(item, searchParams);
             const active = activeId === item.id;
 
-            const labelText = item.shortLabel || item.label;
+            const labelText = t(item.shortLabel || item.label);
 
             return (
               <Link
@@ -109,7 +111,7 @@ export function ReviewerMobileNav() {
               />
             </div>
             <span className="text-[10px] leading-tight tracking-tight whitespace-nowrap">
-              Mais
+              {t("Mais")}
             </span>
           </button>}
         </div>
@@ -132,17 +134,17 @@ export function ReviewerMobileNav() {
         )}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-          <span className="text-base font-semibold text-slate-900">Mais opções</span>
+          <span className="text-base font-semibold text-slate-900">{t("Mais opções")}</span>
           <button
             onClick={() => setDrawerOpen(false)}
             className="min-h-11 min-w-11 rounded-lg p-2 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            aria-label="Fechar menu"
+            aria-label={t("Fechar menu")}
           >
             <X className="h-5 w-5 text-slate-500" />
           </button>
         </div>
 
-        <nav className="px-3 py-2" aria-label="Mais opções do painel">
+        <nav className="px-3 py-2" aria-label={t("Mais opções do painel")}>
           <ul className="space-y-0.5">
             {mobileDrawerItems.map((item) => {
               const Icon = item.icon;
@@ -158,7 +160,7 @@ export function ReviewerMobileNav() {
                     )}
                   >
                     <Icon className={cn('h-5 w-5', active ? 'text-blue-600' : 'text-slate-400')} />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                     {item.badge === 'dot' && (
                       <span className="ml-auto h-2 w-2 rounded-full bg-blue-600" />
                     )}

@@ -94,3 +94,7 @@ CI verde, cobertura por rota e locale, revisão terminológica humana, ausência
 - Edição de rascunhos no ActiveAdmin com Pundit, validação de origem/números, bloqueio de edição de publicados e controle otimista pelo digest de texto. Revisão não publica automaticamente. Log de operação inclui ID e revisor, sem texto.
 - CLI R0: avalia i18n queue --locale en --limit 25; avalia i18n attempts --days 7. O segundo mede reservas, não custo monetário. Operações de escrita continuam no Rails/ActiveAdmin; não criar UPDATE SQL que contorne Workflow e revisão.
 - Testes de revisão e import/registro adicionados. Validar formulário e autorização administrativa em staging.
+
+## SaaS, CRM e notificações — primeira etapa
+- 118 frases com quatro traduções adicionais. Flag independente NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW, desligada por padrão. Navegação de empresa, CRM e mobile, filtros e telas de notificações. IDs, URLs, regras de acesso e chamadas API não mudam. Mensagens dinâmicas do servidor e conteúdo privado não são enviados a IA. Outras telas e e-mails ainda pendentes.
+- CI dedicado no commit df363bd: frontend, Rails e CLI aprovados. Novo head requer novos testes.
