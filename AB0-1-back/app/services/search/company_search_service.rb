@@ -13,11 +13,11 @@ module Search
       # === GEO ===
       latitude: nil, longitude: nil, radius_km: nil, map_bounds: nil
     )
-      @q = q.to_s.strip
-      @submitted_q = @q
+      @submitted_q = q.to_s.strip
+      @q = sanitize_query_text(@submitted_q)
       @q_normalized = normalize_search_value(@q)
       @state = normalize_state(state)
-      @city = city.to_s.strip.presence
+      @city = sanitize_city_param(city)
       @city_normalized = normalize_search_value(@city)
       @category_id = category_id.presence
       @category_ids = category_ids.presence
@@ -84,6 +84,22 @@ module Search
           .squeeze(' ')
           .strip
           .presence
+    end
+
+    def sanitize_query_text(value)
+      value.to_s
+           .gsub(/\A[\p{Punct}\s]+|[\p{Punct}\s]+\z/, '')
+           .squeeze(' ')
+           .strip
+    end
+
+    # Evita que CEPs numéricos (ex.: "78053726") enviados no filtro city zerem buscas válidas (ex.: "cuiabá").
+    def sanitize_city_param(value)
+      cleaned = sanitize_query_text(value)
+      return nil if cleaned.blank?
+      return nil if cleaned.match?(/\A\d{5}-?\d{3}\z/) || cleaned.match?(/\A\d+\z/)
+
+      cleaned
     end
 
     def infer_location_from_query!
@@ -345,10 +361,12 @@ module Search
             normalized: "%#{normalized}%"
           ).distinct
         else
+          slug_pattern = "%#{@q_normalized.to_s.tr(' ', '-')}%"
           if unaccent_enabled?
             scope = scope.left_joins(:categories).where(
               <<~SQL.squish,
                 unaccent(companies.name) ILIKE unaccent(:q) OR
+                COALESCE(companies.slug, '') ILIKE :slug_q OR
                 unaccent(COALESCE(companies.description, '')) ILIKE unaccent(:q) OR
                 unaccent(COALESCE(companies.state, '')) ILIKE unaccent(:q) OR
                 unaccent(COALESCE(companies.city, '')) ILIKE unaccent(:q) OR
@@ -356,20 +374,26 @@ module Search
                 unaccent(COALESCE(categories.name, '')) ILIKE unaccent(:q) OR
                 unaccent(COALESCE(categories.description, '')) ILIKE unaccent(:q)
               SQL
-              q: "%#{@q}%"
+              q: "%#{@q}%",
+              slug_q: slug_pattern
             ).distinct
           else
             scope = scope.left_joins(:categories).where(
               <<~SQL.squish,
                 companies.name ILIKE :q OR
+                companies.name ILIKE :q_norm OR
+                COALESCE(companies.slug, '') ILIKE :slug_q OR
                 COALESCE(companies.description, '') ILIKE :q OR
                 COALESCE(companies.state, '') ILIKE :q OR
                 COALESCE(companies.city, '') ILIKE :q OR
+                COALESCE(companies.city, '') ILIKE :q_norm OR
                 COALESCE(companies.address, '') ILIKE :q OR
                 COALESCE(categories.name, '') ILIKE :q OR
                 COALESCE(categories.description, '') ILIKE :q
               SQL
-              q: "%#{@q}%"
+              q: "%#{@q}%",
+              q_norm: "%#{@q_normalized || @q}%",
+              slug_q: slug_pattern
             ).distinct
           end
         end

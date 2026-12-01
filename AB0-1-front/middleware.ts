@@ -170,11 +170,15 @@ export async function middleware(request: NextRequest) {
   );
 
   const isPublicCacheableRoute =
-    pathname === '/companies' ||
-    pathname.startsWith('/companies/categorias') ||
     pathname === '/' ||
+    pathname === '/companies' ||
+    pathname.startsWith('/companies/') ||
     pathname === '/categories' ||
     pathname.startsWith('/categories/') ||
+    pathname === '/melhores-empresas' ||
+    pathname.startsWith('/melhores-empresas/') ||
+    pathname === '/blog' ||
+    pathname.startsWith('/blog/') ||
     pathname === '/products' ||
     pathname.startsWith('/products/');
 
@@ -196,10 +200,23 @@ export async function middleware(request: NextRequest) {
     });
   }
 
+  const isAnonymousCleanPublicGet =
+    request.method === 'GET' &&
+    !token &&
+    !isRscRequest &&
+    !isServerActionRequest &&
+    !request.nextUrl.search &&
+    isPublicCacheableRoute;
+
   const applyNoStoreHeaders = (response: NextResponse) => {
     if (!shouldDisableCache) {
       if (isRscRequest && isPublicCacheableRoute) {
         response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      } else if (isAnonymousCleanPublicGet && response.status >= 200 && response.status < 300) {
+        response.headers.set(
+          'Cache-Control',
+          'public, max-age=0, s-maxage=300, stale-while-revalidate=600'
+        );
       }
       return response;
     }

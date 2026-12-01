@@ -29,6 +29,7 @@ import {
   getCachedFeaturedCategories,
   getCachedBanners,
 } from '@/lib/server/home-fallback-cache';
+import { slimCategoryForHome, slimCompanyForCard } from '@/lib/seo/slim-payloads';
 
 const HomePageTracking = dynamic(() => import('@/components/home/HomePageTracking'), {
   ssr: false,
@@ -175,8 +176,8 @@ async function getHomeData(): Promise<{
   }
 
   return {
-    featuredCategories: categoriesForHome,
-    activeCategories: Array.from(mergedById.values()),
+    featuredCategories: categoriesForHome.map(slimCategoryForHome),
+    activeCategories: Array.from(mergedById.values()).map(slimCategoryForHome),
   };
 }
 
@@ -192,12 +193,12 @@ async function getCompaniesData(): Promise<{ companies: Company[] }> {
     { fallback: [] }
   );
 
-  return { companies: Array.isArray(companies) ? companies : [] };
+  return { companies: Array.isArray(companies) ? companies.map(slimCompanyForCard) : [] };
 }
 
 const getHomeDataCached = unstable_cache(
   async () => getHomeData(),
-  ['home-categories-section-v2'],
+  ['home-categories-section-v3'],
   {
     revalidate: 600,
     tags: ['home-data', 'home-categories'],
@@ -206,7 +207,7 @@ const getHomeDataCached = unstable_cache(
 
 const getCompaniesDataCached = unstable_cache(
   async () => getCompaniesData(),
-  ['home-companies-section-v4'],
+  ['home-companies-section-v5'],
   { revalidate: 600, tags: ['home-data', 'home-companies'] }
 );
 

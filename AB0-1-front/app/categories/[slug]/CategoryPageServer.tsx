@@ -6,6 +6,7 @@ import { publicBannersApi, publicCategoriesApi } from '@/lib/api-public';
 import { getCachedPublicCategory } from '@/lib/server/category-discovery/get-public-category';
 import { parsePositivePageParam } from '@/lib/seo/facets-policy';
 import { buildCategoryCollectionPageSchema } from '@/lib/seo/category-schema';
+import { slimCategoryForClient, slimCompanyForCard } from '@/lib/seo/slim-payloads';
 import CategoryEditorialSection from '@/components/categories/CategoryEditorialSection';
 import FAQSection from '@/components/seo/FAQSection';
 
@@ -157,8 +158,8 @@ export default async function CategoryPageServer({
 
       <Suspense fallback={<div className="container mx-auto px-4 py-8 text-center">Carregando categoria...</div>}>
         <CategoryPageClientV2
-          initialCategory={category}
-          initialCompanies={companies || []}
+          initialCategory={slimCategoryForClient(category)}
+          initialCompanies={(companies || []).map(slimCompanyForCard)}
           initialBanners={banners || []}
           paginationMeta={paginationMeta}
         />

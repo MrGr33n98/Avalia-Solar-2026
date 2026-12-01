@@ -144,13 +144,26 @@ export function buildCompanyLocalBusinessJsonLd({
       })
     : undefined;
 
-  const knowsAbout = [
-    'Energia Solar Fotovoltaica',
-    'Inversores Solares',
-    'Painéis Solares',
-    'Mobilidade Elétrica e Carregadores EV',
-    company.category_name,
-  ].filter(Boolean);
+  const categoryNames = [
+    ...(Array.isArray(company.categories)
+      ? company.categories.map((cat) => cleanString(cat?.name))
+      : []),
+    cleanString(company.category_name),
+  ].filter((name): name is string => Boolean(name));
+  const knowsAbout = Array.from(new Set(categoryNames));
+
+  const verifiedPriceRange = cleanString(
+    (company as Company & { price_range?: string | null }).price_range
+  );
+  const rawOpeningHours =
+    cleanString(company.working_hours) || cleanString(company.business_hours);
+  const schemaOpeningHours =
+    rawOpeningHours &&
+    /^(Mo|Tu|We|Th|Fr|Sa|Su|Seg|Ter|Qua|Qui|Sex|S[aá]b|Dom)\b.*\d{1,2}[:h]\d{2}/i.test(
+      rawOpeningHours
+    )
+      ? rawOpeningHours
+      : undefined;
 
   return compactRecord({
     '@context': 'https://schema.org',
@@ -163,7 +176,7 @@ export function buildCompanyLocalBusinessJsonLd({
     email: cleanString(company.email),
     logo: toCrawlableImageUrl(company.logo_url),
     image: toCrawlableImageUrl(company.banner_url) || toCrawlableImageUrl(company.logo_url),
-    priceRange: '$$',
+    priceRange: verifiedPriceRange,
     address,
     geo,
     areaServed,
@@ -171,7 +184,7 @@ export function buildCompanyLocalBusinessJsonLd({
     knowsAbout: knowsAbout.length > 0 ? knowsAbout : undefined,
     aggregateRating: buildAggregateRating(company),
     review: buildReviews(reviews),
-    openingHours: cleanString(company.working_hours) || cleanString(company.business_hours),
+    openingHours: schemaOpeningHours,
     sameAs: sameAs.length > 0 ? sameAs : undefined,
     isPartOf: {
       '@type': 'WebSite',
@@ -194,21 +207,45 @@ export function buildCompanyFaqJsonLd({
   const hasReviews = ratingCount > 0 && rawRating > 0;
   const ratingAvg = hasReviews ? rawRating.toFixed(1) : null;
   const locationLabel = [company.city, company.state].filter(Boolean).join(' - ');
+  const isVerified = Boolean(company.verified);
+  const cleanDescription = cleanString(company.description);
+  const categoryLabels = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(company.categories)
+          ? company.categories.map((cat) => cleanString(cat?.name))
+          : []),
+        cleanString(company.category_name),
+      ].filter((name): name is string => Boolean(name))
+    )
+  );
+
+  const profileStatusAnswer = hasReviews && ratingAvg
+    ? `${company.name} possui perfil público no Avalia Solar${locationLabel ? ` (${locationLabel})` : ''}${isVerified ? ' com Selo Verificado' : ''}, registrando média ${ratingAvg}/5.0 em ${ratingCount} avaliações publicadas na plataforma.`
+    : isVerified
+      ? `${company.name} possui perfil com Selo Verificado no Avalia Solar${locationLabel ? ` (${locationLabel})` : ''}.`
+      : `${company.name} possui perfil público listado no diretório Avalia Solar${locationLabel ? ` (${locationLabel})` : ''} para consulta de informações institucionais e atuação setorial.`;
+
+  const offeringsAnswer = cleanDescription
+    ? cleanDescription
+    : categoryLabels.length > 0
+      ? `${company.name} está listada nas categorias ${categoryLabels.join(', ')} no diretório Avalia Solar.`
+      : `Consulte as categorias e soluções listadas no perfil público de ${company.name} no Avalia Solar.`;
+
+  const contactAnswer = `As informações institucionais e os canais de contato disponíveis de ${company.name} podem ser consultados diretamente em ${canonicalUrl}.`;
 
   const mainQuestions = [
     {
-      question: `A empresa ${company.name} é confiável e verificada no Avalia Solar?`,
-      answer: hasReviews && ratingAvg
-        ? `Sim. A empresa ${company.name} possui perfil no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}, contando com uma nota média de ${ratingAvg}/5.0 baseada em ${ratingCount} avaliações reais de clientes auditados.`
-        : `Sim. A empresa ${company.name} possui perfil no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}, com dados cadastrais e operacionais verificados no portal.`,
+      question: `Como consultar o perfil de ${company.name} no Avalia Solar?`,
+      answer: profileStatusAnswer,
     },
     {
-      question: `Quais serviços e produtos a ${company.name} oferece?`,
-      answer: `${company.name} atua com ${company.description || 'soluções em energia solar fotovoltaica, mobilidade elétrica, inversores e instalação de projetos solares'}.`,
+      question: `Qual é a área de atuação de ${company.name}?`,
+      answer: offeringsAnswer,
     },
     {
-      question: `Como solicitar orçamento com a ${company.name}?`,
-      answer: `Você pode solicitar um orçamento diretamente através do perfil da ${company.name} no portal Avalia Solar (${canonicalUrl}), garantindo atendimento rápido e comparativo de preços sem compromisso.`,
+      question: `Onde encontrar os canais de contato de ${company.name}?`,
+      answer: contactAnswer,
     },
   ];
 
