@@ -148,6 +148,7 @@ Rails.application.configure do
     avaliasolar.com.br
     www.avaliasolar.com.br
     api.avaliasolar.com.br
+    auth.avaliasolar.com.br
     app.avaliasolar.com.br
     crm.avaliasolar.com.br
     ab0-1.com
@@ -156,7 +157,7 @@ Rails.application.configure do
   ]
   allowed_hosts << host if host.present?
 
-  %w[APP_HOST FRONTEND_ORIGIN NEXT_PUBLIC_SITE_URL API_URL_INTERNAL API_PROXY_TARGET].each do |env_key|
+  %w[APP_HOST OAUTH_FULL_HOST FRONTEND_ORIGIN NEXT_PUBLIC_SITE_URL API_URL_INTERNAL API_PROXY_TARGET].each do |env_key|
     parsed_host = normalize_host.call(ENV[env_key])
     allowed_hosts << parsed_host if parsed_host.present?
   end

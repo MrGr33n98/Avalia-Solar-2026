@@ -64,6 +64,7 @@ services:
       RAILS_LOG_TO_STDOUT: "true"
       DOCKER: "true"
       APP_HOST: "https://api.avaliasolar.com.br"
+      OAUTH_FULL_HOST: ${OAUTH_FULL_HOST:-https://auth.avaliasolar.com.br}
       EMAIL_TRACKING_HOST: ${EMAIL_TRACKING_HOST:-}
       GROUPS_ENABLED: ${GROUPS_ENABLED:-false}
       COMPANY_AI_ENABLED: ${COMPANY_AI_ENABLED:-false}
@@ -247,6 +248,7 @@ services:
       PORT: "3000"
       NEXT_PUBLIC_API_URL: "https://api.avaliasolar.com.br"
       NEXT_PUBLIC_API_BASE_URL: "https://api.avaliasolar.com.br"
+      NEXT_PUBLIC_AUTH_ORIGIN: ${NEXT_PUBLIC_AUTH_ORIGIN:-https://auth.avaliasolar.com.br}
       NEXT_PUBLIC_SITE_URL: "https://www.avaliasolar.com.br"
       NEXT_PUBLIC_GROUPS_ENABLED: ${NEXT_PUBLIC_GROUPS_ENABLED:-false}
       NEXT_PUBLIC_COMPANY_AI_STUDIO_ENABLED: ${NEXT_PUBLIC_COMPANY_AI_STUDIO_ENABLED:-false}

@@ -122,6 +122,11 @@ class Rack::Attack
     req.ip if req.post? && req.path.start_with?('/api/v1/mcp/tools/')
   end
 
+  # OmniAuth social login initiation & callbacks (auth.avaliasolar.com.br)
+  throttle('omniauth/ip', limit: 20, period: 1.minute) do |req|
+    req.ip if req.path.start_with?('/users/auth/')
+  end
+
   # Intent signal ingest protection
   throttle('intent_signals/ip', limit: 120, period: 1.minute) do |req|
     if req.path == '/api/v1/intent_signals' && req.post?
