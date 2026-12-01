@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
+
 import { cn } from '@/lib/utils';
 
 export type SearchTab = 'all' | 'products' | 'companies' | 'reviews';
@@ -18,9 +20,10 @@ const tabs: Array<{ value: SearchTab; label: string }> = [
 ];
 
 export function SearchTabs({ value, counts, onChange }: SearchTabsProps) {
+  const t = useSearchCopy();
   return (
     <div className="overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
-      <div className="flex min-w-max gap-7" role="tablist" aria-label="Tipos de resultado">
+      <div className="flex min-w-max gap-7" role="tablist" aria-label={t("Tipos de resultado")}>
         {tabs.map((tab) => (
           <button
             key={tab.value}
@@ -33,7 +36,7 @@ export function SearchTabs({ value, counts, onChange }: SearchTabsProps) {
               value === tab.value ? 'text-blue-700' : 'text-slate-600 hover:text-slate-950'
             )}
           >
-            {tab.label}
+            {t(tab.label)}
             <span
               className={cn(
                 'rounded-full px-2 py-0.5 text-[11px] tabular-nums',

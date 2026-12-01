@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
+
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { SearchTab } from './SearchTabs';
 
@@ -46,6 +48,7 @@ export function SearchFilters({
   onReset,
   onApply,
 }: SearchFiltersProps) {
+  const t = useSearchCopy();
   const update = <Key extends keyof SearchFilterState>(key: Key, next: SearchFilterState[Key]) =>
     onChange({ ...value, [key]: next });
 
@@ -56,7 +59,7 @@ export function SearchFilters({
           <span className="flex h-10 w-10 items-center justify-center rounded-none border border-slate-200 bg-slate-50">
             <SlidersHorizontal className="h-5 w-5 text-slate-900" />
           </span>
-          Filtros
+          {t("Filtros")}
         </h2>
         <button
           type="button"
@@ -64,73 +67,73 @@ export function SearchFilters({
           className="flex items-center gap-1 rounded-none px-2 py-2 text-xs font-medium text-blue-700 hover:bg-slate-50 hover:text-blue-900"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Limpar filtros
+          {t("Limpar filtros")}
         </button>
       </div>
 
       {activeTab === 'all' ? <fieldset className="space-y-3 border-b border-slate-200 px-5 py-5">
         <legend className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-          Tipo de resultado
+          {t("Tipo de resultado")}
         </legend>
         <FilterCheckbox
-          label="Produtos"
+          label={t("Produtos")}
           count={counts.products}
           checked={value.includeProducts}
           onChange={(checked) => update('includeProducts', checked)}
         />
         <FilterCheckbox
-          label="Empresas"
+          label={t("Empresas")}
           count={counts.companies}
           checked={value.includeCompanies}
           onChange={(checked) => update('includeCompanies', checked)}
         />
-        <FilterCheckbox label="Avaliações" count={counts.reviews} checked={false} disabled />
+        <FilterCheckbox label={t("Avaliações")} count={counts.reviews} checked={false} disabled />
       </fieldset> : null}
 
       <div className="space-y-4 border-b border-slate-200 px-5 py-5">
         <FilterSelect
-          label="Categoria"
+          label={t("Categoria")}
           value={value.category}
           onChange={(next) => update('category', next)}
           options={categories}
-          placeholder="Todas"
+          placeholder={t("Todas")}
         />
         {activeTab !== 'companies' ? (
           <FilterSelect
-            label="Marca"
+            label={t("Marca")}
             value={value.brand}
             onChange={(next) => update('brand', next)}
             options={brands}
-            placeholder="Todas as marcas"
+            placeholder={t("Todas as marcas")}
           />
         ) : null}
         <label className="block text-sm font-semibold text-slate-700">
-          Cidade / UF
+          {t("Cidade / UF")}
           <input
             value={value.city}
             onChange={(event) => update('city', event.target.value)}
-            placeholder="Digite uma cidade ou UF"
+            placeholder={t("Digite uma cidade ou UF")}
             className="mt-2 h-10 w-full rounded-none border border-slate-300 px-3 text-[16px] font-normal md:text-sm outline-none placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           />
         </label>
         {activeTab !== 'companies' ? <label className="block text-sm font-semibold text-slate-700">
-          Faixa de preço
+          {t("Faixa de preço")}
           <select
             value={value.priceRange}
             onChange={(event) => update('priceRange', event.target.value as PriceRange)}
             className="mt-2 h-10 w-full rounded-none border border-slate-300 bg-white px-3 text-[16px] font-normal md:text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           >
-            <option value="all">Todas as faixas</option>
-            <option value="under_1000">Até R$ 1.000</option>
-            <option value="1000_3000">R$ 1.000 a R$ 3.000</option>
-            <option value="3000_5000">R$ 3.000 a R$ 5.000</option>
-            <option value="over_5000">Acima de R$ 5.000</option>
+            <option value="all">{t("Todas as faixas")}</option>
+            <option value="under_1000">{t("Até R$ 1.000")}</option>
+            <option value="1000_3000">{t("R$ 1.000 a R$ 3.000")}</option>
+            <option value="3000_5000">{t("R$ 3.000 a R$ 5.000")}</option>
+            <option value="over_5000">{t("Acima de R$ 5.000")}</option>
           </select>
         </label> : null}
       </div>
 
       <label className="flex cursor-pointer items-center justify-between gap-4 border-b border-slate-200 px-5 py-5 text-sm font-medium text-slate-900 hover:bg-slate-50">
-        Apenas verificados
+        {t("Apenas verificados")}
         <input
           type="checkbox"
           checked={value.verifiedOnly}
@@ -144,7 +147,7 @@ export function SearchFilters({
         onClick={onApply}
         className="m-5 h-11 w-[calc(100%_-_2.5rem)] rounded-none bg-blue-600 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
       >
-        Aplicar filtros
+        {t("Aplicar filtros")}
       </button>
     </div>
   );
