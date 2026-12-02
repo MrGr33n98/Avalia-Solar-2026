@@ -16,7 +16,7 @@ module Api
         end
 
         def parity
-          render json: ::MissionControl::AdminParityMatrix.call
+          render json: ::MissionControl::AdminParityMatrix.call.merge(execution_enabled: false)
         end
 
         private

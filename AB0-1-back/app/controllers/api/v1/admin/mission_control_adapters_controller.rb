@@ -16,7 +16,8 @@ module Api
             count: catalog.length,
             risk_tiers: ::MissionControl::RiskPolicy::CONTROLS,
             adapters: catalog,
-            execution_enabled: ::MissionControl::ApplyChangePlan.enabled?
+            local_apply_enabled: ::MissionControl::ApplyChangePlan.enabled?,
+            execution_enabled: false
           }
         end
 

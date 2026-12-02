@@ -38,7 +38,8 @@ module Api
               dead_letters_pending: MissionControlDeadLetter.where(status: 'pending').count,
               bulk_batches_running: MissionControlBulkBatch.where(status: %w[queued running]).count
             },
-            checked_at: Time.current.iso8601
+            checked_at: Time.current.iso8601,
+            execution_enabled: false
           }
         end
 
@@ -52,7 +53,8 @@ module Api
             agents_spent_cents: MissionControlAgent.sum(:spent_cents),
             audit_logs_total: MissionControlAuditLog.count,
             workflow_runs_total: MissionControlWorkflowRun.count,
-            cron_jobs_enabled: MissionControlCronJob.where(enabled: true).count
+            cron_jobs_enabled: MissionControlCronJob.where(enabled: true).count,
+            execution_enabled: false
           }
         end
 
