@@ -3,7 +3,8 @@ import { isInternationalPreviewPath, localeFromPath } from '@/lib/i18n/routes';
 import { resolveSurfaceFromHost } from '@/lib/host-context';
 import { SURFACE_ORIGINS, isCanonicalSurfaceHost } from '@/lib/routing/surface-origins';
 import { suspendedSocialDestination } from '@/lib/mvp-reviews';
-import { parseUsOrigin, usHostDecision, US_PREVIEW_PATH } from '@/lib/markets/domain-registry';
+import { parseUsOrigin, isUsMarketHost, usHostDecision, US_PREVIEW_PATH } from '@/lib/markets/domain-registry';
+import { usBrand } from '@/lib/markets/us-brand';
 import {
   HOME_HERO_EXPERIMENT_COOKIE,
   HOME_HERO_EXPERIMENT_TTL_DAYS,
@@ -136,6 +137,40 @@ export async function middleware(request: NextRequest) {
   // The internal shell marker is never accepted from an external request.
   if (request.headers.has('x-avalia-us-shell')) {
     return new NextResponse('Not Found', { status: 404, headers: marketHeaders });
+  }
+  // Only the configured canonical US origin may serve the dedicated PWA assets.
+  const configuredUsOrigin = parseUsOrigin(usOrigin);
+  const canonicalUs = usDomain && configuredUsOrigin &&
+    marketHost.toLowerCase().replace(/:\d+$/, '') === new URL(configuredUsOrigin).hostname;
+  if (['/us-market-manifest.webmanifest', '/us-market-sw.js'].includes(pathname)) {
+    if (!canonicalUs || process.env.NEXT_PUBLIC_US_PWA_ENABLED !== 'true' ||
+        !['GET', 'HEAD'].includes(request.method)) {
+      return new NextResponse('Not Found', { status: 404, headers: marketHeaders });
+    }
+    if (pathname === '/us-market-sw.js') {
+      const response = NextResponse.next();
+      Object.entries(marketHeaders).forEach(([key, value]) => response.headers.set(key, value));
+      return response;
+    }
+    const brand = usBrand();
+    return NextResponse.json({
+      id: '/', name: brand.name + ' US', short_name: brand.name, lang: 'en-US',
+      start_url: '/', scope: '/', display: 'standalone', theme_color: brand.primary,
+      background_color: '#ffffff', icons: [
+        { src: '/icons/avalia-solar-192x192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/avalia-solar-512x512.png', sizes: '512x512', type: 'image/png' }
+      ]
+    }, { headers: { ...marketHeaders, 'Content-Type': 'application/manifest+json' } });
+  }
+  if (isUsMarketHost(marketHost, usOrigin) && pathname === '/robots.txt') {
+    return new NextResponse('User-agent: *\nDisallow: /\n', {
+      headers: { ...marketHeaders, 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  }
+  if (canonicalUs && ['/icons/avalia-solar-192x192.png', '/icons/avalia-solar-512x512.png',
+      '/icons/avalia-solar-apple-touch-180x180.png'].includes(pathname) &&
+      ['GET', 'HEAD'].includes(request.method)) {
+    return NextResponse.next();
   }
   if (decision === 'deny') {
     return new NextResponse('Not Found', { status: 404, headers: marketHeaders });
