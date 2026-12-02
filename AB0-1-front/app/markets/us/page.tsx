@@ -8,6 +8,12 @@ export const metadata: Metadata = {
   title: 'United States Solar Directory | Avalia Solar',
   description: 'Discover published solar businesses with a documented presence in the United States.',
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
+  manifest: null,
+  keywords: ['solar energy', 'United States', 'solar companies'],
+  openGraph: { type: 'website', locale: 'en_US', title: 'United States Solar Directory | Avalia Solar',
+    description: 'Discover published solar businesses in the United States.' },
+  twitter: { card: 'summary', title: 'United States Solar Directory | Avalia Solar',
+    description: 'Discover published solar businesses in the United States.' },
 };
 
 type Configuration = { data: { code: string }; states: { code: string; name: string }[] };
@@ -45,7 +51,7 @@ export default async function USMarketPage({ searchParams }: { searchParams: { s
         <CountrySelector market="US" />
       </div>
       {valid && (
-        <form method="get" action="/markets/us" className="mb-4 flex flex-wrap items-end gap-2">
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="min-w-0 flex-1 text-xs font-medium text-slate-700">
             State
             <select name="state" defaultValue={validState ? state : ''} className="mt-1 block h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm">
