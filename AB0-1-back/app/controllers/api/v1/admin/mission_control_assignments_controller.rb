@@ -25,7 +25,9 @@ module Api
 
         def show
           assignment = MissionControlAssignment.find_by!(mission_control_task_id: params[:task_id])
-          render json: { data: assignment.safe_summary, proposal: assignment.proposal, execution_enabled: false }
+          review = MissionControlProposalReview.find_by(mission_control_assignment: assignment)
+          render json: { data: assignment.safe_summary, proposal: assignment.proposal,
+                         review: review&.safe_summary, execution_enabled: false }
         end
 
         def revoke
@@ -33,6 +35,26 @@ module Api
           ::MissionControl::AgentAssignment.revoke!(assignment: assignment, actor: current_user)
           render json: { data: assignment.safe_summary, execution_enabled: false }
         rescue ::MissionControl::AgentAssignment::Denied
+          head :forbidden
+        end
+
+        def review
+          return head :not_found unless ENV['MISSION_CONTROL_REVIEWS_ENABLED'] == 'true'
+
+          assignment = MissionControlAssignment.find_by!(mission_control_task_id: params[:task_id])
+          attrs = params.require(:review).permit(:decision, :expected_version, :expected_digest, :reason)
+          review = ::MissionControl::ReviewProposal.call(
+            assignment: assignment, actor: current_user, decision: attrs[:decision],
+            expected_version: attrs[:expected_version], expected_digest: attrs[:expected_digest],
+            reason: attrs[:reason]
+          )
+          render json: { data: assignment.safe_summary, review: review.safe_summary, execution_enabled: false },
+                 status: :created
+        rescue ::MissionControl::ReviewProposal::Invalid
+          render json: { error: { code: 'INVALID_REVIEW' } }, status: :unprocessable_entity
+        rescue ::MissionControl::ReviewProposal::Conflict
+          render json: { error: { code: 'REVIEW_CONFLICT' } }, status: :conflict
+        rescue ::MissionControl::ReviewProposal::Denied
           head :forbidden
         end
 
