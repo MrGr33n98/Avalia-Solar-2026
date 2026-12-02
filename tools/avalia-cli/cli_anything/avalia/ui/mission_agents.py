@@ -1,0 +1,197 @@
+"""Mission Control agent transport. Fixed endpoints, no command dispatch."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+
+import click
+from rich.console import Group
+from rich.table import Table
+from rich.text import Text
+
+from cli_anything.avalia.ui.mission_approvals import MAX_BODY, NoRedirect, ORIGINS
+from cli_anything.avalia.ui.theme import get_console, panel_box
+
+EXECUTORS = ("claude-code", "antigravity", "internal")
+AGENT_ACTIONS = ("claim", "heartbeat", "submit")
+ASSIGNMENT_FIELDS = ("id", "task_id", "executor", "agent_name", "task_version", "status",
+                     "assigned_by_id", "expires_at", "lease_until", "claimed_at",
+                     "submitted_at", "revoked_at", "proposal_digest")
+TOKEN_PATTERN = re.compile(r"mc_agent_[0-9a-f]{64}\Z")
+
+
+class AgentError(Exception):
+    pass
+
+
+def _request(env: str, method: str, path: str, token: str, payload: dict | None = None) -> dict:
+    if env not in ORIGINS or not token or any(c.isspace() for c in token):
+        raise AgentError("Ambiente ou credencial inválidos.")
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
+    data = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(ORIGINS[env] + path, data=data, headers=headers, method=method)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(req, timeout=8) as response:
+            raw = response.read(MAX_BODY + 1)
+        if len(raw) > MAX_BODY:
+            raise ValueError("invalid size")
+        body = json.loads(raw)
+        if not isinstance(body, dict) or body.get("execution_enabled") is not False:
+            raise ValueError("unexpected contract")
+    except (OSError, ValueError, TypeError, urllib.error.URLError):
+        raise AgentError("Solicitação recusada ou indisponível; verifique autorização, flag e versão.") from None
+    return body
+
+
+def _summary(body: dict) -> dict:
+    row = body.get("data")
+    if not isinstance(row, dict) or row.get("status") not in ("assigned", "claimed", "submitted", "revoked"):
+        raise AgentError("Contrato de atribuição inválido.")
+    return {k: row[k] for k in ASSIGNMENT_FIELDS if k in row and type(row[k]) in (str, int, type(None))}
+
+
+def operator_assignment(env: str, task_id: int, action: str, payload: dict | None = None) -> dict:
+    if type(task_id) is not int or task_id <= 0 or action not in ("issue", "show", "revoke"):
+        raise AgentError("Operação inválida.")
+    token = os.environ.get("AVALIA_MISSION_OPERATOR_TOKEN", "").strip()
+    if TOKEN_PATTERN.fullmatch(token):
+        raise AgentError("Credencial de agente não pode operar como administrador.")
+    path = f"/api/v1/admin/mission_control_tasks/{task_id}/assignment"
+    if action == "revoke":
+        path += "/revoke"
+    body = _request(env, "GET" if action == "show" else "POST", path, token, payload)
+    result = {"data": _summary(body), "execution_enabled": False}
+    if action == "issue":
+        secret = body.get("agent_token")
+        if not isinstance(secret, str) or not TOKEN_PATTERN.fullmatch(secret):
+            raise AgentError("Credencial retornada inválida; revogue a atribuição.")
+        result["agent_token"] = secret
+    if action == "show" and isinstance(body.get("proposal"), str):
+        result["proposal"] = body["proposal"]
+    return result
+
+
+def agent_action(env: str, action: str, proposal: str | None = None) -> dict:
+    token = os.environ.get("AVALIA_MISSION_AGENT_TOKEN", "").strip()
+    if not TOKEN_PATTERN.fullmatch(token) or action not in AGENT_ACTIONS:
+        raise AgentError("Credencial de tarefa ou ação inválida.")
+    payload = {}
+    if action == "submit":
+        if not isinstance(proposal, str) or not proposal.strip() or len(proposal.encode("utf-8")) > 16384:
+            raise AgentError("Proposta deve conter até 16384 bytes.")
+        payload["proposal"] = proposal
+    body = _request(env, "POST", "/api/v1/mission_control/agent/" + action, token, payload)
+    task = body.get("task")
+    if not isinstance(task, dict):
+        raise AgentError("Contrato de tarefa inválido.")
+    return {"data": _summary(body), "task": {k: task[k] for k in (
+        "id", "title", "department", "priority", "status", "lock_version") if k in task and type(task[k]) in (str, int)},
+        "execution_enabled": False}
+
+
+def _safe(value: object) -> str:
+    return "".join(c if c.isprintable() or c == "\n" else " " for c in str(value))
+
+
+def render_assignment(result: dict) -> Group:
+    table = Table(box=panel_box(), expand=True)
+    table.add_column("Campo")
+    table.add_column("Valor", overflow="fold")
+    for key, value in result["data"].items():
+        table.add_row(Text(key), Text(_safe(value)))
+    output = [Text("MISSION CONTROL / AGENT ASSIGNMENT", style="as.primary"), table]
+    if "proposal" in result:
+        output.extend([Text("PROPOSTA NÃO EXECUTÁVEL", style="as.warning"), Text(_safe(result["proposal"]))])
+    output.append(Text("Nenhuma operação de negócio autorizada.", style="as.warning"))
+    return Group(*output)
+
+
+def register_agent_commands(mission, pass_ctx) -> None:
+    def emit(ctx, action):
+        try:
+            result = action()
+        except AgentError as exc:
+            raise click.ClickException(str(exc)) from None
+        if ctx.as_json:
+            click.echo(json.dumps(result, ensure_ascii=False))
+        else:
+            get_console().print(render_assignment(result))
+
+    @mission.command("agent-assign")
+    @click.argument("task_id", type=click.IntRange(1))
+    @click.option("--executor", required=True, type=click.Choice(EXECUTORS))
+    @click.option("--name", required=True)
+    @click.option("--version", required=True, type=click.IntRange(0))
+    @click.option("--credential-file", required=True, type=click.Path(dir_okay=False))
+    @pass_ctx
+    def assign(ctx, task_id, executor, name, version, credential_file):
+        """Atribui tarefa e grava segredo uma vez em arquivo exclusivo 0600 [R2]."""
+        if not name.strip() or len(name) > 80:
+            raise click.ClickException("Nome inválido.")
+        # Não sobrescrever arquivos existentes nem seguir symlinks. Nunca imprimir o segredo.
+        try:
+            fd = os.open(credential_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except OSError:
+            raise click.ClickException("Não foi possível criar arquivo exclusivo de credencial.") from None
+        issued = False
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as output:
+                result = operator_assignment(ctx.env, task_id, "issue",
+                    {"assignment": {"executor": executor, "agent_name": name, "expected_version": version}})
+                issued = True
+                output.write(result.pop("agent_token") + "\n")
+                output.flush()
+                os.fsync(output.fileno())
+        except (OSError, AgentError):
+            try:
+                os.unlink(credential_file)
+            except OSError:
+                pass
+            raise click.ClickException("Emissão não confirmada. Consulte a atribuição e revogue se necessário.") from None
+        if issued:
+            emit(ctx, lambda: result)
+
+    @mission.command("agent-show")
+    @click.argument("task_id", type=click.IntRange(1))
+    @pass_ctx
+    def show(ctx, task_id):
+        """Consulta atribuição e proposta de uma tarefa [R0]."""
+        emit(ctx, lambda: operator_assignment(ctx.env, task_id, "show"))
+
+    @mission.command("agent-revoke")
+    @click.argument("task_id", type=click.IntRange(1))
+    @pass_ctx
+    def revoke(ctx, task_id):
+        """Revoga a credencial da atribuição [R2]."""
+        emit(ctx, lambda: operator_assignment(ctx.env, task_id, "revoke"))
+
+    @mission.command("agent-claim")
+    @pass_ctx
+    def claim(ctx):
+        """Assume somente a tarefa vinculada à credencial de agente [R2]."""
+        emit(ctx, lambda: agent_action(ctx.env, "claim"))
+
+    @mission.command("agent-heartbeat")
+    @pass_ctx
+    def heartbeat(ctx):
+        """Renova lease dentro do prazo original da atribuição [R2]."""
+        emit(ctx, lambda: agent_action(ctx.env, "heartbeat"))
+
+    @mission.command("agent-submit")
+    @click.option("--file", "proposal_file", required=True, type=click.Path(exists=True, dir_okay=False))
+    @pass_ctx
+    def submit(ctx, proposal_file):
+        """Envia proposta textual não executável para revisão [R2]."""
+        try:
+            with open(proposal_file, "rb") as handle:
+                proposal = handle.read(16385).decode("utf-8")
+        except (OSError, UnicodeError):
+            raise click.ClickException("Arquivo de proposta inválido.") from None
+        emit(ctx, lambda: agent_action(ctx.env, "submit", proposal))

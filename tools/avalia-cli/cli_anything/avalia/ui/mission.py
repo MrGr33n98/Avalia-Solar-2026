@@ -261,6 +261,10 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
         run_task_action(ctx, "mission.task-move",
                         lambda: transition_task(ctx.env, task_id, target, version, reason), risk="R2")
 
+    from cli_anything.avalia.ui.mission_agents import register_agent_commands
+
+    register_agent_commands(mission, pass_ctx)
+
     @mission.command("open")
     @pass_ctx
     def open_mission(ctx: Any) -> None:
