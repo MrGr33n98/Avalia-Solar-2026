@@ -88,7 +88,7 @@ def render_board(data: dict, width: int) -> Group:
         Text("Fonte: " + data["source"], style="as.muted"),
         board,
         Text("Agentes, aprovações e tarefas persistentes: indisponíveis nesta fase.", style="as.muted"),
-        ascli_footer([("avalia mission kanban --live", "consultar filas"), ("avalia mission commands", "explorar comandos")]),
+        ascli_footer([("avalia mission kanban --live", "consultar filas"), ("avalia mission commands", "explorar comandos"), ("avalia mission approvals", "fila HITL")]),
     )
 
 
@@ -170,6 +170,25 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
         """Explora o catálogo vivo sem executar comandos encontrados [R0]."""
         emit(ctx, "mission.commands", command_inventory(root, query, limit),
              lambda data, width: render_inventory(data))
+
+    @mission.command("approvals")
+    @click.option("--status", default="pending", type=click.Choice(["pending", "approved", "rejected", "executed", "expired"]))
+    @click.option("--page", default=1, type=click.IntRange(1, 10000))
+    @click.option("--per-page", default=20, type=click.IntRange(1, 100))
+    @pass_ctx
+    def approvals(ctx: Any, status: str, page: int, per_page: int) -> None:
+        """Consulta fila HITL existente via API autenticada, sem aprovar [R0]."""
+        from cli_anything.avalia.ui.mission_approvals import ApprovalReadError, list_approvals, render_approvals
+        try:
+            data = list_approvals(ctx.env, status, page, per_page)
+        except ApprovalReadError as exc:
+            if ctx.as_json:
+                click.echo(json.dumps(build_envelope(command="mission.approvals", env=ctx.env,
+                    risk_tier="R0", data={"error": "approval_read_failed", "message": str(exc)},
+                    dry_run=False, ok=False, duration_ms=0), ensure_ascii=False))
+                raise click.exceptions.Exit(1)
+            raise click.ClickException(str(exc)) from None
+        emit(ctx, "mission.approvals", data, render_approvals)
 
     @mission.command("open")
     @pass_ctx
