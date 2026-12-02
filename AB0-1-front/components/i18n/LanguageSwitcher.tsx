@@ -14,9 +14,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useLocale } from './LocaleProvider';
+import LocaleFlag from './LocaleFlag';
 import { cn } from '@/lib/utils';
 
-// Região exibida abaixo do nome nativo, para diferenciar pt-BR de pt-PT sem bandeiras.
+// Região exibida abaixo do nome nativo, para diferenciar pt-BR de pt-PT com rótulos regionais.
 const LOCALE_REGIONS: Record<Locale, string> = {
   'pt-BR': 'Brasil',
   en: 'International',
@@ -88,15 +89,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
                   active && 'bg-blue-50 text-blue-900 dark:bg-blue-950/60 dark:text-blue-100',
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex h-8 min-w-8 items-center justify-center rounded-lg px-1.5 text-[11px] font-bold',
-                    active ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-                  )}
-                >
-                  {LOCALE_SHORT_LABELS[item]}
-                </span>
+                <LocaleFlag locale={item} />
                 <span className="flex min-w-0 flex-1 flex-col leading-tight">
                   <span className="truncate">{LOCALE_LABELS[item]}</span>
                   <span className="truncate text-xs font-normal text-slate-500 dark:text-slate-400">{LOCALE_REGIONS[item]}</span>
