@@ -53,4 +53,4 @@ jobs:
         run: |
           bundle exec rails db:create db:schema:load db:migrate
           bundle exec rails zeitwerk:check
-          bundle exec rspec spec/requests/api/v1/admin/mission_control_tasks_spec.rb spec/requests/api/v1/admin/mission_control_assignments_spec.rb spec/requests/api/v1/admin/mission_control_change_plans_spec.rb
+          bundle exec rspec spec/requests/api/v1/admin/mission_control_tasks_spec.rb spec/requests/api/v1/admin/mission_control_assignments_spec.rb spec/requests/api/v1/admin/mission_control_change_plans_spec.rb spec/requests/api/v1/admin/mission_control_diagnostics_spec.rb

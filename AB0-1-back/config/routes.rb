@@ -853,6 +853,8 @@ Rails.application.routes.draw do
           post :transition, on: :member
         end
         get 'mission_control_proposal_reviews', to: 'mission_control_assignments#pending'
+        get 'mission_control_diagnostics/readiness', to: 'mission_control_diagnostics#readiness'
+        get 'mission_control_diagnostics/inventory', to: 'mission_control_diagnostics#inventory'
         scope 'mission_control_tasks/:task_id/change_plan' do
           post '/', to: 'mission_control_change_plans#create'
           get '/', to: 'mission_control_change_plans#show'
