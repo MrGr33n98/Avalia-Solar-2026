@@ -16,6 +16,8 @@ module MissionControl
             diff_attributes(record, input.except('operation', 'sales_account_id', 'sales_opportunity_id', 'seo_landing_page_id'))
           when 'sales_task.create'
             input.except('operation').map { |k, v| { 'field' => k, 'before' => nil, 'after' => v } }
+          when 'crm_email.send', 'crm_email.send_template'
+            CRMEmailDispatcher.preview(operation, record, input)
           when 'banner.approve'
             [{ 'field' => 'moderation_status', 'before' => record.moderation_status.to_s, 'after' => 'approved' }]
           when 'banner.reject'
@@ -76,6 +78,8 @@ module MissionControl
             record.update!(planned.to_h { |c| [c.fetch('field'), c.fetch('after')] })
           when 'sales_task.create'
             SalesTask.create!(input.except('operation').merge('status' => 'pending'))
+          when 'crm_email.send', 'crm_email.send_template'
+            CRMEmailDispatcher.apply!(operation, record, input, admin: admin)
           when 'banner.approve'
             record.approve!(admin)
           when 'banner.reject'

@@ -136,3 +136,139 @@ def test_enterprise_tui_renders_20_modules_and_escapes_control_chars():
     )
     assert "03 Agents" in buf_narrow.getvalue()
 
+
+def test_crm_email_governed_send_and_template_cli(monkeypatch):
+    from cli_anything.avalia.ui import crm_email_send, mission_agents, mission_tasks
+
+    # 1. Dry-run direct send produces canonical R3 irreversible_external proposal
+    res = CliRunner().invoke(
+        cli,
+        [
+            "--json",
+            "crm",
+            "email",
+            "send",
+            "--company-id",
+            "1",
+            "--to",
+            "cliente@solar.com",
+            "--from-email",
+            "comercial@avaliasolar.com.br",
+            "--subject",
+            "Proposta Solar",
+            "--body",
+            "Olá, segue proposta.",
+            "--cc",
+            "gestor@solar.com",
+            "--reason",
+            "Follow-up comercial",
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    data = json.loads(res.output)["data"]
+    assert data["mode"] == "dry_run"
+    assert data["operation"] == "crm_email.send"
+    assert data["risk_tier"] == "R3"
+    assert data["reversibility"] == "irreversible_external"
+    assert data["execution_enabled"] is False
+    assert data["payload"]["from_email"] == "comercial@avaliasolar.com.br"
+    assert data["payload"]["cc"] == ["gestor@solar.com"]
+    assert len(data["proposal_digest"]) == 64
+
+    # 2. Non-official sender domain is blocked locally
+    bad_sender = CliRunner().invoke(
+        cli,
+        [
+            "--json",
+            "crm",
+            "email",
+            "send",
+            "--company-id",
+            "1",
+            "--to",
+            "cliente@solar.com",
+            "--from-email",
+            "spoof@evil.com",
+            "--subject",
+            "Proposta",
+            "--body",
+            "Corpo",
+            "--reason",
+            "Teste",
+        ],
+    )
+    assert bad_sender.exit_code != 0
+
+    # 3. Template dry-run works
+    tpl = CliRunner().invoke(
+        cli,
+        [
+            "--json",
+            "crm",
+            "email",
+            "send-template",
+            "--template-id",
+            "7",
+            "--to",
+            "lead@solar.com",
+            "--reason",
+            "Envio de template",
+        ],
+    )
+    assert tpl.exit_code == 0, tpl.output
+    tpl_data = json.loads(tpl.output)["data"]
+    assert tpl_data["operation"] == "crm_email.send_template"
+    assert tpl_data["payload"]["sales_email_template_id"] == 7
+
+    # 4. --propose submits governed proposal via Mission Control without leaking agent token
+    secret_agent_token = "mc_agent_" + "f" * 64
+    monkeypatch.setattr(
+        mission_tasks,
+        "create_task",
+        lambda env, req_id, title, dept, prio: {"items": [{"id": 99, "lock_version": 0}]},
+    )
+    versions = iter([1, 2])
+    monkeypatch.setattr(
+        mission_tasks,
+        "transition_task",
+        lambda env, tid, target, ver, reason: {"items": [{"id": tid, "lock_version": next(versions)}]},
+    )
+    monkeypatch.setattr(
+        mission_agents,
+        "operator_assignment",
+        lambda env, tid, action, payload=None: {"data": {"id": 55}, "agent_token": secret_agent_token},
+    )
+    monkeypatch.setattr(
+        mission_agents,
+        "_request",
+        lambda env, method, path, tok, payload=None: {"data": {"proposal_digest": "a" * 64}},
+    )
+    prop = CliRunner().invoke(
+        cli,
+        [
+            "--json",
+            "crm",
+            "email",
+            "send",
+            "--company-id",
+            "1",
+            "--to",
+            "cliente@solar.com",
+            "--subject",
+            "Proposta Solar",
+            "--body",
+            "Conteúdo aprovado",
+            "--reason",
+            "Follow-up comercial",
+            "--propose",
+        ],
+    )
+    assert prop.exit_code == 0, prop.output
+    assert secret_agent_token not in prop.output
+    prop_data = json.loads(prop.output)["data"]
+    assert prop_data["mode"] == "propose"
+    assert prop_data["task_id"] == 99
+    assert prop_data["assignment_id"] == 55
+    assert len(prop_data["next_commands"]) == 3
+
+
