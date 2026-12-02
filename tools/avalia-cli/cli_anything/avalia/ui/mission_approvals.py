@@ -14,7 +14,7 @@ from rich.text import Text
 from cli_anything.avalia.ui.theme import panel_box
 
 # Origem fixa: não enviar credenciais a endpoints fornecidos por agentes.
-ORIGINS = {"local": "http://localhost:3001", "prod": "https://www.avaliasolar.com.br"}
+ORIGINS = {"local": "http://127.0.0.1:3001", "prod": "https://api.avaliasolar.com.br"}
 STATUSES = ("pending", "approved", "rejected", "executed", "expired")
 SAFE_FIELDS = ("request_uuid", "agent_id", "tool_name", "risk_tier", "status",
                "requested_at", "expires_at", "executed_at", "payload_digest")
