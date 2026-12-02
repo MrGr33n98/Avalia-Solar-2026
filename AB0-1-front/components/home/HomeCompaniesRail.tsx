@@ -114,6 +114,10 @@ export function CompanyNameWithBadge({
   );
 }
 
+function isDirectSpacesAssetUrl(url: string): boolean {
+  return /^https:\/\/[^/]+\.digitaloceanspaces\.com\//i.test(url);
+}
+
 export function HomeCompanyCard({
   company,
   desktopOnly = false,
@@ -129,6 +133,7 @@ export function HomeCompanyCard({
     typeof company.logo_url === 'string' ? company.logo_url.trim() : '';
   const rating = publicRating(company);
   const hasValidLogo = Boolean(logoUrl) && !logoError;
+  const bypassImageOptimizer = isDirectSpacesAssetUrl(logoUrl);
 
   return (
     <article
@@ -156,6 +161,7 @@ export function HomeCompanyCard({
               alt={`Logotipo ${company.name}`}
               fill
               sizes="(min-width: 1024px) 44px, (min-width: 640px) 56px, 48px"
+              unoptimized={bypassImageOptimizer}
               className="object-contain object-center"
               onError={() => setLogoError(true)}
             />
@@ -391,6 +397,23 @@ export function HomeCompaniesRail({
   const isPageAdvanced = currentPage > 1;
   const needsQuery = Boolean(normalizedState || isPageAdvanced);
 
+  const buildHomeCompaniesParams = React.useCallback(
+    (targetPage: number) => ({
+      ...(normalizedState
+        ? strictGeo
+          ? { state: normalizedState, ...(effectiveCity ? { city: effectiveCity } : {}) }
+          : { serves_state: normalizedState }
+        : { featured: true }),
+      status: 'active' as const,
+      page: targetPage,
+      per_page: 9,
+      fields: 'card' as const,
+      include:
+        'logo_url,banner_url,badges,verified_badge_image_url,verified_badge_url,average_rating,rating_count,verified,city,state,coverage_cities,coverage_states,response_time_sla,delivered_projects_score,warranty_years',
+    }),
+    [normalizedState, strictGeo, effectiveCity]
+  );
+
   const {
     data: paginatedResponse,
     isFetching,
@@ -399,31 +422,43 @@ export function HomeCompaniesRail({
   } = useQuery({
     queryKey: ['home-companies', normalizedState || 'national', effectiveCity, strictGeo, 'page', currentPage, 'v4'],
     queryFn: async ({ signal }) => {
-      const res = await publicCompaniesApi.getAllPaginated(
-        {
-          ...(normalizedState ? (strictGeo ? { state: normalizedState, ...(effectiveCity ? { city: effectiveCity } : {}) } : { serves_state: normalizedState }) : { featured: true }),
-          status: 'active',
-          page: currentPage,
-          per_page: 9,
-          fields: 'card',
-          include:
-            'logo_url,banner_url,badges,verified_badge_image_url,verified_badge_url,average_rating,rating_count,verified,city,state,coverage_cities,coverage_states,response_time_sla,delivered_projects_score,warranty_years',
-        },
-        { signal }
-      );
+      const res = await publicCompaniesApi.getAllPaginated(buildHomeCompaniesParams(currentPage), {
+        signal,
+      });
       return res;
     },
     enabled: needsQuery,
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === (normalizedState || 'national') &&
-      previousQuery?.queryKey[2] === effectiveCity &&
-      previousQuery?.queryKey[3] === strictGeo ? previousData : undefined,
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
+    placeholderData: (previousData) => previousData,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
   }, activeQueryClient);
 
   const queryCompanies = paginatedResponse?.data;
   const paginationMeta = (paginatedResponse?.meta as { pagination?: PaginationMeta } | undefined)?.pagination;
+
+  // Prefetch preditivo da próxima página para navegação instantânea no trilho da Home
+  React.useEffect(() => {
+    if (!needsQuery || isFetching) return;
+    const nextPage = paginationMeta?.next_page;
+    if (!nextPage || nextPage <= currentPage) return;
+
+    void activeQueryClient.prefetchQuery({
+      queryKey: ['home-companies', normalizedState || 'national', effectiveCity, strictGeo, 'page', nextPage, 'v4'],
+      queryFn: ({ signal }) =>
+        publicCompaniesApi.getAllPaginated(buildHomeCompaniesParams(nextPage), { signal }),
+      staleTime: 5 * 60 * 1000,
+    });
+  }, [
+    needsQuery,
+    isFetching,
+    paginationMeta?.next_page,
+    currentPage,
+    normalizedState,
+    effectiveCity,
+    strictGeo,
+    activeQueryClient,
+    buildHomeCompaniesParams,
+  ]);
 
   const { visibleCompanies, hasLocalMatches } = React.useMemo(() => {
     if (strictGeo) {

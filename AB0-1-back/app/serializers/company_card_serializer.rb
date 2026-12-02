@@ -74,14 +74,20 @@ class CompanyCardSerializer < ActiveModel::Serializer
   end
 
   def logo_url
-    return object.logo_url if object.respond_to?(:logo_url) && object.logo_url.present?
-    return nil unless object.logo&.attached?
+    return @logo_url if defined?(@logo_url)
 
-    options = Rails.application.routes.default_url_options.dup
-    options[:port] = 3001 if Rails.env.development? && options[:host] == 'localhost'
-    rails_storage_proxy_url(object.logo, options)
-  rescue StandardError
-    nil
+    @logo_url = begin
+      url = object.respond_to?(:logo_url) ? object.logo_url : nil
+      if url.present?
+        url
+      elsif object.logo&.attached?
+        options = Rails.application.routes.default_url_options.dup
+        options[:port] = 3001 if Rails.env.development? && options[:host] == 'localhost'
+        rails_storage_proxy_url(object.logo, options)
+      end
+    rescue StandardError
+      nil
+    end
   end
 
   def identity

@@ -190,7 +190,13 @@ export default function RecommendedCompaniesSection({ initialCompanies }: Recomm
 
         {/* Content Panel */}
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-          {loading ? (
+          {loading && activeTab === 'all' && items.length === 0 && initialCompanies && initialCompanies.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {initialCompanies.slice(0, 8).map((company) => (
+                <PublicCompanyCard key={company.id} company={company} />
+              ))}
+            </div>
+          ) : loading ? (
             /* Skeleton Loading Grid */
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {Array.from({ length: 4 }).map((_, idx) => (

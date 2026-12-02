@@ -1502,7 +1502,10 @@ end
     end
 
     begin
-      # Use rails_storage_proxy_url to serve images through the app
+      direct_url = direct_public_spaces_url(attachment)
+      return direct_url if direct_url.present?
+
+      # Fallback para rails_storage_proxy_url em ambientes locais/test ou storage privado
       storage_options = Rails.application.config.active_storage.respond_to?(:default_url_options) ?
         Rails.application.config.active_storage.default_url_options : nil
       options = (storage_options.presence || Rails.application.routes.default_url_options).dup
@@ -1526,6 +1529,25 @@ end
       Rails.logger.error("Error generating attachment URL for company #{id}: #{e.message}")
       nil
     end
+  end
+
+  def direct_public_spaces_url(attachment)
+    return nil if ENV['ACTIVE_STORAGE_DIRECT_PUBLIC_URLS'] == 'false'
+
+    blob = attachment.respond_to?(:blob) ? attachment.blob : nil
+    return nil unless blob&.key.present? && blob.service_name.to_s == 'spaces'
+
+    cdn_host = ENV['SPACES_CDN_HOST'].presence
+    if cdn_host
+      host = cdn_host.sub(%r{\Ahttps?://}i, '').sub(%r{/\z}, '')
+      return "https://#{host}/#{blob.key}"
+    end
+
+    bucket = ENV['SPACES_BUCKET'].presence
+    return nil if bucket.blank?
+
+    region = ENV.fetch('SPACES_REGION', 'nyc3').presence || 'nyc3'
+    "https://#{bucket}.#{region}.digitaloceanspaces.com/#{blob.key}"
   end
 
   def capture_category_ids_for_metrics
@@ -1578,6 +1600,7 @@ end
     end
     Rails.cache.delete('companies_featured_v1')
     Rails.cache.delete('companies_featured_v3')
+    Rails.cache.delete('companies_featured_v4')
     Rails.logger.info("[Company] Cache invalidated for company_id=#{id}")
   rescue StandardError => e
     Rails.logger.error("[Company] Failed to invalidate cache: #{e.message}")
