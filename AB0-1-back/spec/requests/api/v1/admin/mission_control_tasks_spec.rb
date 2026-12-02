@@ -57,4 +57,45 @@ RSpec.describe 'Mission Control tasks', type: :request do
     post path, params: payload, headers: headers_for(admin), as: :json
     expect(response).to have_http_status(:conflict)
   end
+  it 'versiona transições, registra o ator e rejeita uma versão antiga' do
+    post path, params: payload, headers: headers_for(admin), as: :json
+    task = MissionControlTask.find_by!(request_id: payload[:task][:request_id])
+    endpoint = "#{path}/#{task.id}/transition"
+    change = { transition: { target: 'planning', expected_version: 0, reason: 'Preparar auditoria' } }
+    post endpoint, params: change, headers: headers_for(admin), as: :json
+    expect(response).to have_http_status(:ok)
+    expect(task.reload.status).to eq('planning')
+    expect(task.lock_version).to eq(1)
+    post endpoint, params: change, headers: headers_for(admin), as: :json
+    expect(response).to have_http_status(:conflict)
+    expect(task.mission_control_task_events.count).to eq(1)
+    get "#{path}/#{task.id}", headers: headers_for(admin)
+    expect(response).to have_http_status(:ok)
+    event = JSON.parse(response.body).fetch('events').first
+    expect(event).to include('actor_id' => admin.id, 'from_status' => 'backlog', 'to_status' => 'planning')
+  end
+
+  it 'bloqueia salto direto para execução e transições de usuários comuns' do
+    post path, params: payload, headers: headers_for(admin), as: :json
+    task = MissionControlTask.find_by!(request_id: payload[:task][:request_id])
+    endpoint = "#{path}/#{task.id}/transition"
+    change = { transition: { target: 'running', expected_version: 0, reason: 'Executar' } }
+    post endpoint, params: change, headers: headers_for(admin), as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+    change[:transition][:target] = 'planning'
+    post endpoint, params: change, headers: headers_for(consumer), as: :json
+    expect(response).to have_http_status(:forbidden)
+    expect(task.reload.status).to eq('backlog')
+    expect(task.mission_control_task_events).to be_empty
+  end
+
+  it 'filtra tarefas e não altera execução habilitada' do
+    post path, params: payload, headers: headers_for(admin), as: :json
+    get path, params: { status: 'backlog', department: 'products' }, headers: headers_for(admin)
+    expect(response).to have_http_status(:ok)
+    body = JSON.parse(response.body)
+    expect(body.fetch('data').map { |item| item['request_id'] }).to include(payload[:task][:request_id])
+    expect(body.fetch('execution_enabled')).to be(false)
+  end
+
 end

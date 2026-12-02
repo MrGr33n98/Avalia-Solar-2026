@@ -45,3 +45,53 @@ def test_no_operator_token(monkeypatch):
     monkeypatch.delenv("AVALIA_MISSION_OPERATOR_TOKEN", raising=False)
     with pytest.raises(tasks.TaskReadError):
         tasks.list_tasks("local")
+
+
+def test_transition_sends_expected_revision_and_never_executes(monkeypatch):
+    mock = MagicMock(return_value={"data": {"id": 7, "status": "planning", "lock_version": 1}})
+    monkeypatch.setattr(tasks, "_request", mock)
+    result = tasks.transition_task("local", 7, "planning", 0, "Preparar revisão")
+    mock.assert_called_once_with("local", "POST", task_id=7, transition=True,
+                                 payload={"transition": {"target": "planning", "expected_version": 0,
+                                                         "reason": "Preparar revisão"}})
+    assert result["execution_enabled"] is False
+    assert result["items"][0]["lock_version"] == 1
+    with pytest.raises(tasks.TaskReadError):
+        tasks.transition_task("local", 7, "running", 1, "Execute")
+
+
+def test_real_board_columns_and_control_redaction():
+    from cli_anything.avalia.ui.theme import render_to_str
+    data = {"environment": "local", "items": [
+        {"id": 7, "status": "planning", "priority": "p1", "title": "Auditar catálogo",
+         "department": "products", "lock_version": 1},
+        {"id": 8, "status": "ready", "title": "Unsafe\x1b[2J"}
+    ], "pagination": {"page": 1, "total": 55}}
+    for width in (80, 160):
+        result = render_to_str(tasks.render_task_board(data, width), tty=False, width=width)
+        assert "PLANEJAMENTO (1)" in result
+        assert "PRONTO P/ REVISÃO (1)" in result
+        assert "Total filtrado: 55" in result
+        assert "\x1b" not in result
+
+
+def test_history_allowlist(monkeypatch):
+    monkeypatch.setattr(tasks, "_request", lambda *a, **kw: {
+        "data": {"id": 7, "status": "planning"},
+        "events": [{"task_version": 1, "from_status": "backlog", "to_status": "planning",
+                    "secret": "hidden"}]})
+    result = tasks.show_task("local", 7)
+    assert result["events"] == [{"task_version": 1, "from_status": "backlog", "to_status": "planning"}]
+
+
+def test_cli_board_filters_and_json_contract(monkeypatch):
+    from click.testing import CliRunner
+    from cli_anything.avalia.avalia_cli import cli
+    monkeypatch.setenv("AVALIA_MISSION_OPERATOR_TOKEN", "fake")
+    opener = MagicMock()
+    opener.open.return_value.__enter__.return_value.read.return_value = b'{"execution_enabled":false,"data":[],"meta":{"page":1,"total":0}}'
+    monkeypatch.setattr(tasks.urllib.request, "build_opener", lambda *args: opener)
+    result = CliRunner().invoke(cli, ["--json", "mission", "board", "--department", "products"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["data"]["execution_enabled"] is False
+    assert "department=products" in opener.open.call_args.args[0].full_url

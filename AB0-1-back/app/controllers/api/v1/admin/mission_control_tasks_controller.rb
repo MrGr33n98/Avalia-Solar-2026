@@ -10,6 +10,16 @@ module Api
           page = params.fetch(:page, 1).to_i.clamp(1, 10_000)
           per_page = params.fetch(:per_page, 20).to_i.clamp(1, 100)
           scope = MissionControlTask.order(created_at: :desc, id: :desc)
+          if params[:status].present?
+            return render json: { error: { code: 'INVALID_STATUS' } }, status: :bad_request unless MissionControlTask::STATUSES.include?(params[:status])
+
+            scope = scope.where(status: params[:status])
+          end
+          if params[:department].present?
+            return render json: { error: { code: 'INVALID_DEPARTMENT' } }, status: :bad_request unless MissionControlTask::DEPARTMENTS.include?(params[:department])
+
+            scope = scope.where(department: params[:department])
+          end
           render json: {
             data: scope.offset((page - 1) * per_page).limit(per_page).map(&:safe_summary),
             meta: { page: page, per_page: per_page, total: scope.count },
@@ -32,6 +42,28 @@ module Api
           end
 
           render json: { data: task.safe_summary, execution_enabled: false }, status: :ok
+        end
+
+        def show
+          task = MissionControlTask.find(params[:id])
+          events = task.mission_control_task_events.order(task_version: :desc).limit(100)
+          render json: { data: task.safe_summary, events: events.map(&:safe_summary),
+                         execution_enabled: false }
+        end
+
+        def transition
+          task = MissionControlTask.find(params[:id])
+          attributes = params.require(:transition).permit(:target, :expected_version, :reason)
+          ::MissionControl::TransitionTask.call(task: task, actor: current_user, target: attributes[:target],
+                                               expected_version: attributes[:expected_version],
+                                               reason: attributes[:reason])
+          render json: { data: task.safe_summary, execution_enabled: false }
+        rescue ::MissionControl::TransitionTask::Conflict
+          render json: { error: { code: 'STALE_TASK_VERSION' } }, status: :conflict
+        rescue ::MissionControl::TransitionTask::InvalidTransition
+          render json: { error: { code: 'INVALID_TRANSITION' } }, status: :unprocessable_entity
+        rescue ::MissionControl::TransitionTask::Forbidden
+          render json: { error: { code: 'FORBIDDEN' } }, status: :forbidden
         end
 
         private
