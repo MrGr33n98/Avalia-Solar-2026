@@ -24,3 +24,6 @@ US host root rewrites internally to /markets/us. Other routes and all API/mutati
 
 ## Not included
 Domain registration/SSL issuance, production DNS changes, dynamic database-backed domain management, global SSO, US legal onboarding, country-specific advertisements, SEO, monetization, full localized app shell and additional countries. These require separate approval and integration tests before launch.
+
+## Operator diagnostics
+Set `US_MARKET_PUBLIC_ORIGIN` in Rails to the same approved HTTPS origin as the Next build. The ActiveAdmin Global Markets page and `avalia mission hub global_markets` display the expected origin, currency, directory flag and presence counts. They are deliberately read-only and do not certify DNS/TLS or change deployment flags. Use the opt-in Playwright staging test with explicit BR and US origins for external checks.
