@@ -1,7 +1,14 @@
-const SW_VERSION = '2026-11-25-spec019-v6';
+const SW_VERSION = '2026-12-01-perf-v7';
 const APP_SHELL_CACHE = `avalia-app-shell-${SW_VERSION}`;
 const STATIC_CACHE = `avalia-static-${SW_VERSION}`;
 const GEOGRAPHY_CACHE = `avalia-geography-${SW_VERSION}`;
+const CATALOG_CACHE = `avalia-catalog-${SW_VERSION}`;
+const IMAGE_CACHE = `avalia-images-${SW_VERSION}`;
+const CATALOG_CACHE_STORED_AT_HEADER = 'x-avalia-catalog-cache-stored-at';
+const CATALOG_CACHE_FRESH_TTL_MS = 2 * 60 * 1000; // 2 min fresh
+const CATALOG_CACHE_RETENTION_MS = 30 * 60 * 1000; // 30 min SWR window
+const CATALOG_CACHE_MAX_ENTRIES = 60;
+const IMAGE_CACHE_MAX_ENTRIES = 180;
 const GEOGRAPHY_CACHE_STORED_AT_HEADER = 'x-avalia-geo-cache-stored-at';
 const GEOGRAPHY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const GEOGRAPHY_CACHE_RETENTION_MS = 7 * GEOGRAPHY_CACHE_TTL_MS;
@@ -14,6 +21,8 @@ const OWNED_CACHE_PREFIXES = [
   'avalia-static-',
   'avalia-api-',
   'avalia-geography-',
+  'avalia-catalog-',
+  'avalia-images-',
 ];
 const OFFLINE_DB_NAME = 'avalia-mobile-offline';
 const OFFLINE_MUTATION_STORE = 'mutationQueue';
@@ -531,26 +540,147 @@ const handleCacheFirst = async (request) => {
   return networkResponse;
 };
 
-// Next.js chunks are immutable, but the HTML that references them can outlive
-// a deployment in a browser or intermediary cache. Prefer the current chunk
-// and use a previously cached copy only when the upstream is temporarily bad.
+// Next.js chunks carry immutable content hashes in their filenames.
+// Cache-First avoids network round-trips on PWA startup and route switches;
+// ChunkLoadRecovery handles any deployment skew cleanly.
 const handleNextStaticRequest = async (request) => {
   const cache = await caches.open(STATIC_CACHE);
+  const cachedResponse = await cache.match(request);
+  if (cachedResponse) return cachedResponse;
 
   try {
     const networkResponse = await fetch(request);
     if (networkResponse && networkResponse.ok) {
       await cache.put(request, networkResponse.clone());
-      return networkResponse;
     }
-
-    const cachedResponse = await cache.match(request);
-    return cachedResponse || networkResponse;
+    return networkResponse;
   } catch {
-    const cachedResponse = await cache.match(request);
-    if (cachedResponse) return cachedResponse;
     throw new Error('Next static asset unavailable');
   }
+};
+
+const trimCacheEntries = async (cache, maxEntries) => {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
+  } catch {
+    // Best-effort bounded cache eviction.
+  }
+};
+
+const isCatalogCacheableRequest = (request, url) => {
+  if (request.method !== 'GET' || request.headers.has('authorization')) {
+    return false;
+  }
+  if (url.origin !== self.location.origin) return false;
+
+  const pathname = normalizePath(url.pathname);
+  if (pathname === '/api/v1/companies') {
+    if (url.searchParams.get('mine') === 'true') return false;
+    const fields = (url.searchParams.get('fields') || '').toLowerCase();
+    return fields === 'card' || fields === 'map' || url.searchParams.get('featured') === 'true';
+  }
+  return (
+    pathname === '/api/v1/companies/featured' ||
+    pathname === '/api/v1/categories' ||
+    pathname === '/api/v1/banners'
+  );
+};
+
+const isCacheableImageRequest = (request, url) => {
+  if (request.method !== 'GET' || request.headers.has('authorization')) return false;
+  if (url.origin === self.location.origin && url.pathname === '/_next/image') {
+    return true;
+  }
+  return (
+    url.protocol === 'https:' &&
+    url.hostname.endsWith('.digitaloceanspaces.com')
+  );
+};
+
+const withCatalogCacheTimestamp = (response, timestamp) => {
+  const cloned = response.clone();
+  const headers = new Headers(cloned.headers);
+  headers.set(CATALOG_CACHE_STORED_AT_HEADER, String(timestamp));
+  return new Response(cloned.body, {
+    status: cloned.status,
+    statusText: cloned.statusText,
+    headers,
+  });
+};
+
+const withoutCatalogCacheTimestamp = (response) => {
+  const cloned = response.clone();
+  const headers = new Headers(cloned.headers);
+  headers.delete(CATALOG_CACHE_STORED_AT_HEADER);
+  return new Response(cloned.body, {
+    status: cloned.status,
+    statusText: cloned.statusText,
+    headers,
+  });
+};
+
+const handleCatalogSwrRequest = async (event, request) => {
+  const cache = await caches.open(CATALOG_CACHE);
+  const cached = await cache.match(request);
+  const now = Date.now();
+
+  if (cached) {
+    const storedAt = Number(cached.headers.get(CATALOG_CACHE_STORED_AT_HEADER));
+    const age = now - storedAt;
+    if (Number.isFinite(storedAt) && age >= 0 && age <= CATALOG_CACHE_RETENTION_MS) {
+      if (age >= CATALOG_CACHE_FRESH_TTL_MS) {
+        const refreshPromise = fetch(request)
+          .then(async (netResp) => {
+            if (isPublicGeographyResponse(netResp)) {
+              await cache.put(request, withCatalogCacheTimestamp(netResp, Date.now()));
+              await trimCacheEntries(cache, CATALOG_CACHE_MAX_ENTRIES);
+            }
+          })
+          .catch(() => {});
+        if (typeof event.waitUntil === 'function') event.waitUntil(refreshPromise);
+      }
+      return withoutCatalogCacheTimestamp(cached);
+    }
+    await cache.delete(request);
+  }
+
+  const networkResponse = await fetch(request);
+  if (isPublicGeographyResponse(networkResponse)) {
+    const storePromise = cache
+      .put(request, withCatalogCacheTimestamp(networkResponse, Date.now()))
+      .then(() => trimCacheEntries(cache, CATALOG_CACHE_MAX_ENTRIES))
+      .catch(() => {});
+    if (typeof event.waitUntil === 'function') event.waitUntil(storePromise);
+  }
+  return networkResponse;
+};
+
+const handleImageCacheFirst = async (event, request) => {
+  const cache = await caches.open(IMAGE_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  const networkResponse = await fetch(request);
+  const isOpaque = networkResponse.type === 'opaque';
+  const contentType = (networkResponse.headers.get('content-type') || '').toLowerCase();
+  const safeImage =
+    isOpaque ||
+    (networkResponse.status === 200 &&
+      contentType.startsWith('image/') &&
+      !networkResponse.headers.has('set-cookie') &&
+      !hasPrivateCacheDirective(networkResponse));
+
+  if (safeImage) {
+    const storePromise = cache
+      .put(request, networkResponse.clone())
+      .then(() => trimCacheEntries(cache, IMAGE_CACHE_MAX_ENTRIES))
+      .catch(() => {});
+    if (typeof event.waitUntil === 'function') event.waitUntil(storePromise);
+  }
+  return networkResponse;
 };
 
 const withGeographyCacheTimestamp = (response, timestamp) => {
@@ -674,7 +804,7 @@ self.addEventListener('activate', (event) => {
           .filter(
             (cacheName) =>
               OWNED_CACHE_PREFIXES.some((prefix) => cacheName.startsWith(prefix)) &&
-              ![APP_SHELL_CACHE, STATIC_CACHE, GEOGRAPHY_CACHE].includes(cacheName)
+              ![APP_SHELL_CACHE, STATIC_CACHE, GEOGRAPHY_CACHE, CATALOG_CACHE, IMAGE_CACHE].includes(cacheName)
           )
           .map((cacheName) => caches.delete(cacheName))
       );
@@ -707,6 +837,16 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin === self.location.origin && isGeographyCacheableRequest(request, url)) {
     event.respondWith(handleGeographyRequest(event, request));
+    return;
+  }
+
+  if (isCatalogCacheableRequest(request, url)) {
+    event.respondWith(handleCatalogSwrRequest(event, request));
+    return;
+  }
+
+  if (isCacheableImageRequest(request, url)) {
+    event.respondWith(handleImageCacheFirst(event, request));
   }
 });
 

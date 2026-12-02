@@ -29,26 +29,44 @@ module Companies
     private
 
     def apply_includes(scope)
-      if @params[:fields].to_s == 'map'
-        scope
-      elsif @params[:fields].to_s == 'card'
+      case @params[:fields].to_s
+      when 'map'
+        scope.includes(logo_attachment: :blob)
+      when 'card'
         scope.includes(
           :categories,
+          :primary_category,
           :plan,
+          logo_attachment: :blob,
           badges: { image_attachment: :blob },
           review_aggregates: [:category]
         )
-      else
+      when 'detail'
         scope.includes(
           :categories,
+          :primary_category,
           :company_faqs,
           :company_buttons,
           :plan,
           :company_financing_profile,
+          logo_attachment: :blob,
+          banner_attachment: :blob,
+          verified_badge_attachment: :blob,
           badges: { image_attachment: :blob },
           review_aggregates: [:category],
           company_financing_partners: { logo_attachment: :blob },
           company_financing_offers: []
+        )
+      else
+        scope.includes(
+          :categories,
+          :primary_category,
+          :plan,
+          logo_attachment: :blob,
+          banner_attachment: :blob,
+          verified_badge_attachment: :blob,
+          badges: { image_attachment: :blob },
+          review_aggregates: [:category]
         )
       end
     end

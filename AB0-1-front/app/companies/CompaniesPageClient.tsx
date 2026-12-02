@@ -241,7 +241,7 @@ export function CompaniesContent({
       queryClient.prefetchQuery({
         queryKey: ['companies', nextParams],
         queryFn: ({ signal }) => companiesApiSafe.getAllPaginated({ ...nextParams, signal }),
-        staleTime: 60 * 1000,
+        staleTime: 5 * 60 * 1000,
       });
     },
     [queryClient, viewMode]
@@ -411,8 +411,8 @@ export function CompaniesContent({
     initialData: initialSearchParamsKey === searchParamsKey && viewMode !== 'map'
       ? initialCompanies ?? undefined
       : undefined,
-    staleTime: 60 * 1000,
-    gcTime: 5 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     retry: (failureCount, error) => {
       if (isAbortError(error)) return false;
       return failureCount < 2;
@@ -420,6 +420,21 @@ export function CompaniesContent({
   });
 
   const companies = useMemo(() => companiesResponse?.data || [], [companiesResponse?.data]);
+
+  // Prefetch preditivo da próxima página do diretório para paginação instantânea
+  useEffect(() => {
+    if (isFetching || viewMode === 'map') return;
+    const pagination = companiesResponse?.meta?.pagination as
+      | { page?: number; total_pages?: number; next_page?: number | null }
+      | undefined;
+    const currentPage = filters.page || 1;
+    const hasNext =
+      Boolean(pagination?.next_page) ||
+      (typeof pagination?.total_pages === 'number' && currentPage < pagination.total_pages);
+    if (!hasNext) return;
+
+    prefetchCompanies({ ...filters, page: currentPage + 1 });
+  }, [isFetching, viewMode, companiesResponse?.meta?.pagination, filters, prefetchCompanies]);
 
   useFirstDataVisible(pathname || '/companies', companies.length, 'companies_first_card_painted');
   const totalCount = companiesResponse?.meta?.pagination?.total ?? companies.length;
@@ -699,7 +714,7 @@ export function CompaniesContent({
       queryClient.prefetchQuery({
         queryKey: ['companies', nextParams],
         queryFn: ({ signal }) => companiesApiSafe.getAllPaginated({ ...nextParams, signal }),
-        staleTime: 60 * 1000,
+        staleTime: 5 * 60 * 1000,
       });
     }
   }, [currentPage, queryClient, requestParams, totalPages]);

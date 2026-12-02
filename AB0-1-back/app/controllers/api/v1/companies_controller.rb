@@ -43,16 +43,26 @@ module Api
 
       # GET /api/v1/companies/featured
       def featured
-        cache_key = 'companies_featured_v3'
+        cache_key = 'companies_featured_v4'
         companies_json = Rails.cache.fetch(cache_key, expires_in: 1.hour) do
           companies = ::Company.active
                                .where(featured: true)
-                               .includes(:categories, badges: { image_attachment: :blob })
+                               .includes(
+                                 :categories,
+                                 :primary_category,
+                                 :plan,
+                                 logo_attachment: :blob,
+                                 banner_attachment: :blob,
+                                 verified_badge_attachment: :blob,
+                                 badges: { image_attachment: :blob },
+                                 review_aggregates: [:category]
+                               )
                                .limit(10)
                                .to_a
           companies.map { |company| company_json_attributes(company) }
         end
 
+        expires_in 10.minutes, public: true, stale_while_revalidate: 1.day
         return unless stale?(etag: companies_json, public: true)
 
         render json: companies_json
@@ -742,7 +752,7 @@ module Api
         filters[:serves_city] = normalized_cache_list(params[:serves_city])
 
         filter_hash = Digest::MD5.hexdigest(filters.sort.to_h.to_json)
-        "companies:index:v6:#{filter_hash}"
+        "companies:index:v7:#{filter_hash}"
       end
 
       def normalized_cache_float(value)

@@ -100,11 +100,19 @@ function buildUpstreamUrl(baseUrl: string, pathSegments: string[], search: strin
   return `${baseUrl}/${encodedPath}${search}`;
 }
 
+const AUTH_COOKIE_PATTERN = /(?:^|;\s*)(?:jwt_token|better-auth[^=]*|_ab0_[^=]*|remember_user_token|session_token|__Secure-better-auth[^=]*)=/i;
+
+function hasAuthCookie(cookieHeader: string | null) {
+  if (!cookieHeader) return false;
+  return AUTH_COOKIE_PATTERN.test(cookieHeader);
+}
+
 function buildUpstreamHeaders(
   request: NextRequest,
   bodyLength?: number,
-  forwardGeographyValidators = false
+  options: { forwardValidators?: boolean; stripCookies?: boolean } = {}
 ) {
+  const { forwardValidators = false, stripCookies = false } = options;
   const headers = new Headers(request.headers);
   const forwardedFor = request.headers.get('x-forwarded-for');
   const realIp = request.headers.get('x-real-ip');
@@ -118,9 +126,13 @@ function buildUpstreamHeaders(
   headers.delete('host');
   headers.delete('connection');
   headers.delete('content-length');
+  if (stripCookies) {
+    headers.delete('cookie');
+    headers.delete('authorization');
+  }
   UPSTREAM_FORWARDED_HEADERS.forEach((header) => headers.delete(header));
   CONDITIONAL_REQUEST_HEADERS.forEach((header) => {
-    if (!forwardGeographyValidators || !GEOGRAPHY_VALIDATOR_REQUEST_HEADERS.has(header)) {
+    if (!forwardValidators || !GEOGRAPHY_VALIDATOR_REQUEST_HEADERS.has(header)) {
       headers.delete(header);
     }
   });
@@ -158,6 +170,34 @@ function isJsonContentType(contentType: string) {
 function isPublicGetEndpoint(pathSegments: string[]) {
   const firstSegment = (pathSegments[0] || '').toLowerCase();
   return firstSegment === 'categories' || firstSegment === 'banners';
+}
+
+function isPublicCatalogRequest(request: NextRequest, pathSegments: string[]) {
+  if (request.method.toUpperCase() !== 'GET') return false;
+  if (request.headers.has('authorization') || hasAuthCookie(request.headers.get('cookie'))) {
+    return false;
+  }
+
+  const [resource = '', second = '', ...rest] = pathSegments.map((s) => s.toLowerCase());
+  if (resource === 'companies') {
+    if (!second) {
+      return request.nextUrl.searchParams.get('mine') !== 'true';
+    }
+    if (rest.length === 0 && (second === 'featured' || second === 'count')) {
+      return true;
+    }
+    if (second === 'by_slug' && rest.length === 1) {
+      return true;
+    }
+    return false;
+  }
+
+  return (
+    resource === 'categories' ||
+    resource === 'banners' ||
+    resource === 'products' ||
+    resource === 'articles'
+  );
 }
 
 function isPublicGeographyRequest(request: NextRequest, pathSegments: string[]) {
@@ -224,6 +264,8 @@ const UPSTREAM_DEFAULT_TIMEOUT_MS = 15000;
 async function proxyRequest(request: NextRequest, context: RouteContext): Promise<Response> {
   const pathSegments = context.params.path ?? [];
   const cacheableGeographyRequest = isPublicGeographyRequest(request, pathSegments);
+  const cacheableCatalogRequest = !cacheableGeographyRequest && isPublicCatalogRequest(request, pathSegments);
+  const cacheablePublicRequest = cacheableGeographyRequest || cacheableCatalogRequest;
   const upstreamBases = resolveProxyApiBases();
   const method = request.method.toUpperCase();
   const requestBody =
@@ -259,7 +301,10 @@ async function proxyRequest(request: NextRequest, context: RouteContext): Promis
     try {
       const init: RequestInit & { duplex?: 'half' } = {
         method,
-        headers: buildUpstreamHeaders(request, requestBody?.byteLength, cacheableGeographyRequest),
+        headers: buildUpstreamHeaders(request, requestBody?.byteLength, {
+          forwardValidators: cacheablePublicRequest,
+          stripCookies: cacheableCatalogRequest,
+        }),
         cache: 'no-store',
         redirect: 'manual',
         signal: controller.signal,
@@ -281,9 +326,9 @@ async function proxyRequest(request: NextRequest, context: RouteContext): Promis
       HOP_BY_HOP_RESPONSE_HEADERS.forEach((header) => responseHeaders.delete(header));
       CACHE_RESPONSE_HEADERS.forEach((header) => responseHeaders.delete(header));
 
-      const preserveGeographyCacheHeaders =
-        cacheableGeographyRequest && hasPublicGeographyCacheHeaders(upstreamResponse);
-      if (preserveGeographyCacheHeaders) {
+      const preservePublicCacheHeaders =
+        cacheablePublicRequest && hasPublicGeographyCacheHeaders(upstreamResponse);
+      if (preservePublicCacheHeaders) {
         GEOGRAPHY_CACHE_RESPONSE_HEADERS.forEach((header) => {
           const value = upstreamResponse.headers.get(header);
           if (value) responseHeaders.set(header, value);

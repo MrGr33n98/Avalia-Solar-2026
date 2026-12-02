@@ -446,7 +446,12 @@ class CompanySerializer < ActiveModel::Serializer
     return nil unless attachment.attached?
 
     begin
-      # Use rails_storage_proxy_url to serve images through the app instead of direct S3 redirects
+      if object.respond_to?(:direct_public_spaces_url, true)
+        direct_url = object.send(:direct_public_spaces_url, attachment)
+        return direct_url if direct_url.present?
+      end
+
+      # Fallback para rails_storage_proxy_url em ambientes locais/test ou storage privado
       options = Rails.application.routes.default_url_options.dup
       options[:port] = 3001 if Rails.env.development? && options[:host] == 'localhost'
 
