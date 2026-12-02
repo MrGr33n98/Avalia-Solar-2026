@@ -842,7 +842,23 @@ Rails.application.routes.draw do
 
       resource :notification_preferences, only: [:show, :update]
 
+      namespace :mission_control do
+        post 'agent/claim', to: 'agent#claim'
+        post 'agent/heartbeat', to: 'agent#heartbeat'
+        post 'agent/submit', to: 'agent#submit'
+      end
+
       namespace :admin do
+        resources :mission_control_tasks, only: %i[index create show] do
+          post :transition, on: :member
+        end
+        get 'mission_control_proposal_reviews', to: 'mission_control_assignments#pending'
+        scope 'mission_control_tasks/:task_id/assignment' do
+          post '/', to: 'mission_control_assignments#create'
+          get '/', to: 'mission_control_assignments#show'
+          post 'revoke', to: 'mission_control_assignments#revoke'
+          post 'review', to: 'mission_control_assignments#review'
+        end
         resources :reviews, only: %i[index show] do
           collection do
             get :pending

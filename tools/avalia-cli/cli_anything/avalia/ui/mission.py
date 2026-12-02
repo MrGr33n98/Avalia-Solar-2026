@@ -51,7 +51,7 @@ def snapshot(root: click.Group, env: str, briefing: dict | None = None) -> dict:
         "queues": cards,
         "agent_dispatch": "not_implemented",
         "human_approval_engine": "not_implemented",
-        "task_persistence": "not_implemented",
+        "task_persistence": "available_when_enabled",
         "admin_parity": "not_verified",
         "mutation_enabled": False,
     }
@@ -87,7 +87,7 @@ def render_board(data: dict, width: int) -> Group:
         Text("Somente leitura | contagens de filas, não tarefas de agentes", style="as.warning"),
         Text("Fonte: " + data["source"], style="as.muted"),
         board,
-        Text("Agentes, aprovações e tarefas persistentes: indisponíveis nesta fase.", style="as.muted"),
+        Text("Use mission board para tarefas e mission approvals para consultar HITL; despacho bloqueado.", style="as.muted"),
         ascli_footer([("avalia mission kanban --live", "consultar filas"), ("avalia mission commands", "explorar comandos"), ("avalia mission approvals", "fila HITL")]),
     )
 
@@ -190,6 +190,81 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             raise click.ClickException(str(exc)) from None
         emit(ctx, "mission.approvals", data, render_approvals)
 
+    from cli_anything.avalia.ui.mission_tasks import (
+        DEPARTMENTS, PRIORITIES, STATUSES, TaskReadError, create_task, list_tasks, render_tasks,
+        show_task, transition_task, render_task_board, render_task_detail,
+    )
+
+    def run_task_action(ctx: Any, command: str, action: Any, risk: str = "R0", renderer: Any = render_tasks) -> None:
+        try:
+            data = action()
+        except TaskReadError as exc:
+            if ctx.as_json:
+                click.echo(json.dumps(build_envelope(command=command, env=ctx.env,
+                    risk_tier=risk, data={"error": "task_request_failed", "message": str(exc)},
+                    dry_run=False, ok=False, duration_ms=0), ensure_ascii=False))
+                raise click.exceptions.Exit(1)
+            raise click.ClickException(str(exc)) from None
+        if ctx.as_json:
+            click.echo(json.dumps(build_envelope(command=command, env=ctx.env,
+                risk_tier=risk, data=data, dry_run=False, ok=True, duration_ms=0), ensure_ascii=False))
+        else:
+            console = get_console()
+            console.print(renderer(data, console.width))
+
+    @mission.command("tasks")
+    @click.option("--page", default=1, type=click.IntRange(1, 10000))
+    @click.option("--per-page", default=20, type=click.IntRange(1, 100))
+    @click.option("--status", type=click.Choice(STATUSES))
+    @click.option("--department", type=click.Choice(DEPARTMENTS))
+    @pass_ctx
+    def tasks(ctx: Any, page: int, per_page: int, status: str | None, department: str | None) -> None:
+        """Lista tarefas persistentes do operador, sem despacho [R0]."""
+        run_task_action(ctx, "mission.tasks", lambda: list_tasks(ctx.env, page, per_page, status, department))
+
+    @mission.command("task-create")
+    @click.option("--request-id", required=True, help="UUID idempotente da solicitação.")
+    @click.option("--title", required=True)
+    @click.option("--department", required=True, type=click.Choice(DEPARTMENTS))
+    @click.option("--priority", default="p2", type=click.Choice(PRIORITIES))
+    @pass_ctx
+    def task_create(ctx: Any, request_id: str, title: str, department: str, priority: str) -> None:
+        """Registra intenção no backlog (não executa ação administrativa) [R2]."""
+        run_task_action(ctx, "mission.task-create",
+            lambda: create_task(ctx.env, request_id, title, department, priority), risk="R2")
+
+    @mission.command("board")
+    @click.option("--page", default=1, type=click.IntRange(1, 10000))
+    @click.option("--per-page", default=20, type=click.IntRange(1, 100))
+    @click.option("--department", type=click.Choice(DEPARTMENTS))
+    @pass_ctx
+    def board(ctx: Any, page: int, per_page: int, department: str | None) -> None:
+        """Kanban de tarefas persistentes, sem executar operações [R0]."""
+        run_task_action(ctx, "mission.board", lambda: list_tasks(ctx.env, page, per_page, department=department),
+                        renderer=render_task_board)
+
+    @mission.command("task-show")
+    @click.argument("task_id", type=click.IntRange(1))
+    @pass_ctx
+    def task_show(ctx: Any, task_id: int) -> None:
+        """Inspeciona tarefa e últimas transições registradas [R0]."""
+        run_task_action(ctx, "mission.task-show", lambda: show_task(ctx.env, task_id), renderer=render_task_detail)
+
+    @mission.command("task-move")
+    @click.argument("task_id", type=click.IntRange(1))
+    @click.option("--to", "target", required=True, type=click.Choice(STATUSES))
+    @click.option("--version", required=True, type=click.IntRange(0))
+    @click.option("--reason", required=True)
+    @pass_ctx
+    def task_move(ctx: Any, task_id: int, target: str, version: int, reason: str) -> None:
+        """Move tarefa de planejamento com versão e motivo; não aprova nem executa [R2]."""
+        run_task_action(ctx, "mission.task-move",
+                        lambda: transition_task(ctx.env, task_id, target, version, reason), risk="R2")
+
+    from cli_anything.avalia.ui.mission_agents import register_agent_commands
+
+    register_agent_commands(mission, pass_ctx)
+
     @mission.command("open")
     @pass_ctx
     def open_mission(ctx: Any) -> None:
@@ -199,23 +274,54 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             return
         console = get_console()
         view = 0
-        names = ("Kanban", "Comandos")
+        names = ("Filas", "Comandos", "Tarefas", "Aprovações", "Propostas")
+        proposal_data = None
+        from cli_anything.avalia.ui.mission_agents import AgentError, proposal_queue, render_proposal_queue
+        task_data = None
+        approval_data = None
+        from cli_anything.avalia.ui.mission_approvals import ApprovalReadError, list_approvals, render_approvals
         data = snapshot(root, ctx.env)
         while True:
             console.clear()
             console.print(Text(" | ".join(("> " if i == view else "") + name
                                          for i, name in enumerate(names)), style="as.accent"))
-            console.print(render_board(data, console.width) if view == 0
-                          else render_inventory(command_inventory(root, "", 12)))
-            console.print(Text("Setas/Tab: navegar | R: consultar filas | Q: sair", style="as.muted"))
+            if view == 0:
+                console.print(render_board(data, console.width))
+            elif view == 1:
+                console.print(render_inventory(command_inventory(root, "", 12)))
+            elif view == 2:
+                console.print(render_task_board(task_data, console.width) if task_data is not None
+                              else Text("Tarefas não consultadas. R para carregar.", style="as.muted"))
+            elif view == 3:
+                console.print(render_approvals(approval_data, console.width) if approval_data is not None
+                              else Text("Aprovações não consultadas. R para carregar.", style="as.muted"))
+            else:
+                console.print(render_proposal_queue(proposal_data) if proposal_data is not None
+                              else Text("Propostas não consultadas. R para carregar.", style="as.muted"))
+            console.print(Text("Setas/Tab: navegar | R: atualizar tela | Q: sair", style="as.muted"))
             key = click.getchar()
             if key.lower() == "q" or key == "\x1b":
                 return
-            if key in ("\t", "\x1b[C", "\x1b[D"):
+            if key in ("\t", "\x1b[C"):
                 view = (view + 1) % len(names)
-            elif key.lower() == "r" and view == 0:
+            elif key == "\x1b[D":
+                view = (view - 1) % len(names)
+            elif key.lower() == "r":
                 try:
-                    data = read_snapshot(ctx, True)
-                except click.ClickException as exc:
-                    console.print(Text(exc.message, style="as.error"))
+                    if view == 0:
+                        data = read_snapshot(ctx, True)
+                    elif view == 2:
+                        task_data = list_tasks(ctx.env)
+                    elif view == 3:
+                        approval_data = list_approvals(ctx.env, "pending", 1, 20)
+                    elif view == 4:
+                        proposal_data = proposal_queue(ctx.env)
+                except (click.ClickException, TaskReadError, ApprovalReadError, AgentError) as exc:
+                    if view == 2:
+                        task_data = None
+                    elif view == 3:
+                        approval_data = None
+                    elif view == 4:
+                        proposal_data = None
+                    console.print(Text(str(exc), style="as.error"))
                     click.getchar()
