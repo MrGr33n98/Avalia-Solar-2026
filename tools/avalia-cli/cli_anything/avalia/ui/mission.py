@@ -278,7 +278,9 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             return
         console = get_console()
         view = 0
-        names = ("Filas", "Comandos", "Tarefas", "Aprovações", "Propostas")
+        names = ("Filas", "Comandos", "Tarefas", "Aprovações", "Propostas", "Planos")
+        plan_data = None
+        from cli_anything.avalia.ui.mission_plans import request_plan, render_plan
         proposal_data = None
         from cli_anything.avalia.ui.mission_agents import AgentError, proposal_queue, render_proposal_queue
         task_data = None
@@ -299,9 +301,12 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             elif view == 3:
                 console.print(render_approvals(approval_data, console.width) if approval_data is not None
                               else Text("Aprovações não consultadas. R para carregar.", style="as.muted"))
-            else:
+            elif view == 4:
                 console.print(render_proposal_queue(proposal_data) if proposal_data is not None
                               else Text("Propostas não consultadas. R para carregar.", style="as.muted"))
+            else:
+                console.print(render_plan(plan_data) if plan_data is not None
+                              else Text("Plano não consultado. R para informar ID da tarefa.", style="as.muted"))
             console.print(Text("Setas/Tab: navegar | R: atualizar tela | Q: sair", style="as.muted"))
             key = click.getchar()
             if key.lower() == "q" or key == "\x1b":
@@ -320,6 +325,9 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
                         approval_data = list_approvals(ctx.env, "pending", 1, 20)
                     elif view == 4:
                         proposal_data = proposal_queue(ctx.env)
+                    elif view == 5:
+                        task_id = click.prompt("ID da tarefa", type=click.IntRange(1))
+                        plan_data = request_plan(ctx.env, task_id)
                 except (click.ClickException, TaskReadError, ApprovalReadError, AgentError) as exc:
                     if view == 2:
                         task_data = None
@@ -327,5 +335,7 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
                         approval_data = None
                     elif view == 4:
                         proposal_data = None
+                    elif view == 5:
+                        plan_data = None
                     console.print(Text(str(exc), style="as.error"))
                     click.getchar()
