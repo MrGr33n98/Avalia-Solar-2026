@@ -33,5 +33,7 @@ describe('market domain registry', () => {
     expect(marketDestination('US', false, origin, true)).toBe(origin);
     expect(marketDestination('US', false, origin, false)).toBe('/markets/us');
     expect(marketDestination('BR', true, origin, true)).toBe(BR_ORIGIN);
+    expect(marketDestination('BR', true, origin, true, 'https://br-staging.example')).toBe('https://br-staging.example');
+    expect(marketDestination('BR', true, origin, true, origin)).toBe(BR_ORIGIN);
   });
 });
