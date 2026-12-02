@@ -25,7 +25,7 @@ def test_read_only_contract_redacts_payload(monkeypatch):
     result = approvals.list_approvals("prod", "pending", 1, 20)
     request = opener.open.call_args.args[0]
     assert request.get_method() == "GET"
-    assert request.full_url.startswith("https://www.avaliasolar.com.br/api/v1/mcp/approvals?")
+    assert request.full_url.startswith("https://api.avaliasolar.com.br/api/v1/mcp/approvals?")
     assert result["items"] == [{"request_uuid": "test-id", "status": "pending", "tool_name": "example"}]
     assert result["mutation_enabled"] is False
     assert "do-not-output" not in json.dumps(result)
