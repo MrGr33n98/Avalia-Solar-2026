@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 type Configuration = { data: { code: string }; states: { code: string; name: string }[] };
 type Directory = {
-  data: { id: number; name: string; market: string; state: string; city: string }[];
+  data: { id: number; company_id: number | null; name: string; market: string; state: string; city: string }[];
   meta: { market: string; has_more: boolean };
 };
 
