@@ -856,6 +856,7 @@ Rails.application.routes.draw do
           post '/', to: 'mission_control_assignments#create'
           get '/', to: 'mission_control_assignments#show'
           post 'revoke', to: 'mission_control_assignments#revoke'
+          post 'review', to: 'mission_control_assignments#review'
         end
         resources :reviews, only: %i[index show] do
           collection do
