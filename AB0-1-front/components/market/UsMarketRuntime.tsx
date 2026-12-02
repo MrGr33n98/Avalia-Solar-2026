@@ -43,6 +43,7 @@ export default function UsMarketRuntime() {
       ad_user_data: 'denied', ad_personalization: 'denied' });
     w.gtag('js', new Date());
     w.gtag('config', id, { send_page_view: false, cookie_domain: 'none',
+      page_location: window.location.origin + '/', page_referrer: '', cookie_flags: 'SameSite=Lax;Secure',
       allow_google_signals: false, allow_ad_personalization_signals: false });
     w.gtag('event', 'page_view', { send_to: id, market_code: 'US', locale: 'en-US',
       page_location: window.location.origin + '/', page_referrer: '', page_title: 'US Solar Directory' });
@@ -58,6 +59,10 @@ export default function UsMarketRuntime() {
     try { localStorage.setItem(CONSENT, allowed ? 'granted' : 'denied'); } catch { return; }
     if (!allowed && consent) {
       (window as Window & { gtag?: (...args: unknown[]) => void }).gtag?.('consent', 'update', { analytics_storage: 'denied' });
+      document.cookie.split(';').forEach(raw => {
+        const name = raw.split('=')[0].trim();
+        if (/^_ga(?:_|$)/.test(name)) document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+      });
       window.location.reload();
       return;
     }
