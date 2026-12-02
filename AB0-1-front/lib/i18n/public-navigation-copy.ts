@@ -421,14 +421,553 @@ const COPY: Record<string, readonly string[]> = {
     "Energía solar en {city}",
     "Energia solar em {city}",
     "{city} 的太阳能"
+  ],
+
+  // Mobile / PWA Side Drawer (MobileCategoriesDrawer)
+  "Entre para salvar empresas, comparar propostas e acompanhar avaliações.": [
+    "Sign in to save companies, compare quotes, and track reviews.",
+    "Inicia sesión para guardar empresas, comparar presupuestos y seguir reseñas.",
+    "Inicie sessão para guardar empresas, comparar propostas e acompanhar avaliações.",
+    "登录以收藏企业、对比报价并跟踪您的评价。"
+  ],
+  "Entrar na conta": [
+    "Sign in",
+    "Iniciar sesión",
+    "Iniciar sessão",
+    "登录账户"
+  ],
+  "Criar conta": [
+    "Create account",
+    "Crear cuenta",
+    "Criar conta",
+    "创建账户"
+  ],
+  "Marketplace": [
+    "Marketplace",
+    "Marketplace",
+    "Marketplace",
+    "平台导航"
+  ],
+  "Navegação do marketplace": [
+    "Marketplace navigation",
+    "Navegación del marketplace",
+    "Navegação do marketplace",
+    "平台主导航"
+  ],
+  "Início": [
+    "Home",
+    "Inicio",
+    "Início",
+    "首页"
+  ],
+  "Empresas": [
+    "Companies",
+    "Empresas",
+    "Empresas",
+    "企业"
+  ],
+  "Comparar empresas": [
+    "Compare companies",
+    "Comparar empresas",
+    "Comparar empresas",
+    "对比企业"
+  ],
+  "Minha conta": [
+    "My account",
+    "Mi cuenta",
+    "A minha conta",
+    "我的账户"
+  ],
+  "Meu painel": [
+    "My dashboard",
+    "Mi panel",
+    "O meu painel",
+    "我的面板"
+  ],
+  "Empresas salvas": [
+    "Saved companies",
+    "Empresas guardadas",
+    "Empresas guardadas",
+    "收藏的企业"
+  ],
+  "Minhas avaliações": [
+    "My reviews",
+    "Mis reseñas",
+    "As minhas avaliações",
+    "我的评价"
+  ],
+  "Minhas propostas": [
+    "My quotes",
+    "Mis presupuestos",
+    "As minhas propostas",
+    "我的报价"
+  ],
+  "Configurações": [
+    "Settings",
+    "Configuración",
+    "Definições",
+    "设置"
+  ],
+  "Descoberta": [
+    "Discover",
+    "Descubrir",
+    "Descobrir",
+    "探索发现"
+  ],
+  "Como funciona": [
+    "How it works",
+    "Cómo funciona",
+    "Como funciona",
+    "使用指南"
+  ],
+  "Conteúdo": [
+    "Content",
+    "Contenido",
+    "Conteúdo",
+    "内容资讯"
+  ],
+  "Para empresas": [
+    "For businesses",
+    "Para empresas",
+    "Para empresas",
+    "企业合作"
+  ],
+  "Anunciar no Avalia Solar": [
+    "List on Avalia Solar",
+    "Anunciarse en Avalia Solar",
+    "Anunciar no Avalia Solar",
+    "入驻 Avalia Solar"
+  ],
+  "Planos e benefícios": [
+    "Plans & benefits",
+    "Planes y beneficios",
+    "Planos e benefícios",
+    "方案与权益"
+  ],
+  "Institucional": [
+    "Company",
+    "Institucional",
+    "Institucional",
+    "关于与支持"
+  ],
+  "Ajuda e suporte": [
+    "Help & support",
+    "Ayuda y soporte",
+    "Ajuda e suporte",
+    "帮助与支持"
+  ],
+  "Sobre o Avalia Solar": [
+    "About Avalia Solar",
+    "Acerca de Avalia Solar",
+    "Sobre o Avalia Solar",
+    "关于 Avalia Solar"
+  ],
+  "Sair": [
+    "Sign out",
+    "Cerrar sesión",
+    "Terminar sessão",
+    "退出登录"
+  ],
+  "Voltar para categorias": [
+    "Back to categories",
+    "Volver a categorías",
+    "Voltar às categorias",
+    "返回分类列表"
+  ],
+  "Voltar ao menu principal": [
+    "Back to main menu",
+    "Volver al menú principal",
+    "Voltar ao menu principal",
+    "返回主菜单"
+  ],
+  "Fechar menu principal": [
+    "Close main menu",
+    "Cerrar menú principal",
+    "Fechar menu principal",
+    "关闭主菜单"
+  ],
+  "Buscar categorias": [
+    "Search categories",
+    "Buscar categorías",
+    "Pesquisar categorias",
+    "搜索分类"
+  ],
+  "Buscar em {category}": [
+    "Search in {category}",
+    "Buscar en {category}",
+    "Pesquisar em {category}",
+    "在 {category} 中搜索"
+  ],
+  "Ver todas as categorias": [
+    "View all categories",
+    "Ver todas las categorías",
+    "Ver todas as categorias",
+    "查看全部分类"
+  ],
+  "Entrar para ver categorias": [
+    "Explore all categories",
+    "Explorar todas las categorías",
+    "Explorar todas as categorias",
+    "浏览全部分类"
+  ],
+  "Ver tudo em {category}": [
+    "View all in {category}",
+    "Ver todo en {category}",
+    "Ver tudo em {category}",
+    "查看 {category} 全部内容"
+  ],
+  "Menu em manutenção": [
+    "Menu under maintenance",
+    "Menú en mantenimiento",
+    "Menu em manutenção",
+    "菜单维护中"
+  ],
+  "Estamos ajustando as categorias. Tente recarregar ou explore todas as opções.": [
+    "We're updating our categories. Try reloading or browse all available options.",
+    "Estamos actualizando las categorías. Intenta recargar o explora todas las opciones.",
+    "Estamos a atualizar as categorias. Tente recarregar ou explore todas as opções.",
+    "我们正在优化分类目录，请尝试刷新或浏览全部选项。"
+  ],
+  "Recarregar menu": [
+    "Reload menu",
+    "Recargar menú",
+    "Recarregar menu",
+    "重新加载菜单"
+  ],
+
+  // Categories Mega Menu & Search
+  "Explorar categorias e nichos de energia solar": [
+    "Explore solar energy categories and specialties",
+    "Explorar categorías y especialidades de energía solar",
+    "Explorar categorias e especialidades de energia solar",
+    "探索太阳能分类与细分领域"
+  ],
+  "Explorar categorias": [
+    "Explore categories",
+    "Explorar categorías",
+    "Explorar categorias",
+    "探索分类"
+  ],
+  "Encontre rapidamente a solução ideal.": [
+    "Quickly find the right solution.",
+    "Encuentra rápidamente la solución ideal.",
+    "Encontre rapidamente a solução ideal.",
+    "快速找到适合您的方案。"
+  ],
+  "Encontre empresas especializadas no que você precisa.": [
+    "Find specialized companies for what you need.",
+    "Encuentra empresas especializadas en lo que necesitas.",
+    "Encontre empresas especializadas no que precisa.",
+    "寻找满足您需求的专业服务商。"
+  ],
+  "Precisa de ajuda?": [
+    "Need help?",
+    "¿Necesitas ayuda?",
+    "Precisa de ajuda?",
+    "需要协助？"
+  ],
+  "Peça orientações e compare propostas verificadas.": [
+    "Get guidance and compare verified quotes.",
+    "Solicita orientación y compara presupuestos verificados.",
+    "Peça orientações e compare propostas verificadas.",
+    "获取专业建议并对比经核验的报价。"
+  ],
+  "Comparar gratuitamente": [
+    "Compare for free",
+    "Comparar gratis",
+    "Comparar gratuitamente",
+    "免费对比"
+  ],
+  "Populares agora:": [
+    "Trending now:",
+    "Populares ahora:",
+    "Populares agora:",
+    "当前热门："
+  ],
+  "Mais de {count} categorias": [
+    "Over {count} categories",
+    "Más de {count} categorías",
+    "Mais de {count} categorias",
+    "超过 {count} 个分类"
+  ],
+  "Ver todas ({count})": [
+    "View all ({count})",
+    "Ver todas ({count})",
+    "Ver todas ({count})",
+    "查看全部 ({count})"
+  ],
+  "Estamos otimizando a árvore de categorias para você. Enquanto isso, explore nossa listagem completa.": [
+    "We're optimizing our category directory for you. In the meantime, browse our full listing.",
+    "Estamos optimizando el directorio de categorías para ti. Mientras tanto, explora nuestro listado completo.",
+    "Estamos a otimizar a árvore de categorias para si. Entretanto, explore a nossa listagem completa.",
+    "我们正在优化分类目录，在此期间您可以浏览完整分类列表。"
+  ],
+  "Acessar todas as categorias": [
+    "Browse all categories",
+    "Acceder a todas las categorías",
+    "Aceder a todas as categorias",
+    "访问全部分类"
+  ],
+  "Buscar categorias de energia solar": [
+    "Search solar energy categories",
+    "Buscar categorías de energía solar",
+    "Pesquisar categorias de energia solar",
+    "搜索太阳能分类"
+  ],
+  "Buscar categoria...": [
+    "Search category...",
+    "Buscar categoría...",
+    "Pesquisar categoria...",
+    "搜索分类..."
+  ],
+  "Filtrando categorias...": [
+    "Filtering categories...",
+    "Filtrando categorías...",
+    "A filtrar categorias...",
+    "正在筛选分类..."
+  ],
+  "Limpar busca": [
+    "Clear search",
+    "Limpiar búsqueda",
+    "Limpar pesquisa",
+    "清除搜索"
+  ],
+
+  // UserAvatarDropdown & Reviewer Navigation
+  "Abrir menu da conta": [
+    "Open account menu",
+    "Abrir menú de la cuenta",
+    "Abrir menu da conta",
+    "打开账户菜单"
+  ],
+  "Membro desde {date}": [
+    "Member since {date}",
+    "Miembro desde {date}",
+    "Membro desde {date}",
+    "注册于 {date}"
+  ],
+  "Conta Avalia Solar": [
+    "Avalia Solar Account",
+    "Cuenta de Avalia Solar",
+    "Conta Avalia Solar",
+    "Avalia Solar 账户"
+  ],
+  "Meu Painel": [
+    "My Dashboard",
+    "Mi Panel",
+    "O Meu Painel",
+    "我的面板"
+  ],
+  "Creator Studio": [
+    "Creator Studio",
+    "Creator Studio",
+    "Creator Studio",
+    "创作者工作室"
+  ],
+  "Meu Perfil Público": [
+    "My Public Profile",
+    "Mi Perfil Público",
+    "O Meu Perfil Público",
+    "我的公开主页"
+  ],
+  "Sair da Conta": [
+    "Sign Out",
+    "Cerrar sesión",
+    "Terminar sessão",
+    "退出账户"
+  ],
+  "Visão geral": [
+    "Overview",
+    "Resumen",
+    "Visão geral",
+    "概览"
+  ],
+  "Meu perfil": [
+    "My profile",
+    "Mi perfil",
+    "O meu perfil",
+    "我的资料"
+  ],
+  "Detalhes do perfil": [
+    "Profile details",
+    "Detalles del perfil",
+    "Detalhes do perfil",
+    "个人资料详情"
+  ],
+  "Avaliações": [
+    "Reviews",
+    "Reseñas",
+    "Avaliações",
+    "评价"
+  ],
+  "Chat": [
+    "Chat",
+    "Chat",
+    "Chat",
+    "消息"
+  ],
+  "Soluções que uso": [
+    "Solutions I use",
+    "Soluciones que uso",
+    "Soluções que utilizo",
+    "我使用的方案"
+  ],
+  "Produtos que uso": [
+    "Products I use",
+    "Productos que uso",
+    "Produtos que utilizo",
+    "我使用的产品"
+  ],
+  "Conquistas": [
+    "Achievements",
+    "Logros",
+    "Conquistas",
+    "成就"
+  ],
+  "Recompensas": [
+    "Rewards",
+    "Recompensas",
+    "Recompensas",
+    "奖励"
+  ],
+  "Notificações": [
+    "Notifications",
+    "Notificaciones",
+    "Notificações",
+    "通知"
+  ],
+
+  // LocationSearch
+  "Localização": [
+    "Location",
+    "Ubicación",
+    "Localização",
+    "地区"
+  ],
+  "Todo Brasil": [
+    "All of Brazil",
+    "Todo Brasil",
+    "Todo o Brasil",
+    "全巴西"
+  ],
+  "Todo {state}": [
+    "All of {state}",
+    "Todo {state}",
+    "Todo o estado ({state})",
+    "{state} 全境"
+  ],
+  "{label}: selecionar localização": [
+    "{label}: select location",
+    "{label}: seleccionar ubicación",
+    "{label}: selecionar localização",
+    "{label}：选择地区"
+  ],
+  "Buscar estado...": [
+    "Search state...",
+    "Buscar estado...",
+    "Pesquisar estado...",
+    "搜索州..."
+  ],
+  "Buscar cidade...": [
+    "Search city...",
+    "Buscar ciudad...",
+    "Pesquisar cidade...",
+    "搜索城市..."
+  ],
+  "Buscar estado": [
+    "Search state",
+    "Buscar estado",
+    "Pesquisar estado",
+    "搜索州"
+  ],
+  "Buscar cidade": [
+    "Search city",
+    "Buscar ciudad",
+    "Pesquisar cidade",
+    "搜索城市"
+  ],
+  "Carregando estados...": [
+    "Loading states...",
+    "Cargando estados...",
+    "A carregar estados...",
+    "正在加载州列表..."
+  ],
+  "Carregando cidades...": [
+    "Loading cities...",
+    "Cargando ciudades...",
+    "A carregar cidades...",
+    "正在加载城市列表..."
+  ],
+  "Nenhum resultado encontrado.": [
+    "No results found.",
+    "No se encontraron resultados.",
+    "Nenhum resultado encontrado.",
+    "未找到结果。"
+  ],
+  "Estados": [
+    "States",
+    "Estados",
+    "Estados",
+    "州"
+  ],
+  "Cidades de {state}": [
+    "Cities in {state}",
+    "Ciudades de {state}",
+    "Cidades de {state}",
+    "{state} 的城市"
+  ],
+  "← Voltar para Estados": [
+    "← Back to States",
+    "← Volver a Estados",
+    "← Voltar aos Estados",
+    "← 返回州列表"
+  ],
+  "Tentar novamente": [
+    "Try again",
+    "Intentar de nuevo",
+    "Tentar novamente",
+    "重试"
+  ],
+  "Todas em {state}": [
+    "All cities in {state}",
+    "Todas en {state}",
+    "Todas em {state}",
+    "{state} 全部城市"
+  ],
+  "Exibindo {shown} de {total} cidades. Refine a busca para encontrar outras.": [
+    "Showing {shown} of {total} cities. Refine your search to see more.",
+    "Mostrando {shown} de {total} ciudades. Refina la búsqueda para ver más.",
+    "A mostrar {shown} de {total} cidades. Refine a pesquisa para encontrar outras.",
+    "显示 {shown} / {total} 个城市，请细化搜索以查看更多。"
+  ],
+  "Lista de cidades salva localmente; pode estar desatualizada.": [
+    "City list cached locally; it may be outdated.",
+    "Lista de ciudades guardada localmente; puede estar desactualizada.",
+    "Lista de cidades guardada localmente; pode estar desatualizada.",
+    "城市列表为本地缓存，可能并非最新。"
   ]
 };
 
-export function publicNavigationText(locale: Locale, source: string): string {
+export function publicNavigationText(
+  locale: Locale,
+  source: string,
+  vars?: Record<string, string | number>,
+): string {
+  let resolved = source;
   const index = TARGETS.indexOf(locale);
-  if (index < 0) return source;
-  if (Object.prototype.hasOwnProperty.call(COPY, source)) return COPY[source][index] || source;
-  const cityPrefix = 'Energia solar em ';
-  if (source.startsWith(cityPrefix)) return COPY['Energia solar em {city}'][index].replace('{city}', source.slice(cityPrefix.length));
-  return source;
+  if (index >= 0) {
+    if (Object.prototype.hasOwnProperty.call(COPY, source)) {
+      resolved = COPY[source][index] || source;
+    } else {
+      const cityPrefix = 'Energia solar em ';
+      if (source.startsWith(cityPrefix)) {
+        resolved = COPY['Energia solar em {city}'][index].replace('{city}', () => source.slice(cityPrefix.length));
+      }
+    }
+  }
+  if (!vars) return resolved;
+  return Object.entries(vars).reduce(
+    (acc, [key, value]) => acc.replaceAll(`{${key}}`, String(value)),
+    resolved,
+  );
 }

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -35,8 +35,9 @@ import { CategoryMotionIcon } from '../categories/CategoryMotionIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { DRAWER_COPY } from '@/lib/i18n/drawer-copy';
+import { localizeCategoryContent } from '@/lib/i18n/home-copy';
+import { NAVIGATION_MESSAGES, type Locale } from '@/lib/i18n/navigation';
 import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
-import { usePathname } from 'next/navigation';
 
 type MobileMenuView = 'main' | 'categories';
 
@@ -61,25 +62,46 @@ function normalizeText(value: string) {
   return normalizeCategoryKey(value).replace(/-/g, ' ');
 }
 
-function filterMainCategories(categories: CategoryTreeNode[], query: string) {
-  const normalizedQuery = normalizeText(query.trim());
+function localizeCategoryName(category: CategoryTreeNode, locale: Locale): string {
+  return localizeCategoryContent(locale, {
+    name: category.name,
+    slug: category.slug,
+    seo_url: category.seo_url,
+  }).name;
+}
+
+function matchesCategoryQuery(category: CategoryTreeNode, normalizedQuery: string, locale: Locale) {
+  const rawMatch = normalizeText(category.name).includes(normalizedQuery);
+  if (rawMatch) return true;
+  if (locale === 'pt-BR') return false;
+  const localized = localizeCategoryName(category, locale);
+  return (
+    normalizeText(localized).includes(normalizedQuery) ||
+    localized.toLowerCase().includes(normalizedQuery)
+  );
+}
+
+function filterMainCategories(categories: CategoryTreeNode[], query: string, locale: Locale) {
+  const trimmed = query.trim();
+  const normalizedQuery = normalizeText(trimmed) || trimmed.toLowerCase();
   if (!normalizedQuery) return categories;
 
   return categories.filter((category) => {
-    const categoryMatches = normalizeText(category.name).includes(normalizedQuery);
+    const categoryMatches = matchesCategoryQuery(category, normalizedQuery, locale);
     const childMatches = category.children?.some((child) =>
-      normalizeText(child.name).includes(normalizedQuery)
+      matchesCategoryQuery(child, normalizedQuery, locale)
     );
     return categoryMatches || childMatches;
   });
 }
 
-function filterSubcategories(category: CategoryTreeNode, query: string) {
-  const normalizedQuery = normalizeText(query.trim());
+function filterSubcategories(category: CategoryTreeNode, query: string, locale: Locale) {
+  const trimmed = query.trim();
+  const normalizedQuery = normalizeText(trimmed) || trimmed.toLowerCase();
   const children = category.children || [];
   if (!normalizedQuery) return children;
 
-  return children.filter((child) => normalizeText(child.name).includes(normalizedQuery));
+  return children.filter((child) => matchesCategoryQuery(child, normalizedQuery, locale));
 }
 
 export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
@@ -89,9 +111,12 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
 }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const router = useRouter();
-  const { locale, messages } = useLocale();
-  const copy = DRAWER_COPY[locale];
+  const { enabled, locale } = useLocale();
+  const activeLocale: Locale = enabled ? locale : 'pt-BR';
+  const copy = DRAWER_COPY[activeLocale];
+  const messages = NAVIGATION_MESSAGES[activeLocale];
   const currentLocale = localeFromPath(usePathname());
+  const publicPath = (path: string) => publicNavigationPath(path, currentLocale);
   const { categories, loading, error } = useCategoriesTree();
   const [view, setView] = useState<MobileMenuView>('main');
   const [selectedCategory, setSelectedCategory] = useState<CategoryTreeNode | null>(null);
@@ -99,18 +124,22 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
 
   const handleViewAllCategories = () => {
     closeDrawer();
-    router.push(publicNavigationPath('/categories', currentLocale));
+    router.push(publicPath('/categories'));
   };
 
   const visibleCategories = useMemo(
-    () => filterMainCategories(categories, query),
-    [categories, query]
+    () => filterMainCategories(categories, query, activeLocale),
+    [categories, query, activeLocale]
   );
 
   const visibleSubcategories = useMemo(
-    () => (selectedCategory ? filterSubcategories(selectedCategory, query) : []),
-    [selectedCategory, query]
+    () => (selectedCategory ? filterSubcategories(selectedCategory, query, activeLocale) : []),
+    [selectedCategory, query, activeLocale]
   );
+
+  const selectedCategoryLabel = selectedCategory
+    ? localizeCategoryName(selectedCategory, activeLocale)
+    : null;
 
   const closeDrawer = () => {
     onClose();
@@ -159,9 +188,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                   type="button"
                   onClick={goBack}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-950 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
-                  aria-label={
-                    selectedCategory ? copy.backCategories : copy.backMain
-                  }
+                  aria-label={selectedCategory ? copy.backCategories : copy.backMain}
                 >
                   <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -170,7 +197,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 <BrandLogo className="h-7" sizes="120px" />
               ) : (
                 <h2 className="truncate text-lg font-semibold tracking-tight text-slate-950">
-                  {selectedCategory ? selectedCategory.name : messages.categories}
+                  {selectedCategoryLabel || messages.categories}
                 </h2>
               )}
             </div>
@@ -192,10 +219,14 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={
-                  selectedCategory ? copy.searchIn.replace('{name}', selectedCategory.name) : copy.searchCategories
+                  selectedCategoryLabel
+                    ? copy.searchIn.replace('{name}', () => selectedCategoryLabel)
+                    : copy.searchCategories
                 }
                 aria-label={
-                  selectedCategory ? copy.searchIn.replace('{name}', selectedCategory.name) : copy.searchCategories
+                  selectedCategoryLabel
+                    ? copy.searchIn.replace('{name}', () => selectedCategoryLabel)
+                    : copy.searchCategories
                 }
                 className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-950 outline-none placeholder:text-slate-400"
               />
@@ -211,22 +242,26 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
               onClose={closeDrawer}
               onOpenCategories={openCategories}
               onLogout={handleLogout}
+              publicPath={publicPath}
+              locale={activeLocale}
             />
           ) : loading ? (
             <LoadingList />
           ) : error && categories.length === 0 ? (
-            <ErrorState />
+            <ErrorState locale={activeLocale} />
           ) : selectedCategory ? (
             <SubcategoryView
               category={selectedCategory}
               subcategories={visibleSubcategories}
               onClose={closeDrawer}
+              locale={activeLocale}
             />
           ) : (
             <MainCategoriesView
               categories={visibleCategories}
               onOpenCategory={openCategory}
               onClose={closeDrawer}
+              locale={activeLocale}
             />
           )}
         </div>
@@ -265,10 +300,9 @@ function DrawerLink({
   icon: React.ElementType;
   onClose: () => void;
 }) {
-  const currentLocale = localeFromPath(usePathname());
   return (
     <Link
-      href={publicNavigationPath(href, currentLocale)}
+      href={href}
       onClick={onClose}
       className={`${MOBILE_NAV_ITEM_CLASS} text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500`}
     >
@@ -295,18 +329,23 @@ function MainMenu({
   onClose,
   onOpenCategories,
   onLogout,
+  publicPath,
+  locale,
 }: {
   user: ReturnType<typeof useAuth>['user'];
   isAuthenticated: boolean;
   onClose: () => void;
   onOpenCategories: () => void;
   onLogout: () => Promise<void>;
+  publicPath: (path: string) => string;
+  locale: Locale;
 }) {
-  const { locale, messages } = useLocale();
   const copy = DRAWER_COPY[locale];
+  const messages = NAVIGATION_MESSAGES[locale];
+
   const marketplaceLinks = [
-    { href: '/', label: messages.home, icon: Home },
-    { href: '/companies', label: messages.companies, icon: Building2 },
+    { href: publicPath('/'), label: messages.home, icon: Home },
+    { href: publicPath('/companies'), label: messages.companies, icon: Building2 },
     { href: '/compare', label: copy.compareCompanies, icon: ArrowRightLeft },
   ];
 
@@ -410,7 +449,7 @@ function MainMenu({
       <DrawerSectionLabel>{copy.discover}</DrawerSectionLabel>
       <nav aria-label={copy.discover}>
         <DrawerLink href="/#como-funciona" label={messages.howItWorks} icon={Info} onClose={onClose} />
-        <DrawerLink href="/blog" label={messages.content} icon={BookOpen} onClose={onClose} />
+        <DrawerLink href={publicPath('/blog')} label={messages.content} icon={BookOpen} onClose={onClose} />
       </nav>
 
       <DrawerSectionLabel>{messages.forCompanies}</DrawerSectionLabel>
@@ -470,8 +509,7 @@ function LoadingList() {
   );
 }
 
-function ErrorState() {
-  const { locale } = useLocale();
+function ErrorState({ locale }: { locale: Locale }) {
   const copy = DRAWER_COPY[locale];
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
@@ -498,15 +536,18 @@ function MainCategoriesView({
   categories,
   onOpenCategory,
   onClose,
+  locale,
 }: {
   categories: CategoryTreeNode[];
   onOpenCategory: (category: CategoryTreeNode) => void;
   onClose: () => void;
+  locale: Locale;
 }) {
   return (
     <div className="border-t border-slate-200">
       {categories.map((category) => {
         const hasChildren = category.children && category.children.length > 0;
+        const displayName = localizeCategoryName(category, locale);
 
         const content = (
           <>
@@ -517,7 +558,7 @@ function MainCategoriesView({
             />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm font-semibold leading-tight text-slate-950">
-                {category.name}
+                {displayName}
               </p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
@@ -559,13 +600,16 @@ function SubcategoryView({
   category,
   subcategories,
   onClose,
+  locale,
 }: {
   category: CategoryTreeNode;
   subcategories: CategoryTreeNode[];
   onClose: () => void;
+  locale: Locale;
 }) {
-  const { locale } = useLocale();
   const copy = DRAWER_COPY[locale];
+  const categoryDisplayName = localizeCategoryName(category, locale);
+
   return (
     <div className="border-t border-slate-200">
       <Link
@@ -587,12 +631,13 @@ function SubcategoryView({
           />
         </span>
         <p className="min-w-0 flex-1 text-[15px] font-medium leading-tight">
-          {copy.viewIn.replace('{name}', category.name)}
+          {copy.viewIn.replace('{name}', () => categoryDisplayName)}
         </p>
         <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} strokeWidth={1.75} aria-hidden="true" />
       </Link>
 
       {subcategories.map((subcategory) => {
+        const subDisplayName = localizeCategoryName(subcategory, locale);
         return (
           <Link
             key={subcategory.id}
@@ -607,7 +652,7 @@ function SubcategoryView({
               size="sm"
             />
             <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug text-slate-950">
-              {subcategory.name}
+              {subDisplayName}
             </p>
             <ChevronRight
               className={MOBILE_NAV_CHEVRON_CLASS}
