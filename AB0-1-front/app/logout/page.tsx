@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { buildApiUrl } from '@/lib/api-config';
+import { useAuthCopy } from '@/components/i18n/useAuthCopy';
 
 type LogoutStatus = 'logging_out' | 'success' | 'error';
 
 export default function LogoutPage() {
   const router = useRouter();
+  const { t } = useAuthCopy();
   const [status, setStatus] = useState<LogoutStatus>('logging_out');
   const [errorMessage, setErrorMessage] = useState<string>('');
   
@@ -50,13 +52,13 @@ export default function LogoutPage() {
           }, 1500);
         } else {
           const data = await response.json().catch(() => ({}));
-          setErrorMessage(data.error || 'Logout failed');
+          setErrorMessage(data.error || t('Falha ao encerrar sessão'));
           setStatus('error');
         }
       } catch (error) {
         if (!active) return;
         console.error('Logout error:', error);
-        setErrorMessage(error instanceof Error ? error.message : 'Unknown error');
+        setErrorMessage(error instanceof Error ? error.message : t('Erro desconhecido'));
         setStatus('error');
         
         // Even if API call fails, clear local data
@@ -82,7 +84,7 @@ export default function LogoutPage() {
       active = false;
       if (redirectTimer) clearTimeout(redirectTimer);
     };
-  }, [router]);
+  }, [router, t]);
   
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
@@ -92,8 +94,8 @@ export default function LogoutPage() {
             <div className="flex justify-center mb-6">
               <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600"></div>
             </div>
-            <h1 className="text-2xl font-bold text-gray-800 mb-2">Saindo...</h1>
-            <p className="text-gray-600">Aguarde enquanto encerramos sua sessão</p>
+            <h1 className="text-2xl font-bold text-gray-800 mb-2">{t('Saindo...')}</h1>
+            <p className="text-gray-600">{t('Aguarde enquanto encerramos sua sessão')}</p>
           </>
         )}
         
@@ -116,9 +118,9 @@ export default function LogoutPage() {
                 </svg>
               </div>
             </div>
-            <h1 className="text-2xl font-bold text-gray-800 mb-2">Logout realizado!</h1>
-            <p className="text-gray-600 mb-4">Sua sessão foi encerrada com sucesso</p>
-            <p className="text-sm text-gray-500">Redirecionando para o login...</p>
+            <h1 className="text-2xl font-bold text-gray-800 mb-2">{t('Logout realizado!')}</h1>
+            <p className="text-gray-600 mb-4">{t('Sua sessão foi encerrada com sucesso')}</p>
+            <p className="text-sm text-gray-500">{t('Redirecionando para o login...')}</p>
           </>
         )}
         
@@ -141,14 +143,14 @@ export default function LogoutPage() {
                 </svg>
               </div>
             </div>
-            <h1 className="text-2xl font-bold text-gray-800 mb-2">Erro ao fazer logout</h1>
-            <p className="text-gray-600 mb-4">{errorMessage || 'Algo deu errado'}</p>
-            <p className="text-sm text-gray-500 mb-6">Sua sessão local foi limpa</p>
+            <h1 className="text-2xl font-bold text-gray-800 mb-2">{t('Erro ao fazer logout')}</h1>
+            <p className="text-gray-600 mb-4">{errorMessage || t('Algo deu errado')}</p>
+            <p className="text-sm text-gray-500 mb-6">{t('Sua sessão local foi limpa')}</p>
             <button 
               onClick={() => router.push('/login')}
               className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
             >
-              Ir para Login
+              {t('Ir para Login')}
             </button>
           </>
         )}

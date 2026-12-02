@@ -1,6 +1,7 @@
 'use client';
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -52,13 +53,22 @@ export function ReviewerSidebar() {
       >
         {/* Header */}
         {!collapsed && (
-          <div className="px-5 pt-5 pb-2">
+          <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {t('MEU PAINEL')}
             </span>
+            {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && (
+              <LanguageSwitcher compact />
+            )}
           </div>
         )}
-        {collapsed && <div className="pt-4" />}
+        {collapsed && (
+          <div className="flex flex-col items-center gap-2 pt-4">
+            {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && (
+              <LanguageSwitcher compact />
+            )}
+          </div>
+        )}
         {!collapsed && <ReviewerIdentityCard />}
 
         {/* Main nav */}

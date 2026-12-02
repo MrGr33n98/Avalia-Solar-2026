@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { Calendar, ArrowRight, ArrowUpRight, ChevronDown, Linkedin, BookOpen } from 'lucide-react';
 import FounderHeroMotion from '@/components/founder/FounderHeroMotion';
 import { trackFounderPageView, trackFounderCtaClick } from '@/components/founder/FounderTelemetry';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
+import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy';
 import styles from './FounderEditorial.module.css';
 
 // SSR is preserved for crawlable copy; animation code is split into independent chunks.
@@ -84,6 +86,7 @@ const FAQS = [
 ];
 
 export default function FounderPageClient() {
+  const { t } = useCompanyDashboardCopy();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>('founder-processo');
   const mobileIndexRef = useRef<HTMLDetailsElement>(null);
@@ -130,29 +133,32 @@ export default function FounderPageClient() {
         className={styles.asideLink}
         onClick={() => { if (mobileIndexRef.current) mobileIndexRef.current.open = false; }}
       >
-        {label}
+        {t(label)}
       </a>
     </li>
   ));
 
   return (
     <div className={styles.page}>
-      <a href="#founder-conteudo" className={styles.skipLink}>Ir para o conteúdo do programa</a>
+      <a href="#founder-conteudo" className={styles.skipLink}>{t('Ir para o conteúdo do programa')}</a>
       <div className={styles.utilityBar}>
         <div className={styles.utilityInner}>
           <span className={styles.utilityLabel}>
             <span aria-hidden="true" className={styles.utilityDot} />
-            AVALIA SOLAR · PROGRAMA FOUNDER 2026
+            {t('AVALIA SOLAR · PROGRAMA FOUNDER 2026')}
           </span>
-          <a
-            href={BOOKING_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.utilityLink}
-            onClick={() => handleBookingClick('topbar')}
-          >
-            Agendar apresentação
-          </a>
+          <div className="flex items-center gap-3">
+            {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && <LanguageSwitcher compact />}
+            <a
+              href={BOOKING_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.utilityLink}
+              onClick={() => handleBookingClick('topbar')}
+            >
+              {t('Agendar apresentação')}
+            </a>
+          </div>
         </div>
       </div>
 
@@ -161,8 +167,8 @@ export default function FounderPageClient() {
       <div className={styles.editorialShell}>
         <main id="founder-conteudo" className={styles.editorialContent}>
           <details className={styles.mobileIndex} ref={mobileIndexRef}>
-            <summary>Explore as seções do Plano Founder</summary>
-            <nav aria-label="Índice do Plano Founder"><ul className={styles.asideList}>{indexLinks}</ul></nav>
+            <summary>{t('Explore as seções do Plano Founder')}</summary>
+            <nav aria-label={t('Índice do Plano Founder')}><ul className={styles.asideList}>{indexLinks}</ul></nav>
           </details>
 
           <div id="founder-processo" className={styles.sectionSlot}>
@@ -188,7 +194,7 @@ export default function FounderPageClient() {
             <div className={styles.founderPortrait}>
               <Image
                 src="/images/felipe-morais-fundador.jpg"
-                alt="Felipe Henrique Morais - Fundador Avalia Solar"
+                alt={t('Felipe Henrique Morais - Fundador Avalia Solar')}
                 fill
                 sizes="160px"
                 className="object-cover object-top"
@@ -200,12 +206,12 @@ export default function FounderPageClient() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-mono font-bold tracking-wider uppercase text-[#0f62fe] bg-[#edf5ff] px-2.5 py-0.5 rounded">
-                    LIDERANÇA &amp; INOVAÇÃO
+                    {t('LIDERANÇA & INOVAÇÃO')}
                   </span>
                   <h3 id="founder-equipe-titulo" className="mt-2 text-2xl font-bold tracking-tight text-[#09172f] sm:text-3xl">
                     Felipe Henrique Morais
                   </h3>
-                  <p className="text-sm font-bold text-[#0f62fe]">Fundador</p>
+                  <p className="text-sm font-bold text-[#0f62fe]">{t('Fundador')}</p>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -224,9 +230,7 @@ export default function FounderPageClient() {
               </div>
 
               <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-                &ldquo;Construímos o Avalia Solar com o propósito de transformar a reputação e o acesso comercial no
-                setor de energia solar no Brasil. O Plano Founder é a nossa forma de abrir as portas e trabalhar
-                lado a lado com as empresas que compartilham da nossa visão de qualidade e transparência.&rdquo;
+                &ldquo;{t('Construímos o Avalia Solar com o propósito de transformar a reputação e o acesso comercial no setor de energia solar no Brasil. O Plano Founder é a nossa forma de abrir as portas e trabalhar lado a lado com as empresas que compartilham da nossa visão de qualidade e transparência.')}&rdquo;
               </p>
 
               <div className={styles.founderActions}>
@@ -238,7 +242,7 @@ export default function FounderPageClient() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#f8ca3a] px-4 py-2.5 text-sm font-bold text-[#09172f] transition-colors hover:bg-[#fed957] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0f62fe]"
                 >
                   <Calendar className="w-4 h-4 text-[#09172f]" />
-                  <span>Agendar Conversa com o Fundador</span>
+                  <span>{t('Agendar Conversa com o Fundador')}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
 
@@ -248,7 +252,7 @@ export default function FounderPageClient() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-[#0f62fe]" />
-                  <span>Ler Artigo Completo no Blog</span>
+                  <span>{t('Ler Artigo Completo no Blog')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -263,13 +267,13 @@ export default function FounderPageClient() {
         <section id="founder-faq" aria-labelledby="founder-faq-titulo" className="py-12 sm:py-16">
           <div className={styles.faqHeading}>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#edf5ff] border border-[#d0e2ff] text-xs font-mono text-[#0043ce] uppercase tracking-wider mb-2">
-              Perguntas Frequentes
+              {t('Perguntas Frequentes')}
             </div>
             <h2 id="founder-faq-titulo" className="text-2xl font-bold tracking-tight text-[#09172f] sm:text-3xl">
-              Esclareça todas as dúvidas sobre o programa
+              {t('Esclareça todas as dúvidas sobre o programa')}
             </h2>
             <p className="mt-2 text-sm text-[#475569]">
-              Compromisso ético e transparência jurídica para você tomar sua decisão com segurança.
+              {t('Compromisso ético e transparência jurídica para você tomar sua decisão com segurança.')}
             </p>
           </div>
 
@@ -288,7 +292,7 @@ export default function FounderPageClient() {
                     aria-expanded={isOpen}
                     aria-controls={`founder-faq-answer-${index}`}
                   >
-                    <span>{faq.q}</span>
+                    <span>{t(faq.q)}</span>
                     <ChevronDown
                       className={`w-5 h-5 text-[#0f62fe] shrink-0 transition-transform duration-200 ${
                         isOpen ? 'transform rotate-180' : ''
@@ -298,7 +302,7 @@ export default function FounderPageClient() {
 
                   {isOpen && (
                     <div id={`founder-faq-answer-${index}`} className={styles.faqAnswer}>
-                      <p>{faq.a}</p>
+                      <p>{t(faq.a)}</p>
                     </div>
                   )}
                 </div>
@@ -315,14 +319,13 @@ export default function FounderPageClient() {
           <div className={styles.finalCallout}>
             <div className="relative z-10 max-w-3xl">
               <span className="text-xs font-bold uppercase tracking-wider text-[#0043ce]">
-                OPORTUNIDADE DE LANÇAMENTO EXCLUSIVA
+                {t('OPORTUNIDADE DE LANÇAMENTO EXCLUSIVA')}
               </span>
               <h2 id="founder-agendar-titulo" className="mt-2 mb-3 text-2xl font-bold leading-tight tracking-tight text-[#09172f] sm:text-4xl">
-                Construa a autoridade digital da sua empresa de energia solar desde agora.
+                {t('Construa a autoridade digital da sua empresa de energia solar desde agora.')}
               </h2>
               <p className="mb-6 max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
-                Agende agora uma conversa de 20 minutos com nosso time comercial. Conheça as condições, reserve sua
-                Brand Page e aproveite os dois meses gratuitos de homologação.
+                {t('Agende agora uma conversa de 20 minutos com nosso time comercial. Conheça as condições, reserve sua Brand Page e aproveite os dois meses gratuitos de homologação.')}
               </p>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -334,7 +337,7 @@ export default function FounderPageClient() {
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#f8ca3a] px-5 py-3 text-sm font-bold text-[#09172f] transition-colors hover:bg-[#fed957]"
                 >
                   <Calendar className="w-4 h-4 text-[#09172f]" />
-                  <span>Agendar apresentação</span>
+                  <span>{t('Agendar apresentação')}</span>
                   <ArrowUpRight className="w-4 h-4" />
                 </a>
 
@@ -344,7 +347,7 @@ export default function FounderPageClient() {
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-[#dde1e6] bg-white px-5 py-3 text-sm font-semibold text-[#09172f] transition-colors hover:bg-[#edf5ff]"
                 >
                   <BookOpen className="h-4 w-4 text-[#0f62fe]" />
-                  <span>Ver Artigo do Plano Founder no Blog</span>
+                  <span>{t('Ver Artigo do Plano Founder no Blog')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
 
@@ -352,7 +355,7 @@ export default function FounderPageClient() {
                   href={`mailto:${CONTACT_EMAIL}?subject=Interesse%20no%20Plano%20Founder`}
                   className="inline-flex min-h-11 items-center justify-center px-2 py-3 text-xs font-semibold text-[#0043ce] hover:underline"
                 >
-                  <span>Falar via E-mail ({CONTACT_EMAIL})</span>
+                  <span>{t('Falar via E-mail ({email})', { email: CONTACT_EMAIL })}</span>
                 </a>
               </div>
             </div>
@@ -362,9 +365,9 @@ export default function FounderPageClient() {
 
           </div>
         </main>
-        <aside aria-label="Nesta página" className={styles.aside}>
-          <p className={styles.asideHeading}>NESTA PÁGINA</p>
-          <nav aria-label="Navegação pelas seções do Plano Founder">
+        <aside aria-label={t('Nesta página')} className={styles.aside}>
+          <p className={styles.asideHeading}>{t('NESTA PÁGINA')}</p>
+          <nav aria-label={t('Navegação pelas seções do Plano Founder')}>
             <ul className={styles.asideList}>{indexLinks}</ul>
           </nav>
         </aside>
@@ -372,21 +375,19 @@ export default function FounderPageClient() {
       {/* NOTA DE RODAPÉ JURÍDICA E DISCLAIMER */}
       <footer className={styles.footer}>
         <p className="max-w-4xl mx-auto leading-relaxed">
-          *Oferta de 2 meses gratuitos válida conforme condições de adesão, elegibilidade e disponibilidade
-          técnica durante o período de lançamento. A Avalia Solar não garante volume de vendas, orçamentos ou
-          posicionamento orgânico fixo. Confirme o escopo detalhado na proposta comercial.
+          {t('*Oferta de 2 meses gratuitos válida conforme condições de adesão, elegibilidade e disponibilidade técnica durante o período de lançamento. A Avalia Solar não garante volume de vendas, orçamentos ou posicionamento orgânico fixo. Confirme o escopo detalhado na proposta comercial.')}
         </p>
         <div className={styles.footerLinks}>
           <Link href="/terms" className="hover:underline">
-            Termos de Uso
+            {t('Termos de Uso')}
           </Link>
           <span>·</span>
           <Link href="/privacy" className="hover:underline">
-            Política de Privacidade
+            {t('Política de Privacidade')}
           </Link>
           <span>·</span>
           <Link href={BLOG_URL} className="hover:underline font-semibold">
-            Artigo do Plano Founder
+            {t('Artigo do Plano Founder')}
           </Link>
           <span>·</span>
           <a
@@ -396,7 +397,7 @@ export default function FounderPageClient() {
             onClick={() => handleBookingClick('footer')}
             className="hover:underline font-bold"
           >
-            Agendamento Oficial (zbooking.us/6shCH)
+            {t('Agendamento Oficial (zbooking.us/6shCH)')}
           </a>
         </div>
       </footer>

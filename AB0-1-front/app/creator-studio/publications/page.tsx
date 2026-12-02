@@ -10,8 +10,10 @@ import { PublicationCard } from '@/components/review-dashboard/publications/Publ
 import { PublicationEmptyState } from '@/components/review-dashboard/publications/PublicationEmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { ShareModal } from '@/components/share/ShareModal';
+import { useReviewerDashboardCopy } from '@/components/i18n/useReviewerDashboardCopy';
 
 export default function PublicacoesPage() {
+  const { t } = useReviewerDashboardCopy();
   const { user, reviewerProfile } = useAuth();
   const [items, setItems] = useState<ReviewerPublication[]>([]);
   const [tab, setTab] = useState<PublicationStatus>('published');
@@ -64,31 +66,31 @@ export default function PublicacoesPage() {
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
-            Nova publicação
+            {t('Nova publicação')}
           </Link>
         }
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <MetricCard
-          label="Publicadas"
+          label={t('Publicadas')}
           value={summary.published || 0}
-          caption="Total do perfil"
+          caption={t('Total do perfil')}
           icon={PenLine}
           iconColor="text-blue-600"
           iconBgColor="bg-blue-50"
         />
         <MetricCard
-          label="Rascunhos"
+          label={t('Rascunhos')}
           value={summary.draft || 0}
-          caption="Prontas para editar"
+          caption={t('Prontas para editar')}
           icon={FileText}
           iconColor="text-amber-600"
           iconBgColor="bg-amber-50"
         />
         <MetricCard
-          label="Interações"
+          label={t('Interações')}
           value={items.reduce((total, item) => total + (item.metrics?.comments || 0), 0)}
-          caption="Comentários nas publicações"
+          caption={t('Comentários nas publicações')}
           icon={Search}
           iconColor="text-slate-500"
           iconBgColor="bg-slate-50"
@@ -104,7 +106,7 @@ export default function PublicacoesPage() {
                 : 'px-3 py-3 text-sm text-slate-500'
             }
           >
-            Publicadas
+            {t('Publicadas')}
           </button>
           <button
             onClick={() => setTab('draft')}
@@ -114,7 +116,7 @@ export default function PublicacoesPage() {
                 : 'px-3 py-3 text-sm text-slate-500'
             }
           >
-            Rascunhos
+            {t('Rascunhos')}
           </button>
         </div>
         <label className="relative block">
@@ -122,19 +124,19 @@ export default function PublicacoesPage() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar publicações..."
+            placeholder={t('Buscar publicações...')}
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-blue-500"
           />
         </label>
         {busy ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-            Carregando publicações...
+            {t('Carregando publicações...')}
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-            {error}
+            {t(error)}
             <button onClick={() => void load()} className="ml-3 font-semibold underline">
-              Tentar novamente
+              {t('Tentar novamente')}
             </button>
           </div>
         ) : filtered.length ? (

@@ -5,8 +5,10 @@ import { ReviewerPageHeader } from '@/components/review-dashboard/layout/Reviewe
 import { PublicationComposer } from '@/components/review-dashboard/publications/PublicationComposer';
 import { reviewerPublicationsApi } from '@/lib/api/reviewerPublications';
 import type { ReviewerPublication } from '@/types/reviewer-publication';
+import { useReviewerDashboardCopy } from '@/components/i18n/useReviewerDashboardCopy';
 
 export default function EditPublicationPage() {
+  const { t } = useReviewerDashboardCopy();
   const params = useParams<{ id: string }>();
   const [publication, setPublication] = useState<ReviewerPublication>();
   const [error, setError] = useState('');
@@ -29,11 +31,11 @@ export default function EditPublicationPage() {
         ]}
       />
       {error ? (
-        <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>
+        <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{t(error)}</p>
       ) : publication ? (
         <PublicationComposer publication={publication} />
       ) : (
-        <p className="text-sm text-slate-500">Carregando...</p>
+        <p className="text-sm text-slate-500">{t('Carregando...')}</p>
       )}
     </div>
   );
