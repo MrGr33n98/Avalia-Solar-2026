@@ -6,6 +6,7 @@ import json
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import click
@@ -106,7 +107,7 @@ def agent_action(env: str, action: str, proposal: str | None = None) -> dict:
 
 
 def _safe(value: object) -> str:
-    return "".join(c if c.isprintable() or c == "\n" else " " for c in str(value))
+    return "".join(c if c.isprintable() or c == "\n" else ascii(c)[1:-1] for c in str(value))
 
 
 def render_assignment(result: dict) -> Group:
@@ -124,6 +125,37 @@ def render_assignment(result: dict) -> Group:
                        Text(_safe(review.get("decision", "-")) + " | " + _safe(review.get("reason", "-")))])
     output.append(Text("Nenhuma operação de negócio autorizada.", style="as.warning"))
     return Group(*output)
+
+
+def proposal_queue(env: str, page: int = 1, per_page: int = 20) -> dict:
+    if not 1 <= page <= 10000 or not 1 <= per_page <= 100:
+        raise AgentError("Paginação inválida.")
+    token = os.environ.get("AVALIA_MISSION_OPERATOR_TOKEN", "").strip()
+    if TOKEN_PATTERN.fullmatch(token):
+        raise AgentError("Credencial de agente não pode consultar a fila administrativa.")
+    path = "/api/v1/admin/mission_control_proposal_reviews?" + urllib.parse.urlencode(
+        {"page": page, "per_page": per_page})
+    body = _request(env, "GET", path, token)
+    rows, meta = body.get("data"), body.get("meta")
+    if not isinstance(rows, list) or len(rows) > per_page or not isinstance(meta, dict):
+        raise AgentError("Contrato de fila inválido.")
+    items = [_summary({"data": row}) for row in rows]
+    return {"items": items, "environment": env, "pagination": {
+        k: meta[k] for k in ("page", "per_page", "total") if type(meta.get(k)) is int},
+        "execution_enabled": False}
+
+
+def render_proposal_queue(result: dict) -> Group:
+    table = Table(box=panel_box(), expand=True)
+    for label in ("Tarefa", "Agente", "Executor", "Versão", "Enviado"):
+        table.add_column(label, overflow="fold")
+    for row in result["items"]:
+        table.add_row(*(Text(_safe(row.get(k, "-"))) for k in (
+            "task_id", "agent_name", "executor", "task_version", "submitted_at")))
+    return Group(Text("MISSION CONTROL / PROPOSTAS PENDENTES", style="as.primary"),
+                 Text(f"Ambiente: {result['environment']} | Página: {result['pagination'].get('page', '?')} | Total: {result['pagination'].get('total', '?')}", style="as.muted"),
+                 table, Text("Inspecione: avalia mission agent-show ID", style="as.accent"),
+                 Text("Revisão textual não autoriza execução.", style="as.warning"))
 
 
 def register_agent_commands(mission, pass_ctx) -> None:
@@ -177,6 +209,21 @@ def register_agent_commands(mission, pass_ctx) -> None:
     def show(ctx, task_id):
         """Consulta atribuição e proposta de uma tarefa [R0]."""
         emit(ctx, lambda: operator_assignment(ctx.env, task_id, "show"))
+
+    @mission.command("proposal-queue")
+    @click.option("--page", default=1, type=click.IntRange(1, 10000))
+    @click.option("--per-page", default=20, type=click.IntRange(1, 100))
+    @pass_ctx
+    def queue(ctx, page, per_page):
+        """Lista propostas pendentes de revisão do operador [R0]."""
+        try:
+            result = proposal_queue(ctx.env, page, per_page)
+        except AgentError as exc:
+            raise click.ClickException(str(exc)) from None
+        if ctx.as_json:
+            click.echo(json.dumps(result, ensure_ascii=False))
+        else:
+            get_console().print(render_proposal_queue(result))
 
     @mission.command("proposal-review")
     @click.argument("task_id", type=click.IntRange(1))
