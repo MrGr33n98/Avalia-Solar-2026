@@ -35,4 +35,4 @@ PR #280 consolidada contra main, com conflitos de dois arquivos reconciliados co
 Autenticação reforçada do aprovador, autorização do plano exato, lock e execução transacional/compensação, auditoria de efeitos de Company, rate limits e isolamento de executores. Ampliar adapters e cobertura ActiveAdmin somente após o primeiro fluxo aprovado.
 
 ## Correção CI #281
-O preview utiliza a formatação de título do domínio SeoStandardizable (incluindo sufixo/truncamento), rejeita títulos cujo resultado não seja idempotente e não salva Company. O parser usa objeto intermediário não derivado de Hash para rejeitar chaves duplicadas. Ainda é necessário avaliar demais callbacks antes de qualquer apply.
+O preview utiliza a formatação de título do domínio SeoStandardizable (incluindo sufixo/truncamento), rejeita títulos cujo resultado não seja idempotente e não salva Company. O parser lê explicitamente um objeto JSON plano com três pares escalares e rejeita chaves duplicadas após decodificação, sem depender de callbacks de Hash ou opções vulneráveis da versão do parser. Ainda é necessário avaliar demais callbacks antes de qualquer apply.

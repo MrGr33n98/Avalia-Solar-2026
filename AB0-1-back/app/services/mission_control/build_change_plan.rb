@@ -2,6 +2,7 @@
 
 require 'json'
 require 'digest'
+require 'strscan'
 
 module MissionControl
   class BuildChangePlan
@@ -11,19 +12,44 @@ module MissionControl
 
     OPERATION = 'company.update_seo_title'
     TTL = 30.minutes
-    # Strict parsing: duplicate keys must not silently replace a reviewed value.
-    class UniqueObject
-      attr_reader :values
+    # The contract is a flat object with exactly three scalar values.
+    # Parse its structure explicitly; JSON.parse on the entire object can
+    # silently discard duplicate keys depending on the installed JSON version.
+    JSON_STRING = /"(?:[^"\\\x00-\x1f]|\\(?:["\\\/bfnrt]|u[0-9a-fA-F]{4}))*"/
+    JSON_INTEGER = /(?:0|[1-9][0-9]{0,18})/
+    JSON_WHITESPACE = /[ \t\r\n]*/
 
-      def initialize
-        @values = {}
+    def self.parse_flat_object(proposal)
+      raise Invalid unless proposal.is_a?(String) && proposal.valid_encoding? && proposal.bytesize <= 16_384
+
+      scanner = StringScanner.new(proposal)
+      scanner.skip(JSON_WHITESPACE)
+      raise Invalid unless scanner.scan(/\{/)
+
+      values = {}
+      3.times do |index|
+        scanner.skip(JSON_WHITESPACE)
+        raw_key = scanner.scan(JSON_STRING)
+        raise Invalid unless raw_key
+
+        key = JSON.parse(raw_key)
+        raise Invalid if values.key?(key)
+
+        scanner.skip(JSON_WHITESPACE)
+        raise Invalid unless scanner.scan(/:/)
+
+        scanner.skip(JSON_WHITESPACE)
+        raw_value = scanner.scan(JSON_STRING) || scanner.scan(JSON_INTEGER)
+        raise Invalid unless raw_value
+
+        values[key] = JSON.parse(raw_value)
+        scanner.skip(JSON_WHITESPACE)
+        raise Invalid unless scanner.scan(index == 2 ? /\}/ : /,/)
       end
+      scanner.skip(JSON_WHITESPACE)
+      raise Invalid unless scanner.eos?
 
-      def []=(key, value)
-        raise Invalid if @values.key?(key)
-
-        @values[key] = value
-      end
+      values
     end
 
     def self.digest(payload)
@@ -31,10 +57,7 @@ module MissionControl
     end
 
     def self.parse(proposal)
-      parsed = JSON.parse(proposal, object_class: UniqueObject, max_nesting: 5)
-      raise Invalid unless parsed.is_a?(UniqueObject)
-
-      value = parsed.values
+      value = parse_flat_object(proposal)
       unless value.is_a?(Hash) && value.keys.sort == %w[company_id operation seo_title] &&
              value['operation'] == OPERATION && value['company_id'].is_a?(Integer) &&
              value['company_id'].positive? && value['company_id'] <= 9_223_372_036_854_775_807
