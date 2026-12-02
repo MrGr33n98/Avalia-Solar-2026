@@ -10,6 +10,10 @@ module MissionControl
           spec = Adapters::Catalog.fetch(operation)
           id_key = spec[:id_key]
 
+          if operation.start_with?('market_company_presence.') && !Markets::UsDirectory.enabled?
+            raise TypedAdapters::Invalid
+          end
+
           case operation
           when 'review.approve_media'
             media = record.review_media.find(input.fetch('media_id'))
