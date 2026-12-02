@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { parseUsOrigin } from '@/lib/markets/domain-registry';
+import { eligibleUsAnalytics } from '@/lib/markets/us-analytics-policy';
 
 const CONSENT = 'avalia_us_analytics_v1';
 const SCRIPT_ID = 'avalia-us-analytics';
@@ -26,10 +27,12 @@ export default function UsMarketRuntime() {
         }).catch(() => {});
       }
     }
-    if (process.env.NEXT_PUBLIC_US_ANALYTICS_ENABLED !== 'true' ||
-        !/^G-[A-Z0-9]{4,20}$/.test(id) ||
-        id === process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
-        (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true) return;
+    if (!eligibleUsAnalytics({
+      enabled: process.env.NEXT_PUBLIC_US_ANALYTICS_ENABLED === 'true',
+      measurementId: id, brMeasurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
+      origin: window.location.origin, configuredOrigin: origin,
+      gpc: (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true
+    })) return;
     setEligible(true);
     try { setConsent(localStorage.getItem(CONSENT) === 'granted'); } catch { /* default denied */ }
   }, [id]);
