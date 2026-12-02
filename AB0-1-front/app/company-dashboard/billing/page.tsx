@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ErrorBanner } from '@/components/billing/ErrorBanner';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
+import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy';
 
 // ─── Animações ────────────────────────────────────────────────────────────
 
@@ -34,6 +36,7 @@ const modalVariant: Variants = {
 };
 
 export default function BillingDashboardPage() {
+  const { t } = useCompanyDashboardCopy();
   const { user, isAuthenticated } = useAuth();
   const {
     subscription,
@@ -85,7 +88,7 @@ export default function BillingDashboardPage() {
     if (!entPlan) return;
 
     if (!justification.trim() || !phoneContact.trim()) {
-      setModalError('Por favor, preencha a justificativa e o telefone de contato.');
+      setModalError(t('Por favor, preencha a justificativa e o telefone de contato.'));
       return;
     }
 
@@ -103,9 +106,9 @@ export default function BillingDashboardPage() {
       }
 
       await requestEnterpriseLead(entPlan.id, payload);
-      setModalSuccessMessage('Sua solicitação de plano Enterprise foi enviada! Nosso time comercial entrará em contato em breve.');
+      setModalSuccessMessage(t('Sua solicitação de plano Enterprise foi enviada! Nosso time comercial entrará em contato em breve.'));
     } catch (err: any) {
-      setModalError(err?.message || 'Falha ao enviar solicitação.');
+      setModalError(err?.message || t('Falha ao enviar solicitação.'));
     } finally {
       setModalSubmitting(false);
     }
@@ -115,25 +118,28 @@ export default function BillingDashboardPage() {
     <div className="container mx-auto px-4 py-8 max-w-5xl space-y-8 min-h-screen">
       
       {/* Breadcrumb e botão de voltar */}
-      <div className="flex items-center gap-4">
-        <Button asChild size="sm" variant="outline" className="clay-chip rounded-full border-slate-200 bg-white hover:bg-slate-50 text-slate-700 h-9">
-          <Link href="/dashboard">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Voltar ao painel
-          </Link>
-        </Button>
-        <span className="text-slate-350">/</span>
-        <span className="text-slate-500 text-sm font-semibold">Faturamento e Assinatura</span>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Button asChild size="sm" variant="outline" className="clay-chip rounded-full border-slate-200 bg-white hover:bg-slate-50 text-slate-700 h-9">
+            <Link href="/dashboard">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              {t('Voltar ao painel')}
+            </Link>
+          </Button>
+          <span className="text-slate-350">/</span>
+          <span className="text-slate-500 text-sm font-semibold">{t('Faturamento e Assinatura')}</span>
+        </div>
+        {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && <LanguageSwitcher compact />}
       </div>
 
       {/* Título de seção */}
       <div className="space-y-2 text-left">
         <h2 className="text-3xl font-black tracking-tight text-slate-950 flex items-center gap-2.5">
           <CreditCard className="h-8 w-8 text-brand-blue" />
-          Faturamento
+          {t('Faturamento')}
         </h2>
         <p className="text-sm text-slate-500 max-w-xl">
-          Gerencie o plano da sua empresa, visualize informações de pagamento, data de renovação e solicite upgrades de vitrine comercial.
+          {t('Gerencie o plano da sua empresa, visualize informações de pagamento, data de renovação e solicite upgrades de vitrine comercial.')}
         </p>
       </div>
 
@@ -151,7 +157,7 @@ export default function BillingDashboardPage() {
       {/* Bloco principal: Plano Atual */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
-          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400">Plano Ativo</h5>
+          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t('Plano Ativo')}</h5>
           {isFree && plans.some(p => p.slug === 'pro') && (
             <UpgradeButton
               onClick={handleUpgradeClick}
@@ -185,10 +191,10 @@ export default function BillingDashboardPage() {
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green text-white shadow-sm">
                     <Zap className="h-4.5 w-4.5" />
                   </div>
-                  <h6 className="font-black text-slate-950 text-base">Fazer Upgrade para Pro</h6>
+                  <h6 className="font-black text-slate-950 text-base">{t('Fazer Upgrade para Pro')}</h6>
                 </div>
                 <p className="text-xs leading-relaxed text-slate-500 mb-4">
-                  Destaque sua empresa removendo concorrentes do seu entorno e ative CTAs personalizados direcionados para o seu WhatsApp ou site corporativo.
+                  {t('Destaque sua empresa removendo concorrentes do seu entorno e ative CTAs personalizados direcionados para o seu WhatsApp ou site corporativo.')}
                 </p>
                 <ul className="space-y-2 mb-6">
                   {['CTAs Personalizados', 'Sem Banners de Concorrentes', 'Patrocínio de Vitrine'].map((f) => (
@@ -196,7 +202,7 @@ export default function BillingDashboardPage() {
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand-green/10 text-brand-green">
                         <Check className="h-3 w-3" />
                       </span>
-                      <span>{f}</span>
+                      <span>{t(f)}</span>
                     </li>
                   ))}
                 </ul>
@@ -206,7 +212,7 @@ export default function BillingDashboardPage() {
                 disabled={actionLoading}
                 className="w-full h-11 rounded-full bg-brand-green hover:bg-brand-green/90 text-white border-0 shadow-sm"
               >
-                {actionLoading ? 'Processando...' : 'Quero o plano Pro'}
+                {actionLoading ? t('Processando...') : t('Quero o plano Pro')}
               </Button>
             </div>
           )}
@@ -218,10 +224,10 @@ export default function BillingDashboardPage() {
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-purple text-white shadow-sm">
                   <ShieldCheck className="h-4.5 w-4.5" />
                 </div>
-                <h6 className="font-black text-slate-950 text-base">Contratar Enterprise</h6>
+                <h6 className="font-black text-slate-950 text-base">{t('Contratar Enterprise')}</h6>
               </div>
               <p className="text-xs leading-relaxed text-slate-500 mb-4">
-                Leve a sua equipe de vendas para o próximo nível com dados qualificados de tráfego, sinais reais de intenção de compra e webhooks para o seu CRM.
+                {t('Leve a sua equipe de vendas para o próximo nível com dados qualificados de tráfego, sinais reais de intenção de compra e webhooks para o seu CRM.')}
               </p>
               <ul className="space-y-2 mb-6">
                 {['Mapeamento de Intent Signals', 'Webhooks e Integração', 'Relatórios Customizados'].map((f) => (
@@ -229,7 +235,7 @@ export default function BillingDashboardPage() {
                     <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand-purple/10 text-brand-purple">
                       <Check className="h-3 w-3" />
                     </span>
-                    <span>{f}</span>
+                    <span>{t(f)}</span>
                   </li>
                 ))}
               </ul>
@@ -240,7 +246,7 @@ export default function BillingDashboardPage() {
                 disabled
                 className="w-full h-11 rounded-full bg-slate-100 text-slate-400 border border-slate-200 cursor-default"
               >
-                Solicitação Comercial Registrada
+                {t('Solicitação Comercial Registrada')}
               </Button>
             ) : (
               <Button
@@ -248,7 +254,7 @@ export default function BillingDashboardPage() {
                 disabled={actionLoading}
                 className="w-full h-11 rounded-full bg-brand-purple hover:bg-brand-purple/90 text-white border-0 shadow-sm"
               >
-                Solicitar Apresentação Enterprise
+                {t('Solicitar Apresentação Enterprise')}
               </Button>
             )}
           </div>
@@ -259,20 +265,20 @@ export default function BillingDashboardPage() {
       <div className="space-y-4 pt-6 border-t border-slate-200/50">
         <h5 className="text-xs font-bold uppercase tracking-wider text-slate-450 flex items-center gap-1.5">
           <HelpCircle className="h-4 w-4" />
-          Perguntas Frequentes sobre Cobrança
+          {t('Perguntas Frequentes sobre Cobrança')}
         </h5>
         
         <div className="grid gap-4 md:grid-cols-2 text-xs">
           <div className="p-5 rounded-2xl border border-white bg-white/40 space-y-2">
-            <h6 className="font-bold text-slate-900">Como são cobradas as assinaturas?</h6>
+            <h6 className="font-bold text-slate-900">{t('Como são cobradas as assinaturas?')}</h6>
             <p className="leading-relaxed text-slate-500">
-              O plano Pro é cobrado anualmente e de forma recorrente em seu cartão de crédito através do Stripe. Você pode cancelar ou alterar a qualquer momento.
+              {t('O plano Pro é cobrado anualmente e de forma recorrente em seu cartão de crédito através do Stripe. Você pode cancelar ou alterar a qualquer momento.')}
             </p>
           </div>
           <div className="p-5 rounded-2xl border border-white bg-white/40 space-y-2">
-            <h6 className="font-bold text-slate-900">Posso rebaixar para o plano gratuito?</h6>
+            <h6 className="font-bold text-slate-900">{t('Posso rebaixar para o plano gratuito?')}</h6>
             <p className="leading-relaxed text-slate-500">
-              Sim. Ao gerenciar sua assinatura e solicitar o cancelamento, seu plano permanecerá Pro até o fim do período já pago e depois retornará automaticamente para o Gratuito.
+              {t('Sim. Ao gerenciar sua assinatura e solicitar o cancelamento, seu plano permanecerá Pro até o fim do período já pago e depois retornará automaticamente para o Gratuito.')}
             </p>
           </div>
         </div>
@@ -313,10 +319,10 @@ export default function BillingDashboardPage() {
                   <ShieldCheck className="h-6 w-6" />
                 </div>
                 <h3 className="text-2xl font-black tracking-tight text-slate-950">
-                  Solicitar plano Enterprise
+                  {t('Solicitar plano Enterprise')}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                  Fale com nosso time corporativo. Diga quais as suas necessidades de integração e governança para sua operação B2B.
+                  {t('Fale com nosso time corporativo. Diga quais as suas necessidades de integração e governança para sua operação B2B.')}
                 </p>
               </div>
 
@@ -332,7 +338,7 @@ export default function BillingDashboardPage() {
                     onClick={() => setIsEnterpriseModalOpen(false)}
                     className="w-full h-11 rounded-full bg-slate-900 hover:bg-slate-800 text-white"
                   >
-                    Entendido
+                    {t('Entendido')}
                   </Button>
                 </div>
               ) : (
@@ -341,7 +347,7 @@ export default function BillingDashboardPage() {
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Telefone para Contato comercial *
+                      {t('Telefone para Contato comercial *')}
                     </label>
                     <Input
                       type="text"
@@ -356,12 +362,12 @@ export default function BillingDashboardPage() {
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      MRR Estimado no mercado Solar (Opcional)
+                      {t('MRR Estimado no mercado Solar (Opcional)')}
                     </label>
                     <Input
                       type="number"
                       disabled={modalSubmitting}
-                      placeholder="Faturamento mensal recorrente em solar"
+                      placeholder={t('Faturamento mensal recorrente em solar')}
                       value={estimatedMrr}
                       onChange={(e) => setEstimatedMrr(e.target.value)}
                       className="rounded-xl h-11 border-slate-200 bg-white/60 focus-visible:ring-brand-purple focus-visible:ring-1"
@@ -370,13 +376,13 @@ export default function BillingDashboardPage() {
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Justificativa de Integração ou Governança *
+                      {t('Justificativa de Integração ou Governança *')}
                     </label>
                     <textarea
                       required
                       disabled={modalSubmitting}
                       rows={4}
-                      placeholder="Ex: Queremos integrar leads recebidos no marketplace diretamente com nosso CRM RD Station via webhook e precisamos de signals de intenção da vitrine."
+                      placeholder={t('Ex: Queremos integrar leads recebidos no marketplace diretamente com nosso CRM RD Station via webhook e precisamos de signals de intenção da vitrine.')}
                       value={justification}
                       onChange={(e) => setJustification(e.target.value)}
                       className="flex w-full rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-purple focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50"
@@ -391,14 +397,14 @@ export default function BillingDashboardPage() {
                       onClick={() => setIsEnterpriseModalOpen(false)}
                       className="w-full h-11 rounded-full border-slate-200 hover:bg-slate-50"
                     >
-                      Cancelar
+                      {t('Cancelar')}
                     </Button>
                     <Button
                       type="submit"
                       disabled={modalSubmitting}
                       className="w-full h-11 rounded-full bg-brand-purple hover:bg-brand-purple/90 text-white border-0 shadow-lg"
                     >
-                      {modalSubmitting ? 'Processando...' : 'Solicitar Contato Comercial'}
+                      {modalSubmitting ? t('Processando...') : t('Solicitar Contato Comercial')}
                     </Button>
                   </div>
                 </form>

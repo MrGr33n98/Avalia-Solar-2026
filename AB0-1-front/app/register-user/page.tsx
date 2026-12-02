@@ -15,8 +15,10 @@ const EMAIL_REGEX = /^(?:[a-zA-Z0-9!#$%&'*+\/?^_`{|}~\-]+(?:\.[a-zA-Z0-9!#$%&'*+
 
 import { Shield, BarChart3, CheckCircle2, Lock, Star, User, Mail, Calendar, KeyRound } from 'lucide-react';
 import Image from 'next/image';
+import { useAuthCopy } from '@/components/i18n/useAuthCopy';
 
 export default function RegisterUserPage() {
+  const { t } = useAuthCopy();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,27 +64,27 @@ export default function RegisterUserPage() {
     e.preventDefault();
 
     if (!name || name.trim().length < 3 || name.length > 100) {
-      setError('Nome completo deve ter entre 3 e 100 caracteres');
+      setError(t('Nome completo deve ter entre 3 e 100 caracteres'));
       return;
     }
     if (!EMAIL_REGEX.test(email)) {
-      setError('E-mail inválido');
+      setError(t('E-mail inválido'));
       return;
     }
     if (password !== passwordConfirmation) {
-      setError('Senha e confirmação não conferem');
+      setError(t('Senha e confirmação não conferem'));
       return;
     }
     if (passwordScore < 100) {
-      setError('Senha fraca. Use maiúscula, minúscula, número e 8+ caracteres');
+      setError(t('Senha fraca. Use maiúscula, minúscula, número e 8+ caracteres'));
       return;
     }
     if (!isAdult) {
-      setError('É necessário ser maior de 18 anos');
+      setError(t('É necessário ser maior de 18 anos'));
       return;
     }
     if (!terms) {
-      setError('Você precisa aceitar os Termos de Uso e a Política de Privacidade');
+      setError(t('Você precisa aceitar os Termos de Uso e a Política de Privacidade'));
       return;
     }
 
@@ -102,7 +104,7 @@ export default function RegisterUserPage() {
       // Login after email confirmation preserves the original destination.
       setSubmitted(true);
     } catch (err: any) {
-      setError(err?.message || 'Falha no cadastro');
+      setError(err?.message || t('Falha no cadastro'));
     } finally {
       setIsLoading(false);
     }
@@ -114,7 +116,7 @@ export default function RegisterUserPage() {
       <div className="absolute inset-0 pointer-events-none overflow-hidden hidden lg:block opacity-10">
         <Image
           src="/pricing-hero-solar-bg.jpg"
-          alt="Solar Panels Background"
+          alt={t('Painéis solares ao fundo')}
           fill
           className="object-cover object-left"
           priority
@@ -127,13 +129,18 @@ export default function RegisterUserPage() {
         <div className="hidden lg:flex flex-col space-y-10 pl-4 xl:pl-8">
           <div className="space-y-4 max-w-lg">
             <div className="inline-flex items-center px-3 py-1 rounded-full bg-blue-600 text-white text-xs font-bold uppercase tracking-wider">
-              Junte-se à Avalia Solar
+              {t('Junte-se à Avalia Solar')}
             </div>
             <h1 className="text-4xl xl:text-5xl font-extrabold text-slate-900 leading-tight">
-              Crie sua conta e acesse <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-500">recursos exclusivos</span>
+              {t('Crie sua conta e acesse')}{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-500">
+                {t('recursos exclusivos')}
+              </span>
             </h1>
             <p className="text-slate-600 text-lg">
-              Compare empresas verificadas, receba orçamentos personalizados e tome decisões com mais confiança e segurança.
+              {t(
+                'Compare empresas verificadas, receba orçamentos personalizados e tome decisões com mais confiança e segurança.'
+              )}
             </p>
           </div>
 
@@ -143,8 +150,10 @@ export default function RegisterUserPage() {
                 <Shield className="w-6 h-6 text-blue-600" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900">Acesso a orçamentos gratuitos</h3>
-                <p className="text-sm text-slate-500">Receba até 4 orçamentos de empresas verificadas.</p>
+                <h3 className="font-bold text-slate-900">{t('Acesso a orçamentos gratuitos')}</h3>
+                <p className="text-sm text-slate-500">
+                  {t('Receba até 4 orçamentos de empresas verificadas.')}
+                </p>
               </div>
             </div>
 
@@ -153,8 +162,10 @@ export default function RegisterUserPage() {
                 <BarChart3 className="w-6 h-6 text-green-600" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900">Comparação inteligente</h3>
-                <p className="text-sm text-slate-500">Compare preços, avaliações e soluções lado a lado.</p>
+                <h3 className="font-bold text-slate-900">{t('Comparação inteligente')}</h3>
+                <p className="text-sm text-slate-500">
+                  {t('Compare preços, avaliações e soluções lado a lado.')}
+                </p>
               </div>
             </div>
 
@@ -163,8 +174,10 @@ export default function RegisterUserPage() {
                 <CheckCircle2 className="w-6 h-6 text-amber-500" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900">Empresas verificadas</h3>
-                <p className="text-sm text-slate-500">Trabalhamos apenas com parceiros confiáveis.</p>
+                <h3 className="font-bold text-slate-900">{t('Empresas verificadas')}</h3>
+                <p className="text-sm text-slate-500">
+                  {t('Trabalhamos apenas com parceiros confiáveis.')}
+                </p>
               </div>
             </div>
 
@@ -173,15 +186,18 @@ export default function RegisterUserPage() {
                 <Lock className="w-6 h-6 text-purple-600" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900">Seus dados protegidos</h3>
-                <p className="text-sm text-slate-500">Privacidade e segurança são nossa prioridade.</p>
+                <h3 className="font-bold text-slate-900">{t('Seus dados protegidos')}</h3>
+                <p className="text-sm text-slate-500">
+                  {t('Privacidade e segurança são nossa prioridade.')}
+                </p>
               </div>
             </div>
           </div>
 
           <p className="mt-8 text-sm leading-6 text-slate-500">
-            Sua conta será protegida por confirmação de e-mail.
-            Avaliações publicadas seguem as regras de moderação do Avalia Solar.
+            {t(
+              'Sua conta será protegida por confirmação de e-mail. Avaliações publicadas seguem as regras de moderação do Avalia Solar.'
+            )}
           </p>
         </div>
 
@@ -192,9 +208,11 @@ export default function RegisterUserPage() {
               <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mb-4 mx-auto text-blue-600">
                 <User className="w-6 h-6" />
               </div>
-              <CardTitle className="text-2xl font-bold text-center text-slate-900">Cadastro de Usuário</CardTitle>
+              <CardTitle className="text-2xl font-bold text-center text-slate-900">
+                {t('Cadastro de Usuário')}
+              </CardTitle>
               <CardDescription className="text-center text-slate-500">
-                Crie sua conta para acessar recursos da plataforma
+                {t('Crie sua conta para acessar recursos da plataforma')}
               </CardDescription>
             </CardHeader>
             
@@ -209,16 +227,18 @@ export default function RegisterUserPage() {
               {submitted ? (
                 <div className="space-y-6">
                   <div className="p-5 bg-green-50 text-green-800 rounded-xl text-sm border border-green-100 text-center font-medium">
-                    Cadastro enviado com sucesso. Verifique seu e-mail para confirmar sua conta.
+                    {t('Cadastro enviado com sucesso. Verifique seu e-mail para confirmar sua conta.')}
                   </div>
                   <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-12 text-base font-semibold transition-all shadow-sm shadow-blue-600/20" onClick={() => router.push(`/login${returnToQuery}`)}>
-                    Ir para Login
+                    {t('Ir para Login')}
                   </Button>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                   <div className="space-y-1.5">
-                    <Label htmlFor="name" className="text-slate-700 font-semibold text-sm">Nome completo *</Label>
+                    <Label htmlFor="name" className="text-slate-700 font-semibold text-sm">
+                      {t('Nome completo *')}
+                    </Label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                         <User className="h-5 w-5" />
@@ -226,7 +246,7 @@ export default function RegisterUserPage() {
                       <Input 
                         id="name" 
                         type="text" 
-                        placeholder="Digite seu nome completo"
+                        placeholder={t('Digite seu nome completo')}
                         value={name} 
                         onChange={(e) => setName(e.target.value)} 
                         required 
@@ -237,7 +257,9 @@ export default function RegisterUserPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-slate-700 font-semibold text-sm">E-mail *</Label>
+                    <Label htmlFor="email" className="text-slate-700 font-semibold text-sm">
+                      {t('E-mail *')}
+                    </Label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                         <Mail className="h-5 w-5" />
@@ -245,7 +267,7 @@ export default function RegisterUserPage() {
                       <Input 
                         id="email" 
                         type="email" 
-                        placeholder="seu@email.com"
+                        placeholder={t('seu@email.com')}
                         value={email} 
                         onChange={(e) => setEmail(e.target.value)} 
                         required 
@@ -256,7 +278,9 @@ export default function RegisterUserPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="password" className="text-slate-700 font-semibold text-sm">Senha *</Label>
+                    <Label htmlFor="password" className="text-slate-700 font-semibold text-sm">
+                      {t('Senha *')}
+                    </Label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                         <KeyRound className="h-5 w-5" />
@@ -276,14 +300,18 @@ export default function RegisterUserPage() {
                       <div className="pt-2 px-1">
                         <Progress value={passwordScore} className="h-1.5 bg-slate-100" />
                         <p className={`text-[11px] font-medium mt-1.5 ${passwordScore >= 100 ? 'text-green-600' : 'text-slate-500'}`}>
-                          {passwordScore >= 100 ? 'Senha forte!' : 'Mínimo: 8 caracteres, maiúscula, minúscula, número'}
+                          {passwordScore >= 100
+                            ? t('Senha forte!')
+                            : t('Mínimo: 8 caracteres, maiúscula, minúscula, número')}
                         </p>
                       </div>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="password_confirmation" className="text-slate-700 font-semibold text-sm">Confirmar senha *</Label>
+                    <Label htmlFor="password_confirmation" className="text-slate-700 font-semibold text-sm">
+                      {t('Confirmar senha *')}
+                    </Label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                         <KeyRound className="h-5 w-5" />
@@ -291,7 +319,7 @@ export default function RegisterUserPage() {
                       <Input 
                         id="password_confirmation" 
                         type="password" 
-                        placeholder="Confirme sua senha"
+                        placeholder={t('Confirme sua senha')}
                         value={passwordConfirmation} 
                         onChange={(e) => setPasswordConfirmation(e.target.value)} 
                         required 
@@ -302,7 +330,9 @@ export default function RegisterUserPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="dob" className="text-slate-700 font-semibold text-sm">Data de nascimento *</Label>
+                    <Label htmlFor="dob" className="text-slate-700 font-semibold text-sm">
+                      {t('Data de nascimento *')}
+                    </Label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                         <Calendar className="h-5 w-5" />
@@ -317,18 +347,29 @@ export default function RegisterUserPage() {
                         className="pl-10 rounded-xl h-12 border-slate-200 bg-white text-slate-900 focus:bg-white transition-colors" 
                       />
                     </div>
-                    {!isAdult && dateOfBirth && (<p className="text-xs font-medium text-red-600 mt-1 px-1">É necessário ser maior de 18 anos</p>)}
+                    {!isAdult && dateOfBirth && (
+                      <p className="text-xs font-medium text-red-600 mt-1 px-1">
+                        {t('É necessário ser maior de 18 anos')}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-start gap-3 pt-2 pb-1">
                     <Checkbox id="terms" checked={terms} onCheckedChange={(v: any) => setTerms(Boolean(v))} aria-required="true" className="mt-1 rounded border-slate-300 text-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600" />
                     <Label htmlFor="terms" className="text-sm leading-snug text-slate-600 font-medium cursor-pointer">
-                      Aceito os <Link href="/terms" className="text-blue-600 hover:text-blue-700 hover:underline">Termos de Uso</Link> e a <Link href="/terms" className="text-blue-600 hover:text-blue-700 hover:underline">Política de Privacidade</Link>
+                      {t('Aceito os')}{' '}
+                      <Link href="/terms" className="text-blue-600 hover:text-blue-700 hover:underline">
+                        {t('Termos de Uso')}
+                      </Link>{' '}
+                      {t('e a')}{' '}
+                      <Link href="/terms" className="text-blue-600 hover:text-blue-700 hover:underline">
+                        {t('Política de Privacidade')}
+                      </Link>
                     </Label>
                   </div>
 
                   <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-12 text-base font-semibold transition-all shadow-sm shadow-blue-600/20 mt-2" disabled={isLoading} aria-busy={isLoading}>
-                    {isLoading ? 'Cadastrando...' : 'Cadastrar'}
+                    {isLoading ? t('Cadastrando...') : t('Cadastrar')}
                   </Button>
                 </form>
               )}
@@ -336,7 +377,10 @@ export default function RegisterUserPage() {
             <CardFooter className="flex flex-col space-y-4 pb-8 pt-2">
               <div className="w-full border-t border-slate-100 pt-6">
                 <p className="text-sm text-center text-slate-600 font-medium">
-                  Já possui conta? <Link href={`/login${returnToQuery}`} className="text-blue-600 hover:text-blue-700 hover:underline">Acesse aqui</Link>
+                  {t('Já possui conta?')}{' '}
+                  <Link href={`/login${returnToQuery}`} className="text-blue-600 hover:text-blue-700 hover:underline">
+                    {t('Acesse aqui')}
+                  </Link>
                 </p>
               </div>
             </CardFooter>

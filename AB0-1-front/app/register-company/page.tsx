@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { companiesApi, fetchApi, type Category } from '@/lib/api';
 import { useCategories } from '@/hooks/useCategories';
 import RegistrationPendingSuccess from '@/components/onboarding/RegistrationPendingSuccess';
+import { useAuthCopy } from '@/components/i18n/useAuthCopy';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -121,6 +122,7 @@ function CategoryPicker({
   onChange: (ids: number[]) => void;
   errorMessage?: string;
 }) {
+  const { t } = useAuthCopy();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const selected = categories.filter((category) => selectedIds.includes(category.id));
@@ -161,9 +163,9 @@ function CategoryPicker({
   };
   return (
     <div>
-      <Label htmlFor="company_categories_search">Categorias *</Label>
+      <Label htmlFor="company_categories_search">{t('Categorias *')}</Label>
       {selected.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2" aria-label="Categorias selecionadas">
+        <div className="mt-2 flex flex-wrap gap-2" aria-label={t('Categorias selecionadas')}>
           {selected.map((category) => (
             <span
               key={category.id}
@@ -172,7 +174,7 @@ function CategoryPicker({
               {category.name}
               <button
                 type="button"
-                aria-label={'Remover ' + category.name}
+                aria-label={t('Remover {name}', { name: category.name })}
                 onClick={() => toggle(category.id)}
                 className="rounded-full p-0.5 hover:bg-blue-100"
               >
@@ -184,18 +186,18 @@ function CategoryPicker({
       )}
       {loading ? (
         <p className="mt-2 rounded-md border border-gray-200 p-3 text-sm text-gray-500">
-          Carregando categorias...
+          {t('Carregando categorias...')}
         </p>
       ) : error ? (
         <div className="mt-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          <p>Não foi possível carregar as categorias.</p>
+          <p>{t('Não foi possível carregar as categorias.')}</p>
           <button type="button" onClick={onRetry} className="mt-2 font-semibold underline">
-            Tentar novamente
+            {t('Tentar novamente')}
           </button>
         </div>
       ) : categories.length === 0 ? (
         <p className="mt-2 rounded-md border border-gray-200 p-3 text-sm text-gray-500">
-          Nenhuma categoria disponível no momento.
+          {t('Nenhuma categoria disponível no momento.')}
         </p>
       ) : (
         <>
@@ -208,7 +210,7 @@ function CategoryPicker({
               options[activeIndex] ? `category-option-${options[activeIndex].id}` : undefined
             }
             onKeyDown={handleKeyDown}
-            placeholder="Buscar categorias..."
+            placeholder={t('Buscar categorias...')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="h-11 mt-2"
@@ -217,10 +219,10 @@ function CategoryPicker({
             id="company_categories_options"
             className="mt-2 max-h-48 overflow-y-auto rounded-md border border-gray-200 p-1"
             role="listbox"
-            aria-label="Categorias disponíveis"
+            aria-label={t('Categorias disponíveis')}
           >
             {options.length === 0 ? (
-              <p className="p-3 text-sm text-gray-500">Nenhuma categoria encontrada.</p>
+              <p className="p-3 text-sm text-gray-500">{t('Nenhuma categoria encontrada.')}</p>
             ) : (
               options.map((category) => (
                 <button
@@ -265,6 +267,7 @@ function Step1({
   categoriesError: string | null;
   onRetryCategories: () => void;
 }) {
+  const { t } = useAuthCopy();
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onNext();
@@ -276,12 +279,12 @@ function Step1({
         <div className="flex items-center gap-2 mb-1">
           <FileText className="w-4 h-4 text-blue-600" />
           <Label htmlFor="razao_social" className="text-sm font-semibold text-gray-700">
-            Razão social <span className="text-red-500">*</span>
+            {t('Razão social')} <span className="text-red-500">*</span>
           </Label>
         </div>
         <Input
           id="razao_social"
-          placeholder="WEG Soluções Industriais Ltda."
+          placeholder={t('WEG Soluções Industriais Ltda.')}
           value={data.razao_social}
           onChange={(e) => onChange({ razao_social: e.target.value })}
           className={`h-11 ${errors.razao_social ? 'border-red-400 focus-visible:ring-red-300' : 'focus-visible:ring-blue-200'}`}
@@ -293,18 +296,18 @@ function Step1({
         <div className="flex items-center gap-2 mb-1">
           <Building2 className="w-4 h-4 text-blue-600" />
           <Label htmlFor="nome_comercial" className="text-sm font-semibold text-gray-700">
-            Nome comercial
+            {t('Nome comercial')}
           </Label>
         </div>
         <Input
           id="nome_comercial"
-          placeholder="WEG Soluções"
+          placeholder={t('WEG Soluções')}
           value={data.nome_comercial}
           onChange={(e) => onChange({ nome_comercial: e.target.value })}
           className="h-11 focus-visible:ring-blue-200"
         />
         <p className="text-xs text-gray-400 mt-1">
-          Nome pelo qual a empresa é conhecida no mercado (opcional)
+          {t('Nome pelo qual a empresa é conhecida no mercado (opcional)')}
         </p>
       </div>
 
@@ -324,7 +327,7 @@ function Step1({
 
       <div>
         <Label htmlFor="website" className="text-sm font-semibold text-gray-700">
-          Website (opcional)
+          {t('Website (opcional)')}
         </Label>
         <Input
           id="website"
@@ -337,7 +340,7 @@ function Step1({
       </div>
 
       <div>
-        <Label htmlFor="company_email">E-mail da empresa *</Label>
+        <Label htmlFor="company_email">{t('E-mail da empresa *')}</Label>
         <Input
           id="company_email"
           type="email"
@@ -349,7 +352,7 @@ function Step1({
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="company_state">Estado *</Label>
+          <Label htmlFor="company_state">{t('Estado *')}</Label>
           <Input
             id="company_state"
             maxLength={2}
@@ -360,7 +363,7 @@ function Step1({
           {errors.state && <p className="text-xs text-red-500 mt-1">{errors.state}</p>}
         </div>
         <div>
-          <Label htmlFor="company_city">Cidade *</Label>
+          <Label htmlFor="company_city">{t('Cidade *')}</Label>
           <Input
             id="company_city"
             value={data.city}
@@ -384,7 +387,7 @@ function Step1({
         type="submit"
         className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-2"
       >
-        Continuar
+        {t('Continuar')}
         <ChevronRight className="w-4 h-4" />
       </Button>
     </form>
@@ -408,6 +411,7 @@ function Step2({
   errors: Partial<Record<keyof Step2Data, string>>;
   isSubmitting: boolean;
 }) {
+  const { t } = useAuthCopy();
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onNext();
@@ -419,7 +423,7 @@ function Step2({
         <div className="flex items-center gap-2 mb-1">
           <User className="w-4 h-4 text-blue-600" />
           <Label htmlFor="nome_completo" className="text-sm font-semibold text-gray-700">
-            Nome completo <span className="text-red-500">*</span>
+            {t('Nome completo')} <span className="text-red-500">*</span>
           </Label>
         </div>
         <Input
@@ -438,12 +442,12 @@ function Step2({
         <div className="flex items-center gap-2 mb-1">
           <Briefcase className="w-4 h-4 text-blue-600" />
           <Label htmlFor="cargo" className="text-sm font-semibold text-gray-700">
-            Cargo / Função <span className="text-red-500">*</span>
+            {t('Cargo / Função')} <span className="text-red-500">*</span>
           </Label>
         </div>
         <Input
           id="cargo"
-          placeholder="Gerente Comercial"
+          placeholder={t('Gerente Comercial')}
           value={data.cargo}
           onChange={(e) => onChange({ cargo: e.target.value })}
           className={`h-11 ${errors.cargo ? 'border-red-400' : 'focus-visible:ring-blue-200'}`}
@@ -455,7 +459,7 @@ function Step2({
         <div className="flex items-center gap-2 mb-1">
           <Mail className="w-4 h-4 text-blue-600" />
           <Label htmlFor="email_corporativo" className="text-sm font-semibold text-gray-700">
-            E-mail corporativo <span className="text-red-500">*</span>
+            {t('E-mail corporativo')} <span className="text-red-500">*</span>
           </Label>
         </div>
         <Input
@@ -473,7 +477,7 @@ function Step2({
 
       <div>
         <Label htmlFor="telefone" className="text-sm font-semibold text-gray-700">
-          Telefone / WhatsApp <span className="text-red-500">*</span>
+          {t('Telefone / WhatsApp')} <span className="text-red-500">*</span>
         </Label>
         <Input
           id="telefone"
@@ -487,7 +491,7 @@ function Step2({
 
       <div>
         <Label htmlFor="tipo_vinculo" className="text-sm font-semibold text-gray-700">
-          Tipo de vínculo <span className="text-red-500">*</span>
+          {t('Tipo de vínculo')} <span className="text-red-500">*</span>
         </Label>
         <select
           id="tipo_vinculo"
@@ -497,10 +501,10 @@ function Step2({
             ${errors.tipo_vinculo ? 'border-red-400' : 'border-gray-200'}
             focus:outline-none focus:ring-2 focus:ring-blue-200`}
         >
-          <option value="">Selecione...</option>
+          <option value="">{t('Selecione...')}</option>
           {TIPO_VINCULO_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.label}
+              {t(opt.label)}
             </option>
           ))}
         </select>
@@ -515,7 +519,7 @@ function Step2({
           className="mt-0.5 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
         />
         <Label htmlFor="declaracao" className="text-sm text-gray-600 font-normal cursor-pointer">
-          Declaro que as informações fornecidas são verdadeiras
+          {t('Declaro que as informações fornecidas são verdadeiras')}
           {errors.declaracao_verdadeira && (
             <span className="block text-xs text-red-500 mt-0.5">
               {errors.declaracao_verdadeira}
@@ -532,10 +536,14 @@ function Step2({
           className="mt-0.5 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
         />
         <Label htmlFor="registration_terms" className="text-sm font-normal text-gray-600 cursor-pointer">
-          Li e aceito os{' '}
-          <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Termos de Uso</a>
-          {' '}e a{' '}
-          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Política de Privacidade</a>.
+          {t('Li e aceito os')}{' '}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">
+            {t('Termos de Uso')}
+          </a>
+          {' '}{t('e a')}{' '}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">
+            {t('Política de Privacidade')}
+          </a>.
           {errors.terms_accepted && <span className="block text-xs text-red-500 mt-0.5">{errors.terms_accepted}</span>}
         </Label>
       </div>
@@ -543,14 +551,14 @@ function Step2({
       <div className="flex gap-3 pt-2">
         <Button type="button" variant="outline" className="flex-1 h-11 gap-2" onClick={onBack}>
           <ArrowLeft className="w-4 h-4" />
-          Voltar
+          {t('Voltar')}
         </Button>
         <Button
           type="submit"
           className="flex-1 h-11 bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-2"
           disabled={isSubmitting}
         >
-          {isSubmitting ? 'Enviando...' : 'Enviar para análise'}
+          {isSubmitting ? t('Enviando...') : t('Enviar para análise')}
           <ArrowRight className="w-4 h-4" />
         </Button>
       </div>
@@ -567,6 +575,7 @@ const STEP_LABELS = ['Dados da empresa', 'Responsável e contato', 'Envio conclu
 export default function RegisterCompanyPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const { t } = useAuthCopy();
 
   const [step, setStep] = useState<WizardStep>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -606,13 +615,14 @@ export default function RegisterCompanyPage() {
   // Validação etapa 1
   const validateStep1 = (): boolean => {
     const errs: Partial<Record<keyof Step1Data, string>> = {};
-    if (!step1.razao_social.trim()) errs.razao_social = 'Razão social é obrigatória';
+    if (!step1.razao_social.trim()) errs.razao_social = t('Razão social é obrigatória');
     const digits = step1.cnpj.replace(/\D/g, '');
-    if (digits.length !== 14) errs.cnpj = 'CNPJ deve ter 14 dígitos';
-    if (!step1.email.includes('@')) errs.email = 'E-mail inválido';
-    if (!step1.state.trim()) errs.state = 'Selecione um estado';
-    if (!step1.city.trim()) errs.city = 'Selecione uma cidade';
-    if (step1.category_ids.length === 0) errs.category_ids = 'Selecione pelo menos uma categoria';
+    if (digits.length !== 14) errs.cnpj = t('CNPJ deve ter 14 dígitos');
+    if (!step1.email.includes('@')) errs.email = t('E-mail inválido');
+    if (!step1.state.trim()) errs.state = t('Selecione um estado');
+    if (!step1.city.trim()) errs.city = t('Selecione uma cidade');
+    if (step1.category_ids.length === 0)
+      errs.category_ids = t('Selecione pelo menos uma categoria');
     setErrors1(errs);
     return Object.keys(errs).length === 0;
   };
@@ -620,16 +630,16 @@ export default function RegisterCompanyPage() {
   // Validação etapa 2
   const validateStep2 = (): boolean => {
     const errs: Partial<Record<keyof Step2Data, string>> = {};
-    if (!step2.nome_completo.trim()) errs.nome_completo = 'Nome completo é obrigatório';
-    if (!step2.cargo.trim()) errs.cargo = 'Cargo é obrigatório';
-    if (!step2.email_corporativo.includes('@')) errs.email_corporativo = 'E-mail inválido';
+    if (!step2.nome_completo.trim()) errs.nome_completo = t('Nome completo é obrigatório');
+    if (!step2.cargo.trim()) errs.cargo = t('Cargo é obrigatório');
+    if (!step2.email_corporativo.includes('@')) errs.email_corporativo = t('E-mail inválido');
     const tel = step2.telefone.replace(/\D/g, '');
-    if (tel.length < 10) errs.telefone = 'Telefone inválido';
-    if (!step2.tipo_vinculo) errs.tipo_vinculo = 'Selecione o tipo de vínculo';
+    if (tel.length < 10) errs.telefone = t('Telefone inválido');
+    if (!step2.tipo_vinculo) errs.tipo_vinculo = t('Selecione o tipo de vínculo');
     if (!step2.declaracao_verdadeira)
-      errs.declaracao_verdadeira = 'Você precisa declarar que as informações são verdadeiras';
+      errs.declaracao_verdadeira = t('Você precisa declarar que as informações são verdadeiras');
     if (!step2.terms_accepted)
-      errs.terms_accepted = 'Aceite os termos e a política de privacidade';
+      errs.terms_accepted = t('Aceite os termos e a política de privacidade');
     setErrors2(errs);
     return Object.keys(errs).length === 0;
   };
@@ -686,7 +696,7 @@ export default function RegisterCompanyPage() {
       const message = err?.context?.details?.message || err?.message || '';
       setSubmitError(
         message.replace(/^\[422\]\s*/, '') ||
-          'Não foi possível enviar o cadastro. Revise os campos destacados e tente novamente.'
+          t('Não foi possível enviar o cadastro. Revise os campos destacados e tente novamente.')
       );
     } finally {
       setIsSubmitting(false);
@@ -702,15 +712,15 @@ export default function RegisterCompanyPage() {
             type="button"
             onClick={() => router.push('/select-company')}
             className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
-            aria-label="Voltar"
+            aria-label={t('Voltar')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
             <h1 className="text-xl font-bold text-gray-900">
-              {step === 3 ? 'Cadastro enviado' : 'Cadastrar nova empresa'}
+              {step === 3 ? t('Cadastro enviado') : t('Cadastrar nova empresa')}
             </h1>
-            {step < 3 && <p className="text-sm text-gray-500">{STEP_LABELS[step - 1]}</p>}
+            {step < 3 && <p className="text-sm text-gray-500">{t(STEP_LABELS[step - 1])}</p>}
           </div>
         </div>
 
@@ -742,7 +752,7 @@ export default function RegisterCompanyPage() {
               {isSubmitting && (
                 <div className="flex items-center gap-2 text-sm text-blue-600 mb-4">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Enviando para análise...
+                  {t('Enviando para análise...')}
                 </div>
               )}
               <Step2
@@ -771,9 +781,9 @@ export default function RegisterCompanyPage() {
             <p className="text-xs font-bold text-blue-400 uppercase tracking-wide mb-1">
               Avalia Solar Pro
             </p>
-            <p className="text-sm font-semibold mb-0.5">Mais confiança. Mais inteligência.</p>
+            <p className="text-sm font-semibold mb-0.5">{t('Mais confiança. Mais inteligência.')}</p>
             <p className="text-xs text-slate-400">
-              Após aprovação, acesse análises, oportunidades e muito mais.
+              {t('Após aprovação, acesse análises, oportunidades e muito mais.')}
             </p>
           </div>
         )}

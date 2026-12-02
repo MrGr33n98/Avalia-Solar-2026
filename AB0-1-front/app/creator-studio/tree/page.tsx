@@ -40,6 +40,7 @@ import { TreeBlocksPanel } from '@/components/creator/tree/TreeBlocksPanel';
 import { TreeAnalyticsPanel } from '@/components/creator/tree/TreeAnalyticsPanel';
 import { TreeSettingsPanel } from '@/components/creator/tree/TreeSettingsPanel';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { useReviewerDashboardCopy } from '@/components/i18n/useReviewerDashboardCopy';
 
 function normalizeTreeUrl(value: string, type: string) {
   const trimmed = value.trim();
@@ -74,6 +75,7 @@ const blockTypeLabels: Record<string, string> = Object.fromEntries(
 );
 
 export default function CreatorTreePage() {
+  const { t } = useReviewerDashboardCopy();
   useAuth();
   const [blocks, setBlocks] = useState<CreatorTreeBlock[]>([]);
   const [slug, setSlug] = useState<string | null>(null);
@@ -126,7 +128,7 @@ export default function CreatorTreePage() {
           website_url: (profile as any)?.profile?.website_url || ''
         });
       })
-      .catch(() => toast.error('Não foi possível carregar seu Tree.'))
+      .catch(() => toast.error(t('Não foi possível carregar seu Tree.')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -142,7 +144,7 @@ export default function CreatorTreePage() {
     await navigator.clipboard.writeText(publicUrl);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
-    toast.success('Link público copiado.');
+    toast.success(t('Link público copiado.'));
   };
 
   const toggle = async (block: CreatorTreeBlock) => {
@@ -150,18 +152,18 @@ export default function CreatorTreePage() {
       const updated = await creatorTreeApi.update(block.id, { active: !block.active });
       setBlocks((current) => current.map((item) => item.id === updated.id ? updated : item));
     } catch {
-      toast.error('Não foi possível alterar status do bloco.');
+      toast.error(t('Não foi possível alterar status do bloco.'));
     }
   };
 
   const remove = async (id: number) => {
-    if (!window.confirm('Remover este bloco?')) return;
+    if (!window.confirm(t('Remover este bloco?'))) return;
     try {
       await creatorTreeApi.remove(id);
       setBlocks((current) => current.filter((item) => item.id !== id));
-      toast.success('Bloco removido.');
+      toast.success(t('Bloco removido.'));
     } catch {
-      toast.error('Não foi possível remover bloco.');
+      toast.error(t('Não foi possível remover bloco.'));
     }
   };
 
@@ -183,16 +185,16 @@ export default function CreatorTreePage() {
 
   const saveBlock = async () => {
     if (saving) return;
-    if (!form.title.trim()) return toast.error('Informe título.');
+    if (!form.title.trim()) return toast.error(t('Informe título.'));
     const normalizedUrl = normalizeTreeUrl(form.url, form.type);
     if (form.type !== 'whatsapp' && form.type !== 'company' && form.type !== 'publication' && form.type !== 'separator' && !/^https?:\/\/[^\s]+$/i.test(normalizedUrl)) {
-      return toast.error('Informe um endereço válido.');
+      return toast.error(t('Informe um endereço válido.'));
     }
     if (form.type === 'whatsapp' && form.url.replace(/\D/g, '').length < 10) {
-      return toast.error('Informe telefone WhatsApp válido.');
+      return toast.error(t('Informe telefone WhatsApp válido.'));
     }
-    if (form.type === 'company' && !form.companyId) return toast.error('Selecione empresa.');
-    if (form.type === 'publication' && !form.publicationId) return toast.error('Selecione publicação.');
+    if (form.type === 'company' && !form.companyId) return toast.error(t('Selecione empresa.'));
+    if (form.type === 'publication' && !form.publicationId) return toast.error(t('Selecione publicação.'));
     try {
       setSaving(true);
       const payload: Partial<CreatorTreeBlock> = {
@@ -208,11 +210,11 @@ export default function CreatorTreePage() {
       const saved = editing ? await creatorTreeApi.update(editing.id, payload) : await creatorTreeApi.create(payload);
       setBlocks((current) => editing ? current.map((item) => item.id === saved.id ? saved : item) : [...current, saved]);
       setEditorOpen(false);
-      toast.success(editing ? 'Bloco atualizado.' : 'Bloco criado.');
+      toast.success(editing ? t('Bloco atualizado.') : t('Bloco criado.'));
     } catch (error: unknown) {
       const details = (error as { context?: { details?: { error?: { fields?: Record<string, string[]> } } } })?.context?.details?.error?.fields;
       const urlError = details?.url?.[0];
-      toast.error(urlError || 'Não foi possível adicionar o link. Verifique os dados e tente novamente.');
+      toast.error(urlError || t('Não foi possível adicionar o link. Verifique os dados e tente novamente.'));
     } finally {
       setSaving(false);
     }
@@ -228,10 +230,13 @@ export default function CreatorTreePage() {
       await creatorTreeApi.reorder(next.map((item) => item.id));
     } catch {
       setBlocks(blocks);
-      toast.error('Não foi possível reordenar blocos.');
+      toast.error(t('Não foi possível reordenar blocos.'));
     }
   };
 
+  const translatedBlockTypeLabels: Record<string, string> = Object.fromEntries(
+    Object.entries(blockTypeLabels).map(([key, label]) => [key, t(label)])
+  );
   const totalClicks = blocks.reduce((sum, block) => sum + (block.clicks_count || 0), 0);
   const activeBlocks = blocks.filter((block) => block.active).length;
   const displayUrl = publicUrl.replace(/^https?:\/\//, '');
@@ -245,23 +250,23 @@ export default function CreatorTreePage() {
         description="Reúna seus principais links e compartilhe uma única página com sua audiência."
         breadcrumbs={[{ label: 'Creator Studio', href: '/creator-studio' }, { label: 'Meu Tree' }]}
       />
-      <div className="mb-2 text-xs font-semibold text-slate-500">{editor.status === "saving" ? "Salvando..." : editor.status === "error" ? "Não foi possível salvar" : editor.status === "saved" ? "Salvo ✓" : ""}</div>
-      <div className="-mt-2 mb-4 flex items-center gap-2 text-xs font-bold text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Ativo</div>
+      <div className="mb-2 text-xs font-semibold text-slate-500">{editor.status === "saving" ? t("Salvando...") : editor.status === "error" ? t("Não foi possível salvar") : editor.status === "saved" ? t("Salvo ✓") : ""}</div>
+      <div className="-mt-2 mb-4 flex items-center gap-2 text-xs font-bold text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500" /> {t('Ativo')}</div>
       <section className="rounded-[18px] border border-slate-200 bg-white p-4 shadow-[0_8px_30px_rgba(30,94,255,0.04)] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1"><p className="mb-2 text-[10px] font-black uppercase tracking-widest text-slate-400">Sua página pública</p><div className="flex items-center gap-2 text-sm font-bold text-blue-600"><Link2 className="h-4 w-4 shrink-0" /><span className="truncate">{displayUrl || 'Ative seu perfil público para gerar link.'}</span><ArrowUpRight className="h-4 w-4 shrink-0" /></div><p className="mt-2 text-xs text-slate-400">Compartilhe este endereço no Instagram, LinkedIn ou outras redes.</p></div>
-          <div className="flex w-full gap-2 sm:w-auto"><button type="button" className="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 sm:inline-flex" onClick={() => publicUrl && window.open(publicUrl, '_blank')} disabled={!publicUrl}><ExternalLink className="h-4 w-4" /> Ver página pública</button><button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white sm:flex-none" onClick={() => openEditor()}><Plus className="h-4 w-4" /> Adicionar link</button></div>
+          <div className="min-w-0 flex-1"><p className="mb-2 text-[10px] font-black uppercase tracking-widest text-slate-400">{t('Sua página pública')}</p><div className="flex items-center gap-2 text-sm font-bold text-blue-600"><Link2 className="h-4 w-4 shrink-0" /><span className="truncate">{displayUrl || t('Ative seu perfil público para gerar link.')}</span><ArrowUpRight className="h-4 w-4 shrink-0" /></div><p className="mt-2 text-xs text-slate-400">{t('Compartilhe este endereço no Instagram, LinkedIn ou outras redes.')}</p></div>
+          <div className="flex w-full gap-2 sm:w-auto"><button type="button" className="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 sm:inline-flex" onClick={() => publicUrl && window.open(publicUrl, '_blank')} disabled={!publicUrl}><ExternalLink className="h-4 w-4" /> {t('Ver página pública')}</button><button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white sm:flex-none" onClick={() => openEditor()}><Plus className="h-4 w-4" /> {t('Adicionar link')}</button></div>
         </div>
-        <div className="mt-4 flex gap-2"><button type="button" onClick={() => void copyUrl()} disabled={!publicUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700"><Check className={`h-4 w-4 ${copied ? 'text-emerald-600' : 'text-slate-400'}`} /> {copied ? 'Copiado' : 'Copiar link'}</button><button type="button" onClick={() => publicUrl && navigator.share?.({ title: 'Meu Tree', url: publicUrl })} disabled={!publicUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700"><Share2 className="h-4 w-4" /> Compartilhar</button></div>
+        <div className="mt-4 flex gap-2"><button type="button" onClick={() => void copyUrl()} disabled={!publicUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700"><Check className={`h-4 w-4 ${copied ? 'text-emerald-600' : 'text-slate-400'}`} /> {copied ? t('Copiado') : t('Copiar link')}</button><button type="button" onClick={() => publicUrl && navigator.share?.({ title: t('Meu Tree'), url: publicUrl })} disabled={!publicUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700"><Share2 className="h-4 w-4" /> {t('Compartilhar')}</button></div>
       </section>
       <TreeAnalyticsPanel blocks={blocks} treeViews={treeViews} />
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section className="bg-transparent">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="mb-4 bg-white border border-slate-200">
-            <TabsTrigger value="links">Links</TabsTrigger>
-            <TabsTrigger value="appearance">Aparência</TabsTrigger>
-            <TabsTrigger value="settings">Configurações</TabsTrigger>
+            <TabsTrigger value="links">{t('Links')}</TabsTrigger>
+            <TabsTrigger value="appearance">{t('Aparência')}</TabsTrigger>
+            <TabsTrigger value="settings">{t('Configurações')}</TabsTrigger>
           </TabsList>
           
           <TabsContent value="links" className="space-y-3 rounded-[18px] border border-slate-200 bg-white p-4 shadow-[0_8px_30px_rgba(30,94,255,0.03)]">
@@ -272,7 +277,7 @@ export default function CreatorTreePage() {
               onRemove={remove}
               onToggle={toggle}
               onOpenEditor={openEditor}
-              blockTypeLabels={blockTypeLabels}
+              blockTypeLabels={translatedBlockTypeLabels}
               blockIconByType={blockIconByType as any}
             />
           </TabsContent>
@@ -281,10 +286,10 @@ export default function CreatorTreePage() {
               {settings && (
                 <>
                   <div className="mb-4 flex flex-wrap gap-2">
-                    {editor.presets.map((preset) => <button key={preset.key} type="button" onClick={() => editor.applyPreset(preset.key)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600 hover:border-blue-400">{preset.label}</button>)}
-                    <button type="button" onClick={editor.undo} disabled={!editor.canUndo} className="rounded-lg border px-2 py-1 text-xs">↶ Undo</button>
-                    <button type="button" onClick={editor.redo} disabled={!editor.canRedo} className="rounded-lg border px-2 py-1 text-xs">↷ Redo</button>
-                    <button type="button" onClick={() => editor.resetAppearance()} className="rounded-lg border px-2 py-1 text-xs text-red-600">Resetar</button>
+                    {editor.presets.map((preset) => <button key={preset.key} type="button" onClick={() => editor.applyPreset(preset.key)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600 hover:border-blue-400">{t(preset.label)}</button>)}
+                    <button type="button" onClick={editor.undo} disabled={!editor.canUndo} className="rounded-lg border px-2 py-1 text-xs">↶ {t('Desfazer')}</button>
+                    <button type="button" onClick={editor.redo} disabled={!editor.canRedo} className="rounded-lg border px-2 py-1 text-xs">↷ {t('Refazer')}</button>
+                    <button type="button" onClick={() => editor.resetAppearance()} className="rounded-lg border px-2 py-1 text-xs text-red-600">{t('Resetar')}</button>
                   </div>
                 <TreeAppearancePanel
                   initialTheme={editor.themeKey}
@@ -294,7 +299,7 @@ export default function CreatorTreePage() {
                 </>
               )}
               {!settings && !loading && (
-                <p className="text-slate-500 text-sm">Carregando configurações de aparência...</p>
+                <p className="text-slate-500 text-sm">{t('Carregando configurações de aparência...')}</p>
               )}
             </div>
           </TabsContent>
@@ -307,7 +312,7 @@ export default function CreatorTreePage() {
                 />
               )}
               {!settings && !loading && (
-                <p className="text-slate-500 text-sm">Carregando configurações...</p>
+                <p className="text-slate-500 text-sm">{t('Carregando configurações...')}</p>
               )}
             </div>
           </TabsContent>
@@ -333,22 +338,22 @@ export default function CreatorTreePage() {
         />
       </aside>
       </div>
-      <section className="mt-4 rounded-[18px] border border-slate-200 bg-white p-4"><div className="flex items-center gap-2"><Lightbulb className="h-4 w-4 text-amber-500" /><h2 className="text-sm font-black text-slate-800">Dicas para turbinar seu Tree</h2></div><div className="mt-3 grid gap-2 sm:grid-cols-4"><div className="rounded-xl bg-blue-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">Adicione até 8 links</b>Organize seus principais destinos.</div><div className="rounded-xl bg-blue-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">Use CTAs claros</b>Títulos objetivos convertem mais.</div><div className="rounded-xl bg-emerald-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">Mantenha atualizado</b>Revise seus links periodicamente.</div><div className="rounded-xl bg-rose-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">Compartilhe sempre</b>Divulgue em suas redes sociais.</div></div></section>
+      <section className="mt-4 rounded-[18px] border border-slate-200 bg-white p-4"><div className="flex items-center gap-2"><Lightbulb className="h-4 w-4 text-amber-500" /><h2 className="text-sm font-black text-slate-800">{t('Dicas para turbinar seu Tree')}</h2></div><div className="mt-3 grid gap-2 sm:grid-cols-4"><div className="rounded-xl bg-blue-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">{t('Adicione até 8 links')}</b>{t('Organize seus principais destinos.')}</div><div className="rounded-xl bg-blue-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">{t('Use CTAs claros')}</b>{t('Títulos objetivos convertem mais.')}</div><div className="rounded-xl bg-emerald-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">{t('Mantenha atualizado')}</b>{t('Revise seus links periodicamente.')}</div><div className="rounded-xl bg-rose-50 p-3 text-xs text-slate-600"><b className="block text-slate-800">{t('Compartilhe sempre')}</b>{t('Divulgue em suas redes sociais.')}</div></div></section>
       {editorOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4">
           <div className="w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
-            <div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-black">{editing ? 'Editar bloco' : 'Adicionar bloco'}</h2><button type="button" onClick={() => setEditorOpen(false)} aria-label="Fechar editor" className="grid h-10 w-10 place-items-center rounded-full hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
+            <div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-black">{editing ? t('Editar bloco') : t('Adicionar bloco')}</h2><button type="button" onClick={() => setEditorOpen(false)} aria-label={t('Fechar editor')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
             <div className="space-y-3">
-              <p className="text-sm text-slate-500">Escolha o destino que deseja destacar no seu Tree.</p>
-              <label className="block text-xs font-bold text-slate-700">Tipo de bloco<select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="external_link">🔗 Link externo</option><option value="whatsapp">💬 WhatsApp</option><option value="social">◎ Rede social</option><option value="company">🏢 Empresa</option><option value="publication">📄 Publicação</option><option value="download">⬇ Download</option><option value="lead_form">✦ Formulário</option><option value="separator">— Separador</option></select></label>
-              {form.type === 'company' && <label className="block text-xs font-bold text-slate-700">Empresa<select value={form.companyId} onChange={(event) => setForm({ ...form, companyId: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="">Selecione empresa</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>}
-              {form.type === 'publication' && <label className="block text-xs font-bold text-slate-700">Publicação<select value={form.publicationId} onChange={(event) => setForm({ ...form, publicationId: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="">Selecione publicação</option>{publications.map((publication) => <option key={publication.id} value={publication.id}>{publication.title}</option>)}</select></label>}
-              <label className="block text-xs font-bold text-slate-700">Título<input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Meu site" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label>
-              <label className="block text-xs font-bold text-slate-700">Descrição <span className="font-normal text-slate-400">(opcional)</span><input value={form.subtitle} onChange={(event) => setForm({ ...form, subtitle: event.target.value })} placeholder="Conheça meu trabalho" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label>
-              {form.type !== 'company' && form.type !== 'publication' && form.type !== 'separator' && <label className="block text-xs font-bold text-slate-700">URL<input value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} placeholder={form.type === 'whatsapp' ? '5511999999999' : 'https://meusite.com.br'} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />{form.url.trim() && <span className="mt-1 block truncate text-xs text-slate-500">Prévia: {normalizeTreeUrl(form.url, form.type)}</span>}</label>}
-              <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-bold text-slate-700">Ícone<select value={form.icon} onChange={(event) => setForm({ ...form, icon: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="link">Link</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option></select></label><label className="block text-xs font-bold text-slate-700">Cor<select value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="blue">Azul</option><option value="green">Verde</option><option value="violet">Violeta</option><option value="amber">Âmbar</option><option value="dark">Escuro</option></select></label></div>
-              <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} /> Bloco ativo</label>
-              <div className="flex gap-2 pt-2"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700">Cancelar</button><button type="button" onClick={() => void saveBlock()} disabled={saving} className="min-h-11 flex-1 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:opacity-60">{saving ? 'Salvando...' : editing ? 'Salvar alterações' : 'Adicionar link'}</button></div>
+              <p className="text-sm text-slate-500">{t('Escolha o destino que deseja destacar no seu Tree.')}</p>
+              <label className="block text-xs font-bold text-slate-700">{t('Tipo de bloco')}<select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="external_link">🔗 {t('Link externo')}</option><option value="whatsapp">💬 {t('WhatsApp')}</option><option value="social">◎ {t('Rede social')}</option><option value="company">🏢 {t('Empresa')}</option><option value="publication">📄 {t('Publicação')}</option><option value="download">⬇ {t('Download')}</option><option value="lead_form">✦ {t('Formulário')}</option><option value="separator">— {t('Separador')}</option></select></label>
+              {form.type === 'company' && <label className="block text-xs font-bold text-slate-700">{t('Empresa')}<select value={form.companyId} onChange={(event) => setForm({ ...form, companyId: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="">{t('Selecione empresa')}</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>}
+              {form.type === 'publication' && <label className="block text-xs font-bold text-slate-700">{t('Publicação')}<select value={form.publicationId} onChange={(event) => setForm({ ...form, publicationId: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="">{t('Selecione publicação')}</option>{publications.map((publication) => <option key={publication.id} value={publication.id}>{publication.title}</option>)}</select></label>}
+              <label className="block text-xs font-bold text-slate-700">{t('Título')}<input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder={t('Meu site')} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label>
+              <label className="block text-xs font-bold text-slate-700">{t('Descrição')} <span className="font-normal text-slate-400">{t('(opcional)')}</span><input value={form.subtitle} onChange={(event) => setForm({ ...form, subtitle: event.target.value })} placeholder={t('Conheça meu trabalho')} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label>
+              {form.type !== 'company' && form.type !== 'publication' && form.type !== 'separator' && <label className="block text-xs font-bold text-slate-700">{t('URL')}<input value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} placeholder={form.type === 'whatsapp' ? '5511999999999' : 'https://meusite.com.br'} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />{form.url.trim() && <span className="mt-1 block truncate text-xs text-slate-500">{t('Prévia: {url}', { url: normalizeTreeUrl(form.url, form.type) })}</span>}</label>}
+              <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-bold text-slate-700">{t('Ícone')}<select value={form.icon} onChange={(event) => setForm({ ...form, icon: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="link">{t('Link')}</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option></select></label><label className="block text-xs font-bold text-slate-700">{t('Cor')}<select value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"><option value="blue">{t('Azul')}</option><option value="green">{t('Verde')}</option><option value="violet">{t('Violeta')}</option><option value="amber">{t('Âmbar')}</option><option value="dark">{t('Escuro')}</option></select></label></div>
+              <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} /> {t('Bloco ativo')}</label>
+              <div className="flex gap-2 pt-2"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700">{t('Cancelar')}</button><button type="button" onClick={() => void saveBlock()} disabled={saving} className="min-h-11 flex-1 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:opacity-60">{saving ? t('Salvando...') : editing ? t('Salvar alterações') : t('Adicionar link')}</button></div>
             </div>
           </div>
         </div>

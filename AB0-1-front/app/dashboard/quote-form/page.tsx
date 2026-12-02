@@ -25,6 +25,7 @@ import { useCompanyContext } from '@/context/CompanyContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { quoteFormApi, type QuoteFormStudioResponse } from '@/lib/api/quoteForm';
 import { cn } from '@/lib/utils';
+import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy';
 
 type Field = { id: string; label: string; type: string; required: boolean };
 type Step = { id: string; title: string; fields: Field[] };
@@ -41,6 +42,7 @@ const initial: Editor = {
 };
 
 export default function QuoteFormStudioPage() {
+  const { t } = useCompanyDashboardCopy();
   const { activeCompany } = useCompanyContext();
   const { user } = useAuth();
   const [tab, setTab] = useState<'questions' | 'appearance' | 'analytics'>('questions');
@@ -134,11 +136,11 @@ export default function QuoteFormStudioPage() {
   };
 
   const statusLabel = useMemo(() => {
-    if (status === 'Salvo') return '✓ Todas as alterações salvas';
-    if (status === 'Salvando...') return 'Salvando alterações...';
-    if (status === 'Alterações pendentes') return 'Alterações pendentes...';
-    return status;
-  }, [status]);
+    if (status === 'Salvo') return t('✓ Todas as alterações salvas');
+    if (status === 'Salvando...') return t('Salvando alterações...');
+    if (status === 'Alterações pendentes') return t('Alterações pendentes...');
+    return status ? t(status) : '';
+  }, [status, t]);
 
   return (
     <RoleBasedDashboardLayout activeTab="quote-form">
@@ -148,18 +150,18 @@ export default function QuoteFormStudioPage() {
         <div className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              <span>Oportunidades</span>
+              <span>{t('Oportunidades')}</span>
               <ChevronRight className="h-3 w-3" />
-              <span className="text-primary">Formulário de Orçamento</span>
+              <span className="text-primary">{t('Formulário de Orçamento')}</span>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground md:text-3xl">Formulário de Orçamento</h1>
+            <h1 className="text-2xl font-black tracking-tight text-foreground md:text-3xl">{t('Formulário de Orçamento')}</h1>
             <p className="text-sm text-muted-foreground">
-              Configure a experiência que seus clientes verão ao solicitar um orçamento.
+              {t('Configure a experiência que seus clientes verão ao solicitar um orçamento.')}
             </p>
           </div>
           <div className="flex items-center gap-4">
             <span className="text-xs font-medium text-muted-foreground bg-muted/60 px-2.5 py-1 rounded-full animate-pulse-subtle">
-              {statusLabel || 'Pronto'}
+              {statusLabel || t('Pronto')}
             </span>
             <Button
               onClick={publish}
@@ -167,7 +169,7 @@ export default function QuoteFormStudioPage() {
               className="bg-primary hover:bg-primary/95 text-white shadow-md transition-all font-semibold"
             >
               <Send className="mr-2 h-4 w-4" />
-              Publicar
+              {t('Publicar')}
             </Button>
           </div>
         </div>
@@ -178,8 +180,8 @@ export default function QuoteFormStudioPage() {
             <CardContent className="flex items-center gap-3 p-5">
               <Lock className="text-amber-600 dark:text-amber-400 shrink-0" />
               <div>
-                <b className="text-amber-900 dark:text-amber-200">Recurso disponível no plano elegível</b>
-                <p className="text-xs text-amber-700/80 dark:text-amber-400/80">Faça upgrade para personalizar e publicar seu formulário.</p>
+                <b className="text-amber-900 dark:text-amber-200">{t('Recurso disponível no plano elegível')}</b>
+                <p className="text-xs text-amber-700/80 dark:text-amber-400/80">{t('Faça upgrade para personalizar e publicar seu formulário.')}</p>
               </div>
             </CardContent>
           </Card>
@@ -199,7 +201,7 @@ export default function QuoteFormStudioPage() {
                     className="font-semibold"
                   >
                     <ListTodo className="mr-1.5 h-4 w-4" />
-                    Perguntas
+                    {t('Perguntas')}
                   </Button>
                   <Button
                     variant={tab === 'appearance' ? 'default' : 'outline'}
@@ -208,7 +210,7 @@ export default function QuoteFormStudioPage() {
                     className="font-semibold"
                   >
                     <Palette className="mr-1.5 h-4 w-4" />
-                    Aparência
+                    {t('Aparência')}
                   </Button>
                   <Button
                     variant={tab === 'analytics' ? 'default' : 'outline'}
@@ -217,7 +219,7 @@ export default function QuoteFormStudioPage() {
                     className="font-semibold"
                   >
                     <BarChart3 className="mr-1.5 h-4 w-4" />
-                    Métricas
+                    {t('Métricas')}
                   </Button>
                 </div>
               </CardHeader>
@@ -231,13 +233,13 @@ export default function QuoteFormStudioPage() {
                     {!canEdit && (
                       <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 dark:bg-amber-950/20 dark:text-amber-300 p-3 rounded-lg border border-amber-200/50 mb-2">
                         <Lock className="h-3.5 w-3.5 shrink-0" />
-                        <span>Perguntas em modo de visualização. Faça upgrade para editar.</span>
+                        <span>{t('Perguntas em modo de visualização. Faça upgrade para editar.')}</span>
                       </div>
                     )}
                     {editor.steps.map((step, index) => (
                       <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-950 shadow-sm" key={step.id}>
                         <div className="space-y-1">
-                          <label className="text-xs font-bold uppercase text-muted-foreground">Nome do Passo</label>
+                          <label className="text-xs font-bold uppercase text-muted-foreground">{t('Nome do Passo')}</label>
                           <Input
                             value={step.title}
                             disabled={!canEdit}
@@ -252,7 +254,7 @@ export default function QuoteFormStudioPage() {
                         </div>
 
                         <div className="space-y-3">
-                          <label className="text-xs font-bold uppercase text-muted-foreground">Campos e Perguntas</label>
+                          <label className="text-xs font-bold uppercase text-muted-foreground">{t('Campos e Perguntas')}</label>
                           {step.fields.map((field, fieldIndex) => (
                             <div className="flex gap-2 items-center" key={field.id}>
                               <Input
@@ -297,7 +299,7 @@ export default function QuoteFormStudioPage() {
 
                         <Button variant="outline" size="sm" onClick={addField} disabled={!canEdit} className="w-full mt-2 border-dashed">
                           <Plus className="mr-1.5 h-4 w-4" />
-                          Adicionar pergunta
+                          {t('Adicionar pergunta')}
                         </Button>
                       </div>
                     ))}
@@ -307,11 +309,11 @@ export default function QuoteFormStudioPage() {
                     {!canEdit && (
                       <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 dark:bg-amber-950/20 dark:text-amber-300 p-3 rounded-lg border border-amber-200/50 mb-2">
                         <Lock className="h-3.5 w-3.5 shrink-0" />
-                        <span>Aparência em modo de visualização. Faça upgrade para editar.</span>
+                        <span>{t('Aparência em modo de visualização. Faça upgrade para editar.')}</span>
                       </div>
                     )}
                     <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-foreground">Cor primária da marca</label>
+                      <label className="block text-sm font-semibold text-foreground">{t('Cor primária da marca')}</label>
                       <div className="flex gap-3 items-center">
                         <Input
                           type="color"
@@ -335,7 +337,7 @@ export default function QuoteFormStudioPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-sm font-semibold">URL do logo da empresa</label>
+                      <label className="block text-sm font-semibold">{t('URL do logo da empresa')}</label>
                       <Input
                         value={editor.ui_config.logo_url}
                         disabled={!canEdit}
@@ -346,7 +348,7 @@ export default function QuoteFormStudioPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-sm font-semibold">Título de conclusão</label>
+                      <label className="block text-sm font-semibold">{t('Título de conclusão')}</label>
                       <Input
                         value={editor.thank_you_config.title}
                         disabled={!canEdit}
@@ -369,7 +371,7 @@ export default function QuoteFormStudioPage() {
                         className="h-4.5 w-4.5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer disabled:opacity-50"
                       />
                       <label htmlFor="show-progress" className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer disabled:opacity-50">
-                        Exibir barra de progresso do funil
+                        {t('Exibir barra de progresso do funil')}
                       </label>
                     </div>
                   </div>
@@ -377,20 +379,20 @@ export default function QuoteFormStudioPage() {
                   <div className="space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border">
-                        <span className="text-xs font-semibold text-muted-foreground block uppercase">Visualizações</span>
+                        <span className="text-xs font-semibold text-muted-foreground block uppercase">{t('Visualizações')}</span>
                         <span className="text-2xl font-black text-foreground mt-1 block">342</span>
                       </div>
                       <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border">
-                        <span className="text-xs font-semibold text-muted-foreground block uppercase">Enviados</span>
+                        <span className="text-xs font-semibold text-muted-foreground block uppercase">{t('Enviados')}</span>
                         <span className="text-2xl font-black text-foreground mt-1 block">33</span>
                       </div>
                     </div>
                     <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border flex justify-between items-center">
                       <div>
-                        <span className="text-xs font-semibold text-muted-foreground block uppercase">Conversão</span>
+                        <span className="text-xs font-semibold text-muted-foreground block uppercase">{t('Conversão')}</span>
                         <span className="text-2xl font-black text-primary mt-1 block">38%</span>
                       </div>
-                      <span className="text-xs text-green-500 font-bold bg-green-500/10 px-2 py-0.5 rounded-full">+2.4% vs mês ant.</span>
+                      <span className="text-xs text-green-500 font-bold bg-green-500/10 px-2 py-0.5 rounded-full">{t('+2.4% vs mês ant.')}</span>
                     </div>
                   </div>
                 )}
@@ -403,7 +405,7 @@ export default function QuoteFormStudioPage() {
             <div className="flex items-center justify-between border-b pb-2">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Eye className="h-4 w-4 text-primary" />
-                Live Preview
+                {t('Pré-visualização ao vivo')}
               </span>
               <div className="flex items-center gap-1 bg-muted p-1 rounded-lg">
                 <Button
@@ -411,7 +413,7 @@ export default function QuoteFormStudioPage() {
                   variant={deviceView === 'desktop' ? 'secondary' : 'ghost'}
                   onClick={() => setDeviceView('desktop')}
                   className="h-7 w-7 rounded-md"
-                  title="Desktop View"
+                  title={t('Visualização Desktop')}
                 >
                   <Monitor className="h-4 w-4" />
                 </Button>
@@ -420,7 +422,7 @@ export default function QuoteFormStudioPage() {
                   variant={deviceView === 'tablet' ? 'secondary' : 'ghost'}
                   onClick={() => setDeviceView('tablet')}
                   className="h-7 w-7 rounded-md"
-                  title="Tablet View"
+                  title={t('Visualização Tablet')}
                 >
                   <Tablet className="h-4 w-4" />
                 </Button>
@@ -429,7 +431,7 @@ export default function QuoteFormStudioPage() {
                   variant={deviceView === 'mobile' ? 'secondary' : 'ghost'}
                   onClick={() => setDeviceView('mobile')}
                   className="h-7 w-7 rounded-md"
-                  title="Mobile View"
+                  title={t('Visualização Mobile')}
                 >
                   <Smartphone className="h-4 w-4" />
                 </Button>
@@ -460,7 +462,7 @@ export default function QuoteFormStudioPage() {
                 )}>
                   {!canEdit && (
                     <div className="absolute top-0 right-0 left-0 bg-amber-500/10 dark:bg-amber-500/20 border-b border-amber-500/20 py-1.5 text-center text-[9px] font-bold text-amber-700 dark:text-amber-400 select-none tracking-wider uppercase z-10">
-                      Demonstração
+                      {t('Demonstração')}
                     </div>
                   )}
                   <div className="space-y-5">
@@ -479,8 +481,8 @@ export default function QuoteFormStudioPage() {
                         </div>
                       )}
                       <div>
-                        <h2 className="text-lg font-bold tracking-tight">{editor.steps[0]?.title || 'Título'}</h2>
-                        <p className="text-xs text-muted-foreground mt-1">Preencha seus dados para receber uma proposta.</p>
+                        <h2 className="text-lg font-bold tracking-tight">{editor.steps[0]?.title || t('Título')}</h2>
+                        <p className="text-xs text-muted-foreground mt-1">{t('Preencha seus dados para receber uma proposta.')}</p>
                       </div>
                     </div>
 
@@ -488,7 +490,7 @@ export default function QuoteFormStudioPage() {
                     {editor.ui_config.show_progress_bar && (
                       <div className="space-y-1">
                         <div className="flex justify-between text-[10px] font-bold text-muted-foreground uppercase">
-                          <span>Progresso</span>
+                          <span>{t('Progresso')}</span>
                           <span>25%</span>
                         </div>
                         <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -506,7 +508,7 @@ export default function QuoteFormStudioPage() {
                             {field.required && <span className="text-destructive ml-0.5">*</span>}
                           </label>
                           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-2.5 text-xs text-slate-400">
-                            Digite sua resposta...
+                            {t('Digite sua resposta...')}
                           </div>
                         </div>
                       ))}
@@ -518,7 +520,7 @@ export default function QuoteFormStudioPage() {
                     style={{ backgroundColor: editor.ui_config.primary_color }}
                   >
                     <Check className="mr-1.5 h-4 w-4" />
-                    Continuar
+                    {t('Continuar')}
                   </Button>
                 </div>
               </div>

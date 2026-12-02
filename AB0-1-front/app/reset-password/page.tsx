@@ -10,10 +10,12 @@ import { Loader2, CheckCircle2, XCircle, Eye, EyeOff } from 'lucide-react';
 import { buildApiUrl } from '@/lib/api-config';
 import { setAuthSessionHint } from '@/lib/api';
 import { setRealtimeAuthToken } from '@/lib/realtime-auth';
+import { useAuthCopy } from '@/components/i18n/useAuthCopy';
 
 function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useAuthCopy();
   const [status, setStatus] = useState<'form' | 'loading' | 'success' | 'error'>('form');
   const [message, setMessage] = useState('');
   const [token, setToken] = useState<string | null>(null);
@@ -33,7 +35,7 @@ function ResetPasswordContent() {
     if (queryToken) {
       console.error('[Security] Token detected in query string - blocking');
       setStatus('error');
-      setMessage('Link inválido. Por favor, use o link enviado por email.');
+      setMessage(t('Link inválido. Por favor, use o link enviado por email.'));
       // Remover token da URL
       window.history.replaceState({}, document.title, '/reset-password');
       return;
@@ -42,14 +44,14 @@ function ResetPasswordContent() {
     // Extrair token do hash (#token=...)
     if (!hash || !hash.includes('token=')) {
       setStatus('error');
-      setMessage('Token não encontrado. Verifique o link no email.');
+      setMessage(t('Token não encontrado. Verifique o link no email.'));
       return;
     }
 
     const tokenMatch = hash.match(/token=([^&]+)/);
     if (!tokenMatch || !tokenMatch[1]) {
       setStatus('error');
-      setMessage('Token inválido. Por favor, use o link enviado por email.');
+      setMessage(t('Token inválido. Por favor, use o link enviado por email.'));
       return;
     }
 
@@ -57,26 +59,26 @@ function ResetPasswordContent() {
     setToken(extractedToken);
     // Remover hash imediatamente da URL (segurança)
     window.history.replaceState({}, document.title, '/reset-password');
-  }, [searchParams]);
+  }, [searchParams, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!token) {
       setStatus('error');
-      setMessage('Token não encontrado. Solicite um novo link de redefinição.');
+      setMessage(t('Token não encontrado. Solicite um novo link de redefinição.'));
       return;
     }
 
     if (password.length < 8) {
       setStatus('error');
-      setMessage('A senha deve ter no mínimo 8 caracteres.');
+      setMessage(t('A senha deve ter no mínimo 8 caracteres.'));
       return;
     }
 
     if (password !== passwordConfirmation) {
       setStatus('error');
-      setMessage('As senhas não coincidem.');
+      setMessage(t('As senhas não coincidem.'));
       return;
     }
 
@@ -102,7 +104,7 @@ function ResetPasswordContent() {
 
       if (response.ok) {
         setStatus('success');
-        setMessage(data.message || 'Senha redefinida com sucesso!');
+        setMessage(data.message || t('Senha redefinida com sucesso!'));
 
         // Se backend retornou token de sessão, armazenar
         if (data.auto_login && data.token) {
@@ -124,12 +126,12 @@ function ResetPasswordContent() {
       } else {
         console.error('[ResetPassword] Reset failed:', data);
         setStatus('error');
-        setMessage(data.message || 'Erro ao redefinir senha. O link pode ter expirado.');
+        setMessage(data.message || t('Erro ao redefinir senha. O link pode ter expirado.'));
       }
     } catch (error) {
       console.error('[ResetPassword] Error:', error);
       setStatus('error');
-      setMessage('Erro ao redefinir senha. Por favor, tente novamente.');
+      setMessage(t('Erro ao redefinir senha. Por favor, tente novamente.'));
     }
   };
 
@@ -138,9 +140,11 @@ function ResetPasswordContent() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Senha Redefinida!</CardTitle>
+            <CardTitle className="text-2xl">{t('Senha Redefinida!')}</CardTitle>
             <CardDescription>
-              {autoLoginToken ? 'Você será redirecionado para o dashboard.' : 'Você será redirecionado para o login.'}
+              {autoLoginToken
+                ? t('Você será redirecionado para o dashboard.')
+                : t('Você será redirecionado para o login.')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -152,7 +156,7 @@ function ResetPasswordContent() {
               onClick={() => router.push(autoLoginToken ? (userRole === 'review' ? '/review-dashboard' : '/select-company') : '/login')}
               className="w-full bg-blue-600 hover:bg-blue-700"
             >
-              {autoLoginToken ? 'Ir para Dashboard' : 'Fazer Login'}
+              {autoLoginToken ? t('Ir para Dashboard') : t('Fazer Login')}
             </Button>
           </CardContent>
         </Card>
@@ -165,8 +169,8 @@ function ResetPasswordContent() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Erro</CardTitle>
-            <CardDescription>Verifique as informações abaixo.</CardDescription>
+            <CardTitle className="text-2xl">{t('Erro')}</CardTitle>
+            <CardDescription>{t('Verifique as informações abaixo.')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex justify-center">
@@ -179,13 +183,13 @@ function ResetPasswordContent() {
                 className="w-full"
                 variant="outline"
               >
-                Ir para Login
+                {t('Ir para Login')}
               </Button>
               <Button
                 onClick={() => router.push('/forgot-password')}
                 className="w-full"
               >
-                Solicitar Novo Link
+                {t('Solicitar Novo Link')}
               </Button>
             </div>
           </CardContent>
@@ -198,22 +202,22 @@ function ResetPasswordContent() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Redefinir Senha</CardTitle>
+          <CardTitle className="text-2xl">{t('Redefinir Senha')}</CardTitle>
           <CardDescription>
-            Digite sua nova senha abaixo.
+            {t('Digite sua nova senha abaixo.')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="password">Nova Senha</Label>
+              <Label htmlFor="password">{t('Nova Senha')}</Label>
               <div className="relative">
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder={t('Mínimo 8 caracteres')}
                   required
                   minLength={8}
                   disabled={status === 'loading'}
@@ -230,14 +234,14 @@ function ResetPasswordContent() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password_confirmation">Confirmar Nova Senha</Label>
+              <Label htmlFor="password_confirmation">{t('Confirmar Nova Senha')}</Label>
               <div className="relative">
                 <Input
                   id="password_confirmation"
                   type={showPasswordConfirmation ? 'text' : 'password'}
                   value={passwordConfirmation}
                   onChange={(e) => setPasswordConfirmation(e.target.value)}
-                  placeholder="Digite a senha novamente"
+                  placeholder={t('Digite a senha novamente')}
                   required
                   minLength={8}
                   disabled={status === 'loading'}
@@ -267,16 +271,16 @@ function ResetPasswordContent() {
               {status === 'loading' ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Redefinindo...
+                  {t('Redefinindo...')}
                 </>
               ) : (
-                'Redefinir Senha'
+                t('Redefinir Senha')
               )}
             </Button>
 
             <div className="text-center text-sm text-gray-600">
               <a href="/login" className="text-blue-600 hover:underline">
-                Voltar para Login
+                {t('Voltar para Login')}
               </a>
             </div>
           </form>
@@ -287,13 +291,14 @@ function ResetPasswordContent() {
 }
 
 export default function ResetPasswordPage() {
+  const { t } = useAuthCopy();
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Carregando...</CardTitle>
-            <CardDescription>Por favor, aguarde um momento.</CardDescription>
+            <CardTitle className="text-2xl">{t('Carregando...')}</CardTitle>
+            <CardDescription>{t('Por favor, aguarde um momento.')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex justify-center">
