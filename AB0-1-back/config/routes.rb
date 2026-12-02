@@ -413,6 +413,8 @@ Rails.application.routes.draw do
       post 'posthog_webhook', to: 'posthog_webhooks#create'
       get 'posthog_webhook/health', to: 'posthog_webhooks#health'
 
+      get 'markets/US', to: 'us_market#show'
+      get 'markets/US/companies', to: 'us_market#companies'
       get 'states', to: 'companies#states'
       get 'local_solar_pages/:state/:city', to: 'local_solar_pages#show'
       get 'local_solar_pages/:state', to: 'local_solar_pages#show'
