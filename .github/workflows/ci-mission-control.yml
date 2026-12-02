@@ -29,4 +29,4 @@ jobs:
       - name: Compile
         run: /tmp/avalia-mission-ci/bin/python -m compileall -q cli_anything/avalia
       - name: Offline contracts and UI tests
-        run: /tmp/avalia-mission-ci/bin/python -m pytest cli_anything/avalia/tests/test_mission_control.py cli_anything/avalia/tests/test_spec035_ui_and_shell.py cli_anything/avalia/tests/test_mission_approvals.py cli_anything/avalia/tests/test_mission_tasks.py cli_anything/avalia/tests/test_mission_agents.py cli_anything/avalia/tests/test_mission_plans.py -q
+        run: /tmp/avalia-mission-ci/bin/python -m pytest cli_anything/avalia/tests/test_mission_control.py cli_anything/avalia/tests/test_spec035_ui_and_shell.py cli_anything/avalia/tests/test_mission_approvals.py cli_anything/avalia/tests/test_mission_tasks.py cli_anything/avalia/tests/test_mission_agents.py cli_anything/avalia/tests/test_mission_plans.py cli_anything/avalia/tests/test_mission_execution.py -q

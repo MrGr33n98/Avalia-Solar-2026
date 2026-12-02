@@ -843,6 +843,7 @@ Rails.application.routes.draw do
       resource :notification_preferences, only: [:show, :update]
 
       namespace :mission_control do
+        get 'agent/brief', to: 'agent#brief'
         post 'agent/claim', to: 'agent#claim'
         post 'agent/heartbeat', to: 'agent#heartbeat'
         post 'agent/submit', to: 'agent#submit'
@@ -856,6 +857,8 @@ Rails.application.routes.draw do
         scope 'mission_control_tasks/:task_id/change_plan' do
           post '/', to: 'mission_control_change_plans#create'
           get '/', to: 'mission_control_change_plans#show'
+          post 'apply', to: 'mission_control_executions#create'
+          get 'receipt', to: 'mission_control_executions#show'
         end
         scope 'mission_control_tasks/:task_id/assignment' do
           post '/', to: 'mission_control_assignments#create'

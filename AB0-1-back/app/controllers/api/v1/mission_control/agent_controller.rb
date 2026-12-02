@@ -13,6 +13,23 @@ module Api
           perform('claim')
         end
 
+        # Only the assigned task brief; never expose other records or operator credentials.
+        def brief
+          task = @assignment.mission_control_task
+          task.with_lock do
+            @assignment.lock!
+            return head :unauthorized if @assignment.expires_at <= Time.current || @assignment.status == 'revoked'
+            active = @assignment.status == 'assigned' ||
+                     (@assignment.status == 'claimed' && @assignment.lease_until && @assignment.lease_until > Time.current)
+            unless task.status == 'ready' && task.lock_version == @assignment.task_version && active
+              return render json: { error: { code: 'ASSIGNMENT_CONFLICT' } }, status: :conflict
+            end
+            render json: { data: @assignment.safe_summary,
+                           task: task.safe_summary.merge(description: task.description),
+                           execution_enabled: false }
+          end
+        end
+
         def heartbeat
           perform('heartbeat')
         end
