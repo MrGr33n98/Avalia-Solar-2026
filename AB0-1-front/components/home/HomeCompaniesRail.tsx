@@ -15,6 +15,7 @@ import { CompanyDirectoryRow } from '@/components/companies/CompanyDirectoryRow'
 import { track } from '@/lib/analytics/consolidated';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useHomeCopy } from '@/components/i18n/useHomeCopy';
+import CountrySelector from '@/components/market/CountrySelector';
 
 interface HomeCompaniesRailProps {
   companies: Company[];
@@ -587,11 +588,14 @@ export function HomeCompaniesRail({
           >
             <h2
               id="home-companies-title"
-              className="col-start-1 row-start-1 min-w-0 sm:col-auto sm:row-auto"
+              className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-auto sm:row-auto"
             >
               <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-slate-950 sm:text-lg sm:font-bold lg:text-xl">
                 {primaryTitle}
               </span>
+              {allowGeo && process.env.NEXT_PUBLIC_US_MARKET_PREVIEW_ENABLED === 'true' && (
+                <CountrySelector market="BR" label="Country / País" />
+              )}
             </h2>
             {locationSubtitle ? (
               <p
