@@ -249,6 +249,16 @@ export async function middleware(request: NextRequest) {
   const surface = resolveSurfaceFromHost(host);
   const search = request.nextUrl.search;
 
+  if (pathname === '/markets/us' || pathname.startsWith('/markets/us/')) {
+    const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+    if (pathname !== '/markets/us' || surface !== 'public' || process.env.US_MARKET_PREVIEW_ENABLED !== 'true') {
+      return new NextResponse('Not Found', { status: 404, headers });
+    }
+    const response = NextResponse.next();
+    Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
+    return response;
+  }
+
   // International previews are separate routes, never rewrites of protected paths.
   if (localeFromPath(pathname)) {
     const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
