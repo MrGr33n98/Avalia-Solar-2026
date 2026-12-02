@@ -65,6 +65,20 @@ RSpec.describe 'Mission Control agent assignments', type: :request do
     expect(JSON.parse(response.body)['proposal']).to eq('Verificar documentos oficiais.')
   end
 
+  it 'returns only the assigned brief and denies it after revocation' do
+    token = issue
+    task.update_columns(description: 'Check official catalog data')
+    get "#{agent_path}/brief", headers: agent_headers(token)
+    expect(response).to have_http_status(:ok)
+    expect(JSON.parse(response.body).fetch('task')).to include('id' => task.id, 'description' => 'Check official catalog data')
+    expect(response.body).not_to include(token)
+    get "#{agent_path}/brief", headers: headers_for(admin)
+    expect(response).to have_http_status(:unauthorized)
+    post "#{path}/revoke", headers: headers_for(admin), as: :json
+    get "#{agent_path}/brief", headers: agent_headers(token)
+    expect(response).to have_http_status(:unauthorized)
+  end
+
   it 'nega JWT humano no endpoint de agente e token de agente no admin' do
     token = issue
     post "#{agent_path}/claim", headers: headers_for(admin), as: :json

@@ -14,6 +14,17 @@ from cli_anything.avalia.ui.mission_agents import AgentError, TOKEN_PATTERN, _re
 from cli_anything.avalia.ui.theme import get_console, panel_box
 
 OPERATION = "company.update_seo_title"
+ADAPTERS = {
+    OPERATION: ("company_id", ("seo_title",)),
+    "product.update_seo_title": ("product_id", ("seo_title",)),
+    "category.update_seo_title": ("category_id", ("seo_title",)),
+    "article.update_seo_title": ("article_id", ("seo_title", "meta_title")),
+    "review.request_analysis": ("review_id", ("status",)),
+    "chat_lead.qualify": ("chat_lead_id", ("sales_status",)),
+    "company_service.update_description": ("company_service_id", ("description",)),
+    "brand.update_name": ("brand_id", ("name",)),
+    "knowledge_article.update_draft_title": ("knowledge_article_id", ("title",)),
+}
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -38,18 +49,23 @@ def request_plan(env: str, task_id: int, build: bool = False,
         raise AgentError("Contrato de plano incompatível.")
     plan = row.get("payload")
     if (not isinstance(plan, dict) or plan.get("schema_version") != 1
-            or plan.get("operation") != OPERATION or plan.get("task_id") != task_id):
+            or not isinstance(plan.get("operation"), str) or plan["operation"] not in ADAPTERS
+            or plan.get("task_id") != task_id):
         raise AgentError("Plano não suportado.")
+    id_key, allowed = ADAPTERS[plan["operation"]]
+    if type(plan.get(id_key)) is not int or plan[id_key] < 1:
+        raise AgentError("Identificador de recurso incompatível.")
     changes = plan.get("changes")
-    if (not isinstance(changes, list) or len(changes) != 1 or not isinstance(changes[0], dict)
-            or changes[0].get("field") != "seo_title"
-            or type(changes[0].get("before")) not in (str, type(None))
-            or not isinstance(changes[0].get("after"), str)):
+    if (not isinstance(changes, list) or not 1 <= len(changes) <= len(allowed)
+            or any(not isinstance(change, dict) or change.get("field") not in allowed
+                   or "before" not in change or type(change["before"]) not in (str, type(None))
+                   or not isinstance(change.get("after"), str) for change in changes)
+            or len({change["field"] for change in changes}) != len(changes)):
         raise AgentError("Diff incompatível.")
     fields = ("schema_version", "operation", "environment", "task_id", "task_version",
-              "assignment_id", "review_id", "proposal_digest", "company_id", "record_updated_at")
+              "assignment_id", "review_id", "proposal_digest", id_key, "record_updated_at")
     clean = {k: plan[k] for k in fields if k in plan and type(plan[k]) in (str, int)}
-    clean["changes"] = [{k: changes[0][k] for k in ("field", "before", "after")}]
+    clean["changes"] = [{k: change[k] for k in ("field", "before", "after")} for change in changes]
     return {"environment": env, "data": {
         **{k: row[k] for k in ("id", "digest", "created_by_id", "created_at", "expires_at")
            if k in row and type(row[k]) in (int, str)},
@@ -60,16 +76,17 @@ def request_plan(env: str, task_id: int, build: bool = False,
 def render_plan(result: dict) -> Group:
     row = result["data"]
     plan = row["payload"]
-    change = plan["changes"][0]
+    id_key, _ = ADAPTERS[plan["operation"]]
     table = Table(box=panel_box(), expand=True)
     table.add_column("Campo")
     table.add_column("Antes", overflow="fold", style="as.warning")
     table.add_column("Depois", overflow="fold", style="as.primary")
-    table.add_row(Text(change["field"]), Text(_safe(change["before"] if change["before"] is not None else "(null)")),
-                  Text(_safe(change["after"])))
+    for change in plan["changes"]:
+        table.add_row(Text(change["field"]), Text(_safe(change["before"] if change["before"] is not None else "(null)")),
+                      Text(_safe(change["after"])))
     return Group(
         Text("MISSION CONTROL / CHANGE PLAN — PREVIEW", style="as.primary"),
-        Text(f"Ambiente: {result['environment']} | Empresa: {plan.get('company_id', '?')} | Tarefa: {plan.get('task_id', '?')}"),
+        Text(f"Ambiente: {result['environment']} | Recurso: {id_key}={plan.get(id_key, '?')} | Tarefa: {plan.get('task_id', '?')}"),
         Text("Operação: " + plan["operation"]),
         table,
         Text("Digest: " + row["digest"], style="as.muted"),
@@ -91,13 +108,20 @@ def register_plan_commands(mission, pass_ctx) -> None:
         else:
             get_console().print(render_plan(result))
 
+    @mission.command("adapters")
+    @pass_ctx
+    def adapters(ctx):
+        """List supported typed operations (local apply only)."""
+        click.echo(json.dumps({key: {"id_key": spec[0], "fields": list(spec[1])}
+                               for key, spec in ADAPTERS.items()}, ensure_ascii=True, indent=2))
+
     @mission.command("plan-build")
     @click.argument("task_id", type=click.IntRange(1))
     @click.option("--version", required=True, type=click.IntRange(0))
     @click.option("--proposal-digest", required=True)
     @pass_ctx
     def build(ctx, task_id, version, proposal_digest):
-        """Registra preview tipado de proposta aceita, sem alterar Company [R2]."""
+        """Registra preview tipado de proposta aceita, sem alterar o catálogo [R2]."""
         emit(ctx, lambda: request_plan(ctx.env, task_id, True, version, proposal_digest))
 
     @mission.command("plan-show")
