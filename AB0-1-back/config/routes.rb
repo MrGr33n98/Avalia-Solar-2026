@@ -852,6 +852,7 @@ Rails.application.routes.draw do
         resources :mission_control_tasks, only: %i[index create show] do
           post :transition, on: :member
         end
+        get 'mission_control_proposal_reviews', to: 'mission_control_assignments#pending'
         scope 'mission_control_tasks/:task_id/assignment' do
           post '/', to: 'mission_control_assignments#create'
           get '/', to: 'mission_control_assignments#show'
