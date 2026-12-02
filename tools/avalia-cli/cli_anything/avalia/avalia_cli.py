@@ -5550,6 +5550,10 @@ register_enterprise_modules(
     execute_command=execute_command,
 )
 
+from cli_anything.avalia.ui.mission import register_mission
+
+register_mission(cli, pass_ctx)
+
 # Attach Spec 035 Rich CLI Design System (contextual group menus + premium --help)
 from cli_anything.avalia.ui.help_formatter import attach_rich_ui_to_tree
 

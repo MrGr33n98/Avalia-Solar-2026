@@ -79,6 +79,7 @@ def build_welcome_renderable(cli_root: click.Group, version: str, env: str) -> R
     footer = ascli_footer(
         [
             ("avalia <domínio>", "abrir menu"),
+            ("avalia mission open", "Mission Control / Kanban"),
             ("avalia shell", "Smart Shell + autocomplete"),
             ("avalia tools search <termo>", "buscar"),
             ("avalia --help", "ajuda completa"),

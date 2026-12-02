@@ -1,0 +1,32 @@
+name: Mission Control CLI — isolated tests
+on:
+  pull_request:
+    paths:
+      - 'tools/avalia-cli/**'
+      - '.github/workflows/ci-mission-control.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/avalia-cli/**'
+      - '.github/workflows/ci-mission-control.yml'
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/avalia-cli
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install CLI
+        run: |
+          python3 -m venv /tmp/avalia-mission-ci
+          /tmp/avalia-mission-ci/bin/python -m pip install -e '.[dev]'
+      - name: Compile
+        run: /tmp/avalia-mission-ci/bin/python -m compileall -q cli_anything/avalia
+      - name: Offline contracts and UI tests
+        run: /tmp/avalia-mission-ci/bin/python -m pytest cli_anything/avalia/tests/test_mission_control.py cli_anything/avalia/tests/test_spec035_ui_and_shell.py cli_anything/avalia/tests/test_mission_approvals.py -q
