@@ -12,7 +12,7 @@ RSpec.describe 'US market Mission Control contracts' do
   end
 
   it 'only permits drafts for creation' do
-    input = { 'operation' => 'market_company_presence.create', 'company_id' => 1,
+    input = { 'operation' => 'market_company_presence.create', 'business_name' => 'Example US Native',
               'state_code' => 'US-CA', 'city' => 'Los Angeles', 'evidence_url' => 'https://example.com/us' }
     expect(MissionControl::TypedAdapters.validate_input!(input)).to eq(input)
     expect do
