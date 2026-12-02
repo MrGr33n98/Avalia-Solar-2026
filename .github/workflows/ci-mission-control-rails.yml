@@ -4,11 +4,10 @@ on:
     paths:
       - 'AB0-1-back/app/models/mission_control_*.rb'
       - 'AB0-1-back/app/services/mission_control/**'
+      - 'AB0-1-back/app/workers/mission_control/**'
       - 'AB0-1-back/app/controllers/api/v1/mission_control/**'
       - 'AB0-1-back/app/controllers/api/v1/admin/mission_control_*.rb'
       - 'AB0-1-back/spec/requests/api/v1/admin/mission_control_*_spec.rb'
-      - 'AB0-1-back/app/controllers/api/v1/admin/mission_control_tasks_controller.rb'
-      - 'AB0-1-back/spec/requests/api/v1/admin/mission_control_tasks_spec.rb'
       - 'AB0-1-back/config/routes.rb'
       - 'AB0-1-back/db/migrate/**'
       - '.github/workflows/ci-mission-control-rails.yml'
@@ -53,4 +52,4 @@ jobs:
         run: |
           bundle exec rails db:create db:schema:load db:migrate
           bundle exec rails zeitwerk:check
-          bundle exec rspec spec/requests/api/v1/admin/mission_control_tasks_spec.rb spec/requests/api/v1/admin/mission_control_assignments_spec.rb spec/requests/api/v1/admin/mission_control_change_plans_spec.rb spec/requests/api/v1/admin/mission_control_diagnostics_spec.rb
+          bundle exec rspec spec/requests/api/v1/admin/mission_control_*_spec.rb

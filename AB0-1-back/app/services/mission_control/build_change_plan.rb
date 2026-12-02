@@ -12,9 +12,6 @@ module MissionControl
 
     OPERATION = 'company.update_seo_title'
     TTL = 30.minutes
-    # The contract is a flat object with exactly three scalar values.
-    # Parse its structure explicitly; JSON.parse on the entire object can
-    # silently discard duplicate keys depending on the installed JSON version.
     JSON_STRING = /"(?:[^"\\\x00-\x1f]|\\(?:["\\\/bfnrt]|u[0-9a-fA-F]{4}))*"/
     JSON_INTEGER = /(?:0|[1-9][0-9]{0,18})/
     JSON_WHITESPACE = /[ \t\r\n]*/
@@ -57,9 +54,12 @@ module MissionControl
     end
 
     def self.parse(proposal)
-      value = parse_flat_object(proposal)
+      value = SafeJsonParser.parse_object(proposal)
+      if TypedAdapters::LEGACY_REGISTRY.key?(value['operation'])
+        value = parse_flat_object(proposal)
+      end
       TypedAdapters.validate_input!(value)
-    rescue JSON::ParserError, TypeError, ArgumentError, TypedAdapters::Invalid
+    rescue JSON::ParserError, TypeError, ArgumentError, TypedAdapters::Invalid, SafeJsonParser::Invalid
       raise Invalid
     end
 
@@ -89,19 +89,17 @@ module MissionControl
 
         input = parse(assignment.proposal)
         operation = input.fetch('operation')
-        _, id_key, _, department, = TypedAdapters.definition(operation)
+        spec = TypedAdapters.spec(operation)
+        id_key = spec[:id_key]
+        department = spec[:department]
         raise Conflict unless task.department == department
 
-        record = TypedAdapters.record(operation, input.fetch(id_key), lock: true)
+        record = id_key ? TypedAdapters.record(operation, input.fetch(id_key), lock: true) : nil
         changes = TypedAdapters.changes(record, input)
+        payload = build_payload(operation: operation, spec: spec, task: task, expected_version: expected_version,
+                                assignment: assignment, review: review, expected_proposal_digest: expected_proposal_digest,
+                                record: record, changes: changes)
 
-        payload = {
-          'schema_version' => 1, 'operation' => operation, 'environment' => Rails.env.to_s,
-          'task_id' => task.id, 'task_version' => expected_version, 'assignment_id' => assignment.id,
-          proposal_review_key(id_key) => review.id, 'proposal_digest' => expected_proposal_digest,
-          id_key => record.id, 'record_updated_at' => record.updated_at.utc.iso8601(6),
-          'changes' => changes
-        }
         existing = MissionControlChangePlan.find_by(mission_control_assignment: assignment)
         if existing
           raise Conflict unless existing.digest == digest(payload) && existing.expires_at > now
@@ -109,11 +107,17 @@ module MissionControl
           return existing
         end
 
-        MissionControlChangePlan.create!(
+        controls = RiskPolicy.controls_for(spec[:risk_tier])
+        plan = MissionControlChangePlan.create!(
           mission_control_assignment: assignment, mission_control_proposal_review: review,
           created_by: actor, payload: payload, digest: digest(payload),
+          risk_tier: spec[:risk_tier], mfa_required: controls[:mfa_required],
+          reversibility: spec[:reversibility],
           expires_at: [now + TTL, assignment.submitted_at + ReviewProposal::REVIEW_WINDOW].min
         )
+        AuditLogger.log!(action: 'change_plan.create', actor: actor, resource: plan,
+                         risk_tier: spec[:risk_tier], details: { operation: operation, task_id: task.id })
+        plan
       end
     rescue TypedAdapters::Invalid
       raise Invalid
@@ -121,24 +125,45 @@ module MissionControl
       raise Conflict
     end
 
-    # Legacy company plans keep their original digest and review_id key.
-    # Review-target operations must never overwrite the proposal review identity.
+    def self.build_payload(operation:, spec:, task:, expected_version:, assignment:, review:, expected_proposal_digest:, record:, changes:)
+      id_key = spec[:id_key]
+      base = {
+        'schema_version' => 1, 'operation' => operation, 'environment' => Rails.env.to_s,
+        'task_id' => task.id, 'task_version' => expected_version, 'assignment_id' => assignment.id,
+        proposal_review_key(id_key) => review.id, 'proposal_digest' => expected_proposal_digest
+      }
+      if id_key
+        base[id_key] = record.id
+        base['record_updated_at'] = record.updated_at.utc.iso8601(6)
+      end
+      unless spec[:legacy_flat]
+        base['risk_tier'] = spec[:risk_tier]
+        base['reversibility'] = spec[:reversibility]
+      end
+      base['changes'] = changes
+      base
+    end
+
     def self.proposal_review_key(id_key)
       id_key == 'review_id' ? 'proposal_review_id' : 'review_id'
     end
 
-    # Informational freshness only; apply rechecks under locks.
     def self.fresh?(plan)
       payload = plan.payload
       assignment = plan.mission_control_assignment
       task = assignment.mission_control_task
       review = plan.mission_control_proposal_review
       operation = payload.fetch('operation')
-      _, id_key, _, department, = TypedAdapters.definition(operation)
+      spec = TypedAdapters.spec(operation)
+      id_key = spec[:id_key]
+      department = spec[:department]
       input = parse(assignment.proposal)
-      return false unless input['operation'] == operation && input[id_key] == payload[id_key]
+      return false unless input['operation'] == operation
+      return false if id_key && input[id_key] != payload[id_key]
 
-      record = TypedAdapters.record(operation, payload.fetch(id_key))
+      record = id_key ? TypedAdapters.record(operation, payload.fetch(id_key)) : nil
+      snapshot_ok = id_key.nil? || (record.updated_at.utc.iso8601(6) == payload['record_updated_at'])
+
       plan.expires_at > Time.current && digest(payload) == plan.digest &&
         assignment.status == 'submitted' && assignment.proposal.is_a?(String) &&
         Digest::SHA256.hexdigest(assignment.proposal) == payload['proposal_digest'] &&
@@ -147,7 +172,7 @@ module MissionControl
         task.lock_version == payload['task_version'] && assignment.task_version == task.lock_version &&
         payload[proposal_review_key(id_key)] == review.id && review.task_version == task.lock_version &&
         review.decision == 'accepted' && review.proposal_digest == payload['proposal_digest'] &&
-        record.updated_at.utc.iso8601(6) == payload['record_updated_at'] &&
+        snapshot_ok &&
         TypedAdapters.changes(record, input) == payload.fetch('changes')
     rescue Invalid, TypedAdapters::Invalid, ActiveRecord::RecordNotFound, KeyError, TypeError
       false

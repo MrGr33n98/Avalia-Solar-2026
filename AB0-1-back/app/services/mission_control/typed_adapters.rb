@@ -2,11 +2,11 @@
 
 module MissionControl
   # Closed registry: never resolve arbitrary model, field, method or operation from input.
-  # Each operation has a department, exact input shape and a narrow business transition.
+  # Each operation has a department, exact input shape, risk tier and a narrow business transition.
   class TypedAdapters
     class Invalid < StandardError; end
 
-    REGISTRY = {
+    LEGACY_REGISTRY = {
       'company.update_seo_title' => ['Company', 'company_id', 'seo_title', 'companies', :seo_title],
       'product.update_seo_title' => ['Product', 'product_id', 'seo_title', 'products', :seo_title],
       'category.update_seo_title' => ['Category', 'category_id', 'seo_title', 'categories', :seo_title],
@@ -26,27 +26,45 @@ module MissionControl
       'chat_lead.mark_contacted' => ['ChatLead', 'chat_lead_id', 'sales_status', 'crm', :contacted]
     }.transform_values(&:freeze).freeze
 
+    REGISTRY = LEGACY_REGISTRY
+
+    def self.supported?(operation)
+      Adapters::Catalog::OPERATIONS.key?(operation.to_s)
+    end
+
+    def self.spec(operation)
+      Adapters::Catalog.fetch(operation)
+    end
+
     def self.definition(operation)
-      REGISTRY.fetch(operation) { raise Invalid }
+      return LEGACY_REGISTRY[operation] if LEGACY_REGISTRY.key?(operation)
+
+      entry = spec(operation)
+      [entry[:model_name], entry[:id_key], entry[:schema].keys.first&.to_s, entry[:department], entry[:handler]]
     end
 
     def self.model(operation)
-      case definition(operation)[0]
-      when 'Company' then Company
-      when 'Product' then Product
-      when 'Category' then Category
-      when 'Article' then Article
-      when 'Review' then Review
-      when 'ChatLead' then ChatLead
-      when 'CompanyService' then CompanyService
-      when 'Brand' then Brand
-      when 'KnowledgeArticle' then KnowledgeArticle
-      else raise Invalid
-      end
+      Adapters::Catalog.model_class(operation)
     end
 
     def self.validate_input!(input)
-      _, id_key, field, _, kind = definition(input['operation'])
+      raise Invalid unless input.is_a?(Hash) && input['operation'].is_a?(String)
+
+      operation = input['operation']
+      if LEGACY_REGISTRY.key?(operation)
+        return validate_legacy_input!(input)
+      end
+
+      entry = spec(operation)
+      raise Invalid if RiskPolicy.blocked?(entry[:risk_tier])
+
+      Adapters::SchemaValidator.validate!(entry, input)
+    rescue Adapters::SchemaValidator::Invalid
+      raise Invalid
+    end
+
+    def self.validate_legacy_input!(input)
+      _, id_key, field, _, kind = LEGACY_REGISTRY.fetch(input['operation']) { raise Invalid }
       id = input[id_key]
       value = input[field]
       raise Invalid unless input.keys.sort == ['operation', id_key, field].sort &&
@@ -59,11 +77,27 @@ module MissionControl
       raise Invalid if kind == :review_analysis && value != 'in_analysis'
       raise Invalid if kind == :qualify && value != 'qualified'
       raise Invalid if kind == :contacted && value != 'contacted'
+
       input
     end
 
     def self.changes(record, input)
-      _, _, field, _, kind = definition(input.fetch('operation'))
+      operation = input.fetch('operation')
+      return legacy_changes(record, input) if LEGACY_REGISTRY.key?(operation)
+
+      entry = spec(operation)
+      case entry[:handler]
+      when :companies then Adapters::Handlers::CompaniesHandler.preview(operation, record, input)
+      when :catalog then Adapters::Handlers::CatalogHandler.preview(operation, record, input)
+      when :moderation then Adapters::Handlers::ModerationContentHandler.preview(operation, record, input)
+      when :ecosystem then Adapters::Handlers::CRMEcosystemHandler.preview(operation, record, input)
+      when :auxiliary then Adapters::Handlers::AuxiliaryHandler.preview(operation, record, input)
+      else raise Invalid
+      end
+    end
+
+    def self.legacy_changes(record, input)
+      _, _, field, _, kind = LEGACY_REGISTRY.fetch(input.fetch('operation'))
       value = input.fetch(field)
       case kind
       when :seo_title
@@ -101,33 +135,50 @@ module MissionControl
     end
 
     def self.record(operation, id, lock: false)
+      return nil if spec(operation)[:id_key].nil?
+
       scope = lock ? model(operation).lock : model(operation)
       scope.find(id)
     end
 
     def self.apply!(record, input, planned, admin:)
       operation = input.fetch('operation')
-      raise Invalid unless changes(record, input) == planned
-      expected = planned.to_h { |change| [change.fetch('field'), change.fetch('after')] }
+      if LEGACY_REGISTRY.key?(operation)
+        return apply_legacy!(record, input, planned, admin: admin)
+      end
 
-      # Preview includes both SEO aliases where applicable. Domain validation can
-      # still refuse a record requiring unrelated normalization.
+      entry = spec(operation)
+      case entry[:handler]
+      when :companies then Adapters::Handlers::CompaniesHandler.apply!(operation, record, input, planned, admin: admin)
+      when :catalog then Adapters::Handlers::CatalogHandler.apply!(operation, record, input, planned, admin: admin)
+      when :moderation then Adapters::Handlers::ModerationContentHandler.apply!(operation, record, input, planned, admin: admin)
+      when :ecosystem then Adapters::Handlers::CRMEcosystemHandler.apply!(operation, record, input, planned, admin: admin)
+      when :auxiliary then Adapters::Handlers::AuxiliaryHandler.apply!(operation, record, input, planned, admin: admin)
+      else raise Invalid
+      end
+    end
+
+    def self.apply_legacy!(record, input, planned, admin:)
+      operation = input.fetch('operation')
+      raise Invalid unless legacy_changes(record, input) == planned
+
+      expected = planned.to_h { |change| [change.fetch('field'), change.fetch('after')] }
       record.assign_attributes(expected)
       raise Invalid unless record.valid? && record.changes_to_save.keys.sort == expected.keys.sort &&
                            expected.all? { |name, value| record.read_attribute(name) == value }
 
       if %w[chat_lead.qualify chat_lead.mark_contacted].include?(operation)
-        # Same business action as ActiveAdmin; retains actor activity and native callbacks.
         record.reload
         record.change_status!(expected.fetch('sales_status'), performed_by: admin, notes: 'Mission Control: approved status transition')
       else
         record.save!
       end
 
-      # lock_version and updated_at are infrastructure columns, not agent-editable fields.
       raise Invalid unless (record.saved_changes.keys - expected.keys - %w[updated_at lock_version]).empty?
+
       record.reload
       raise Invalid unless expected.all? { |name, value| record.read_attribute(name) == value }
+      record
     end
   end
 end

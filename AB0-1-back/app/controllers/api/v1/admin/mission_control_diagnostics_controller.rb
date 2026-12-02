@@ -15,6 +15,10 @@ module Api
           render json: ::MissionControl::AdminRouteInventory.call
         end
 
+        def parity
+          render json: ::MissionControl::AdminParityMatrix.call
+        end
+
         private
 
         def require_enabled!

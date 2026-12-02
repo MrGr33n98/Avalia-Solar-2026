@@ -117,9 +117,22 @@ def register_plan_commands(mission, pass_ctx) -> None:
             get_console().print(render_plan(result))
 
     @mission.command("adapters")
+    @click.option("--live", is_flag=True, help="Consulta catálogo completo de adapters no servidor.")
+    @click.option("--department", default="")
     @pass_ctx
-    def adapters(ctx):
-        """List supported typed operations (local apply only)."""
+    def adapters(ctx, live: bool, department: str):
+        """List supported typed operations (local apply or live server discovery)."""
+        if live:
+            token = os.environ.get("AVALIA_MISSION_OPERATOR_TOKEN", "").strip()
+            if TOKEN_PATTERN.fullmatch(token):
+                raise click.ClickException("Credencial de agente não pode consultar catálogo administrativo.")
+            q = f"?department={department}" if department else ""
+            try:
+                res = _request(ctx.env, "GET", f"/api/v1/admin/mission_control_adapters{q}", token)
+                click.echo(json.dumps(res, ensure_ascii=False, indent=2))
+                return
+            except AgentError as exc:
+                raise click.ClickException(str(exc)) from None
         click.echo(json.dumps({key: {"id_key": spec[0], "fields": list(spec[1])}
                                for key, spec in ADAPTERS.items()}, ensure_ascii=True, indent=2))
 

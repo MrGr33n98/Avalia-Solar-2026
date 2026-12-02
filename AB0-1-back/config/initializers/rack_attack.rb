@@ -375,6 +375,19 @@ class Rack::Attack
     [429, headers, [body.to_json]]
   end
 
+  # === Mission Control Enterprise Rate Limiting ===
+  throttle('mission_control/bulk/ip', limit: 20, period: 1.minute) do |req|
+    req.ip if req.path.start_with?('/api/v1/admin/mission_control_bulk_batches') && req.post?
+  end
+
+  throttle('mission_control/media_upload/ip', limit: 30, period: 1.minute) do |req|
+    req.ip if req.path == '/api/v1/admin/mission_control_media/upload' && req.post?
+  end
+
+  throttle('mission_control/recovery_mfa/ip', limit: 10, period: 1.minute) do |req|
+    req.ip if req.path.start_with?('/api/v1/admin/mission_control_recovery') && req.post?
+  end
+
   ### Track Requests (opcional - útil para métricas) ###
   # Pode ser usado para monitoramento futuro
   track('requests/ip', limit: 1000, period: 1.hour) do |req|

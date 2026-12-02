@@ -20,6 +20,15 @@ module Api
 
             scope = scope.where(department: params[:department])
           end
+          if params[:priority].present?
+            return render json: { error: { code: 'INVALID_PRIORITY' } }, status: :bad_request unless MissionControlTask::PRIORITIES.include?(params[:priority])
+
+            scope = scope.where(priority: params[:priority])
+          end
+          if params[:q].present?
+            safe_q = "%#{ActiveRecord::Base.sanitize_sql_like(params[:q].to_s.strip)}%"
+            scope = scope.where('title ILIKE :q OR description ILIKE :q', q: safe_q)
+          end
           render json: {
             data: scope.offset((page - 1) * per_page).limit(per_page).map(&:safe_summary),
             meta: { page: page, per_page: per_page, total: scope.count },
@@ -28,10 +37,13 @@ module Api
         end
 
         def create
-          attributes = params.require(:task).permit(:request_id, :title, :description, :department, :priority)
+          attributes = params.require(:task).permit(:request_id, :title, :description, :department, :priority,
+                                                    :parent_task_id, :sla_minutes, :due_at)
           values = {
             title: attributes[:title], description: attributes[:description] || '',
-            department: attributes[:department], priority: attributes[:priority] || 'p2'
+            department: attributes[:department], priority: attributes[:priority] || 'p2',
+            parent_task_id: attributes[:parent_task_id], sla_minutes: attributes[:sla_minutes],
+            due_at: attributes[:due_at]
           }
           request_id = attributes[:request_id].to_s.downcase
           task = MissionControlTask.create_or_find_by!(created_by: current_user, request_id: request_id) do |record|
@@ -47,8 +59,13 @@ module Api
         def show
           task = MissionControlTask.find(params[:id])
           events = task.mission_control_task_events.order(task_version: :desc).limit(100)
-          render json: { data: task.safe_summary, events: events.map(&:safe_summary),
-                         execution_enabled: false }
+          render json: {
+            data: task.safe_summary,
+            events: events.map(&:safe_summary),
+            dependency_ids: task.dependency_ids,
+            subtask_ids: task.subtasks.pluck(:id),
+            execution_enabled: false
+          }
         end
 
         def transition
@@ -64,6 +81,25 @@ module Api
           render json: { error: { code: 'INVALID_TRANSITION' } }, status: :unprocessable_entity
         rescue ::MissionControl::TransitionTask::Forbidden
           render json: { error: { code: 'FORBIDDEN' } }, status: :forbidden
+        end
+
+        def add_dependency
+          task = MissionControlTask.find(params[:id])
+          dep = MissionControlTaskDependency.create!(task: task, depends_on_task_id: params.require(:depends_on_task_id))
+          render json: { task_id: task.id, depends_on_task_id: dep.depends_on_task_id, execution_enabled: false }, status: :created
+        rescue ActiveRecord::RecordInvalid => e
+          render json: { error: { code: 'INVALID_DEPENDENCY', message: e.message } }, status: :unprocessable_entity
+        end
+
+        def metrics
+          render json: {
+            total: MissionControlTask.count,
+            by_status: MissionControlTask.group(:status).count,
+            by_department: MissionControlTask.group(:department).count,
+            by_priority: MissionControlTask.group(:priority).count,
+            sla_breached: MissionControlTask.where('due_at < ? AND status NOT IN (?)', Time.current, %w[done cancelled compensated]).count,
+            execution_enabled: false
+          }
         end
 
         private
