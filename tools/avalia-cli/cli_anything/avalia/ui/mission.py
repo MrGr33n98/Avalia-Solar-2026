@@ -1,0 +1,202 @@
+"""Mission Control: inspeção operacional, sem executar comandos administrativos.
+
+A superfície inicial não é uma fronteira de segurança para o CLI legado.
+Não fornecer credenciais de SSH/DB a agentes até existir autorização no servidor.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import click
+from rich.console import Group
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from cli_anything.avalia import __version__
+from cli_anything.avalia.ui.components import ascli_banner, ascli_footer
+from cli_anything.avalia.ui.registry import build_tree, leaves, short_desc, stats
+from cli_anything.avalia.ui.theme import get_console, interactive, panel_box
+from cli_anything.avalia.utils.avalia_backend import build_envelope
+
+QUEUES = (
+    ("pending_claims", "Reivindicações de empresa", "company claims-list"),
+    ("pending_reviews", "Avaliações pendentes", "reputation queue"),
+    ("pending_changes", "Alterações cadastrais", "curation pending-changes"),
+)
+
+
+def snapshot(root: click.Group, env: str, briefing: dict | None = None) -> dict:
+    st = stats(build_tree(root))
+    queues = briefing.get("queues", {}) if briefing is not None else {}
+    cards = []
+    for key, title, command in QUEUES:
+        count = queues.get(key)
+        if type(count) is not int or count < 0:
+            count = None
+        cards.append({
+            "id": key, "title": title, "count": count,
+            "state": "unknown" if count is None else ("pending" if count else "empty"),
+            "inspection_command": "avalia " + command,
+        })
+    return {
+        "schema_version": 1,
+        "environment": env,
+        "source": "founder.briefing" if briefing is not None else "offline",
+        "commands": st.commands,
+        "unique_commands": st.unique,
+        "groups": st.groups,
+        "declared_risk": st.risk,
+        "queues": cards,
+        "agent_dispatch": "not_implemented",
+        "human_approval_engine": "not_implemented",
+        "task_persistence": "not_implemented",
+        "admin_parity": "not_verified",
+        "mutation_enabled": False,
+    }
+
+
+def render_board(data: dict, width: int) -> Group:
+    """Quadro de filas reais agregadas, não tarefas individuais fictícias."""
+    panels = []
+    for key, label, style in (
+        ("pending", "PENDENTE", "as.warning"),
+        ("empty", "SEM PENDÊNCIAS", "as.success"),
+        ("unknown", "NÃO CONSULTADO", "as.muted"),
+    ):
+        cards = [c for c in data["queues"] if c["state"] == key]
+        body = []
+        for c in cards:
+            t = Text(c["title"], style="as.primary")
+            t.append("\n" + (str(c["count"]) + " registros" if c["count"] is not None else "Sem dados"), style="as.text")
+            t.append("\n" + c["inspection_command"], style="as.muted")
+            body.append(t)
+        panels.append(Panel(Group(*(body or [Text("Nenhuma fila neste estado")])),
+                            title=label, border_style=style, box=panel_box()))
+    if width >= 100:
+        grid = Table.grid(expand=True, padding=(0, 1))
+        for _ in panels:
+            grid.add_column(ratio=1)
+        grid.add_row(*panels)
+        board = grid
+    else:
+        board = Group(*panels)
+    return Group(
+        ascli_banner(__version__, data["environment"], "MISSION CONTROL / KANBAN DE FILAS"),
+        Text("Somente leitura | contagens de filas, não tarefas de agentes", style="as.warning"),
+        Text("Fonte: " + data["source"], style="as.muted"),
+        board,
+        Text("Agentes, aprovações e tarefas persistentes: indisponíveis nesta fase.", style="as.muted"),
+        ascli_footer([("avalia mission kanban --live", "consultar filas"), ("avalia mission commands", "explorar comandos")]),
+    )
+
+
+def command_inventory(root: click.Group, query: str, limit: int) -> dict:
+    items = []
+    for node in leaves(build_tree(root)):
+        path = " ".join(node.path)
+        help_text = node.command.help or ""
+        if query.casefold() not in (path + " " + help_text).casefold():
+            continue
+        # Metadado informativo, deliberadamente não usado como autorização.
+        import re
+        tiers = re.findall(r"\[R[0-3](?:/R[0-3])*\]", help_text)
+        declared = sorted({tier for tag in tiers for tier in tag[1:-1].split("/")})
+        items.append({"command": "avalia " + path, "description": short_desc(node.command, node.path, limit=80),
+                      "declared_risk": declared, "agent_authorized": False})
+    return {"schema_version": 1, "matched": len(items), "items": items[:limit],
+            "authorization": "not_evaluated", "mutation_enabled": False}
+
+
+def render_inventory(data: dict) -> Group:
+    table = Table(box=panel_box(), expand=True)
+    table.add_column("Comando", style="as.cmd", overflow="fold")
+    table.add_column("Risco declarado")
+    table.add_column("Descrição", overflow="fold")
+    for item in data["items"]:
+        table.add_row(Text(item["command"]), Text("/".join(item["declared_risk"]) or "NÃO CLASSIFICADO"),
+                      Text(item["description"]))
+    return Group(Text(f"{data['matched']} comandos encontrados | catálogo informativo", style="as.primary"),
+                 table, Text("Nenhum comando autorizado para agentes por este catálogo.", style="as.warning"))
+
+
+def register_mission(root: click.Group, pass_ctx: Any) -> None:
+    @root.group("mission")
+    def mission() -> None:
+        """Mission Control: quadro operacional e descoberta segura [R0]."""
+
+    def emit(ctx: Any, name: str, data: dict, renderer: Any) -> None:
+        if ctx.as_json:
+            click.echo(json.dumps(build_envelope(command=name, env=ctx.env, risk_tier="R0",
+                                                 data=data, dry_run=False, ok=True, duration_ms=0),
+                                  ensure_ascii=False, indent=2))
+        else:
+            console = get_console()
+            console.print(renderer(data, console.width))
+
+    def read_snapshot(ctx: Any, live: bool) -> dict:
+        # Nunca aciona backend implicitamente. Usa apenas o briefing de leitura existente.
+        try:
+            briefing = ctx.backend.founder_briefing() if live else None
+        except Exception:
+            # Não revelar comandos SSH, credenciais ou mensagens internas.
+            raise click.ClickException("Não foi possível consultar as filas; nenhum dado foi presumido.") from None
+        return snapshot(root, ctx.env, briefing)
+
+    @mission.command("kanban")
+    @click.option("--live", is_flag=True, help="Consulta as filas reais do ambiente selecionado.")
+    @pass_ctx
+    def kanban(ctx: Any, live: bool) -> None:
+        """Exibe Kanban de filas administrativas em modo somente leitura [R0]."""
+        emit(ctx, "mission.kanban", read_snapshot(ctx, live), render_board)
+
+    @mission.command("dashboard")
+    @click.option("--live", is_flag=True, help="Consulta as filas reais do ambiente selecionado.")
+    @pass_ctx
+    def dashboard(ctx: Any, live: bool) -> None:
+        """Exibe inventário CLI, situação das filas e limites operacionais [R0]."""
+        def render(data: dict, width: int) -> Group:
+            metrics = Text(f"COMANDOS {data['commands']} | ÚNICOS {data['unique_commands']} | GRUPOS {data['groups']}",
+                           style="as.accent")
+            return Group(metrics, render_board(data, width))
+        emit(ctx, "mission.dashboard", read_snapshot(ctx, live), render)
+
+    @mission.command("commands")
+    @click.option("--query", default="", help="Pesquisar por nome ou descrição.")
+    @click.option("--limit", default=25, type=click.IntRange(1, 500))
+    @pass_ctx
+    def commands(ctx: Any, query: str, limit: int) -> None:
+        """Explora o catálogo vivo sem executar comandos encontrados [R0]."""
+        emit(ctx, "mission.commands", command_inventory(root, query, limit),
+             lambda data, width: render_inventory(data))
+
+    @mission.command("open")
+    @pass_ctx
+    def open_mission(ctx: Any) -> None:
+        """Navega entre telas de inspeção com o teclado; não executa mutações [R0]."""
+        if ctx.as_json or not interactive():
+            emit(ctx, "mission.open", snapshot(root, ctx.env), render_board)
+            return
+        console = get_console()
+        view = 0
+        names = ("Kanban", "Comandos")
+        data = snapshot(root, ctx.env)
+        while True:
+            console.clear()
+            console.print(Text(" | ".join(("> " if i == view else "") + name
+                                         for i, name in enumerate(names)), style="as.accent"))
+            console.print(render_board(data, console.width) if view == 0
+                          else render_inventory(command_inventory(root, "", 12)))
+            console.print(Text("Setas/Tab: navegar | R: consultar filas | Q: sair", style="as.muted"))
+            key = click.getchar()
+            if key.lower() == "q" or key == "\x1b":
+                return
+            if key in ("\t", "\x1b[C", "\x1b[D"):
+                view = (view + 1) % len(names)
+            elif key.lower() == "r" and view == 0:
+                try:
+                    data = read_snapshot(ctx, True)
+                except click.ClickException as exc:
+                    console.print(Text(exc.message, style="as.error"))
+                    click.getchar()
