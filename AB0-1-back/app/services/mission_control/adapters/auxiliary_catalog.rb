@@ -4,6 +4,7 @@ module MissionControl
   module Adapters
     module AuxiliaryCatalog
       MODELS = {
+        'MarketCompanyPresence' => -> { MarketCompanyPresence },
         'AchievementBadge' => -> { AchievementBadge },
         'Badge' => -> { Badge },
         'BannerAddon' => -> { BannerAddon },
@@ -96,6 +97,11 @@ module MissionControl
            schema: { reason: { type: :string, max: 300 } }, desc: 'Remove avatar do grupo'),
         op('group.delete_hero_image', model: 'Group', id_key: 'group_id', dept: 'other', risk: 'R3', rev: 'irreversible_external',
            schema: { reason: { type: :string, max: 300 } }, desc: 'Remove imagem hero do grupo'),
+
+        op('market_company_presence.create', model: 'MarketCompanyPresence', id_key: nil, dept: 'companies', risk: 'R3', rev: 'compensatable',
+           schema: { company_id: { type: :integer, required: true, min: 1 }, state_code: { type: :string, required: true, max: 5, format: /\AUS-[A-Z]{2}\z/ }, city: { type: :string, required: true, max: 120 }, evidence_url: { type: :string, required: true, max: 2048 }, status: { type: :string, in: %w[draft] } }, desc: 'Cria presença comercial US como rascunho'),
+        op('market_company_presence.update', model: 'MarketCompanyPresence', id_key: 'market_company_presence_id', dept: 'companies', risk: 'R3', rev: 'compensatable',
+           schema: { state_code: { type: :string, max: 5, format: /\AUS-[A-Z]{2}\z/ }, city: { type: :string, max: 120 }, evidence_url: { type: :string, max: 2048 }, status: { type: :string, in: %w[draft published suspended] } }, desc: 'Atualiza presença US mediante aprovação do plano'),
 
         # Auxiliary ActiveAdmin resource CRUD adapters (Plan, Badge, Campaign, Faq, etc.)
         op('plan.create', model: 'Plan', id_key: nil, dept: 'billing', risk: 'R4', rev: 'compensatable',
