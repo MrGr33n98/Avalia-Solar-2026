@@ -35,7 +35,11 @@ class MarketCompanyPresence < ApplicationRecord
   private
 
   def normalize_native_identity
-    return if company_id.present?
+    if company_id.present?
+      self.business_name = nil
+      self.business_slug = nil
+      return
+    end
 
     self.business_name = business_name.to_s.strip
     self.business_slug = business_slug.to_s.strip.presence || business_name.parameterize
