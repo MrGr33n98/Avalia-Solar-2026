@@ -48,35 +48,26 @@ module MissionControl
         end
         payload = plan.payload
         review = plan.mission_control_proposal_review
-        unless payload['schema_version'] == 1 && payload['operation'] == BuildChangePlan::OPERATION &&
+        unless payload['schema_version'] == 1 && TypedAdapters::REGISTRY.key?(payload['operation']) &&
                payload['environment'] == Rails.env.to_s && payload['task_id'] == task.id &&
-               payload['assignment_id'] == assignment.id && payload['review_id'] == review.id &&
+               payload['assignment_id'] == assignment.id &&
                review.mission_control_assignment_id == assignment.id &&
                review.task_version == task.lock_version && plan.digest == BuildChangePlan.digest(payload)
           raise Conflict
         end
 
-        company = Company.lock.find(payload.fetch('company_id'))
+        operation = payload.fetch('operation')
+        _, id_key, _, department, = TypedAdapters.definition(operation)
+        raise Conflict unless task.department == department &&
+                              payload[BuildChangePlan.proposal_review_key(id_key)] == review.id
+
+        record = TypedAdapters.record(operation, payload.fetch(id_key), lock: true)
         raise Conflict unless BuildChangePlan.fresh?(plan)
 
         input = BuildChangePlan.parse(assignment.proposal)
-        changes = payload.fetch('changes')
-        raise Conflict unless input.fetch('company_id') == company.id && changes.is_a?(Array) &&
-                              changes.length == 1 && changes.first['field'] == 'seo_title'
+        raise Conflict unless input['operation'] == operation && input[id_key] == record.id
 
-        change = changes.first
-        company.seo_title = input.fetch('seo_title')
-        raise Conflict unless company.display_seo_title == change['after'] &&
-                              company.seo_title_in_database == change['before']
-
-        company.seo_title = change.fetch('after')
-        # Domain validations may normalize other fields. Refuse any unpreviewed mutation.
-        raise Invalid unless company.valid? && company.changes_to_save.keys == ['seo_title'] &&
-                             company.seo_title == change['after']
-
-        company.save!
-        raise Conflict unless (company.saved_changes.keys - %w[seo_title updated_at]).empty? &&
-                              company.reload.seo_title == change['after']
+        TypedAdapters.apply!(record, input, payload.fetch('changes'), admin: admin)
 
         receipt = MissionControlExecution.create!(mission_control_change_plan: plan, actor: actor,
                                                    admin_user: admin, digest: digest, reason: reason.strip)
@@ -85,7 +76,7 @@ module MissionControl
                                         from_status: 'ready', to_status: 'done', reason: "Applied plan #{plan.id}: #{digest}")
         receipt
       end
-    rescue ActiveRecord::RecordInvalid, BuildChangePlan::Invalid
+    rescue ActiveRecord::RecordInvalid, BuildChangePlan::Invalid, TypedAdapters::Invalid
       raise Invalid
     rescue ActiveRecord::RecordNotFound, ActiveRecord::StaleObjectError
       raise Conflict
