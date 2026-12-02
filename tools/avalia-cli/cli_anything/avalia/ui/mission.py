@@ -190,6 +190,46 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             raise click.ClickException(str(exc)) from None
         emit(ctx, "mission.approvals", data, render_approvals)
 
+    from cli_anything.avalia.ui.mission_tasks import (
+        DEPARTMENTS, PRIORITIES, TaskReadError, create_task, list_tasks, render_tasks,
+    )
+
+    def run_task_action(ctx: Any, command: str, action: Any, risk: str = "R0") -> None:
+        try:
+            data = action()
+        except TaskReadError as exc:
+            if ctx.as_json:
+                click.echo(json.dumps(build_envelope(command=command, env=ctx.env,
+                    risk_tier=risk, data={"error": "task_request_failed", "message": str(exc)},
+                    dry_run=False, ok=False, duration_ms=0), ensure_ascii=False))
+                raise click.exceptions.Exit(1)
+            raise click.ClickException(str(exc)) from None
+        if ctx.as_json:
+            click.echo(json.dumps(build_envelope(command=command, env=ctx.env,
+                risk_tier=risk, data=data, dry_run=False, ok=True, duration_ms=0), ensure_ascii=False))
+        else:
+            console = get_console()
+            console.print(render_tasks(data, console.width))
+
+    @mission.command("tasks")
+    @click.option("--page", default=1, type=click.IntRange(1, 10000))
+    @click.option("--per-page", default=20, type=click.IntRange(1, 100))
+    @pass_ctx
+    def tasks(ctx: Any, page: int, per_page: int) -> None:
+        """Lista tarefas persistentes do operador, sem despacho [R0]."""
+        run_task_action(ctx, "mission.tasks", lambda: list_tasks(ctx.env, page, per_page))
+
+    @mission.command("task-create")
+    @click.option("--request-id", required=True, help="UUID idempotente da solicitação.")
+    @click.option("--title", required=True)
+    @click.option("--department", required=True, type=click.Choice(DEPARTMENTS))
+    @click.option("--priority", default="p2", type=click.Choice(PRIORITIES))
+    @pass_ctx
+    def task_create(ctx: Any, request_id: str, title: str, department: str, priority: str) -> None:
+        """Registra intenção no backlog (não executa ação administrativa) [R2]."""
+        run_task_action(ctx, "mission.task-create",
+            lambda: create_task(ctx.env, request_id, title, department, priority), risk="R2")
+
     @mission.command("open")
     @pass_ctx
     def open_mission(ctx: Any) -> None:
