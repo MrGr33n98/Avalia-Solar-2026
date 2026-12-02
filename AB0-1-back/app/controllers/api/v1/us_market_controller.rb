@@ -15,7 +15,8 @@ module Api
           return render_error_response(message: 'Invalid US state', status: :unprocessable_entity, code: 'INVALID_MARKET_GEOGRAPHY')
         end
 
-        scope = MarketCompanyPresence.published_us.joins(:company).merge(::Company.active).includes(:company)
+        scope = MarketCompanyPresence.published_us
+        scope = scope.where(company_id: nil).or(scope.where(company_id: ::Company.active.select(:id))).includes(:company)
         scope = scope.where(state_code: state) if state.present?
         city = params[:city]
         if city.present?
@@ -26,7 +27,7 @@ module Api
         end
         records = scope.order(:id).limit(51).to_a
         render json: { data: records.first(50).map { |p|
-          { id: p.company_id, name: p.company.name, market: 'US', state: p.state_code, city: p.city }
+          { id: p.id, company_id: p.company_id, name: p.display_name, market: 'US', state: p.state_code, city: p.city }
         }, meta: { market: 'US', has_more: records.size > 50 } }
       end
 
