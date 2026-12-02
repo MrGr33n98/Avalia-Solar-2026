@@ -3,6 +3,7 @@ import '@/styles/article-components.css';
 import '@/lib/env'; // Validate environment variables
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
+import { headers } from 'next/headers';
 
 import AppContentFrame from '@/components/layout/AppContentFrame';
 import ConditionalFooter from '@/components/layout/ConditionalFooter';
@@ -104,6 +105,21 @@ import NutshellAnalytics from '@/components/NutshellAnalytics';
 import { AnalyticsDebugger } from '@/components/analytics/AnalyticsDebugger';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Preview only: a minimal, isolated document avoids legacy BR ads, providers,
+  // analytics and PWA runtime. The marker is set exclusively by middleware.
+  if (process.env.US_MARKET_PREVIEW_ENABLED === 'true' && headers().get('x-avalia-us-shell') === '1') {
+    return (
+      <html lang="en-US" style={{ '--font-sans': 'system-ui, sans-serif' } as React.CSSProperties}>
+        <body className="font-sans antialiased">
+          <header className="border-b border-slate-200 bg-white px-4 py-3 text-slate-950">
+            <span className="text-lg font-bold">Avalia Solar</span>
+            <span className="ml-2 text-xs font-medium text-slate-500">United States</span>
+          </header>
+          {children}
+        </body>
+      </html>
+    );
+  }
   const analyticsEnabled = process.env.NEXT_PUBLIC_ENABLE_ANALYTICS !== 'false';
   const nutshellEnabled = analyticsEnabled && process.env.NEXT_PUBLIC_ENABLE_NUTSHELL === 'true';
 
