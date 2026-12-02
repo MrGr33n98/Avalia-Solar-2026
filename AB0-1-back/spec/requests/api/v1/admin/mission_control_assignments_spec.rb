@@ -33,7 +33,7 @@ RSpec.describe 'Mission Control agent assignments', type: :request do
   end
 
   around do |example|
-    keys = %w[MISSION_CONTROL_TASKS_ENABLED MISSION_CONTROL_AGENTS_ENABLED]
+    keys = %w[MISSION_CONTROL_TASKS_ENABLED MISSION_CONTROL_AGENTS_ENABLED MISSION_CONTROL_REVIEWS_ENABLED]
     previous = keys.to_h { |key| [key, ENV[key]] }
     keys.each { |key| ENV[key] = 'true' }
     example.run
@@ -102,4 +102,84 @@ RSpec.describe 'Mission Control agent assignments', type: :request do
     post "#{agent_path}/claim", as: :json
     expect(response).to have_http_status(:not_found)
   end
+  describe 'proposal review' do
+    let(:queue_path) { '/api/v1/admin/mission_control_proposal_reviews' }
+    let(:proposal) { 'Analisar documentos oficiais e apresentar evidências.' }
+    let(:digest) { Digest::SHA256.hexdigest(proposal) }
+
+    before do
+      @agent_token = issue
+      post "#{agent_path}/claim", headers: agent_headers(@agent_token), as: :json
+      expect(response).to have_http_status(:ok)
+      post "#{agent_path}/submit", params: { proposal: proposal },
+                                   headers: agent_headers(@agent_token), as: :json
+      expect(response).to have_http_status(:ok)
+    end
+
+    def review_payload(decision = 'accepted', version = task.lock_version, hash = digest)
+      { review: { decision: decision, expected_version: version, expected_digest: hash,
+                  reason: 'Revisado pelo operador' } }
+    end
+
+    it 'lista propostas, registra revisão exata e impede duplicidade sem executar' do
+      get queue_path, headers: headers_for(admin)
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data').map { |row| row['task_id'] }).to include(task.id)
+      post "#{path}/review", params: review_payload, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:created)
+      body = JSON.parse(response.body)
+      expect(body.fetch('review')).to include('decision' => 'accepted', 'reviewed_by_id' => admin.id,
+                                             'proposal_digest' => digest, 'execution_authorized' => false)
+      expect(body.fetch('execution_enabled')).to be(false)
+      expect(task.reload.status).to eq('ready')
+      post "#{path}/review", params: review_payload, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:conflict)
+      expect(MissionControlProposalReview.count).to eq(1)
+      get queue_path, headers: headers_for(admin)
+      expect(JSON.parse(response.body).fetch('data').map { |row| row['task_id'] }).not_to include(task.id)
+      get path, headers: headers_for(admin)
+      expect(JSON.parse(response.body).fetch('review').fetch('decision')).to eq('accepted')
+    end
+
+    it 'rejeita a proposta sem autorizar execução' do
+      post "#{path}/review", params: review_payload('rejected'), headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:created)
+      expect(JSON.parse(response.body).fetch('review')).to include('decision' => 'rejected', 'execution_authorized' => false)
+    end
+
+    it 'nega token de agente, usuário comum, digest incorreto e versão obsoleta' do
+      post "#{path}/review", params: review_payload, headers: agent_headers(@agent_token), as: :json
+      expect(response).to have_http_status(:unauthorized)
+      post "#{path}/review", params: review_payload, headers: headers_for(consumer), as: :json
+      expect(response).to have_http_status(:forbidden)
+      post "#{path}/review", params: review_payload('accepted', task.lock_version, '0' * 64),
+                             headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:conflict)
+      task.update!(status: 'planning')
+      post "#{path}/review", params: review_payload, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:conflict)
+      expect(MissionControlProposalReview.count).to eq(0)
+    end
+
+    it 'recusa revisão de proposta expirada ou revogada' do
+      assignment = MissionControlAssignment.find_by!(mission_control_task: task)
+      assignment.update!(submitted_at: 25.hours.ago)
+      post "#{path}/review", params: review_payload, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:conflict)
+      assignment.update!(submitted_at: Time.current)
+      post "#{path}/revoke", headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:ok)
+      post "#{path}/review", params: review_payload, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:conflict)
+    end
+
+    it 'mantém revisão desligada sem flag explícita' do
+      ENV.delete('MISSION_CONTROL_REVIEWS_ENABLED')
+      post "#{path}/review", params: review_payload, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:not_found)
+      get queue_path, headers: headers_for(admin)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
 end
