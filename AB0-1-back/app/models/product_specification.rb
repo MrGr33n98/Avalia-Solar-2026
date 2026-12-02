@@ -1,4 +1,8 @@
 class ProductSpecification < ApplicationRecord
+  DECIMAL_PATTERN = /\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)\z/
+  DECIMAL_SCALE_FACTOR = 1_000_000
+  DECIMAL_LIMIT = BigDecimal('100000000000000')
+
   belongs_to :product
   belongs_to :spec_template
 
@@ -18,23 +22,29 @@ class ProductSpecification < ApplicationRecord
     when 'range', 'json'
       value_json
     else
-      value_json || value_string || value_number
+      return value_json unless value_json.nil?
+      return value_string unless value_string.nil?
+
+      value_number
     end
   end
 
   def assign_typed_value(raw_value)
+    clear_typed_values
+
     case value_type
-    when 'decimal', 'integer'
-      self.value_number = raw_value.present? ? raw_value.to_d : nil
-      self.value_string = raw_value.to_s if raw_value.present?
+    when 'decimal' then assign_numeric_value(raw_value)
+    when 'integer' then assign_numeric_value(raw_value, integer: true)
     when 'boolean'
-      self.value_boolean = ActiveModel::Type::Boolean.new.cast(raw_value)
-    when 'enum', 'string'
-      self.value_string = raw_value.to_s
+      self.value_boolean = boolean_value(raw_value)
+    when 'enum'
+      assign_enum_value(raw_value)
+    when 'string'
+      self.value_string = string_value(raw_value)
     when 'range', 'json'
       self.value_json = raw_value
     else
-      self.value_json = raw_value
+      raise ArgumentError, "Tipo de especificação inválido para #{key}"
     end
   end
 
@@ -43,6 +53,82 @@ class ProductSpecification < ApplicationRecord
   def value_presence_for_required
     return unless spec_template&.required?
 
-    errors.add(:base, "value required for #{spec_template.key}") if value.blank?
+    errors.add(:base, "value required for #{spec_template.key}") if value.blank? && value != false
+  end
+
+  def clear_typed_values
+    self.value_string = nil
+    self.value_number = nil
+    self.value_boolean = nil
+    self.value_json = nil
+  end
+
+  def numeric_value(raw_value)
+    return nil if blank_input?(raw_value)
+
+    literal = numeric_literal(raw_value)
+    number = BigDecimal(literal)
+    raise decimal_error unless valid_decimal?(literal, number)
+
+    number
+  rescue ArgumentError, TypeError
+    raise decimal_error
+  end
+
+  def assign_numeric_value(raw_value, integer: false)
+    number = numeric_value(raw_value)
+    raise ArgumentError, "Valor inteiro inválido para #{key}" if integer && number && !number.frac.zero?
+
+    self.value_number = number
+    self.value_string = raw_value.to_s unless blank_input?(raw_value)
+  end
+
+  def numeric_literal(raw_value)
+    return BigDecimal(raw_value.to_s).to_s('F') if raw_value.is_a?(Numeric)
+    return raw_value.strip if raw_value.is_a?(String)
+
+    raise decimal_error
+  end
+
+  def valid_decimal?(literal, number)
+    DECIMAL_PATTERN.match?(literal) && number.finite? && number.abs < DECIMAL_LIMIT &&
+      (number * DECIMAL_SCALE_FACTOR).frac.zero?
+  end
+
+  def decimal_error
+    ArgumentError.new("Valor decimal inválido para #{key}")
+  end
+
+  def boolean_value(raw_value)
+    return nil if blank_input?(raw_value)
+    return raw_value if [true, false].include?(raw_value)
+
+    parsed = raw_value.to_s.strip.downcase
+    return true if parsed == 'true'
+    return false if parsed == 'false'
+
+    raise ArgumentError, "Valor booleano inválido para #{key}"
+  end
+
+  def assign_enum_value(raw_value)
+    value = string_value(raw_value)
+    return if value.nil?
+    raise ArgumentError, "Valor fora do enum de #{key}" unless Array(spec_template.enum_values).include?(value)
+
+    self.value_string = value
+  end
+
+  def string_value(raw_value)
+    return nil if blank_input?(raw_value)
+    raise ArgumentError, "Valor textual inválido para #{key}" unless raw_value.is_a?(String)
+
+    value = raw_value
+    raise ArgumentError, "Valor textual muito longo para #{key}" if value.bytesize > 255
+
+    value
+  end
+
+  def blank_input?(raw_value)
+    raw_value.nil? || (raw_value.is_a?(String) && raw_value.strip.empty?)
   end
 end

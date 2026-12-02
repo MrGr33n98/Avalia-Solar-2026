@@ -133,6 +133,9 @@ group :test do
 
   # TASK-023: Testing Factories
   gem 'factory_bot_rails'
+
+  # Validate versioned Product Intelligence event contract fixtures.
+  gem 'json_schemer', '~> 2.5'
 end
 
 gem 'activeadmin', '~> 3.2.0'

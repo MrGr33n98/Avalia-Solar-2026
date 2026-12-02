@@ -46,6 +46,56 @@ RSpec.describe 'Dashboard product catalog', type: :request do
       expect(JSON.parse(response.body).dig('product', 'status')).to eq('draft')
     end
 
+    it 'persists false typed specifications through the routed dashboard endpoint' do
+      template = SpecTemplate.create!(
+        product_type: 'solar.painel', key: 'bifacial', label: 'Bifacial', value_type: 'boolean', required: true
+      )
+
+      post '/api/v1/dashboard/products', params: {
+        product: {
+          name: 'Painel de teste', sku: 'PI-FALSE-01', description: 'Produto de teste de especificação.',
+          price: 100, stock: 1, status: 'draft', category_ids: [category.id]
+        },
+        specifications: [{ key: 'bifacial', product_type: 'solar.painel', value: false }]
+      }, headers: headers
+
+      expect(response).to have_http_status(:created)
+      product = Product.find_by!(sku: 'PI-FALSE-01')
+      expect(product.product_specifications.find_by!(spec_template: template).value).to be(false)
+    end
+
+    it 'rolls back product creation when a specification is invalid' do
+      SpecTemplate.create!(
+        product_type: 'solar.painel', key: 'bifacial', label: 'Bifacial', value_type: 'boolean'
+      )
+
+      post '/api/v1/dashboard/products', params: {
+        product: {
+          name: 'Painel inválido', sku: 'PI-ROLLBACK-01', description: 'Teste de atomicidade.',
+          price: 100, stock: 1, status: 'draft', category_ids: [category.id]
+        },
+        specifications: [
+          { key: 'bifacial', product_type: 'solar.painel', value: true },
+          { key: 'unknown_spec', value: 12 }
+        ]
+      }, headers: headers
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(Product.exists?(sku: 'PI-ROLLBACK-01')).to be(false)
+    end
+
+    it 'rolls back product updates when a specification is invalid' do
+      product = create(:product, company: company, status: 'draft', name: 'Nome anterior')
+
+      patch "/api/v1/dashboard/products/#{product.id}", params: {
+        product: { name: 'Nome alterado' },
+        specifications: [{ key: 'unknown_spec', value: 12 }]
+      }, headers: headers
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(product.reload.name).to eq('Nome anterior')
+    end
+
     it 'allows admin user to create a product for a company via company_id param' do
       admin_user = create(:user, company: nil, role: 'admin', status: :active, approved_by_admin: true, confirmed_at: Time.current)
       admin_token = JWT.encode({ user_id: admin_user.id, typ: 'access' }, Rails.application.secret_key_base, 'HS256')
