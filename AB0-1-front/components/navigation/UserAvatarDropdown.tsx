@@ -21,6 +21,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { reviewerNavItems } from '@/components/review-dashboard/reviewerNavigation';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { usePublicNavigationCopy } from '@/components/i18n/usePublicNavigationCopy';
+import type { Locale } from '@/lib/i18n/navigation';
 
 function initialsFromName(name: string) {
   const parts = name.split(' ').filter(Boolean);
@@ -29,12 +32,19 @@ function initialsFromName(name: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function formatMonthYear(dateStr: string) {
+function formatMonthYear(dateStr: string, locale: Locale) {
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return '';
-  const month = date.toLocaleDateString('pt-BR', { month: 'long' });
+  if (locale === 'zh-CN') {
+    return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' });
+  }
+  const month = date.toLocaleDateString(locale, { month: 'long' });
   const year = date.getFullYear();
-  return `${month.charAt(0).toUpperCase() + month.slice(1)} de ${year}`;
+  const capitalizedMonth = month.charAt(0).toUpperCase() + month.slice(1);
+  if (locale === 'en') {
+    return `${capitalizedMonth} ${year}`;
+  }
+  return `${capitalizedMonth} de ${year}`;
 }
 
 export function UserAvatarDropdown({
@@ -45,6 +55,9 @@ export function UserAvatarDropdown({
   onCompactClick?: () => void;
 }) {
   const { user, logout, reviewerProfile } = useAuth();
+  const { enabled, locale } = useLocale();
+  const activeLocale: Locale = enabled ? locale : 'pt-BR';
+  const t = usePublicNavigationCopy();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
@@ -62,14 +75,14 @@ export function UserAvatarDropdown({
 
   const isCreator = reviewerProfile?.creator_enabled === true;
   const creatorSlug = reviewerProfile?.public_slug;
-  const memberSince = user.created_at ? formatMonthYear(user.created_at) : null;
+  const memberSince = user.created_at ? formatMonthYear(user.created_at, activeLocale) : null;
 
   return (
     <Popover open={isReviewerContext ? open : undefined} onOpenChange={isReviewerContext ? setOpen : undefined}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Abrir menu da conta"
+          aria-label={t('Abrir menu da conta')}
           onClick={(event) => {
             if (compact && onCompactClick) {
               event.preventDefault();
@@ -152,7 +165,7 @@ export function UserAvatarDropdown({
           )}
           {(!isReviewerContext || memberSince) && (
             <p className="text-xs text-slate-400 mt-0.5">
-              {memberSince ? `Membro desde ${memberSince}` : 'Conta Avalia Solar'}
+              {memberSince ? t('Membro desde {date}', { date: memberSince }) : t('Conta Avalia Solar')}
             </p>
           )}
         </div>
@@ -175,7 +188,7 @@ export function UserAvatarDropdown({
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             })
@@ -194,7 +207,7 @@ export function UserAvatarDropdown({
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
               >
                 <LayoutDashboard className="h-4.5 w-4.5 text-slate-400" />
-                Meu Painel
+                {t('Meu Painel')}
               </Link>
 
               {CREATOR_EXPERIENCE_ENABLED && isCreator && (
@@ -204,7 +217,7 @@ export function UserAvatarDropdown({
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                   >
                     <PenLine className="h-4.5 w-4.5 text-slate-400" />
-                    Creator Studio
+                    {t('Creator Studio')}
                   </Link>
 
                   {creatorSlug && (
@@ -213,7 +226,7 @@ export function UserAvatarDropdown({
                       className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                     >
                       <ExternalLink className="h-4.5 w-4.5 text-slate-400" />
-                      Meu Perfil Público
+                      {t('Meu Perfil Público')}
                     </Link>
                   )}
                 </>
@@ -224,7 +237,7 @@ export function UserAvatarDropdown({
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
               >
                 <UserRound className="h-4.5 w-4.5 text-slate-400" />
-                Configurações
+                {t('Configurações')}
               </Link>
 
             </>
@@ -241,7 +254,7 @@ export function UserAvatarDropdown({
             className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
           >
             <LogOut className="h-4.5 w-4.5 text-red-500" />
-            Sair da Conta
+            {t('Sair da Conta')}
           </button>
         </div>
       </PopoverContent>

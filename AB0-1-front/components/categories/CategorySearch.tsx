@@ -4,6 +4,7 @@ import React, { memo } from 'react';
 import { Search, X, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { usePublicNavigationCopy } from '@/components/i18n/usePublicNavigationCopy';
 
 interface CategorySearchProps {
   value: string;
@@ -18,6 +19,7 @@ export const CategorySearch = memo(function CategorySearch({
   onChange,
   onClear,
 }: CategorySearchProps) {
+  const t = usePublicNavigationCopy();
   const handleClear = () => {
     if (onClear) {
       onClear();
@@ -30,7 +32,7 @@ export const CategorySearch = memo(function CategorySearch({
     <div className="relative w-full max-w-md">
       <div className="relative group">
         <label htmlFor="mega-menu-category-search" className="sr-only">
-          Buscar categorias de energia solar
+          {t('Buscar categorias de energia solar')}
         </label>
         
         <Search 
@@ -43,7 +45,7 @@ export const CategorySearch = memo(function CategorySearch({
           type="search"
           role="searchbox"
           autoComplete="off"
-          placeholder="Buscar categoria..."
+          placeholder={t('Buscar categoria...')}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="h-10 rounded-xl border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 transition-colors focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600/15 touch-manipulation"
@@ -51,7 +53,7 @@ export const CategorySearch = memo(function CategorySearch({
 
         <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {isSearching && (
-            <Loader2 className="h-4 w-4 animate-spin text-blue-600 opacity-70" aria-label="Filtrando categorias..." />
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600 opacity-70" aria-label={t('Filtrando categorias...')} />
           )}
           {value && (
             <Button
@@ -60,7 +62,7 @@ export const CategorySearch = memo(function CategorySearch({
               size="icon"
               onClick={handleClear}
               className="h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Limpar busca"
+              aria-label={t('Limpar busca')}
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
