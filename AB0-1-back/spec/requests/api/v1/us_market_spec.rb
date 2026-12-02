@@ -25,6 +25,26 @@ RSpec.describe 'US market directory', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
+    it 'returns only explicitly published presences, without regional reputation or contacts' do
+      category = Category.create!(name: 'Solar test', seo_url: 'solar-us-test', status: 'active', description: 'Test category')
+      company = Company.create!(name: 'Example US Presence', slug: 'example-us-presence',
+                                description: 'Example', email: 'us@example.com', state: 'SP', city: 'São Paulo',
+                                phone: '11999999999', categories: [category], status: 'active')
+      presence = MarketCompanyPresence.create!(company: company, market_code: 'US', state_code: 'US-CA',
+                                               city: 'Los Angeles', evidence_url: 'https://example.com/us', status: 'draft')
+      get '/api/v1/markets/US/companies'
+      expect(JSON.parse(response.body)['data']).to eq([])
+      presence.update!(status: 'published')
+      get '/api/v1/markets/US/companies', params: { state: 'US-CA' }
+      expect(JSON.parse(response.body)['data']).to eq([{ 'id' => company.id, 'name' => company.name, 'market' => 'US',
+                                                         'state' => 'US-CA', 'city' => 'Los Angeles' }])
+      get '/api/v1/markets/US/companies', params: { state: 'US-TX' }
+      expect(JSON.parse(response.body)['data']).to eq([])
+      presence.update!(status: 'suspended')
+      get '/api/v1/markets/US/companies'
+      expect(JSON.parse(response.body)['data']).to eq([])
+    end
+
     it 'does not fall back to the Brazilian directory' do
       get '/api/v1/markets/US/companies'
       expect(response).to have_http_status(:ok)
