@@ -12,11 +12,17 @@ module MissionControl
     OPERATION = 'company.update_seo_title'
     TTL = 30.minutes
     # Strict parsing: duplicate keys must not silently replace a reviewed value.
-    class UniqueObject < Hash
-      def []=(key, value)
-        raise Invalid if key?(key)
+    class UniqueObject
+      attr_reader :values
 
-        super
+      def initialize
+        @values = {}
+      end
+
+      def []=(key, value)
+        raise Invalid if @values.key?(key)
+
+        @values[key] = value
       end
     end
 
@@ -25,7 +31,10 @@ module MissionControl
     end
 
     def self.parse(proposal)
-      value = JSON.parse(proposal, object_class: UniqueObject, max_nesting: 5)
+      parsed = JSON.parse(proposal, object_class: UniqueObject, max_nesting: 5)
+      raise Invalid unless parsed.is_a?(UniqueObject)
+
+      value = parsed.values
       unless value.is_a?(Hash) && value.keys.sort == %w[company_id operation seo_title] &&
              value['operation'] == OPERATION && value['company_id'].is_a?(Integer) &&
              value['company_id'].positive? && value['company_id'] <= 9_223_372_036_854_775_807
@@ -67,8 +76,13 @@ module MissionControl
 
         input = parse(assignment.proposal)
         company = Company.lock.find(input.fetch('company_id'))
-        after = input.fetch('seo_title')
-        raise Invalid if company.seo_title == after
+        # Reuse the domain's actual SEO formatting, without saving the record.
+        # Refuse non-idempotent titles (e.g. repeated brand suffixes).
+        candidate = company.dup
+        candidate.seo_title = input.fetch('seo_title')
+        after = candidate.display_seo_title
+        candidate.seo_title = after
+        raise Invalid if after.blank? || candidate.display_seo_title != after || company.seo_title == after
 
         payload = {
           'schema_version' => 1, 'operation' => OPERATION, 'environment' => Rails.env.to_s,

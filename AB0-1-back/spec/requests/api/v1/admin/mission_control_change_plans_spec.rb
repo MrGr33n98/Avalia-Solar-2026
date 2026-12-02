@@ -3,9 +3,10 @@
 require 'rails_helper'
 
 RSpec.describe 'Mission Control typed change plans', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
   let(:admin) { FactoryBot.create(:user, role: 'admin') }
   let(:consumer) { FactoryBot.create(:user, role: 'user') }
-  let(:company) { FactoryBot.create(:company, seo_title: 'Título atual') }
+  let(:company) { FactoryBot.create(:company, seo_title: 'Título atual da empresa solar brasileira') }
   let(:task) do
     record = MissionControlTask.create!(created_by: admin, request_id: SecureRandom.uuid,
                                         title: 'Revisar título SEO', department: 'companies')
@@ -64,11 +65,11 @@ RSpec.describe 'Mission Control typed change plans', type: :request do
       expect(body['execution_enabled']).to be(false)
       expect(body['data']).to include('execution_authorized' => false, 'preview_only' => true)
       expect(body.dig('data', 'payload', 'changes')).to eq([
-        { 'field' => 'seo_title', 'before' => 'Título atual', 'after' => 'Título proposto' }
+        { 'field' => 'seo_title', 'before' => 'Título atual da empresa solar brasileira', 'after' => 'Título proposto | Avalia Solar' }
       ])
     end
     expect(MissionControlChangePlan.count).to eq(1)
-    expect(company.reload.seo_title).to eq('Título atual')
+    expect(company.reload.seo_title).to eq('Título atual da empresa solar brasileira')
     company.update_columns(seo_title: 'Alterado por terceiro', updated_at: 1.second.from_now)
     get path, headers: headers_for(admin)
     expect(response).to have_http_status(:ok)
@@ -96,7 +97,11 @@ RSpec.describe 'Mission Control typed change plans', type: :request do
       '{"operation":"company.update_seo_title","company_id":1,"seo_title":"A","admin":true}',
       '{"operation":"company.update_seo_title","company_id":"1","seo_title":"A"}'
     ]
-    invalid.each { |value| expect { service.parse(value) }.to raise_error(service::Invalid) }
+    invalid.each do |value|
+      expect { service.parse(value) }.to raise_error(service::Invalid), "Unexpectedly accepted: #{value}"
+    end
+    expect(service.parse(proposal).fetch('seo_title')).to eq('Título proposto')
+    expect { service.parse('{"operation":"company.update_seo_title","company_id":1,"seo_title":"A","seo_\\u0074itle":"B"}') }.to raise_error(service::Invalid)
   end
 
   it 'invalida preview por mudança de tarefa, expiração ou revogação' do
