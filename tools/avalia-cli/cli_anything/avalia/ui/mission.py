@@ -287,43 +287,148 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             emit(ctx, "mission.open", snapshot(root, ctx.env), render_board)
             return
         console = get_console()
+        import uuid
+        from cli_anything.avalia.ui.crm_email_send import build_send_proposal, preview_or_propose
+        from cli_anything.avalia.ui.mission_agents import AgentError, _request as mc_request
         from cli_anything.avalia.ui.mission_execution import interactive_apply
         from cli_anything.avalia.ui.mission_tui import (
-            MODULES, fetch_module_data, render_command_center, render_help_overlay,
+            MODULES, fetch_module_data, load_local_operator_token,
+            render_command_center, render_help_overlay, render_module_detail,
         )
+
+        def _safe_fetch(module_key: str, query: str = "") -> dict[str, Any]:
+            try:
+                return fetch_module_data(ctx.env, module_key, search_query=query)
+            except (click.ClickException, AgentError) as exc:
+                return {"error": str(exc)}
+
         active_idx = 0
-        health_data: dict[str, Any] | None = None
-        module_data: dict[str, Any] | None = None
+        view_mode = "menu"  # "menu" | "detail"
         search_query = ""
+        status_message = ""
         show_help = False
+
+        # Auto-load health & overview on startup so KPIs and status dots appear live immediately
+        health_data: dict[str, Any] | None = _safe_fetch("overview")
+        if health_data.get("offline") or health_data.get("error"):
+            module_data: dict[str, Any] | None = health_data
+            health_data = None
+        else:
+            module_data = health_data
+
         while True:
             console.clear()
             if show_help:
                 console.print(render_help_overlay())
+            elif view_mode == "detail":
+                console.print(render_module_detail(
+                    ctx.env, console.width, active_idx, health_data, module_data, search_query, status_message
+                ))
             else:
                 console.print(render_command_center(
-                    ctx.env, console.width, active_idx, health_data, module_data, search_query
+                    ctx.env, console.width, active_idx, health_data, module_data, search_query, status_message
                 ))
+            status_message = ""
             key = click.getchar()
-            if key.lower() == "q" or key == "\x1b":
+
+            if key.lower() == "q":
+                return
+            if key == "\x1b":
+                if view_mode == "detail" or show_help:
+                    view_mode = "menu"
+                    show_help = False
+                    continue
                 return
             if key == "?":
                 show_help = not show_help
-            elif key in ("\t", "\x1b[C", "\x1b[B"):
+                continue
+            if show_help:
+                show_help = False
+                continue
+
+            # Open selected module on Enter or Space
+            if key in ("\r", "\n", " "):
+                view_mode = "detail"
+                module_data = _safe_fetch(MODULES[active_idx][2], search_query)
+                if health_data is None:
+                    h = _safe_fetch("overview")
+                    if not h.get("offline") and not h.get("error"):
+                        health_data = h
+                continue
+
+            # Back to menu from detail view
+            if key in ("b", "B", "\x7f", "\x08") and view_mode == "detail":
+                view_mode = "menu"
+                continue
+
+            # Navigation: Down / Tab / j
+            if key in ("\t", "\x1b[B", "\x1bOB", "j", "J"):
                 active_idx = (active_idx + 1) % len(MODULES)
-                module_data = None
-            elif key in ("\x1b[D", "\x1b[A"):
+                module_data = _safe_fetch(MODULES[active_idx][2], search_query) if view_mode == "detail" else None
+            # Navigation: Up / Shift-Tab / k
+            elif key in ("\x1b[A", "\x1bOA", "\x1b[Z", "k", "K"):
                 active_idx = (active_idx - 1) % len(MODULES)
-                module_data = None
+                module_data = _safe_fetch(MODULES[active_idx][2], search_query) if view_mode == "detail" else None
+            # Navigation: Right / Left switches columns in 2-col menu, or steps modules in detail view
+            elif key in ("\x1b[C", "\x1bOC"):
+                active_idx = (active_idx + (10 if view_mode == "menu" else 1)) % len(MODULES)
+                module_data = _safe_fetch(MODULES[active_idx][2], search_query) if view_mode == "detail" else None
+            elif key in ("\x1b[D", "\x1bOD"):
+                if view_mode == "detail":
+                    view_mode = "menu"
+                else:
+                    active_idx = (active_idx - 10) % len(MODULES)
+                    module_data = None
             elif key == ":":
-                choice = click.prompt("Módulo (01-20 ou nome)", default="01").strip().lower()
+                choice = click.prompt("Módulo (01-20 ou nome)", default=MODULES[active_idx][0]).strip().lower()
                 for idx, (num, lbl, mkey) in enumerate(MODULES):
                     if choice in (num, str(int(num)), lbl.lower(), mkey):
                         active_idx = idx
-                        module_data = None
+                        view_mode = "detail"
+                        module_data = _safe_fetch(mkey, search_query)
                         break
             elif key == "/":
-                search_query = click.prompt("Busca global", default="").strip()
+                search_query = click.prompt("Busca global (vazio para limpar)", default=search_query).strip()
+                if view_mode == "detail":
+                    module_data = _safe_fetch(MODULES[active_idx][2], search_query)
+            elif key.lower() == "n" and MODULES[active_idx][2] == "kanban":
+                try:
+                    title = click.prompt("Título da tarefa").strip()
+                    dept = click.prompt("Departamento", default="companies").strip()
+                    prio = click.prompt("Prioridade (p0/p1/p2/p3)", default="p2").strip()
+                    created = create_task(ctx.env, str(uuid.uuid4()), title, dept, prio)
+                    tid = created["items"][0]["id"]
+                    status_message = f"Tarefa #{tid} criada com sucesso!"
+                    health_data = _safe_fetch("overview")
+                    module_data = _safe_fetch("kanban")
+                except (click.ClickException, click.Abort, TaskReadError) as exc:
+                    status_message = f"Erro: {exc}"
+            elif key.lower() == "s" and MODULES[active_idx][2] == "agents":
+                try:
+                    token = load_local_operator_token()
+                    mc_request(ctx.env, "POST", "/api/v1/admin/mission_control_agents/seed_defaults", token, {})
+                    status_message = "Agentes padrão sincronizados!"
+                    health_data = _safe_fetch("overview")
+                    module_data = _safe_fetch("agents")
+                except (click.ClickException, AgentError) as exc:
+                    status_message = f"Erro: {exc}"
+            elif key.lower() == "e" and MODULES[active_idx][2] == "crm":
+                try:
+                    cid = click.prompt("Company ID (tenant CRM)", type=click.IntRange(1), default=1)
+                    to_email = click.prompt("Para (e-mail destinatário)").strip()
+                    subject = click.prompt("Assunto").strip()
+                    body_text = click.prompt("Mensagem (texto)").strip()
+                    reason = click.prompt("Justificativa operacional").strip()
+                    payload = build_send_proposal(
+                        company_id=cid, to_email=to_email, subject=subject,
+                        body_text=body_text, reason=reason,
+                    )
+                    res = preview_or_propose(ctx.env, payload, propose=True)
+                    status_message = f"Proposta de e-mail criada na tarefa #{res['task_id']} (digest {res['proposal_digest'][:12]}...)."
+                    health_data = _safe_fetch("overview")
+                    module_data = res
+                except Exception as exc:
+                    status_message = f"Erro: {exc}"
             elif key.lower() == "a" and MODULES[active_idx][2] == "executions":
                 try:
                     if ctx.env != "local":
@@ -332,13 +437,12 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
                     digest = click.prompt("Digest do plano revisado")
                     reason = click.prompt("Justificativa")
                     module_data = interactive_apply(ctx.env, task_id, digest, reason)
+                    status_message = f"Plano aplicado na tarefa #{task_id}!"
                 except (click.ClickException, click.Abort, AgentError) as exc:
-                    console.print(Text(str(exc), style="as.error"))
-                    click.getchar()
+                    status_message = f"Erro: {exc}"
             elif key.lower() == "r":
-                try:
-                    health_data = fetch_module_data(ctx.env, "overview")
-                    module_data = fetch_module_data(ctx.env, MODULES[active_idx][2])
-                except (click.ClickException, AgentError) as exc:
-                    console.print(Text(str(exc), style="as.error"))
-                    click.getchar()
+                h = _safe_fetch("overview")
+                if not h.get("offline") and not h.get("error"):
+                    health_data = h
+                module_data = _safe_fetch(MODULES[active_idx][2], search_query)
+                status_message = "Atualizado com dados ao vivo."

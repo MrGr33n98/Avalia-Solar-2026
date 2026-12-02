@@ -136,6 +136,43 @@ def test_enterprise_tui_renders_20_modules_and_escapes_control_chars():
     )
     assert "03 Agents" in buf_narrow.getvalue()
 
+    # Detail view renders structured columns on module open
+    buf_detail = io.StringIO()
+    Console(file=buf_detail, width=100, no_color=True).print(
+        mission_tui.render_module_detail(
+            env="local",
+            width=100,
+            active_idx=2,
+            module_payload={"data": [{"id": 9, "slug": "buyer-intent-agent", "executor": "internal", "department": "analytics", "status": "active"}]},
+        )
+    )
+    detail_out = buf_detail.getvalue()
+    assert "03 AGENTS" in detail_out
+    assert "buyer-intent-agent" in detail_out
+
+
+def test_mission_open_enter_opens_selected_module_and_returns(monkeypatch):
+    from cli_anything.avalia.ui import mission
+
+    fetched: list[str] = []
+
+    def fake_fetch(env: str, module_key: str, search_query: str = ""):
+        fetched.append(module_key)
+        if module_key == "overview":
+            return {"status": "healthy", "components": {"api": True, "database": True, "redis": True, "workers": True}, "counts": {"agents_active": 14}}
+        return {"data": [{"id": 1, "slug": "jev-curator", "executor": "internal", "department": "companies", "status": "active"}]}
+
+    keys = iter(["\x1b[B", "\x1b[B", "\r", "b", "q"])
+    monkeypatch.setattr(mission, "interactive", lambda: True)
+    monkeypatch.setattr(mission_tui, "fetch_module_data", fake_fetch)
+    monkeypatch.setattr("click.getchar", lambda: next(keys))
+
+    res = CliRunner().invoke(cli, ["mission", "open"])
+    assert res.exit_code == 0, res.output
+    assert fetched[0] == "overview"
+    assert "agents" in fetched
+    assert "jev-curator" in res.output
+
 
 def test_crm_email_governed_send_and_template_cli(monkeypatch):
     from cli_anything.avalia.ui import crm_email_send, mission_agents, mission_tasks

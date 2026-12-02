@@ -58,7 +58,7 @@ def _request(env: str, method: str, query: dict | None = None, payload: dict | N
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     try:
-        with opener.open(request, timeout=8) as response:
+        with opener.open(request, timeout=20) as response:
             raw = response.read(MAX_BODY + 1)
         if len(raw) > MAX_BODY:
             raise ValueError("invalid size")
