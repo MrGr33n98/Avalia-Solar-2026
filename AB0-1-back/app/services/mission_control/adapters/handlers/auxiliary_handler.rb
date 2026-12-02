@@ -21,9 +21,11 @@ module MissionControl
 
             input.except('operation').map { |k, v| { 'field' => k, 'before' => nil, 'after' => v } }
           when 'market_company_presence.update'
-            candidate = record.dup
+            candidate = MarketCompanyPresence.find(record.id)
             candidate.assign_attributes(input.except('operation', id_key))
-            # Validate on the persisted record without changing its actual attributes.
+            raise TypedAdapters::Invalid unless candidate.valid?
+
+            # Validate on a separate instance without changing the execution record.
             changes = input.except('operation', id_key).filter_map do |field, value|
               before = record.read_attribute(field)
               { 'field' => field, 'before' => before, 'after' => value } unless before == value
