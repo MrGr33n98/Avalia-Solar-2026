@@ -20,8 +20,12 @@ DEPARTMENTS = ("companies", "products", "categories", "reviews", "crm", "content
                "seo", "media", "analytics", "localization", "infrastructure",
                "security", "billing", "other")
 PRIORITIES = ("p0", "p1", "p2", "p3")
-STATUSES = ("backlog", "planning", "ready", "blocked", "cancelled")
-FIELDS = ("id", "request_id", "title", "department", "priority", "status", "lock_version", "created_at")
+STATUSES = (
+    "backlog", "planning", "ready", "assigned", "in_progress", "proposal_ready",
+    "under_review", "approval_required", "approved", "queued", "executing",
+    "done", "failed", "blocked", "cancelled", "compensation_required", "compensated",
+)
+FIELDS = ("id", "request_id", "title", "department", "priority", "status", "lock_version", "parent_task_id", "sla_breached", "created_at")
 PATH = "/api/v1/admin/mission_control_tasks"
 
 
@@ -69,7 +73,7 @@ def _request(env: str, method: str, query: dict | None = None, payload: dict | N
 def _summary(row: dict) -> dict:
     if not isinstance(row, dict) or row.get("status") not in STATUSES:
         raise TaskReadError("Contrato de tarefa incompatível.")
-    return {key: row[key] for key in FIELDS if key in row and type(row[key]) in (str, int)}
+    return {key: row[key] for key in FIELDS if key in row and type(row[key]) in (str, int, bool, type(None))}
 
 
 def list_tasks(env: str, page: int = 1, per_page: int = 20, status: str | None = None, department: str | None = None) -> dict:
@@ -155,6 +159,7 @@ def render_task_board(data: dict, width: int) -> Group:
         ("ready", "PRONTO P/ REVISÃO", "as.success"),
         ("blocked", "BLOQUEADO", "as.warning"),
         ("cancelled", "CANCELADO", "as.muted"),
+        ("done", "CONCLUÍDO", "as.success"),
     ):
         rows = [row for row in data["items"] if row["status"] == state]
         cards = []

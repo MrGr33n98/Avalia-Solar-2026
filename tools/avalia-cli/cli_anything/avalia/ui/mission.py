@@ -265,63 +265,80 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
 
     register_agent_commands(mission, pass_ctx)
 
+    from cli_anything.avalia.ui.mission_plans import register_plan_commands
+
+    register_plan_commands(mission, pass_ctx)
+    from cli_anything.avalia.ui.mission_execution import register_execution_commands
+    register_execution_commands(mission, pass_ctx)
+
+    from cli_anything.avalia.ui.mission_diagnostics import register_diagnostics_commands
+
+    register_diagnostics_commands(mission, pass_ctx)
+
+    from cli_anything.avalia.ui.mission_recovery import register_recovery_and_resource_commands
+
+    register_recovery_and_resource_commands(root, mission, pass_ctx)
+
     @mission.command("open")
     @pass_ctx
     def open_mission(ctx: Any) -> None:
-        """Navega entre telas de inspeção com o teclado; não executa mutações [R0]."""
+        """Command Center TUI A+++ (20 módulos, busca global, command palette, MFA local) [R0/R2]."""
         if ctx.as_json or not interactive():
             emit(ctx, "mission.open", snapshot(root, ctx.env), render_board)
             return
         console = get_console()
-        view = 0
-        names = ("Filas", "Comandos", "Tarefas", "Aprovações", "Propostas")
-        proposal_data = None
-        from cli_anything.avalia.ui.mission_agents import AgentError, proposal_queue, render_proposal_queue
-        task_data = None
-        approval_data = None
-        from cli_anything.avalia.ui.mission_approvals import ApprovalReadError, list_approvals, render_approvals
-        data = snapshot(root, ctx.env)
+        from cli_anything.avalia.ui.mission_execution import interactive_apply
+        from cli_anything.avalia.ui.mission_tui import (
+            MODULES, fetch_module_data, render_command_center, render_help_overlay,
+        )
+        active_idx = 0
+        health_data: dict[str, Any] | None = None
+        module_data: dict[str, Any] | None = None
+        search_query = ""
+        show_help = False
         while True:
             console.clear()
-            console.print(Text(" | ".join(("> " if i == view else "") + name
-                                         for i, name in enumerate(names)), style="as.accent"))
-            if view == 0:
-                console.print(render_board(data, console.width))
-            elif view == 1:
-                console.print(render_inventory(command_inventory(root, "", 12)))
-            elif view == 2:
-                console.print(render_task_board(task_data, console.width) if task_data is not None
-                              else Text("Tarefas não consultadas. R para carregar.", style="as.muted"))
-            elif view == 3:
-                console.print(render_approvals(approval_data, console.width) if approval_data is not None
-                              else Text("Aprovações não consultadas. R para carregar.", style="as.muted"))
+            if show_help:
+                console.print(render_help_overlay())
             else:
-                console.print(render_proposal_queue(proposal_data) if proposal_data is not None
-                              else Text("Propostas não consultadas. R para carregar.", style="as.muted"))
-            console.print(Text("Setas/Tab: navegar | R: atualizar tela | Q: sair", style="as.muted"))
+                console.print(render_command_center(
+                    ctx.env, console.width, active_idx, health_data, module_data, search_query
+                ))
             key = click.getchar()
             if key.lower() == "q" or key == "\x1b":
                 return
-            if key in ("\t", "\x1b[C"):
-                view = (view + 1) % len(names)
-            elif key == "\x1b[D":
-                view = (view - 1) % len(names)
+            if key == "?":
+                show_help = not show_help
+            elif key in ("\t", "\x1b[C", "\x1b[B"):
+                active_idx = (active_idx + 1) % len(MODULES)
+                module_data = None
+            elif key in ("\x1b[D", "\x1b[A"):
+                active_idx = (active_idx - 1) % len(MODULES)
+                module_data = None
+            elif key == ":":
+                choice = click.prompt("Módulo (01-20 ou nome)", default="01").strip().lower()
+                for idx, (num, lbl, mkey) in enumerate(MODULES):
+                    if choice in (num, str(int(num)), lbl.lower(), mkey):
+                        active_idx = idx
+                        module_data = None
+                        break
+            elif key == "/":
+                search_query = click.prompt("Busca global", default="").strip()
+            elif key.lower() == "a" and MODULES[active_idx][2] == "executions":
+                try:
+                    if ctx.env != "local":
+                        raise AgentError("Execução não disponível neste ambiente.")
+                    task_id = click.prompt("ID da tarefa", type=click.IntRange(1))
+                    digest = click.prompt("Digest do plano revisado")
+                    reason = click.prompt("Justificativa")
+                    module_data = interactive_apply(ctx.env, task_id, digest, reason)
+                except (click.ClickException, click.Abort, AgentError) as exc:
+                    console.print(Text(str(exc), style="as.error"))
+                    click.getchar()
             elif key.lower() == "r":
                 try:
-                    if view == 0:
-                        data = read_snapshot(ctx, True)
-                    elif view == 2:
-                        task_data = list_tasks(ctx.env)
-                    elif view == 3:
-                        approval_data = list_approvals(ctx.env, "pending", 1, 20)
-                    elif view == 4:
-                        proposal_data = proposal_queue(ctx.env)
-                except (click.ClickException, TaskReadError, ApprovalReadError, AgentError) as exc:
-                    if view == 2:
-                        task_data = None
-                    elif view == 3:
-                        approval_data = None
-                    elif view == 4:
-                        proposal_data = None
+                    health_data = fetch_module_data(ctx.env, "overview")
+                    module_data = fetch_module_data(ctx.env, MODULES[active_idx][2])
+                except (click.ClickException, AgentError) as exc:
                     console.print(Text(str(exc), style="as.error"))
                     click.getchar()

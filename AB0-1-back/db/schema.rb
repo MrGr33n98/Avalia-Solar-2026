@@ -10,13 +10,50 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_02_050600) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_trgm"
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
   enable_extension "unaccent"
+
+  create_table "achievement_badges", force: :cascade do |t|
+    t.string "slug", null: false
+    t.string "name", null: false
+    t.text "description", null: false
+    t.string "category", default: "community", null: false
+    t.string "tier", default: "bronze", null: false
+    t.integer "points_xp", default: 0, null: false
+    t.string "metric_key", null: false
+    t.integer "threshold", default: 1, null: false
+    t.string "action_enum", default: "view", null: false
+    t.string "earned_asset_path", null: false
+    t.string "locked_asset_path", null: false
+    t.integer "position", default: 0, null: false
+    t.boolean "active", default: true, null: false
+    t.boolean "revocable", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active", "position"], name: "index_achievement_badges_on_active_and_position"
+    t.index ["slug"], name: "index_achievement_badges_on_slug", unique: true
+  end
+
+  create_table "achievement_ledger", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "achievement_badge_id", null: false
+    t.string "kind", null: false
+    t.integer "xp_delta", null: false
+    t.string "idempotency_key", null: false
+    t.bigint "admin_user_id"
+    t.text "reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["achievement_badge_id"], name: "index_achievement_ledger_on_achievement_badge_id"
+    t.index ["idempotency_key"], name: "index_achievement_ledger_on_idempotency_key", unique: true
+    t.index ["user_id", "created_at"], name: "index_achievement_ledger_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_achievement_ledger_on_user_id"
+  end
 
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
@@ -85,6 +122,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.text "two_factor_recovery_codes"
     t.boolean "two_factor_enabled", default: false, null: false
     t.string "billing_role", comment: "Papel de billing: nil=leitura, support, finance, super_admin"
+    t.bigint "mission_control_otp_consumed_at"
     t.index ["billing_role"], name: "index_admin_users_on_billing_role", where: "(billing_role IS NOT NULL)"
     t.index ["email"], name: "index_admin_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_admin_users_on_reset_password_token", unique: true
@@ -1155,40 +1193,6 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.check_constraint "status::text = ANY (ARRAY['active'::character varying::text, 'inactive'::character varying::text, 'pending'::character varying::text, 'blocked'::character varying::text])", name: "companies_status_allowed"
   end
 
-  create_table "company_hero_slides", force: :cascade do |t|
-    t.bigint "company_id", null: false
-    t.integer "slot", null: false
-    t.integer "display_position", null: false
-    t.integer "revision", default: 1, null: false
-    t.string "status", default: "draft", null: false
-    t.string "alt_text", limit: 160
-    t.integer "image_width"
-    t.integer "image_height"
-    t.bigint "image_bytes"
-    t.string "image_format"
-    t.bigint "created_by_id"
-    t.bigint "reviewed_by_id"
-    t.datetime "approved_at"
-    t.datetime "published_at"
-    t.datetime "archived_at"
-    t.string "rejection_reason"
-    t.bigint "replaces_slide_id"
-    t.string "request_key", limit: 80
-    t.string "source", default: "dashboard", null: false
-    t.integer "lock_version", default: 0, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["company_id", "request_key"], name: "idx_company_hero_slides_idempotency", unique: true, where: "(request_key IS NOT NULL)"
-    t.index ["company_id", "slot", "revision"], name: "idx_company_hero_slides_unique_revision", unique: true
-    t.index ["company_id", "slot"], name: "idx_company_hero_slides_unique_published_slot", unique: true, where: "((status)::text = 'published'::text)"
-    t.index ["company_id", "status", "display_position"], name: "idx_company_hero_slides_public_order"
-    t.index ["company_id"], name: "index_company_hero_slides_on_company_id"
-    t.check_constraint "slot >= 1 AND slot <= 3", name: "company_hero_slide_slot_1_to_3"
-    t.check_constraint "display_position >= 1 AND display_position <= 3", name: "company_hero_slide_position_1_to_3"
-    t.check_constraint "revision >= 1", name: "company_hero_slide_revision_positive"
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'pending_review'::character varying::text, 'approved'::character varying::text, 'published'::character varying::text, 'rejected'::character varying::text, 'archived'::character varying::text])", name: "company_hero_slide_status_valid"
-  end
-
   create_table "company_access_requests", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.bigint "company_id", null: false
@@ -1207,6 +1211,62 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["status"], name: "index_company_access_requests_on_status"
     t.index ["user_id", "company_id"], name: "index_company_access_requests_on_user_company_active", unique: true, where: "((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('approved'::character varying)::text]))"
     t.index ["user_id"], name: "index_company_access_requests_on_user_id"
+  end
+
+  create_table "company_ai_assistants", force: :cascade do |t|
+    t.bigint "company_id", null: false
+    t.boolean "enabled", default: false, null: false
+    t.string "timezone", default: "America/Sao_Paulo", null: false
+    t.string "greeting", default: "Olá! Como posso ajudar?", null: false
+    t.jsonb "weekly_hours", default: {}, null: false
+    t.jsonb "exceptions", default: {}, null: false
+    t.bigint "active_version_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id"], name: "index_company_ai_assistants_on_company_id", unique: true
+  end
+
+  create_table "company_ai_audit_events", force: :cascade do |t|
+    t.bigint "company_id", null: false
+    t.bigint "company_ai_assistant_id", null: false
+    t.bigint "actor_user_id"
+    t.string "action", null: false
+    t.bigint "workflow_version_id"
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_ai_assistant_id"], name: "idx_company_ai_audit_assistant"
+    t.index ["company_id"], name: "index_company_ai_audit_events_on_company_id"
+  end
+
+  create_table "company_ai_usage_entries", force: :cascade do |t|
+    t.bigint "company_id", null: false
+    t.string "request_id", null: false
+    t.string "state", default: "reserved", null: false
+    t.integer "input_tokens", default: 0, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.decimal "cost_usd", precision: 12, scale: 6, default: "0.0", null: false
+    t.string "model"
+    t.datetime "settled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id"], name: "index_company_ai_usage_entries_on_company_id"
+    t.index ["request_id"], name: "idx_company_ai_usage_idempotency", unique: true
+    t.check_constraint "input_tokens >= 0 AND output_tokens >= 0 AND cost_usd >= 0::numeric", name: "company_ai_usage_nonnegative"
+  end
+
+  create_table "company_ai_workflow_versions", force: :cascade do |t|
+    t.bigint "company_ai_assistant_id", null: false
+    t.integer "version_number", null: false
+    t.string "status", default: "draft", null: false
+    t.jsonb "definition", default: {}, null: false
+    t.datetime "published_at"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_ai_assistant_id", "version_number"], name: "idx_company_ai_versions_number", unique: true
+    t.index ["company_ai_assistant_id"], name: "idx_company_ai_one_published", unique: true, where: "((status)::text = 'published'::text)"
+    t.index ["company_ai_assistant_id"], name: "idx_company_ai_versions_owner"
   end
 
   create_table "company_anomaly_daily", primary_key: ["company_id", "day", "metric"], force: :cascade do |t|
@@ -1392,6 +1452,40 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["company_id"], name: "index_company_financing_profiles_on_company_id", unique: true
+  end
+
+  create_table "company_hero_slides", force: :cascade do |t|
+    t.bigint "company_id", null: false
+    t.integer "slot", null: false
+    t.integer "display_position", null: false
+    t.integer "revision", default: 1, null: false
+    t.string "status", default: "draft", null: false
+    t.string "alt_text", limit: 160
+    t.integer "image_width"
+    t.integer "image_height"
+    t.bigint "image_bytes"
+    t.string "image_format"
+    t.bigint "created_by_id"
+    t.bigint "reviewed_by_id"
+    t.datetime "approved_at"
+    t.datetime "published_at"
+    t.datetime "archived_at"
+    t.string "rejection_reason"
+    t.bigint "replaces_slide_id"
+    t.string "request_key", limit: 80
+    t.string "source", default: "dashboard", null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id", "request_key"], name: "idx_company_hero_slides_idempotency", unique: true, where: "(request_key IS NOT NULL)"
+    t.index ["company_id", "slot", "revision"], name: "idx_company_hero_slides_unique_revision", unique: true
+    t.index ["company_id", "slot"], name: "idx_company_hero_slides_unique_published_slot", unique: true, where: "((status)::text = 'published'::text)"
+    t.index ["company_id", "status", "display_position"], name: "idx_company_hero_slides_public_order"
+    t.index ["company_id"], name: "index_company_hero_slides_on_company_id"
+    t.check_constraint "display_position >= 1 AND display_position <= 3", name: "company_hero_slide_position_1_to_3"
+    t.check_constraint "revision >= 1", name: "company_hero_slide_revision_positive"
+    t.check_constraint "slot >= 1 AND slot <= 3", name: "company_hero_slide_slot_1_to_3"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'pending_review'::character varying::text, 'approved'::character varying::text, 'published'::character varying::text, 'rejected'::character varying::text, 'archived'::character varying::text])", name: "company_hero_slide_status_valid"
   end
 
   create_table "company_icp_profiles", force: :cascade do |t|
@@ -2765,6 +2859,60 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.check_constraint "wizard_status::text = ANY (ARRAY['draft'::text, 'routing'::text, 'pending_otp'::text, 'verified'::text, 'matched'::text, 'open'::text, 'in_progress'::text, 'distributed'::text, 'unmatched'::text, 'converted'::text, 'closed'::text, 'proposal_submitted'::text, 'proposal_processing'::text, 'proposal_sent'::text, 'proposal_failed'::text])", name: "ck_leads_valid_status"
   end
 
+  create_table "localized_content_attempts", force: :cascade do |t|
+    t.date "attempted_on", null: false
+    t.string "entity_type", null: false
+    t.bigint "entity_id", null: false
+    t.string "field", null: false
+    t.string "locale", null: false
+    t.string "source_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "reserved_usd_micros"
+    t.bigint "reported_tokens"
+    t.string "reported_model"
+    t.string "outcome", default: "unknown", null: false
+    t.index ["attempted_on", "entity_type", "entity_id", "field", "locale", "source_digest"], name: "idx_localized_content_attempt_per_day", unique: true
+    t.check_constraint "outcome::text = ANY (ARRAY['unknown'::character varying, 'reserved'::character varying, 'success'::character varying, 'failed'::character varying]::text[])", name: "localized_attempt_outcome"
+    t.check_constraint "reported_tokens IS NULL OR reported_tokens >= 0", name: "localized_attempt_tokens_positive"
+    t.check_constraint "reserved_usd_micros IS NULL OR reserved_usd_micros > 0", name: "localized_attempt_cost_positive"
+  end
+
+  create_table "localized_content_entries", force: :cascade do |t|
+    t.string "entity_type", null: false
+    t.bigint "entity_id", null: false
+    t.string "field", null: false
+    t.string "locale", null: false
+    t.string "source_digest", null: false
+    t.text "translated_text", null: false
+    t.string "status", default: "draft", null: false
+    t.string "provider", default: "manual", null: false
+    t.string "reviewed_by"
+    t.datetime "reviewed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["entity_type", "entity_id", "field", "locale", "source_digest"], name: "idx_localized_content_source", unique: true
+    t.index ["entity_type", "field", "locale", "source_digest"], name: "idx_localized_content_memory", where: "((status)::text = 'published'::text)"
+    t.index ["locale", "status", "entity_type"], name: "idx_localized_content_review"
+    t.check_constraint "locale::text = ANY (ARRAY['en'::character varying, 'es'::character varying, 'pt-PT'::character varying, 'zh-CN'::character varying]::text[])", name: "localized_content_locale"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'published'::character varying, 'revoked'::character varying]::text[])", name: "localized_content_status"
+  end
+
+  create_table "localized_content_events", force: :cascade do |t|
+    t.bigint "localized_content_entry_id", null: false
+    t.string "action", null: false
+    t.string "actor", null: false
+    t.string "reason", limit: 300
+    t.string "before_status"
+    t.string "after_status", null: false
+    t.string "before_text_digest"
+    t.string "after_text_digest", null: false
+    t.datetime "created_at", null: false
+    t.index ["action", "created_at"], name: "index_localized_content_events_on_action_and_created_at"
+    t.index ["localized_content_entry_id"], name: "idx_localized_events_entry"
+    t.check_constraint "action::text = ANY (ARRAY['stage'::character varying, 'revise'::character varying, 'publish'::character varying, 'revoke'::character varying]::text[])", name: "localized_content_event_action"
+  end
+
   create_table "marketplace_project_milestones", force: :cascade do |t|
     t.bigint "project_id", null: false
     t.string "key", null: false
@@ -3000,6 +3148,405 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["transaction_id"], name: "index_milestones_on_transaction_id"
   end
 
+  create_table "mission_control_agent_runs", force: :cascade do |t|
+    t.bigint "mission_control_agent_id", null: false
+    t.bigint "mission_control_task_id"
+    t.bigint "mission_control_assignment_id"
+    t.string "status", limit: 30, default: "queued", null: false
+    t.integer "cost_cents", default: 0, null: false
+    t.integer "tokens_used", default: 0, null: false
+    t.integer "duration_ms"
+    t.text "logs_excerpt"
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mission_control_agent_id", "status"], name: "idx_mc_agent_runs_agent_status"
+    t.index ["mission_control_agent_id"], name: "idx_mc_agent_runs_agent"
+    t.index ["mission_control_assignment_id"], name: "idx_mc_agent_runs_assign"
+    t.index ["mission_control_task_id"], name: "idx_mc_agent_runs_task"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'cancelled'::character varying, 'timed_out'::character varying]::text[])", name: "chk_mc_agent_runs_status"
+  end
+
+  create_table "mission_control_agents", force: :cascade do |t|
+    t.string "slug", limit: 80, null: false
+    t.string "name", limit: 120, null: false
+    t.string "executor", limit: 40, null: false
+    t.string "department", limit: 60, null: false
+    t.jsonb "capabilities", default: [], null: false
+    t.jsonb "access_scope", default: {}, null: false
+    t.jsonb "tool_policy", default: {}, null: false
+    t.string "status", limit: 30, default: "active", null: false
+    t.string "version", limit: 40, default: "1.0.0", null: false
+    t.datetime "last_heartbeat_at"
+    t.integer "max_concurrency", default: 1, null: false
+    t.integer "budget_cents", default: 10000, null: false
+    t.integer "spent_cents", default: 0, null: false
+    t.integer "daily_quota", default: 100, null: false
+    t.integer "used_quota", default: 0, null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["department", "status"], name: "index_mission_control_agents_on_department_and_status"
+    t.index ["slug"], name: "index_mission_control_agents_on_slug", unique: true
+    t.check_constraint "executor::text = ANY (ARRAY['claude-code'::character varying, 'antigravity'::character varying, 'internal'::character varying]::text[])", name: "chk_mc_agents_executor"
+    t.check_constraint "max_concurrency > 0 AND budget_cents >= 0 AND spent_cents >= 0 AND daily_quota >= 0 AND used_quota >= 0", name: "chk_mc_agents_limits"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'paused'::character varying, 'revoked'::character varying]::text[])", name: "chk_mc_agents_status"
+  end
+
+  create_table "mission_control_assignments", force: :cascade do |t|
+    t.bigint "mission_control_task_id", null: false
+    t.bigint "assigned_by_id", null: false
+    t.string "executor", null: false
+    t.string "agent_name", limit: 80, null: false
+    t.integer "task_version", null: false
+    t.string "token_digest", null: false
+    t.string "status", default: "assigned", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "lease_until"
+    t.datetime "claimed_at"
+    t.datetime "submitted_at"
+    t.datetime "revoked_at"
+    t.text "proposal"
+    t.string "proposal_digest"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["assigned_by_id"], name: "index_mission_control_assignments_on_assigned_by_id"
+    t.index ["mission_control_task_id"], name: "index_mission_control_assignments_on_mission_control_task_id", unique: true
+    t.index ["token_digest"], name: "index_mission_control_assignments_on_token_digest", unique: true
+    t.check_constraint "executor::text = ANY (ARRAY['claude-code'::character varying, 'antigravity'::character varying, 'internal'::character varying]::text[])", name: "mission_assignment_executor"
+    t.check_constraint "status::text = ANY (ARRAY['assigned'::character varying, 'claimed'::character varying, 'submitted'::character varying, 'revoked'::character varying]::text[])", name: "mission_assignment_status"
+  end
+
+  create_table "mission_control_audit_logs", force: :cascade do |t|
+    t.string "correlation_id", limit: 64, null: false
+    t.string "actor_type", limit: 40, null: false
+    t.bigint "actor_id"
+    t.string "action", limit: 120, null: false
+    t.string "resource_type", limit: 80
+    t.bigint "resource_id"
+    t.string "risk_tier", limit: 10, default: "R0", null: false
+    t.string "status", limit: 30, default: "ok", null: false
+    t.jsonb "details", default: {}, null: false
+    t.string "ip_address", limit: 45
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["action", "created_at"], name: "idx_mc_audit_action_at"
+    t.index ["correlation_id"], name: "idx_mc_audit_correlation"
+    t.index ["resource_type", "resource_id"], name: "idx_mc_audit_resource"
+  end
+
+  create_table "mission_control_bulk_batches", force: :cascade do |t|
+    t.bigint "created_by_id", null: false
+    t.bigint "approved_by_id"
+    t.string "operation", limit: 120, null: false
+    t.string "source_format", limit: 10, null: false
+    t.string "status", limit: 30, default: "validated", null: false
+    t.string "batch_digest", limit: 64, null: false
+    t.integer "total_items", default: 0, null: false
+    t.integer "processed_items", default: 0, null: false
+    t.integer "succeeded_items", default: 0, null: false
+    t.integer "failed_items", default: 0, null: false
+    t.integer "duplicate_items", default: 0, null: false
+    t.integer "chunk_size", default: 50, null: false
+    t.integer "max_concurrency", default: 2, null: false
+    t.string "approval_reason", limit: 500
+    t.datetime "approved_at"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.jsonb "report", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_id"], name: "index_mission_control_bulk_batches_on_approved_by_id"
+    t.index ["batch_digest"], name: "index_mission_control_bulk_batches_on_batch_digest", unique: true
+    t.index ["created_by_id"], name: "index_mission_control_bulk_batches_on_created_by_id"
+    t.index ["status"], name: "index_mission_control_bulk_batches_on_status"
+    t.check_constraint "source_format::text = ANY (ARRAY['csv'::character varying, 'json'::character varying]::text[])", name: "chk_mc_bulk_format"
+    t.check_constraint "status::text = ANY (ARRAY['validated'::character varying, 'previewed'::character varying, 'approved'::character varying, 'queued'::character varying, 'running'::character varying, 'paused'::character varying, 'completed'::character varying, 'completed_with_errors'::character varying, 'cancelled'::character varying, 'failed'::character varying, 'rolled_back'::character varying]::text[])", name: "chk_mc_bulk_status"
+  end
+
+  create_table "mission_control_bulk_items", force: :cascade do |t|
+    t.bigint "mission_control_bulk_batch_id", null: false
+    t.integer "row_number", null: false
+    t.string "idempotency_key", limit: 128, null: false
+    t.bigint "target_id"
+    t.jsonb "payload", default: {}, null: false
+    t.jsonb "diff_preview", default: [], null: false
+    t.string "status", limit: 20, default: "pending", null: false
+    t.string "error_code", limit: 60
+    t.text "error_message"
+    t.jsonb "before_state", default: {}, null: false
+    t.jsonb "after_state", default: {}, null: false
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mission_control_bulk_batch_id", "idempotency_key"], name: "idx_mc_bulk_items_idempotency", unique: true
+    t.index ["mission_control_bulk_batch_id", "status"], name: "idx_mc_bulk_items_status"
+    t.index ["mission_control_bulk_batch_id"], name: "idx_mc_bulk_items_batch"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'duplicate'::character varying, 'invalid'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'skipped'::character varying, 'compensated'::character varying]::text[])", name: "chk_mc_bulk_items_status"
+  end
+
+  create_table "mission_control_change_plans", force: :cascade do |t|
+    t.bigint "mission_control_assignment_id", null: false
+    t.bigint "mission_control_proposal_review_id", null: false
+    t.bigint "created_by_id", null: false
+    t.jsonb "payload", null: false
+    t.string "digest", limit: 64, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.string "risk_tier", limit: 10, default: "R2", null: false
+    t.boolean "mfa_required", default: true, null: false
+    t.string "reversibility", limit: 30, default: "compensatable", null: false
+    t.jsonb "side_effects", default: [], null: false
+    t.index ["created_by_id"], name: "index_mission_control_change_plans_on_created_by_id"
+    t.index ["mission_control_assignment_id"], name: "idx_mission_plan_assignment", unique: true
+    t.index ["mission_control_proposal_review_id"], name: "idx_mission_plan_review", unique: true
+  end
+
+  create_table "mission_control_compensation_plans", force: :cascade do |t|
+    t.bigint "mission_control_execution_id", null: false
+    t.bigint "mission_control_snapshot_id", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "approved_by_id"
+    t.bigint "admin_user_id"
+    t.string "status", limit: 30, default: "pending", null: false
+    t.boolean "stale_record_detected", default: false, null: false
+    t.jsonb "compensation_changes", default: [], null: false
+    t.string "digest", limit: 64, null: false
+    t.string "reason", limit: 500
+    t.string "receipt_digest", limit: 64
+    t.datetime "applied_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["admin_user_id"], name: "index_mission_control_compensation_plans_on_admin_user_id"
+    t.index ["approved_by_id"], name: "index_mission_control_compensation_plans_on_approved_by_id"
+    t.index ["created_by_id"], name: "index_mission_control_compensation_plans_on_created_by_id"
+    t.index ["digest"], name: "index_mission_control_compensation_plans_on_digest"
+    t.index ["mission_control_execution_id"], name: "idx_mc_comp_exec"
+    t.index ["mission_control_snapshot_id"], name: "idx_mc_comp_snap"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'applied'::character varying, 'rejected'::character varying, 'blocked_irreversible'::character varying]::text[])", name: "chk_mc_comp_plans_status"
+  end
+
+  create_table "mission_control_cron_jobs", force: :cascade do |t|
+    t.string "name", limit: 120, null: false
+    t.string "cron_expression", limit: 80, null: false
+    t.string "timezone", limit: 60, default: "America/Sao_Paulo", null: false
+    t.bigint "mission_control_workflow_id"
+    t.string "operation", limit: 120
+    t.boolean "enabled", default: false, null: false
+    t.boolean "kill_switch", default: false, null: false
+    t.string "misfire_policy", limit: 20, default: "skip", null: false
+    t.integer "max_concurrency", default: 1, null: false
+    t.string "lock_key", limit: 120, null: false
+    t.datetime "last_run_at"
+    t.datetime "next_run_at"
+    t.integer "budget_limit_cents", default: 5000, null: false
+    t.integer "spent_cents", default: 0, null: false
+    t.bigint "created_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_mission_control_cron_jobs_on_created_by_id"
+    t.index ["lock_key"], name: "index_mission_control_cron_jobs_on_lock_key", unique: true
+    t.index ["mission_control_workflow_id"], name: "idx_mc_cron_jobs_wf"
+    t.index ["name"], name: "index_mission_control_cron_jobs_on_name", unique: true
+    t.check_constraint "misfire_policy::text = ANY (ARRAY['skip'::character varying, 'run_once'::character varying]::text[])", name: "chk_mc_cron_misfire"
+  end
+
+  create_table "mission_control_cron_runs", force: :cascade do |t|
+    t.bigint "mission_control_cron_job_id", null: false
+    t.bigint "mission_control_workflow_run_id"
+    t.string "status", limit: 30, default: "queued", null: false
+    t.datetime "scheduled_for", null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mission_control_cron_job_id", "scheduled_for"], name: "idx_mc_cron_runs_schedule"
+    t.index ["mission_control_cron_job_id"], name: "idx_mc_cron_runs_job"
+    t.index ["mission_control_workflow_run_id"], name: "idx_mc_cron_runs_wf_run"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'skipped_misfire'::character varying, 'killed'::character varying]::text[])", name: "chk_mc_cron_runs_status"
+  end
+
+  create_table "mission_control_dead_letters", force: :cascade do |t|
+    t.string "source_type", limit: 40, null: false
+    t.bigint "source_id", null: false
+    t.string "idempotency_key", limit: 128, null: false
+    t.string "operation", limit: 120, null: false
+    t.jsonb "payload", default: {}, null: false
+    t.string "error_class", limit: 120
+    t.text "error_message"
+    t.integer "retry_count", default: 0, null: false
+    t.integer "max_retries", default: 3, null: false
+    t.datetime "next_retry_at"
+    t.string "status", limit: 20, default: "pending", null: false
+    t.bigint "resolved_by_id"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["idempotency_key"], name: "index_mission_control_dead_letters_on_idempotency_key", unique: true
+    t.index ["resolved_by_id"], name: "index_mission_control_dead_letters_on_resolved_by_id"
+    t.index ["status"], name: "index_mission_control_dead_letters_on_status"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'retrying'::character varying, 'resolved'::character varying, 'exhausted'::character varying, 'cancelled'::character varying]::text[])", name: "chk_mc_dlq_status"
+  end
+
+  create_table "mission_control_executions", force: :cascade do |t|
+    t.bigint "mission_control_change_plan_id", null: false
+    t.bigint "actor_id", null: false
+    t.bigint "admin_user_id", null: false
+    t.string "digest", limit: 64, null: false
+    t.string "reason", limit: 500, null: false
+    t.datetime "created_at", null: false
+    t.string "risk_tier", limit: 10, default: "R2", null: false
+    t.string "correlation_id", limit: 64
+    t.string "reversibility", limit: 30, default: "compensatable", null: false
+    t.jsonb "side_effects_summary", default: {}, null: false
+    t.index ["actor_id"], name: "index_mission_control_executions_on_actor_id"
+    t.index ["admin_user_id"], name: "index_mission_control_executions_on_admin_user_id"
+    t.index ["mission_control_change_plan_id"], name: "idx_mission_execution_plan", unique: true
+  end
+
+  create_table "mission_control_media_uploads", force: :cascade do |t|
+    t.bigint "uploaded_by_id", null: false
+    t.bigint "blob_id"
+    t.string "filename", limit: 255, null: false
+    t.string "content_type", limit: 120, null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum_sha256", limit: 64, null: false
+    t.integer "width"
+    t.integer "height"
+    t.string "target_type", limit: 80
+    t.bigint "target_id"
+    t.string "attachment_name", limit: 80
+    t.string "status", limit: 30, default: "staged", null: false
+    t.string "quarantine_reason", limit: 255
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blob_id"], name: "index_mission_control_media_uploads_on_blob_id"
+    t.index ["checksum_sha256"], name: "index_mission_control_media_uploads_on_checksum_sha256"
+    t.index ["status"], name: "index_mission_control_media_uploads_on_status"
+    t.index ["target_type", "target_id"], name: "idx_mc_media_target"
+    t.index ["uploaded_by_id"], name: "index_mission_control_media_uploads_on_uploaded_by_id"
+    t.check_constraint "status::text = ANY (ARRAY['staged'::character varying, 'validated'::character varying, 'quarantined'::character varying, 'attached'::character varying, 'deleted'::character varying]::text[])", name: "chk_mc_media_status"
+  end
+
+  create_table "mission_control_proposal_reviews", force: :cascade do |t|
+    t.bigint "mission_control_assignment_id", null: false
+    t.bigint "reviewed_by_id", null: false
+    t.integer "task_version", null: false
+    t.string "proposal_digest", limit: 64, null: false
+    t.string "decision", null: false
+    t.string "reason", limit: 500, null: false
+    t.datetime "created_at", null: false
+    t.index ["mission_control_assignment_id"], name: "idx_mission_review_assignment", unique: true
+    t.index ["reviewed_by_id"], name: "index_mission_control_proposal_reviews_on_reviewed_by_id"
+    t.check_constraint "decision::text = ANY (ARRAY['accepted'::character varying, 'rejected'::character varying]::text[])", name: "mission_review_decision"
+  end
+
+  create_table "mission_control_snapshots", force: :cascade do |t|
+    t.bigint "mission_control_execution_id"
+    t.bigint "mission_control_bulk_item_id"
+    t.string "record_type", limit: 80, null: false
+    t.bigint "record_id", null: false
+    t.string "reversibility", limit: 30, default: "compensatable", null: false
+    t.jsonb "before_state", default: {}, null: false
+    t.jsonb "after_state", default: {}, null: false
+    t.datetime "recorded_updated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mission_control_bulk_item_id"], name: "idx_mc_snap_bulk_item"
+    t.index ["mission_control_execution_id"], name: "idx_mc_snap_exec"
+    t.index ["record_type", "record_id"], name: "idx_mc_snapshots_record"
+    t.check_constraint "reversibility::text = ANY (ARRAY['transactional'::character varying, 'compensatable'::character varying, 'irreversible_external'::character varying]::text[])", name: "chk_mc_snapshots_reversibility"
+  end
+
+  create_table "mission_control_task_dependencies", force: :cascade do |t|
+    t.bigint "task_id", null: false
+    t.bigint "depends_on_task_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["depends_on_task_id"], name: "index_mission_control_task_dependencies_on_depends_on_task_id"
+    t.index ["task_id", "depends_on_task_id"], name: "idx_mc_task_dependencies_unique", unique: true
+    t.index ["task_id"], name: "index_mission_control_task_dependencies_on_task_id"
+    t.check_constraint "task_id <> depends_on_task_id", name: "chk_mc_task_dependencies_no_self"
+  end
+
+  create_table "mission_control_task_events", force: :cascade do |t|
+    t.bigint "mission_control_task_id", null: false
+    t.bigint "actor_id", null: false
+    t.integer "task_version", null: false
+    t.string "from_status", null: false
+    t.string "to_status", null: false
+    t.string "reason", limit: 500, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_mission_control_task_events_on_actor_id"
+    t.index ["mission_control_task_id", "task_version"], name: "idx_mission_task_event_version", unique: true
+  end
+
+  create_table "mission_control_tasks", force: :cascade do |t|
+    t.bigint "created_by_id", null: false
+    t.string "request_id", limit: 36, null: false
+    t.string "title", limit: 160, null: false
+    t.text "description", default: "", null: false
+    t.string "department", limit: 32, null: false
+    t.string "priority", default: "p2", null: false
+    t.string "status", default: "backlog", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "lock_version", default: 0, null: false
+    t.bigint "parent_task_id"
+    t.bigint "owner_id"
+    t.datetime "due_at"
+    t.integer "sla_minutes"
+    t.integer "retry_count", default: 0, null: false
+    t.integer "max_retries", default: 3, null: false
+    t.string "locked_by", limit: 120
+    t.datetime "locked_at"
+    t.jsonb "metadata", default: {}, null: false
+    t.index ["created_by_id", "request_id"], name: "idx_mission_task_request", unique: true
+    t.index ["created_by_id"], name: "index_mission_control_tasks_on_created_by_id"
+    t.index ["owner_id"], name: "index_mission_control_tasks_on_owner_id"
+    t.index ["parent_task_id"], name: "index_mission_control_tasks_on_parent_task_id"
+    t.index ["status", "created_at"], name: "index_mission_control_tasks_on_status_and_created_at"
+    t.check_constraint "priority::text = ANY (ARRAY['p0'::character varying, 'p1'::character varying, 'p2'::character varying, 'p3'::character varying]::text[])", name: "mission_task_priority"
+    t.check_constraint "status::text = ANY (ARRAY['backlog'::character varying, 'planning'::character varying, 'ready'::character varying, 'assigned'::character varying, 'in_progress'::character varying, 'proposal_ready'::character varying, 'under_review'::character varying, 'approval_required'::character varying, 'approved'::character varying, 'queued'::character varying, 'executing'::character varying, 'done'::character varying, 'failed'::character varying, 'blocked'::character varying, 'cancelled'::character varying, 'compensation_required'::character varying, 'compensated'::character varying]::text[])", name: "mission_task_status"
+  end
+
+  create_table "mission_control_workflow_runs", force: :cascade do |t|
+    t.bigint "mission_control_workflow_id", null: false
+    t.bigint "triggered_by_id"
+    t.string "status", limit: 20, default: "pending", null: false
+    t.string "trigger_source", limit: 40, default: "manual", null: false
+    t.jsonb "step_states", default: {}, null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mission_control_workflow_id", "status"], name: "idx_mc_workflow_runs_status"
+    t.index ["mission_control_workflow_id"], name: "idx_mc_wf_runs_wf"
+    t.index ["triggered_by_id"], name: "idx_mc_wf_runs_user"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'running'::character varying, 'paused'::character varying, 'completed'::character varying, 'failed'::character varying, 'cancelled'::character varying]::text[])", name: "chk_mc_workflow_runs_status"
+  end
+
+  create_table "mission_control_workflows", force: :cascade do |t|
+    t.string "name", limit: 120, null: false
+    t.integer "version", default: 1, null: false
+    t.boolean "enabled", default: false, null: false
+    t.string "trigger_type", limit: 30, default: "manual", null: false
+    t.jsonb "trigger_config", default: {}, null: false
+    t.jsonb "steps_schema", default: [], null: false
+    t.bigint "created_by_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_mission_control_workflows_on_created_by_id"
+    t.index ["name", "version"], name: "index_mission_control_workflows_on_name_and_version", unique: true
+    t.check_constraint "trigger_type::text = ANY (ARRAY['manual'::character varying, 'schedule'::character varying, 'event'::character varying]::text[])", name: "chk_mc_workflows_trigger"
+  end
+
   create_table "news_articles", force: :cascade do |t|
     t.string "title"
     t.string "url", null: false
@@ -3128,6 +3675,52 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["user_id", "category"], name: "index_notifications_on_user_id_and_category"
     t.index ["user_id", "read_at"], name: "index_notifications_on_user_id_and_read_at"
     t.index ["user_id"], name: "index_notifications_on_user_id"
+  end
+
+  create_table "oauth_access_grants", force: :cascade do |t|
+    t.bigint "resource_owner_id", null: false
+    t.bigint "application_id", null: false
+    t.string "token", null: false
+    t.integer "expires_in", null: false
+    t.text "redirect_uri", null: false
+    t.string "scopes", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.string "code_challenge"
+    t.string "code_challenge_method"
+    t.string "resource"
+    t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
+    t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+  end
+
+  create_table "oauth_access_tokens", force: :cascade do |t|
+    t.bigint "resource_owner_id"
+    t.bigint "application_id", null: false
+    t.string "token", null: false
+    t.string "refresh_token"
+    t.integer "expires_in"
+    t.string "scopes"
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.string "previous_refresh_token", default: "", null: false
+    t.string "resource"
+    t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
+    t.index ["refresh_token"], name: "index_oauth_access_tokens_on_refresh_token", unique: true
+    t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_tokens_on_token", unique: true
+  end
+
+  create_table "oauth_applications", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "uid", null: false
+    t.string "secret"
+    t.text "redirect_uri", null: false
+    t.string "scopes", default: "", null: false
+    t.boolean "confidential", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
   end
 
   create_table "optimization_log", force: :cascade do |t|
@@ -3812,6 +4405,92 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["user_id"], name: "index_review_votes_on_user_id"
   end
 
+  create_table "reviewer_brand_usage_events", force: :cascade do |t|
+    t.bigint "reviewer_brand_usage_id", null: false
+    t.bigint "actor_id"
+    t.string "action", null: false
+    t.string "old_status"
+    t.string "new_status"
+    t.jsonb "metadata", default: {}, null: false
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_reviewer_brand_usage_events_on_actor_id"
+    t.index ["reviewer_brand_usage_id", "created_at"], name: "idx_rbue_timeline"
+    t.index ["reviewer_brand_usage_id"], name: "index_reviewer_brand_usage_events_on_reviewer_brand_usage_id"
+  end
+
+  create_table "reviewer_brand_usages", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "brand_id", null: false
+    t.string "usage_context", limit: 40, null: false
+    t.string "source", limit: 32, default: "manual", null: false
+    t.bigint "source_review_id"
+    t.date "experience_since"
+    t.text "description"
+    t.string "visibility", limit: 16, default: "private", null: false
+    t.string "consent_version", limit: 32
+    t.datetime "opted_in_at"
+    t.string "verification_status", limit: 32, default: "self_declared", null: false
+    t.string "status", limit: 16, default: "active", null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["brand_id", "visibility", "status"], name: "idx_rbu_public", where: "(((visibility)::text = 'public'::text) AND ((status)::text = 'active'::text))"
+    t.index ["brand_id"], name: "index_reviewer_brand_usages_on_brand_id"
+    t.index ["source_review_id"], name: "index_reviewer_brand_usages_on_source_review_id"
+    t.index ["user_id", "brand_id", "usage_context"], name: "uq_reviewer_brand_context", unique: true
+    t.index ["user_id", "status"], name: "idx_rbu_user_status"
+    t.index ["user_id"], name: "index_reviewer_brand_usages_on_user_id"
+  end
+
+  create_table "reviewer_portfolio_project_brands", force: :cascade do |t|
+    t.bigint "reviewer_portfolio_project_id", null: false
+    t.bigint "reviewer_brand_usage_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reviewer_brand_usage_id"], name: "idx_port_proj_brands_on_usage_id"
+    t.index ["reviewer_portfolio_project_id", "reviewer_brand_usage_id"], name: "idx_uniq_port_proj_brand", unique: true
+    t.index ["reviewer_portfolio_project_id"], name: "idx_port_proj_brands_on_proj_id"
+  end
+
+  create_table "reviewer_portfolio_project_events", force: :cascade do |t|
+    t.bigint "reviewer_portfolio_project_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "action", limit: 40, null: false
+    t.string "old_status", limit: 30
+    t.string "new_status", limit: 30
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_reviewer_portfolio_project_events_on_actor_id"
+    t.index ["reviewer_portfolio_project_id", "created_at"], name: "idx_port_proj_events_created_at"
+    t.index ["reviewer_portfolio_project_id"], name: "idx_port_proj_events_on_proj_id"
+  end
+
+  create_table "reviewer_portfolio_projects", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "title", limit: 160, null: false
+    t.string "project_type", limit: 32, null: false
+    t.string "city", limit: 100
+    t.string "state", limit: 2
+    t.date "started_at"
+    t.date "completed_at"
+    t.decimal "capacity_kwp", precision: 12, scale: 3
+    t.string "visibility", limit: 20, default: "private", null: false
+    t.string "consent_version", limit: 50
+    t.datetime "opted_in_at"
+    t.string "verification_status", limit: 30, default: "self_declared", null: false
+    t.string "status", limit: 20, default: "active", null: false
+    t.text "description"
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "created_at"], name: "index_reviewer_portfolio_projects_on_user_id_and_created_at"
+    t.index ["user_id", "status"], name: "index_reviewer_portfolio_projects_on_user_id_and_status"
+    t.index ["user_id"], name: "index_reviewer_portfolio_projects_on_user_id"
+    t.index ["visibility"], name: "index_reviewer_portfolio_projects_on_visibility"
+  end
+
   create_table "reviewer_profiles", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "profession"
@@ -3933,8 +4612,14 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "status", default: "active", null: false
+    t.bigint "brand_id"
+    t.bigint "product_id"
+    t.string "usage_context", limit: 40
+    t.index ["brand_id"], name: "index_reviewer_solutions_on_brand_id"
+    t.index ["product_id"], name: "index_reviewer_solutions_on_product_id"
     t.index ["solution_type"], name: "index_reviewer_solutions_on_solution_type"
     t.index ["status"], name: "index_reviewer_solutions_on_status"
+    t.index ["user_id", "brand_id"], name: "idx_rs_user_brand"
     t.index ["user_id", "name"], name: "index_reviewer_solutions_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_reviewer_solutions_on_user_id"
   end
@@ -3985,6 +4670,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.datetime "verified_at"
     t.string "verified_by_type"
     t.bigint "verified_by_id"
+    t.datetime "approved_at"
     t.index ["category_id"], name: "index_reviews_on_category_id"
     t.index ["company_id", "created_at"], name: "index_reviews_on_company_id_and_created_at"
     t.index ["company_id", "nps_score"], name: "idx_reviews_analytics_nps", where: "(nps_score IS NOT NULL)"
@@ -4007,44 +4693,13 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["review_form_id", "created_at"], name: "index_reviews_on_review_form_id_and_created_at"
     t.index ["review_form_id"], name: "index_reviews_on_review_form_id"
     t.index ["reviewable_type", "reviewable_id"], name: "index_reviews_on_reviewable_type_and_reviewable_id"
+    t.index ["status", "approved_at"], name: "index_reviews_on_status_and_approved_at"
     t.index ["user_id", "company_id", "category_id"], name: "idx_reviews_user_company_category", unique: true
     t.index ["user_id"], name: "index_reviews_on_user_id"
     t.index ["verified_by_type", "verified_by_id"], name: "index_reviews_on_verified_by_type_and_verified_by_id"
     t.check_constraint "nps_score >= 0 AND nps_score <= 10", name: "ck_reviews_nps_score_range"
     t.check_constraint "rating >= 0::numeric AND rating <= 5::numeric", name: "chk_reviews_rating_range"
     t.check_constraint "rating >= 1::numeric AND rating <= 5::numeric", name: "ck_reviews_valid_rating"
-  end
-
-  create_table "sales_whatsapp_threads", force: :cascade do |t|
-    t.bigint "company_id", null: false
-    t.bigint "sales_account_id"
-    t.bigint "sales_contact_id"
-    t.string "provider", default: "waha", null: false
-    t.string "provider_session", default: "", null: false
-    t.string "contact_hash", limit: 64, null: false
-    t.string "status", default: "open", null: false
-    t.string "last_intent"
-    t.datetime "last_message_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["company_id", "last_message_at"], name: "idx_sales_whatsapp_thread_recent"
-    t.index ["company_id", "provider", "provider_session", "contact_hash"], name: "idx_sales_whatsapp_thread_identity", unique: true
-    t.index ["company_id"], name: "index_sales_whatsapp_threads_on_company_id"
-    t.index ["sales_account_id"], name: "index_sales_whatsapp_threads_on_sales_account_id"
-    t.index ["sales_contact_id"], name: "index_sales_whatsapp_threads_on_sales_contact_id"
-  end
-
-  create_table "sales_whatsapp_messages", force: :cascade do |t|
-    t.bigint "sales_whatsapp_thread_id", null: false
-    t.string "provider_message_id", null: false
-    t.string "direction", default: "inbound", null: false
-    t.string "message_type", null: false
-    t.string "intent", null: false
-    t.datetime "occurred_at", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["sales_whatsapp_thread_id", "provider_message_id"], name: "idx_sales_whatsapp_messages_dedupe", unique: true
-    t.index ["sales_whatsapp_thread_id"], name: "idx_sales_whatsapp_messages_thread"
   end
 
   create_table "sales_accounts", force: :cascade do |t|
@@ -5584,6 +6239,38 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["created_by_id"], name: "index_sales_webhook_endpoints_on_created_by_id"
   end
 
+  create_table "sales_whatsapp_messages", force: :cascade do |t|
+    t.bigint "sales_whatsapp_thread_id", null: false
+    t.string "provider_message_id", null: false
+    t.string "direction", default: "inbound", null: false
+    t.string "message_type", null: false
+    t.string "intent", null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sales_whatsapp_thread_id", "provider_message_id"], name: "idx_sales_whatsapp_messages_dedupe", unique: true
+    t.index ["sales_whatsapp_thread_id"], name: "idx_sales_whatsapp_messages_thread"
+  end
+
+  create_table "sales_whatsapp_threads", force: :cascade do |t|
+    t.bigint "company_id", null: false
+    t.bigint "sales_account_id"
+    t.bigint "sales_contact_id"
+    t.string "provider", default: "waha", null: false
+    t.string "provider_session", default: "", null: false
+    t.string "contact_hash", limit: 64, null: false
+    t.string "status", default: "open", null: false
+    t.string "last_intent"
+    t.datetime "last_message_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id", "last_message_at"], name: "idx_sales_whatsapp_thread_recent"
+    t.index ["company_id", "provider", "provider_session", "contact_hash"], name: "idx_sales_whatsapp_thread_identity", unique: true
+    t.index ["company_id"], name: "index_sales_whatsapp_threads_on_company_id"
+    t.index ["sales_account_id"], name: "index_sales_whatsapp_threads_on_sales_account_id"
+    t.index ["sales_contact_id"], name: "index_sales_whatsapp_threads_on_sales_contact_id"
+  end
+
   create_table "saved_items", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "saveable_type", null: false
@@ -5797,6 +6484,23 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["user_id"], name: "index_transactions_on_user_id"
   end
 
+  create_table "user_achievements", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "achievement_badge_id", null: false
+    t.string "state", default: "unlocked", null: false
+    t.datetime "unlocked_at", null: false
+    t.datetime "revoked_at"
+    t.string "share_token", null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["achievement_badge_id"], name: "index_user_achievements_on_achievement_badge_id"
+    t.index ["share_token"], name: "index_user_achievements_on_share_token", unique: true
+    t.index ["user_id", "achievement_badge_id"], name: "index_user_achievements_on_user_id_and_achievement_badge_id", unique: true
+    t.index ["user_id", "state"], name: "index_user_achievements_on_user_id_and_state"
+    t.index ["user_id"], name: "index_user_achievements_on_user_id"
+  end
+
   create_table "user_interests", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "entity_type", null: false
@@ -5808,6 +6512,15 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["entity_type", "entity_id"], name: "index_user_interests_on_entity_type_and_entity_id"
     t.index ["user_id", "entity_type", "entity_id"], name: "index_user_interests_on_user_id_and_entity_type_and_entity_id", unique: true
     t.index ["user_id"], name: "index_user_interests_on_user_id"
+  end
+
+  create_table "user_locale_preferences", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "email_locale", default: "pt-BR", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_user_locale_preferences_on_user_id", unique: true
+    t.check_constraint "email_locale::text = ANY (ARRAY['pt-BR'::character varying, 'en'::character varying, 'es'::character varying, 'pt-PT'::character varying, 'zh-CN'::character varying]::text[])", name: "user_locale_preferences_email_locale"
   end
 
   create_table "users", force: :cascade do |t|
@@ -6040,6 +6753,9 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
     t.index ["status"], name: "index_whatsapp_messages_on_status"
   end
 
+  add_foreign_key "achievement_ledger", "achievement_badges"
+  add_foreign_key "achievement_ledger", "admin_users"
+  add_foreign_key "achievement_ledger", "users"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "analytics_events", "brands"
@@ -6098,9 +6814,14 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "companies", "categories", column: "primary_category_id"
   add_foreign_key "companies", "plans"
   add_foreign_key "company_access_requests", "admin_users", column: "reviewed_by_admin_user_id"
-  add_foreign_key "company_hero_slides", "companies"
   add_foreign_key "company_access_requests", "companies"
   add_foreign_key "company_access_requests", "users"
+  add_foreign_key "company_ai_assistants", "companies"
+  add_foreign_key "company_ai_assistants", "company_ai_workflow_versions", column: "active_version_id", name: "fk_company_ai_active_version"
+  add_foreign_key "company_ai_audit_events", "companies"
+  add_foreign_key "company_ai_audit_events", "company_ai_assistants"
+  add_foreign_key "company_ai_usage_entries", "companies"
+  add_foreign_key "company_ai_workflow_versions", "company_ai_assistants"
   add_foreign_key "company_badges", "badges"
   add_foreign_key "company_badges", "companies"
   add_foreign_key "company_buttons", "companies"
@@ -6111,6 +6832,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "company_financing_offers", "companies"
   add_foreign_key "company_financing_partners", "companies"
   add_foreign_key "company_financing_profiles", "companies"
+  add_foreign_key "company_hero_slides", "companies"
   add_foreign_key "company_icp_profiles", "companies"
   add_foreign_key "company_invitations", "companies", on_delete: :cascade
   add_foreign_key "company_invitations", "users", column: "invited_by_id"
@@ -6210,6 +6932,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "leads", "chat_sessions"
   add_foreign_key "leads", "companies"
   add_foreign_key "leads", "lead_wizard_versions"
+  add_foreign_key "localized_content_events", "localized_content_entries"
   add_foreign_key "marketplace_project_milestones", "marketplace_projects", column: "project_id"
   add_foreign_key "marketplace_projects", "companies"
   add_foreign_key "marketplace_projects", "leads"
@@ -6238,8 +6961,52 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "mcp_approval_requests", "users", column: "approved_by_user_id", on_delete: :nullify
   add_foreign_key "mcp_approval_requests", "users", column: "requested_by_user_id", on_delete: :nullify
   add_foreign_key "milestones", "transactions"
+  add_foreign_key "mission_control_agent_runs", "mission_control_agents"
+  add_foreign_key "mission_control_agent_runs", "mission_control_assignments"
+  add_foreign_key "mission_control_agent_runs", "mission_control_tasks"
+  add_foreign_key "mission_control_assignments", "mission_control_tasks"
+  add_foreign_key "mission_control_assignments", "users", column: "assigned_by_id"
+  add_foreign_key "mission_control_bulk_batches", "users", column: "approved_by_id"
+  add_foreign_key "mission_control_bulk_batches", "users", column: "created_by_id"
+  add_foreign_key "mission_control_bulk_items", "mission_control_bulk_batches"
+  add_foreign_key "mission_control_change_plans", "mission_control_assignments"
+  add_foreign_key "mission_control_change_plans", "mission_control_proposal_reviews"
+  add_foreign_key "mission_control_change_plans", "users", column: "created_by_id"
+  add_foreign_key "mission_control_compensation_plans", "admin_users"
+  add_foreign_key "mission_control_compensation_plans", "mission_control_executions"
+  add_foreign_key "mission_control_compensation_plans", "mission_control_snapshots"
+  add_foreign_key "mission_control_compensation_plans", "users", column: "approved_by_id"
+  add_foreign_key "mission_control_compensation_plans", "users", column: "created_by_id"
+  add_foreign_key "mission_control_cron_jobs", "mission_control_workflows"
+  add_foreign_key "mission_control_cron_jobs", "users", column: "created_by_id"
+  add_foreign_key "mission_control_cron_runs", "mission_control_cron_jobs"
+  add_foreign_key "mission_control_cron_runs", "mission_control_workflow_runs"
+  add_foreign_key "mission_control_dead_letters", "users", column: "resolved_by_id"
+  add_foreign_key "mission_control_executions", "admin_users"
+  add_foreign_key "mission_control_executions", "mission_control_change_plans"
+  add_foreign_key "mission_control_executions", "users", column: "actor_id"
+  add_foreign_key "mission_control_media_uploads", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "mission_control_media_uploads", "users", column: "uploaded_by_id"
+  add_foreign_key "mission_control_proposal_reviews", "mission_control_assignments"
+  add_foreign_key "mission_control_proposal_reviews", "users", column: "reviewed_by_id"
+  add_foreign_key "mission_control_snapshots", "mission_control_bulk_items"
+  add_foreign_key "mission_control_snapshots", "mission_control_executions"
+  add_foreign_key "mission_control_task_dependencies", "mission_control_tasks", column: "depends_on_task_id"
+  add_foreign_key "mission_control_task_dependencies", "mission_control_tasks", column: "task_id"
+  add_foreign_key "mission_control_task_events", "mission_control_tasks"
+  add_foreign_key "mission_control_task_events", "users", column: "actor_id"
+  add_foreign_key "mission_control_tasks", "mission_control_tasks", column: "parent_task_id"
+  add_foreign_key "mission_control_tasks", "users", column: "created_by_id"
+  add_foreign_key "mission_control_tasks", "users", column: "owner_id"
+  add_foreign_key "mission_control_workflow_runs", "mission_control_workflows"
+  add_foreign_key "mission_control_workflow_runs", "users", column: "triggered_by_id"
+  add_foreign_key "mission_control_workflows", "users", column: "created_by_id"
   add_foreign_key "notification_preferences", "users", on_delete: :cascade
   add_foreign_key "notifications", "users"
+  add_foreign_key "oauth_access_grants", "oauth_applications", column: "application_id"
+  add_foreign_key "oauth_access_grants", "users", column: "resource_owner_id"
+  add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
+  add_foreign_key "oauth_access_tokens", "users", column: "resource_owner_id"
   add_foreign_key "outbound_clicks", "companies"
   add_foreign_key "pending_changes", "admin_users", column: "approved_by_id"
   add_foreign_key "pending_changes", "companies"
@@ -6283,6 +7050,16 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "review_upload_sessions", "users"
   add_foreign_key "review_votes", "reviews"
   add_foreign_key "review_votes", "users"
+  add_foreign_key "reviewer_brand_usage_events", "reviewer_brand_usages"
+  add_foreign_key "reviewer_brand_usage_events", "users", column: "actor_id"
+  add_foreign_key "reviewer_brand_usages", "brands"
+  add_foreign_key "reviewer_brand_usages", "reviews", column: "source_review_id", on_delete: :nullify
+  add_foreign_key "reviewer_brand_usages", "users"
+  add_foreign_key "reviewer_portfolio_project_brands", "reviewer_brand_usages"
+  add_foreign_key "reviewer_portfolio_project_brands", "reviewer_portfolio_projects"
+  add_foreign_key "reviewer_portfolio_project_events", "reviewer_portfolio_projects"
+  add_foreign_key "reviewer_portfolio_project_events", "users", column: "actor_id"
+  add_foreign_key "reviewer_portfolio_projects", "users"
   add_foreign_key "reviewer_profiles", "users"
   add_foreign_key "reviewer_publication_comments", "reviewer_publications"
   add_foreign_key "reviewer_publication_comments", "users"
@@ -6293,15 +7070,13 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "reviewer_publications", "users"
   add_foreign_key "reviewer_solution_events", "reviewer_solutions"
   add_foreign_key "reviewer_solution_events", "users", column: "actor_id"
+  add_foreign_key "reviewer_solutions", "brands", on_delete: :nullify
+  add_foreign_key "reviewer_solutions", "products", on_delete: :nullify
   add_foreign_key "reviewer_solutions", "users"
   add_foreign_key "reviews", "categories"
   add_foreign_key "reviews", "companies"
   add_foreign_key "reviews", "review_forms"
   add_foreign_key "reviews", "users"
-  add_foreign_key "sales_whatsapp_messages", "sales_whatsapp_threads"
-  add_foreign_key "sales_whatsapp_threads", "companies"
-  add_foreign_key "sales_whatsapp_threads", "sales_accounts"
-  add_foreign_key "sales_whatsapp_threads", "sales_contacts"
   add_foreign_key "sales_accounts", "companies"
   add_foreign_key "sales_accounts", "users", column: "owner_id"
   add_foreign_key "sales_activities", "sales_accounts"
@@ -6410,6 +7185,10 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "sales_tracking_sites", "companies"
   add_foreign_key "sales_user_roles", "sales_roles", column: "role_id"
   add_foreign_key "sales_webhook_deliveries", "sales_webhook_endpoints", column: "endpoint_id"
+  add_foreign_key "sales_whatsapp_messages", "sales_whatsapp_threads"
+  add_foreign_key "sales_whatsapp_threads", "companies"
+  add_foreign_key "sales_whatsapp_threads", "sales_accounts"
+  add_foreign_key "sales_whatsapp_threads", "sales_contacts"
   add_foreign_key "saved_items", "users"
   add_foreign_key "sector_ratings", "companies"
   add_foreign_key "sector_ratings", "users"
@@ -6426,7 +7205,10 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_16_093000) do
   add_foreign_key "subscription_plans", "products"
   add_foreign_key "transactions", "companies"
   add_foreign_key "transactions", "users"
+  add_foreign_key "user_achievements", "achievement_badges"
+  add_foreign_key "user_achievements", "users"
   add_foreign_key "user_interests", "users"
+  add_foreign_key "user_locale_preferences", "users", on_delete: :cascade
   add_foreign_key "users", "companies"
   add_foreign_key "voice_review_assets", "voice_review_sessions"
   add_foreign_key "voice_review_consents", "voice_review_messages"
