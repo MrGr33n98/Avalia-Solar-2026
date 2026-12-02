@@ -1,20 +1,20 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
+import { parseUsOrigin } from '@/lib/markets/domain-registry';
+import { usPreviewMetadata } from '@/lib/markets/us-seo';
 import CountrySelector from '@/components/market/CountrySelector';
 import { fetchApiPublic } from '@/lib/api-public';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'United States Solar Directory | Avalia Solar',
-  description: 'Discover published solar businesses with a documented presence in the United States.',
-  robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
-  manifest: null,
-  keywords: ['solar energy', 'United States', 'solar companies'],
-  openGraph: { type: 'website', locale: 'en_US', title: 'United States Solar Directory | Avalia Solar',
-    description: 'Discover published solar businesses in the United States.' },
-  twitter: { card: 'summary', title: 'United States Solar Directory | Avalia Solar',
-    description: 'Discover published solar businesses in the United States.' },
-};
+export function generateMetadata(): Metadata {
+  const origin = process.env.NEXT_PUBLIC_US_MARKET_ORIGIN;
+  const canonical = parseUsOrigin(origin);
+  const host = headers().get('host') || '';
+  const onUsDomain = Boolean(canonical && process.env.US_MARKET_DOMAIN_ENABLED === 'true' &&
+    host.toLowerCase().replace(/:\d+$/, '') === new URL(canonical).hostname);
+  return usPreviewMetadata(origin, onUsDomain, process.env.NEXT_PUBLIC_US_PWA_ENABLED === 'true');
+}
 
 type Configuration = { data: { code: string }; states: { code: string; name: string }[] };
 type Directory = {
