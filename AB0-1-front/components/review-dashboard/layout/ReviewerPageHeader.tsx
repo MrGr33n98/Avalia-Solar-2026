@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewerDashboardCopy } from '@/components/i18n/useReviewerDashboardCopy';
 
 interface ReviewerPageHeaderProps {
   title: React.ReactNode;
@@ -14,6 +15,10 @@ export function ReviewerPageHeader({
   breadcrumbs,
   action,
 }: ReviewerPageHeaderProps) {
+  const { t } = useReviewerDashboardCopy();
+  const displayTitle = typeof title === 'string' ? t(title) : title;
+  const displayDescription = description ? t(description) : undefined;
+
   return (
     <div className="mb-6">
       {/* Breadcrumbs */}
@@ -27,10 +32,10 @@ export function ReviewerPageHeader({
                   href={crumb.href}
                   className="hover:text-blue-600 transition-colors"
                 >
-                  {crumb.label}
+                  {t(crumb.label)}
                 </a>
               ) : (
-                <span className="text-slate-700">{crumb.label}</span>
+                <span className="text-slate-700">{t(crumb.label)}</span>
               )}
             </span>
           ))}
@@ -41,10 +46,10 @@ export function ReviewerPageHeader({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-black leading-9 tracking-[-0.03em] text-slate-950">
-            {title}
+            {displayTitle}
           </h1>
-          {description && (
-            <p className="mt-1 text-sm text-slate-500">{description}</p>
+          {displayDescription && (
+            <p className="mt-1 text-sm text-slate-500">{displayDescription}</p>
           )}
         </div>
 

@@ -24,6 +24,7 @@ import DashboardLayout from './components/DashboardLayout';
 import StatsCard from './components/StatsCard';
 import RecentActivity from './components/RecentActivity';
 import { dashboardApi } from '@/lib/api-dashboard';
+import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy';
 
 // Visão system_admin: Recharts e tabela só carregam para administradores do
 // sistema, fora do First Load do workspace empresarial (Spec 022, D0 H07).
@@ -50,6 +51,7 @@ const EnterpriseDashboard = dynamic(() => import('./components/EnterpriseDashboa
 });
 
 function DashboardPageContent() {
+  const { t } = useCompanyDashboardCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
@@ -62,8 +64,8 @@ function DashboardPageContent() {
       const notifyFailure = (error: unknown) => {
         console.error('[Dashboard] Falha ao selecionar empresa', error);
         toast({
-          title: 'Não foi possível abrir a empresa',
-          description: 'Tente selecionar a empresa novamente.',
+          title: t('Não foi possível abrir a empresa'),
+          description: t('Tente selecionar a empresa novamente.'),
           variant: 'destructive',
         });
       };
@@ -73,7 +75,7 @@ function DashboardPageContent() {
         notifyFailure(error);
       }
     },
-    [selectCompany, toast]
+    [selectCompany, toast, t]
   );
 
   const [viewMode, setViewMode] = useState<'loading' | 'system_admin' | 'company_admin' | 'redirecting'>('loading');
@@ -186,8 +188,8 @@ function DashboardPageContent() {
       // IDOR Guard: O usuário solicitou uma empresa que NÃO consta nas suas associações
       if (!companyLoading) {
         toast({
-          title: 'Acesso não autorizado',
-          description: 'Você não tem permissão para gerenciar a empresa solicitada.',
+          title: t('Acesso não autorizado'),
+          description: t('Você não tem permissão para gerenciar a empresa solicitada.'),
           variant: 'destructive',
         });
 
@@ -230,13 +232,13 @@ function DashboardPageContent() {
       <div className="flex h-[80vh] items-center justify-center px-4">
         <Card className="max-w-xl w-full clay-card">
           <CardHeader>
-            <CardTitle>Erro ao carregar sessão</CardTitle>
+            <CardTitle>{t('Erro ao carregar sessão')}</CardTitle>
             <CardDescription>
-              Não foi possível validar sua sessão. Tente recarregar o dashboard.
+              {t('Não foi possível validar sua sessão. Tente recarregar o dashboard.')}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button className="clay-btn-primary" onClick={() => window.location.reload()}>Recarregar Dashboard</Button>
+            <Button className="clay-btn-primary" onClick={() => window.location.reload()}>{t('Recarregar Dashboard')}</Button>
           </CardContent>
         </Card>
       </div>
@@ -249,7 +251,7 @@ function DashboardPageContent() {
         <div className="space-y-4 text-center">
           <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
           <p className="font-medium text-muted-foreground animate-pulse">
-            Preparando seu painel personalizado...
+            {t('Preparando seu painel personalizado...')}
           </p>
         </div>
       </div>
@@ -271,15 +273,15 @@ function DashboardPageContent() {
         <DashboardLayout>
           <div className="flex h-[60vh] items-center justify-center">
             <div className="text-center space-y-4">
-              <p className="text-destructive font-semibold">Erro ao carregar dados do dashboard</p>
+              <p className="text-destructive font-semibold">{t('Erro ao carregar dados do dashboard')}</p>
               <p className="text-muted-foreground text-sm">
-                {statsError instanceof Error ? statsError.message : 'Erro desconhecido'}
+                {statsError instanceof Error ? statsError.message : t('Erro desconhecido')}
               </p>
               <button
                 onClick={() => window.location.reload()}
                 className="clay-btn-primary px-4 py-2"
               >
-                Recarregar
+                {t('Recarregar')}
               </button>
             </div>
           </div>
@@ -291,25 +293,25 @@ function DashboardPageContent() {
 
     const stats = dashboardStats ? [
       {
-        title: 'Total de Empresas',
+        title: t('Total de Empresas'),
         value: dashboardStats.total_companies.value.toLocaleString('pt-BR'),
         icon: Users,
         iconColor: 'blue' as const,
       },
       {
-        title: 'Propostas Ativas',
+        title: t('Propostas Ativas'),
         value: dashboardStats.active_proposals.value.toLocaleString('pt-BR'),
         icon: FileText,
         iconColor: 'purple' as const,
       },
       {
-        title: 'Taxa de Conversão',
+        title: t('Taxa de Conversão'),
         value: `${dashboardStats.conversion_rate.value.toFixed(1)}%`,
         icon: TrendingUp,
         iconColor: 'green' as const,
       },
       {
-        title: 'Receita Total',
+        title: t('Receita Total'),
         value: `R$ ${(dashboardStats.total_revenue.value / 1000).toFixed(0)}K`,
         icon: DollarSign,
         iconColor: 'cyan' as const,
@@ -325,9 +327,9 @@ function DashboardPageContent() {
               <LayoutDashboard className="h-8 w-8" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Painel do Sistema</h1>
+              <h1 className="text-3xl font-bold tracking-tight">{t('Painel do Sistema')}</h1>
               <p className="text-muted-foreground mt-1">
-                Visão geral consolidada do ecossistema Avalia Solar
+                {t('Visão geral consolidada do ecossistema Avalia Solar')}
               </p>
             </div>
           </div>
@@ -342,8 +344,8 @@ function DashboardPageContent() {
           {/* Charts Row */}
           <div className="grid gap-6 md:grid-cols-2">
             <ChartCard
-              title="Crescimento Mensal"
-              description="Novas empresas no ecossistema"
+              title={t('Crescimento Mensal')}
+              description={t('Novas empresas no ecossistema')}
             >
               {chartLoading ? (
                 <div className="h-[300px] flex items-center justify-center">
@@ -355,8 +357,8 @@ function DashboardPageContent() {
             </ChartCard>
 
             <ChartCard
-              title="Performance de Mercado"
-              description="Volume de interações comerciais"
+              title={t('Performance de Mercado')}
+              description={t('Volume de interações comerciais')}
             >
               {chartLoading ? (
                 <div className="h-[300px] flex items-center justify-center">
@@ -381,7 +383,7 @@ function DashboardPageContent() {
                 </div>
               ) : (
                 <DataTable
-                  title="Últimas Propostas Geradas"
+                  title={t('Últimas Propostas Geradas')}
                   data={tableData || []}
                 />
               )}
@@ -406,10 +408,11 @@ export default function DashboardPage() {
 }
 
 function DashboardLoadingState() {
+  const { t } = useCompanyDashboardCopy();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[hsl(var(--clay-bg))] p-4">
       <div className="text-center">
-        <LoadingSpinner size="lg" text="Preparando seu painel personalizado..." />
+        <LoadingSpinner size="lg" text={t('Preparando seu painel personalizado...')} />
       </div>
     </div>
   );

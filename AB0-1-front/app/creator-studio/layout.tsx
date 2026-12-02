@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { canAccessReviewDashboard } from '@/lib/auth/role-access';
 import { FileText, Home, Link2, LineChart, UserRound, Users } from 'lucide-react';
+import { useReviewerDashboardCopy } from '@/components/i18n/useReviewerDashboardCopy';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 
 const creatorNavItems = [
   { label: 'Visão geral', href: '/creator-studio', icon: Home },
@@ -17,6 +19,7 @@ const creatorNavItems = [
 ];
 
 export default function CreatorStudioLayout({ children }: { children: React.ReactNode }) {
+  const { t } = useReviewerDashboardCopy();
   const pathname = usePathname();
   const { user, reviewerProfile, loading } = useAuth();
   const creatorEnabled = reviewerProfile?.creator_enabled === true;
@@ -30,15 +33,15 @@ export default function CreatorStudioLayout({ children }: { children: React.Reac
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <div className="max-w-md text-center">
-          <h1 className="text-2xl font-bold text-slate-900">Creator Studio indisponível</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{t('Creator Studio indisponível')}</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Ative seu perfil público Creator para acessar ferramentas de publicação, Tree, leads e analytics.
+            {t('Ative seu perfil público Creator para acessar ferramentas de publicação, Tree, leads e analytics.')}
           </p>
           <Link
             href="/review-dashboard/profile"
             className="mt-5 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
           >
-            Ativar perfil Creator
+            {t('Ativar perfil Creator')}
           </Link>
         </div>
       </main>
@@ -50,20 +53,23 @@ export default function CreatorStudioLayout({ children }: { children: React.Reac
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-blue-600">Creator</p>
-            <h1 className="text-xl font-bold">Creator Studio</h1>
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-600">{t('Creator')}</p>
+            <h1 className="text-xl font-bold">{t('Creator Studio')}</h1>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            <Link href="/feed" className="font-semibold text-slate-600 hover:text-blue-600">Feed</Link>
+            {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && (
+              <LanguageSwitcher compact />
+            )}
+            <Link href="/feed" className="font-semibold text-slate-600 hover:text-blue-600">{t('Feed')}</Link>
             {creatorSlug && (
               <Link href={`/creators/${encodeURIComponent(creatorSlug)}`} className="font-semibold text-blue-600 hover:text-blue-700">
-                Ver meu perfil público
+                {t('Ver meu perfil público')}
               </Link>
             )}
-            <Link href="/review-dashboard" className="font-semibold text-slate-600 hover:text-blue-600">Meu painel</Link>
+            <Link href="/review-dashboard" className="font-semibold text-slate-600 hover:text-blue-600">{t('Meu painel')}</Link>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8" aria-label="Creator Studio">
+        <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8" aria-label={t('Creator Studio')}>
           {creatorNavItems.map((item) => {
             const Icon = item.icon;
             const active = item.href === '/creator-studio' ? pathname === item.href : pathname.startsWith(item.href);
@@ -77,7 +83,7 @@ export default function CreatorStudioLayout({ children }: { children: React.Reac
                 )}
               >
                 <Icon className="h-4 w-4" />
-                {item.label}
+                {t(item.label)}
               </Link>
             );
           })}

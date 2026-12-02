@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/nextjs'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, RefreshCw, Home, LayoutDashboard } from 'lucide-react'
 import Link from 'next/link'
+import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy'
 
 /**
  * Dashboard Error Boundary
@@ -19,6 +20,7 @@ export default function DashboardError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const { t } = useCompanyDashboardCopy()
   useEffect(() => {
     if (error) {
       console.error('Dashboard Error:', error)
@@ -43,22 +45,21 @@ export default function DashboardError({
         
         <div className="space-y-2">
           <h1 className="text-3xl font-bold tracking-tight">
-            Erro no Dashboard
+            {t('Erro no Dashboard')}
           </h1>
           <p className="text-muted-foreground">
-            Ocorreu um erro ao carregar o dashboard. Tente recarregar
-            ou volte para a página inicial.
+            {t('Ocorreu um erro ao carregar o dashboard. Tente recarregar ou volte para a página inicial.')}
           </p>
         </div>
 
         {process.env.NODE_ENV === 'development' && (
           <div className="mt-4 p-4 bg-muted rounded-lg text-left">
             <p className="text-sm font-mono text-destructive break-words">
-              {error?.message || 'Unknown error'}
+              {error?.message || t('Erro desconhecido')}
             </p>
             {error?.digest && (
               <p className="text-xs text-muted-foreground mt-2">
-                Error ID: {error.digest}
+                {t('ID do erro: {digest}', { digest: error.digest })}
               </p>
             )}
           </div>
@@ -67,22 +68,22 @@ export default function DashboardError({
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Button onClick={reset} variant="default">
             <RefreshCw className="mr-2 h-4 w-4" />
-            Recarregar Dashboard
+            {t('Recarregar Dashboard')}
           </Button>
           <Link href="/">
             <Button variant="outline">
               <Home className="mr-2 h-4 w-4" />
-              Ir para Home
+              {t('Ir para Home')}
             </Button>
           </Link>
         </div>
 
         <div className="text-sm text-muted-foreground">
-          <p>Problemas comuns:</p>
+          <p>{t('Problemas comuns:')}</p>
           <ul className="mt-2 space-y-1 text-xs">
-            <li>• Verifique sua conexão com a internet</li>
-            <li>• Tente fazer logout e login novamente</li>
-            <li>• Limpe o cache do navegador</li>
+            <li>• {t('Verifique sua conexão com a internet')}</li>
+            <li>• {t('Tente fazer logout e login novamente')}</li>
+            <li>• {t('Limpe o cache do navegador')}</li>
           </ul>
         </div>
       </div>

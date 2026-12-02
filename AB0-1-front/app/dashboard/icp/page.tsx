@@ -41,6 +41,7 @@ import MobileDashboardQuickAccess from '../components/MobileDashboardQuickAccess
 import ThemeToggle from '../components/ThemeToggle';
 import { Lock, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy';
 
 const DASHBOARD_TAB_FEATURE_KEYS: Record<string, string> = {
   analytics: 'advanced_analytics',
@@ -59,6 +60,7 @@ const DASHBOARD_TAB_FEATURE_KEYS: Record<string, string> = {
 const ALWAYS_VISIBLE_TABS = new Set<string>([]);
 
 export default function IcpPage() {
+  const { t } = useCompanyDashboardCopy();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { activeCompany, isLoading: companyLoading } = useCompanyContext();
@@ -100,13 +102,13 @@ export default function IcpPage() {
       await updateProfile(data);
       
       setSaveSuccess(true);
-      toast.success('Regras de ICP salvas com sucesso!');
+      toast.success(t('Regras de ICP salvas com sucesso!'));
       
       // Clear success state after 3 seconds
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch {
       setSaveError(true);
-      toast.error('Erro ao salvar as configurações do ICP.');
+      toast.error(t('Erro ao salvar as configurações do ICP.'));
     } finally {
       setSaving(false);
     }
@@ -167,7 +169,7 @@ export default function IcpPage() {
       });
       refetch();
     } catch {
-      toast.error('Erro ao alterar status de ativação.');
+      toast.error(t('Erro ao alterar status de ativação.'));
     }
   };
 
@@ -189,7 +191,7 @@ export default function IcpPage() {
       decision_profiles: ['decision_maker'],
       motivations: ['bill_savings'],
     });
-    toast.success('Configurações resetadas para o padrão recomendado.');
+    toast.success(t('Configurações resetadas para o padrão recomendado.'));
   };
 
   const handleExportJson = () => {
@@ -200,7 +202,7 @@ export default function IcpPage() {
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    toast.success('Configuração JSON exportada com sucesso.');
+    toast.success(t('Configuração JSON exportada com sucesso.'));
   };
 
   const handleThemeChange = (_theme: string) => {
@@ -270,7 +272,7 @@ export default function IcpPage() {
             saving={saving}
             saveSuccess={saveSuccess}
             saveError={saveError}
-            onTutorialClick={() => toast.info('O motor de match qualifica leads cruzando dados em tempo real. Ajuste faturas mínimas e regiões de cobertura para ver a simulação do score na barra lateral.')}
+            onTutorialClick={() => toast.info(t('O motor de match qualifica leads cruzando dados em tempo real. Ajuste faturas mínimas e regiões de cobertura para ver a simulação do score na barra lateral.'))}
           />
 
           <FormProvider {...form}>
@@ -289,9 +291,9 @@ export default function IcpPage() {
                       <div className="h-10 w-10 rounded-full bg-[#EEF4FF] flex items-center justify-center">
                         <Lock className="h-4.5 w-4.5 text-[#1F5EFF]" />
                       </div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-[#0B1F3A]">Critérios Avançados Bloqueados</h4>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#0B1F3A]">{t('Critérios Avançados Bloqueados')}</h4>
                       <p className="text-[11px] text-[#526071] max-w-sm">
-                        Configurações detalhadas de Mobilidade Elétrica e Carregadores EV são exclusivas para parceiros nos planos Pro e Enterprise.
+                        {t('Configurações detalhadas de Mobilidade Elétrica e Carregadores EV são exclusivas para parceiros nos planos Pro e Enterprise.')}
                       </p>
                       <Button
                         type="button"
@@ -300,7 +302,7 @@ export default function IcpPage() {
                         className="bg-[#1F5EFF] hover:bg-[#1749CC] text-white text-[10px] uppercase font-black px-4 rounded-sm tracking-wider"
                       >
                         <Sparkles className="h-3.5 w-3.5 mr-1" />
-                        Fazer Upgrade
+                        {t('Fazer Upgrade')}
                       </Button>
                     </div>
                   )}

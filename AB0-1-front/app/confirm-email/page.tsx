@@ -6,10 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { buildApiUrl } from '@/lib/api-config';
+import { useAuthCopy } from '@/components/i18n/useAuthCopy';
 
 function ConfirmEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useAuthCopy();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [autoLoginToken, setAutoLoginToken] = useState<string | null>(null);
@@ -26,7 +28,7 @@ function ConfirmEmailContent() {
         if (queryToken) {
           console.error('[Security] Token detected in query string - blocking');
           setStatus('error');
-          setMessage('Link inválido. Por favor, use o link enviado por email.');
+          setMessage(t('Link inválido. Por favor, use o link enviado por email.'));
           // Remover token da URL
           window.history.replaceState({}, document.title, '/confirm-email');
           return;
@@ -35,14 +37,14 @@ function ConfirmEmailContent() {
         // Extrair token do hash (#token=...)
         if (!hash || !hash.includes('token=')) {
           setStatus('error');
-          setMessage('Token de confirmação não encontrado. Verifique o link no email.');
+          setMessage(t('Token de confirmação não encontrado. Verifique o link no email.'));
           return;
         }
 
         const tokenMatch = hash.match(/token=([^&]+)/);
         if (!tokenMatch || !tokenMatch[1]) {
           setStatus('error');
-          setMessage('Token inválido. Por favor, use o link enviado por email.');
+          setMessage(t('Token inválido. Por favor, use o link enviado por email.'));
           return;
         }
 
@@ -70,12 +72,16 @@ function ConfirmEmailContent() {
         } else {
           const text = await response.text();
           console.error('[ConfirmEmail] Non-JSON response received:', text);
-          throw new Error(`Resposta do servidor inválida (${response.status}). Por favor, contate o suporte.`);
+          throw new Error(
+            t('Resposta do servidor inválida ({status}). Por favor, contate o suporte.', {
+              status: response.status,
+            })
+          );
         }
 
         if (response.ok) {
           setStatus('success');
-          setMessage(data.message || 'Email confirmado com sucesso!');
+          setMessage(data.message || t('Email confirmado com sucesso!'));
 
           // Se backend retornou token de sessão, armazenar
           if (data.auto_login && data.token) {
@@ -95,31 +101,36 @@ function ConfirmEmailContent() {
         } else {
           console.error('[ConfirmEmail] Confirmation failed:', data);
           setStatus('error');
-          setMessage(data.message || 'Erro ao confirmar email. O link pode ter expirado.');
+          setMessage(data.message || t('Erro ao confirmar email. O link pode ter expirado.'));
         }
       } catch (error: any) {
         console.error('[ConfirmEmail] Unexpected error:', error);
         setStatus('error');
-        setMessage(error.message || 'Erro inesperado ao confirmar email. Tente novamente mais tarde.');
+        setMessage(
+          error.message || t('Erro inesperado ao confirmar email. Tente novamente mais tarde.')
+        );
       }
     };
 
     confirmEmail();
-  }, [searchParams, router]);
+  }, [searchParams, router, t]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">
-            {status === 'loading' && 'Confirmando seu email...'}
-            {status === 'success' && 'Email Confirmado!'}
-            {status === 'error' && 'Erro na Confirmação'}
+            {status === 'loading' && t('Confirmando seu email...')}
+            {status === 'success' && t('Email Confirmado!')}
+            {status === 'error' && t('Erro na Confirmação')}
           </CardTitle>
           <CardDescription>
-            {status === 'loading' && 'Por favor, aguarde um momento.'}
-            {status === 'success' && autoLoginToken ? 'Você será redirecionado para o dashboard.' : 'Você será redirecionado para o login.'}
-            {status === 'error' && 'Verifique as informações abaixo.'}
+            {status === 'loading' && t('Por favor, aguarde um momento.')}
+            {status === 'success' &&
+              (autoLoginToken
+                ? t('Você será redirecionado para o dashboard.')
+                : t('Você será redirecionado para o login.'))}
+            {status === 'error' && t('Verifique as informações abaixo.')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -146,13 +157,13 @@ function ConfirmEmailContent() {
                 className="w-full"
                 variant="outline"
               >
-                Ir para Login
+                {t('Ir para Login')}
               </Button>
               <Button
                 onClick={() => router.push('/login')}
                 className="w-full"
               >
-                Voltar ao login para reenviar o e-mail
+                {t('Voltar ao login para reenviar o e-mail')}
               </Button>
             </div>
           )}
@@ -163,7 +174,7 @@ function ConfirmEmailContent() {
                 onClick={() => router.push(autoLoginToken ? (userRole === 'review' ? '/review-dashboard' : '/select-company') : '/login')}
                 className="w-full bg-blue-600 hover:bg-blue-700"
               >
-                {autoLoginToken ? 'Ir para Dashboard' : 'Fazer Login'}
+                {autoLoginToken ? t('Ir para Dashboard') : t('Fazer Login')}
               </Button>
             </div>
           )}
@@ -174,13 +185,14 @@ function ConfirmEmailContent() {
 }
 
 export default function ConfirmEmailPage() {
+  const { t } = useAuthCopy();
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Confirmando seu email...</CardTitle>
-            <CardDescription>Por favor, aguarde um momento.</CardDescription>
+            <CardTitle className="text-2xl">{t('Confirmando seu email...')}</CardTitle>
+            <CardDescription>{t('Por favor, aguarde um momento.')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex justify-center">
