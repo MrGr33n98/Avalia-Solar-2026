@@ -843,7 +843,9 @@ Rails.application.routes.draw do
       resource :notification_preferences, only: [:show, :update]
 
       namespace :admin do
-        resources :mission_control_tasks, only: %i[index create]
+        resources :mission_control_tasks, only: %i[index create show] do
+          post :transition, on: :member
+        end
         resources :reviews, only: %i[index show] do
           collection do
             get :pending
