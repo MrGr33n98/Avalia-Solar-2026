@@ -20,7 +20,7 @@ DEPARTMENTS = ("companies", "products", "categories", "reviews", "crm", "content
                "seo", "media", "analytics", "localization", "infrastructure",
                "security", "billing", "other")
 PRIORITIES = ("p0", "p1", "p2", "p3")
-STATUSES = ("backlog", "planning", "ready", "blocked", "cancelled")
+STATUSES = ("backlog", "planning", "ready", "blocked", "cancelled", "done")
 FIELDS = ("id", "request_id", "title", "department", "priority", "status", "lock_version", "created_at")
 PATH = "/api/v1/admin/mission_control_tasks"
 
@@ -155,6 +155,7 @@ def render_task_board(data: dict, width: int) -> Group:
         ("ready", "PRONTO P/ REVISÃO", "as.success"),
         ("blocked", "BLOQUEADO", "as.warning"),
         ("cancelled", "CANCELADO", "as.muted"),
+        ("done", "CONCLUÍDO", "as.success"),
     ):
         rows = [row for row in data["items"] if row["status"] == state]
         cards = []

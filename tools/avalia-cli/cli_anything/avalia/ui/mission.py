@@ -268,18 +268,22 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
     from cli_anything.avalia.ui.mission_plans import register_plan_commands
 
     register_plan_commands(mission, pass_ctx)
+    from cli_anything.avalia.ui.mission_execution import register_execution_commands
+    register_execution_commands(mission, pass_ctx)
 
     @mission.command("open")
     @pass_ctx
     def open_mission(ctx: Any) -> None:
-        """Navega entre telas de inspeção com o teclado; não executa mutações [R0]."""
+        """Navega entre telas; execução local exige confirmação e MFA [R2]."""
         if ctx.as_json or not interactive():
             emit(ctx, "mission.open", snapshot(root, ctx.env), render_board)
             return
         console = get_console()
         view = 0
-        names = ("Filas", "Comandos", "Tarefas", "Aprovações", "Propostas", "Planos")
+        names = ("Filas", "Comandos", "Tarefas", "Aprovações", "Propostas", "Planos", "Execuções")
         plan_data = None
+        receipt_data = None
+        from cli_anything.avalia.ui.mission_execution import execution_request, interactive_apply
         from cli_anything.avalia.ui.mission_plans import request_plan, render_plan
         proposal_data = None
         from cli_anything.avalia.ui.mission_agents import AgentError, proposal_queue, render_proposal_queue
@@ -304,9 +308,15 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             elif view == 4:
                 console.print(render_proposal_queue(proposal_data) if proposal_data is not None
                               else Text("Propostas não consultadas. R para carregar.", style="as.muted"))
-            else:
+            elif view == 5:
                 console.print(render_plan(plan_data) if plan_data is not None
                               else Text("Plano não consultado. R para informar ID da tarefa.", style="as.muted"))
+            else:
+                console.print(Text("EXECUÇÕES — somente ambiente local isolado", style="as.primary"))
+                if receipt_data is not None:
+                    console.print(Text(str(receipt_data)))
+                else:
+                    console.print(Text("R: consultar recibo | A: revisar e aplicar plano com MFA", style="as.muted"))
             console.print(Text("Setas/Tab: navegar | R: atualizar tela | Q: sair", style="as.muted"))
             key = click.getchar()
             if key.lower() == "q" or key == "\x1b":
@@ -315,6 +325,18 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
                 view = (view + 1) % len(names)
             elif key == "\x1b[D":
                 view = (view - 1) % len(names)
+            elif key.lower() == "a" and view == 6:
+                try:
+                    if ctx.env != "local":
+                        raise AgentError("Execução não disponível neste ambiente.")
+                    task_id = click.prompt("ID da tarefa", type=click.IntRange(1))
+                    digest = click.prompt("Digest do plano revisado")
+                    reason = click.prompt("Justificativa")
+                    receipt_data = interactive_apply(ctx.env, task_id, digest, reason)
+                except (click.ClickException, click.Abort, AgentError) as exc:
+                    receipt_data = None
+                    console.print(Text(str(exc), style="as.error"))
+                    click.getchar()
             elif key.lower() == "r":
                 try:
                     if view == 0:
@@ -328,6 +350,9 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
                     elif view == 5:
                         task_id = click.prompt("ID da tarefa", type=click.IntRange(1))
                         plan_data = request_plan(ctx.env, task_id)
+                    elif view == 6:
+                        task_id = click.prompt("ID da tarefa", type=click.IntRange(1))
+                        receipt_data = execution_request(ctx.env, task_id)
                 except (click.ClickException, TaskReadError, ApprovalReadError, AgentError) as exc:
                     if view == 2:
                         task_data = None
@@ -337,5 +362,7 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
                         proposal_data = None
                     elif view == 5:
                         plan_data = None
+                    elif view == 6:
+                        receipt_data = None
                     console.print(Text(str(exc), style="as.error"))
                     click.getchar()

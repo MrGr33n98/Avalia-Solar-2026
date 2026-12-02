@@ -118,6 +118,94 @@ RSpec.describe 'Mission Control typed change plans', type: :request do
     expect(JSON.parse(response.body)['fresh']).to be(false)
   end
 
+  it 'keeps apply disabled without its independent flag' do
+    post "#{path}/apply", params: { execution: {} }, headers: headers_for(admin), as: :json
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'rejects an agent and an unbound operator even with apply flag' do
+    keys = %w[MISSION_CONTROL_LOCAL_APPLY_ENABLED MISSION_CONTROL_OPERATOR_USER_ID]
+    previous = keys.to_h { |key| [key, ENV[key]] }
+    ENV['MISSION_CONTROL_LOCAL_APPLY_ENABLED'] = 'true'
+    ENV.delete('MISSION_CONTROL_OPERATOR_USER_ID')
+    accept
+    post path, params: request_body, headers: headers_for(admin), as: :json
+    digest = MissionControlChangePlan.first!.digest
+    body = { execution: { digest: digest, reason: 'Checked', password: 'not-a-real-password', otp: '000000' } }
+    post "#{path}/apply", params: body, headers: headers_for(admin), as: :json
+    expect(response).to have_http_status(:forbidden)
+    post "#{path}/apply", params: body, headers: { 'Authorization' => "Bearer mc_agent_#{'a' * 64}" }, as: :json
+    expect(response).to have_http_status(:unauthorized)
+    expect(MissionControlExecution.count).to eq(0)
+    expect(task.reload.status).to eq('ready')
+  ensure
+    previous.each { |key, value| ENV[key] = value }
+  end
+
+  describe 'local apply with real TOTP' do
+    let(:operator_password) { 'LocalTestPassword123!' }
+    let(:otp_secret) { ROTP::Base32.random(32) }
+    let(:mfa_admin) do
+      FactoryBot.create(:admin_user, password: operator_password, password_confirmation: operator_password)
+    end
+
+    around do |example|
+      keys = %w[MISSION_CONTROL_LOCAL_APPLY_ENABLED MISSION_CONTROL_OPERATOR_USER_ID
+                MISSION_CONTROL_OPERATOR_ADMIN_ID MISSION_CONTROL_LOCAL_OTP_SECRET]
+      previous = keys.to_h { |key| [key, ENV[key]] }
+      ENV['MISSION_CONTROL_LOCAL_APPLY_ENABLED'] = 'true'
+      ENV['MISSION_CONTROL_OPERATOR_USER_ID'] = admin.id.to_s
+      ENV['MISSION_CONTROL_OPERATOR_ADMIN_ID'] = mfa_admin.id.to_s
+      ENV['MISSION_CONTROL_LOCAL_OTP_SECRET'] = otp_secret
+      example.run
+    ensure
+      previous.each { |key, value| ENV[key] = value }
+    end
+
+    def apply_body(plan, code, password = operator_password)
+      { execution: { digest: plan.digest, reason: 'Reviewed exact plan', password: password, otp: code } }
+    end
+
+    def build_preview
+      accept
+      post path, params: request_body, headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:ok)
+      MissionControlChangePlan.find_by!(mission_control_assignment: assignment)
+    end
+
+    it 'applies the reviewed change with MFA, persists receipt and rejects replay' do
+      plan = build_preview
+      code = ROTP::TOTP.new(otp_secret).now
+      post "#{path}/apply", params: apply_body(plan, code, 'wrong-password'), headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:forbidden)
+      post "#{path}/apply", params: apply_body(plan, code), headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:ok), response.body
+      receipt = JSON.parse(response.body).fetch('data')
+      expect(receipt).to include('digest' => plan.digest, 'status' => 'done')
+      expect(company.reload.seo_title).to eq(plan.payload.fetch('changes').first.fetch('after'))
+      expect(task.reload.status).to eq('done')
+      expect(task.mission_control_task_events.last.to_status).to eq('done')
+      get "#{path}/receipt", headers: headers_for(admin)
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data')).to eq(receipt)
+      post "#{path}/apply", params: apply_body(plan, code), headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:forbidden)
+      expect(MissionControlExecution.where(mission_control_change_plan: plan).count).to eq(1)
+      expect(mfa_admin.reload.mission_control_otp_consumed_at).to be_present
+    end
+
+    it 'rejects stale snapshots without mutation or completion' do
+      plan = build_preview
+      company.update_columns(seo_title: 'Concurrent change', updated_at: Time.current + 1.second)
+      post "#{path}/apply", params: apply_body(plan, ROTP::TOTP.new(otp_secret).now), headers: headers_for(admin), as: :json
+      expect(response).to have_http_status(:conflict)
+      expect(company.reload.seo_title).to eq('Concurrent change')
+      expect(task.reload.status).to eq('ready')
+      expect(MissionControlExecution.where(mission_control_change_plan: plan)).not_to exist
+      expect(mfa_admin.reload.mission_control_otp_consumed_at).to be_present
+    end
+  end
+
   it 'permanece desabilitado sem flag' do
     ENV.delete('MISSION_CONTROL_PLANS_ENABLED')
     get path, headers: headers_for(admin)

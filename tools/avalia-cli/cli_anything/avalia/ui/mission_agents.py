@@ -18,7 +18,7 @@ from cli_anything.avalia.ui.mission_approvals import MAX_BODY, NoRedirect, ORIGI
 from cli_anything.avalia.ui.theme import get_console, panel_box
 
 EXECUTORS = ("claude-code", "antigravity", "internal")
-AGENT_ACTIONS = ("claim", "heartbeat", "submit")
+AGENT_ACTIONS = ("brief", "claim", "heartbeat", "submit")
 ASSIGNMENT_FIELDS = ("id", "task_id", "executor", "agent_name", "task_version", "status",
                      "assigned_by_id", "expires_at", "lease_until", "claimed_at",
                      "submitted_at", "revoked_at", "proposal_digest")
@@ -97,12 +97,14 @@ def agent_action(env: str, action: str, proposal: str | None = None) -> dict:
         if not isinstance(proposal, str) or not proposal.strip() or len(proposal.encode("utf-8")) > 16384:
             raise AgentError("Proposta deve conter até 16384 bytes.")
         payload["proposal"] = proposal
-    body = _request(env, "POST", "/api/v1/mission_control/agent/" + action, token, payload)
+    body = _request(env, "GET" if action == "brief" else "POST",
+                    "/api/v1/mission_control/agent/" + action, token,
+                    None if action == "brief" else payload)
     task = body.get("task")
     if not isinstance(task, dict):
         raise AgentError("Contrato de tarefa inválido.")
     return {"data": _summary(body), "task": {k: task[k] for k in (
-        "id", "title", "department", "priority", "status", "lock_version") if k in task and type(task[k]) in (str, int)},
+        "id", "title", "department", "priority", "status", "lock_version", "description") if k in task and type(task[k]) in (str, int)},
         "execution_enabled": False}
 
 
@@ -266,6 +268,16 @@ def register_agent_commands(mission, pass_ctx) -> None:
     def revoke(ctx, task_id):
         """Revoga a credencial da atribuição [R2]."""
         emit(ctx, lambda: operator_assignment(ctx.env, task_id, "revoke"))
+
+    @mission.command("agent-brief")
+    @pass_ctx
+    def brief(ctx):
+        """Read only the assigned task description using the scoped agent token [R0]."""
+        try:
+            result = agent_action(ctx.env, "brief")
+        except AgentError as exc:
+            raise click.ClickException(str(exc)) from None
+        click.echo(json.dumps(result, ensure_ascii=True))
 
     @mission.command("agent-claim")
     @pass_ctx

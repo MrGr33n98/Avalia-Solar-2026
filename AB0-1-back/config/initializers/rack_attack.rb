@@ -10,6 +10,11 @@ class Rack::Attack
 
   ### Throttle Configurations ###
 
+  throttle('mission_control/apply/ip', limit: 5, period: 5.minutes) do |req|
+    req.ip if req.post? && req.path.match?(%r{\A/api/v1/admin/mission_control_tasks/\d+/change_plan/apply\z})
+  end
+
+
   throttle('sales_forms/submissions/ip', limit: 10, period: 1.minute) do |req|
     req.ip if req.path.match?(%r{\A/api/v1/sales/forms/[^/]+/submit\z}) && req.post?
   end
