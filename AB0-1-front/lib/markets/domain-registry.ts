@@ -34,7 +34,13 @@ export function marketDestination(market: 'BR' | 'US', currentIsUs: boolean, ori
 
 export function usHostDecision(path: string, method: string, host: string, origin: string | undefined, enabled: boolean) {
   if (!isUsMarketHost(host, origin)) return 'legacy' as const;
-  if (!enabled || !parseUsOrigin(origin)) return 'deny' as const;
+  const canonical = parseUsOrigin(origin);
+  if (!enabled || !canonical) return 'deny' as const;
+  const hostname = new URL(canonical).hostname;
+  const normalized = host.trim().toLowerCase().replace(/:\d+$/, '');
+  if (normalized !== hostname && !(hostname.startsWith('www.') && normalized === hostname.slice(4))) {
+    return 'deny' as const;
+  }
   if (!['GET', 'HEAD'].includes(method)) return 'deny' as const;
   if (path !== '/' && path !== US_PREVIEW_PATH) return 'deny' as const;
   return 'directory' as const;
