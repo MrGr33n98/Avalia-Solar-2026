@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -48,6 +49,7 @@ interface ServicesManagementProps {
 }
 
 export default function ServicesManagement({ companyId }: ServicesManagementProps) {
+  const { t } = useDashboardCopy();
   const {
     services,
     stats,
@@ -609,7 +611,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
 
             <div>
               <label className="text-xs font-semibold text-slate-700">
-                Status
+                {t('Status')}
               </label>
               <Select
                 value={status}

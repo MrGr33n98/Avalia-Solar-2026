@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import {
   ChangeEvent,
   useEffect,
@@ -283,6 +284,7 @@ function MetricCard({
 export default function ProductsManagement({
   companyId,
 }: ProductsManagementProps) {
+  const { t } = useDashboardCopy();
   const {
     products,
     stats,
@@ -669,7 +671,7 @@ export default function ProductsManagement({
             <div className="min-w-0">
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">
-                  Dashboard
+                  {t('Dashboard')}
                 </span>
 
                 <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
@@ -925,7 +927,7 @@ export default function ProductsManagement({
               }
             >
               <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-white shadow-none">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder={t('Status')} />
               </SelectTrigger>
 
               <SelectContent>
@@ -1084,7 +1086,7 @@ export default function ProductsManagement({
                 </TableHead>
 
                 <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
-                  Status
+                  {t('Status')}
                 </TableHead>
 
                 <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
@@ -1670,7 +1672,7 @@ export default function ProductsManagement({
 
                 <div className="space-y-2">
                   <Label className="text-sm font-bold text-slate-800">
-                    Status
+                    {t('Status')}
                   </Label>
 
                   <Select

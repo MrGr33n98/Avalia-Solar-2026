@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import {
   ArrowLeft,
   Bot,
@@ -240,6 +241,7 @@ function ThreadCard({
 // MAIN COMPONENT: LiveInbox
 // =========================================================================
 export default function LiveInbox() {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
@@ -799,7 +801,7 @@ export default function LiveInbox() {
         <div className="px-4 md:px-6 pt-1 pb-1.5 flex items-center justify-between gap-4 shrink-0">
           <div>
             <h1 className="text-lg md:text-xl font-black text-slate-900 tracking-tight leading-tight">
-              Mensagens
+              {t('Mensagens')}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
               Converse com compradores, gerencie oportunidades e acompanhe todo o histórico em um só lugar.
@@ -1025,7 +1027,7 @@ export default function LiveInbox() {
                       className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      <span>Atualizar</span>
+                      <span>{t('Atualizar')}</span>
                     </button>
                   </div>
                 )}
@@ -1465,7 +1467,7 @@ export default function LiveInbox() {
                       <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
                         {/* Status */}
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-slate-600">Status</span>
+                          <span className="text-xs font-medium text-slate-600">{t('Status')}</span>
                           <span className="rounded-xl bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 shadow-2xs">
                             {selectedItem.status === 'resolved' ? 'Resolvido' : 'Aguardando proposta'}
                           </span>

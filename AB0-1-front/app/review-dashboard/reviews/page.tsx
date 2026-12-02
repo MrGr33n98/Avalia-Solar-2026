@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -137,6 +138,7 @@ function ReviewEditForm({
 }
 
 export default function AvaliacoesPage() {
+  const { t } = useDashboardCopy();
   const { reviews, reviewsLoading, reviewsError, onRefresh } = useDashboardContext();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<ReviewMetricKey>('all');
@@ -194,7 +196,7 @@ export default function AvaliacoesPage() {
       <header className="flex flex-wrap items-end justify-between gap-2 border-b border-[#DDE5EF] pb-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#6F6F6F]">Central de avaliações</p>
-          <h1 className="mt-1 text-xl font-semibold text-[#0F2F64] sm:text-2xl">Minhas avaliações</h1>
+          <h1 className="mt-1 text-xl font-semibold text-[#0F2F64] sm:text-2xl">{t('Minhas avaliações')}</h1>
           <p className="mt-1 text-xs text-[#525252]">Gerencie suas experiências e acompanhe a moderação.</p>
         </div>
         <Link href="/companies" className="inline-flex min-h-11 items-center rounded bg-[#0F62FE] px-3 text-xs font-semibold text-white hover:bg-[#0043CE]">
@@ -231,7 +233,7 @@ export default function AvaliacoesPage() {
             className="h-11 min-w-0 rounded border border-[#C6C6C6] bg-white px-2 text-[11px] font-medium sm:text-xs"
           >
             <option value="recent">Mais recentes</option>
-            <option value="oldest">Mais antigas</option>
+            <option value="oldest">{t('Mais antigas')}</option>
             <option value="rating_desc">Maior nota</option>
             <option value="rating_asc">Menor nota</option>
           </select>

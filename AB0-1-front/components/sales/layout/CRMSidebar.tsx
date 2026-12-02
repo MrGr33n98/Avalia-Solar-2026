@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -27,6 +28,7 @@ interface CRMSidebarProps {
 }
 
 export default function CRMSidebar({ onOpenSearch: _onOpenSearch, onOpenAddModal }: CRMSidebarProps) {
+  const { t } = useDashboardCopy();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [salesExpanded, setSalesExpanded] = useState(false);
@@ -169,7 +171,7 @@ export default function CRMSidebar({ onOpenSearch: _onOpenSearch, onOpenAddModal
                   pathname === '/dashboard/sales/today' && 'text-amber-400 font-semibold'
                 )}
               >
-                Fila Diária (Today)
+                {t('Fila Diária (Today)')}
               </Link>
               <Link
                 href="/dashboard/sales/quotes"
@@ -234,7 +236,7 @@ export default function CRMSidebar({ onOpenSearch: _onOpenSearch, onOpenAddModal
         {/* Leads */}
         <Link
           href="/dashboard/sales/leads"
-          title="Leads"
+          title={t('Leads')}
           className={cn(
             'transition-all duration-150 flex items-center gap-3',
             collapsed
@@ -246,7 +248,7 @@ export default function CRMSidebar({ onOpenSearch: _onOpenSearch, onOpenAddModal
           )}
         >
           <Tag className={cn('w-4 h-4 shrink-0', isCurrent('/dashboard/sales/leads') ? 'text-slate-900' : 'text-slate-300')} />
-          {!collapsed && <span>Leads</span>}
+          {!collapsed && <span>{t('Leads')}</span>}
         </Link>
 
         {/* WhatsApp: internal CRM metadata only */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect, useMemo, useCallback, type ReactNode } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -252,6 +253,7 @@ const DASHBOARD_TAB_GUARD_COPY: Record<
 };
 
 export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps) {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -673,7 +675,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 <div>
                   <div className="mb-6">
                     <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      Categorias
+                      {t('Categorias')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
                       Selecione as categorias onde seu produto estará presente.
@@ -687,7 +689,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 <div>
                   <div className="mb-6">
                     <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      Plano e Assinatura
+                      {t('Plano e Assinatura')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
                       Ajuste configurações relacionadas ao seu plano e comercialização.
@@ -806,7 +808,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 <div>
                   <div className="mb-6">
                     <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      Categorias
+                      {t('Categorias')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
                       Selecione as categorias onde sua empresa estará presente
@@ -838,7 +840,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 <div>
                   <div className="mb-6">
                     <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      Avaliações
+                      {t('Avaliações')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
                       Gerencie e responda às avaliações dos clientes

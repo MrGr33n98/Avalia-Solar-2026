@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useEffect, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export function ReviewMediaGallery({
   media?: ReviewMediaItem[];
   companyName?: string;
 }) {
+  const { t } = useReviewsFlowCopy();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const visibleMedia = (media || []).slice().sort((a, b) => a.sort_order - b.sort_order);
 
@@ -45,7 +47,7 @@ export function ReviewMediaGallery({
   return (
     <div className="space-y-2">
       <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-        <Camera className="h-3.5 w-3.5" aria-hidden="true" /> Fotos enviadas
+        <Camera className="h-3.5 w-3.5" aria-hidden="true" /> {t('Fotos enviadas')}
       </p>
       <div className="flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory">
         {visibleMedia.slice(0, 4).map((item, index) => (
@@ -76,14 +78,14 @@ export function ReviewMediaGallery({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Visualização da foto da avaliação"
+          aria-label={t('Visualização da foto da avaliação')}
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4"
           onClick={() => setActiveIndex(null)}
         >
-          <button type="button" onClick={() => setActiveIndex(null)} aria-label="Fechar fotos" className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+          <button type="button" onClick={() => setActiveIndex(null)} aria-label={t('Fechar fotos')} className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
             <X className="h-6 w-6" />
           </button>
-          <button type="button" onClick={(event) => { event.stopPropagation(); setActiveIndex((activeIndex - 1 + visibleMedia.length) % visibleMedia.length); }} aria-label="Foto anterior" className="absolute left-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-8">
+          <button type="button" onClick={(event) => { event.stopPropagation(); setActiveIndex((activeIndex - 1 + visibleMedia.length) % visibleMedia.length); }} aria-label={t('Foto anterior')} className="absolute left-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-8">
             <ChevronLeft className="h-6 w-6" />
           </button>
           <img
@@ -92,7 +94,7 @@ export function ReviewMediaGallery({
             className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain"
             onClick={(event) => event.stopPropagation()}
           />
-          <button type="button" onClick={(event) => { event.stopPropagation(); setActiveIndex((activeIndex + 1) % visibleMedia.length); }} aria-label="Próxima foto" className="absolute right-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-8">
+          <button type="button" onClick={(event) => { event.stopPropagation(); setActiveIndex((activeIndex + 1) % visibleMedia.length); }} aria-label={t('Próxima foto')} className="absolute right-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-8">
             <ChevronRight className="h-6 w-6" />
           </button>
           <span className="absolute bottom-5 rounded-full bg-black/50 px-3 py-1 text-xs font-semibold text-white">

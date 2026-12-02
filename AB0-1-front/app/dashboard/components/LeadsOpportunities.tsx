@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo, useState } from 'react';
 import { format, subDays, subMonths, subYears } from 'date-fns';
 import {
@@ -75,6 +76,7 @@ function downloadCsv(leads: DashboardCompanyLead[]) {
 }
 
 export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProps) {
+  const { t } = useDashboardCopy();
   const [period, setPeriod] = useState<Period>('6m');
   const [customFrom, setCustomFrom] = useState(() => format(subMonths(new Date(), 6), 'yyyy-MM-dd'));
   const [customTo, setCustomTo] = useState(() => format(new Date(), 'yyyy-MM-dd'));
@@ -221,7 +223,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
               onChange={(event) => { setRequestType(event.target.value as RequestType); setPage(1); }}
               className="mt-1.5 h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-sm font-normal text-[hsl(var(--dashboard-ink))] focus:border-[hsl(var(--dashboard-accent))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--dashboard-accent))]"
             >
-              <option value="all">Todas</option>
+              <option value="all">{t('Todas')}</option>
               <option value="quote">Solicitou orçamento</option>
               <option value="contact">Solicitou contato</option>
             </select>

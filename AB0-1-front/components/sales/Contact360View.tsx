@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useState } from 'react';
 import {
   AlertCircle,
@@ -83,6 +84,7 @@ export default function Contact360View({
   accountName?: string;
   trigger?: React.ReactNode;
 }) {
+  const { t } = useDashboardCopy();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(false);
@@ -221,7 +223,7 @@ export default function Contact360View({
           <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4 w-full">
             <TabsList className="grid w-full grid-cols-4 bg-slate-100 p-1 text-xs">
               <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:font-bold">
-                Visão Geral
+                {t('Visão Geral')}
               </TabsTrigger>
               <TabsTrigger value="employments" className="data-[state=active]:bg-white data-[state=active]:font-bold">
                 Relações Profissionais ({employments.length})

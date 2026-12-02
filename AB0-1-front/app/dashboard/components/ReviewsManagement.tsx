@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -277,6 +278,7 @@ function DashboardSkeleton() {
 }
 
 export default function ReviewsManagement({ companyId }: ReviewsManagementProps) {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedReviewId = searchParams.get('review_id');
@@ -792,7 +794,7 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
                   <thead>
                     <tr>
                       <th scope="col">Mês</th>
-                      <th scope="col">Avaliações</th>
+                      <th scope="col">{t('Avaliações')}</th>
                       <th scope="col">Nota média</th>
                     </tr>
                   </thead>

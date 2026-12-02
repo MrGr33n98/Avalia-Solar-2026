@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { fetchApi } from '@/lib/api';
@@ -70,6 +71,7 @@ export function buildStarterWorkflow(greeting: string, menu: 'all' | 'catalog' |
 }
 
 export default function CompanyAiStudio({ companyId }: { companyId: string }) {
+  const { t } = useDashboardCopy();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +181,7 @@ export default function CompanyAiStudio({ companyId }: { companyId: string }) {
             className="h-9 w-9 rounded-full object-cover"
           />
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Assistente IA</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{t('Assistente IA')}</h2>
             <p className="text-xs text-slate-500">Atendimento contextual · Dados aprovados · Sem código</p>
           </div>
         </div>

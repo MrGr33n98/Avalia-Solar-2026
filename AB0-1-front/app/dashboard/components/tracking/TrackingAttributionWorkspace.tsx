@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useMemo, useState, useEffect } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import {
@@ -68,6 +69,7 @@ const sectionAliasMap: Record<string, WorkspaceTab> = {
 };
 
 export default function TrackingAttributionWorkspace({ companyId, company }: Props) {
+  const { t } = useDashboardCopy();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -146,7 +148,7 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
                 Performance &gt;
               </span>
               <span className="text-xs font-semibold text-[hsl(var(--dashboard-ink))]">
-                Track Your Prospects
+                {t('Track Your Prospects')}
               </span>
               {company?.name && (
                 <Badge variant="outline" className="text-xs rounded-md">
@@ -162,7 +164,7 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
               id="tracking-workspace-title"
               className="text-2xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))] sm:text-3xl"
             >
-              Track Your Prospects
+              {t('Track Your Prospects')}
             </h1>
 
             <p className="text-sm leading-relaxed text-[hsl(var(--dashboard-muted))]">
@@ -200,7 +202,7 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
                 className={`h-3.5 w-3.5 ${query.isFetching ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              Atualizar
+              {t('Atualizar')}
             </Button>
           </div>
         </div>

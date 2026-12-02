@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -59,6 +60,7 @@ export function ProposalProject({
   onConversation,
   onMeeting,
 }: ProposalProjectProps) {
+  const { t } = useDashboardCopy();
   const [activeActionModal, setActiveActionModal] = useState<string | null>(null);
 
   // Dados reais da proposta extraídos via helpers da API
@@ -256,7 +258,7 @@ export function ProposalProject({
               variant="outline"
               size="icon"
               className="h-9 w-9 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-50 shadow-2xs"
-              title="Mais opções"
+              title={t('Mais opções')}
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>

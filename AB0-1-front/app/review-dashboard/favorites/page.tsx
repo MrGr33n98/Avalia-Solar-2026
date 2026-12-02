@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo, useState } from 'react';
 import { Heart, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,6 +12,7 @@ import { track } from '@/lib/analytics/lazy';
 type Filter = 'all' | 'companies' | 'products';
 
 export default function FavoritesPage() {
+  const { t } = useDashboardCopy();
   const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [loading, setLoading] = useState(true);
@@ -70,7 +72,7 @@ export default function FavoritesPage() {
     <main className="mx-auto w-full min-w-0 max-w-6xl p-0">
       <header className="mb-6 flex items-start gap-3">
         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-500"><Heart className="h-5 w-5 fill-current" /></div>
-        <div><h1 className="text-2xl font-bold tracking-tight text-slate-950">Favoritos</h1><p className="mt-1 text-sm text-slate-500">Salve empresas e produtos para consultar, comparar e decidir depois.</p></div>
+        <div><h1 className="text-2xl font-bold tracking-tight text-slate-950">{t('Favoritos')}</h1><p className="mt-1 text-sm text-slate-500">Salve empresas e produtos para consultar, comparar e decidir depois.</p></div>
       </header>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

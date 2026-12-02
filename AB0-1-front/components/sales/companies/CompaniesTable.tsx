@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React from 'react';
 import Link from 'next/link';
 import { AlertCircle, Building2, ChevronRight, Globe, Mail, Phone, Plus, RotateCw, UserCheck, ShieldCheck } from 'lucide-react';
@@ -87,6 +88,7 @@ export default function CompaniesTable({
   onRetry,
   onCreateCompany,
 }: CompaniesTableProps) {
+  const { t } = useDashboardCopy();
   if (loading) {
     return (
       <div className="py-16 text-center space-y-3 bg-white rounded-lg border border-slate-200">
@@ -151,7 +153,7 @@ export default function CompaniesTable({
               {/* Empresa */}
               {columns.company_name && <th className="p-3">Company Name</th>}
               {columns.domain && <th className="p-3">Website / Domínio</th>}
-              {columns.phone && <th className="p-3">Telefone</th>}
+              {columns.phone && <th className="p-3">{t('Telefone')}</th>}
               {columns.email && <th className="p-3">E-mail Comercial</th>}
               {columns.company_type && <th className="p-3">Company Type</th>}
               {columns.company_size && <th className="p-3">Porte</th>}
@@ -161,7 +163,7 @@ export default function CompaniesTable({
               {columns.source && <th className="p-3">Origem</th>}
 
               {/* Leads */}
-              {columns.open_opps && <th className="p-3">Oportunidades</th>}
+              {columns.open_opps && <th className="p-3">{t('Oportunidades')}</th>}
               {columns.open_pipeline_value && <th className="p-3">Funil Aberto (R$)</th>}
               {columns.won_opps && <th className="p-3">Opp. Ganhas</th>}
               {columns.won_pipeline_value && <th className="p-3">Total Ganho (R$)</th>}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ function parseUsage(value: unknown): Record<string, number> {
 export default function PlanAndSubscription({
   companyId, onOpenPlans, onSelectPlan, isCheckoutLoading = false,
 }: Props) {
+  const { t } = useDashboardCopy();
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('twelve_months');
   const [data, setData] = useState<BillingData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -211,7 +213,7 @@ export default function PlanAndSubscription({
     <div className="space-y-7 pb-8">
       <div className="border-b border-[hsl(var(--dashboard-border))] pb-5">
         <p className="text-xs font-semibold text-[hsl(var(--dashboard-accent))]">Conta empresarial / Assinatura</p>
-        <h2 className="mt-2 text-2xl lg:text-3xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))]">Plano e Assinatura</h2>
+        <h2 className="mt-2 text-2xl lg:text-3xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))]">{t('Plano e Assinatura')}</h2>
         <p className="mt-1 max-w-2xl text-xs text-[hsl(var(--dashboard-muted))]">Veja seus recursos, compare opções e gerencie o plano da empresa com segurança.</p>
       </div>
 

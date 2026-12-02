@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import {
   Search,
   X,
@@ -64,6 +65,7 @@ export default function InboxThreadList({
   onSearchChange,
   isLoading = false,
 }: InboxThreadListProps) {
+  const { t } = useDashboardCopy();
   return (
     <div className="w-full lg:w-96 border-r border-slate-200 bg-white flex flex-col shrink-0 select-none overflow-hidden h-full">
       {/* Search Bar & Tabs */}
@@ -200,7 +202,7 @@ export default function InboxThreadList({
                 <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                   {thread.status === 'pending' && (
                     <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-amber-300 bg-amber-50 text-amber-800">
-                      Pendente
+                      {t('Pendente')}
                     </Badge>
                   )}
                   {thread.status === 'resolved' && (

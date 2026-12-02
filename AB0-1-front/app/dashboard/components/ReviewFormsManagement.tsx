@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
@@ -195,6 +196,7 @@ const formatDate = (dateString?: string) => {
 };
 
 export default function ReviewFormsManagement({ companyId, companyName }: { companyId: string; companyName?: string | null }) {
+  const { t } = useDashboardCopy();
   const { toast } = useToast();
   const [forms, setForms] = useState<ReviewForm[]>([]);
   const [summary, setSummary] = useState<{
@@ -414,7 +416,7 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
             Reputação verificável
           </p>
           <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 lg:text-3xl">
-            Coletar Avaliações
+            {t('Coletar Avaliações')}
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
             Crie formulários por tipo de projeto e compartilhe um link ou QR Code exclusivo com cada cliente.

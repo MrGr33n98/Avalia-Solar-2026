@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { ExternalLink, Pencil, RefreshCw } from 'lucide-react';
 import {
   Dialog,
@@ -138,6 +139,7 @@ export default function SellerInformationPanel({
   onSave,
   onRefresh,
 }: SellerInformationPanelProps) {
+  const { t } = useDashboardCopy();
   const publicProfileUrl = company.slug || company.id
     ? `https://www.avaliasolar.com.br/companies/${encodeURIComponent(company.slug || company.id || '')}`
     : null;
@@ -289,7 +291,7 @@ export default function SellerInformationPanel({
                 </>
               ) : (
                 <>
-                  <EditableField label="Telefone" type="tel" value={draftData.phone} onChange={(v) => onFieldChange('phone', v)} />
+                  <EditableField label={t('Telefone')} type="tel" value={draftData.phone} onChange={(v) => onFieldChange('phone', v)} />
                   <EditableField label="WhatsApp" type="tel" value={draftData.whatsapp} onChange={(v) => onFieldChange('whatsapp', v)} />
                   <EditableField label="E-mail público" type="email" value={draftData.email_public} onChange={(v) => onFieldChange('email_public', v)} />
                   <EditableField label="Website" value={draftData.website} onChange={(v) => onFieldChange('website', v)} />

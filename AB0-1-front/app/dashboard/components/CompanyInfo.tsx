@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useId, useState, type ChangeEvent, type ReactNode } from 'react';
 import Image from 'next/image';
 import {
@@ -568,6 +569,7 @@ function ChecklistGrid({
 }
 
 export default function CompanyInfo({ companyId }: CompanyInfoProps) {
+  const { t } = useDashboardCopy();
   const [isEditing, setIsEditing] = useState(false);
   const [sellerEditorOpen, setSellerEditorOpen] = useState(false);
   const [sellerEditorMode, setSellerEditorMode] = useState<SellerEditorMode>('profile');
@@ -1066,7 +1068,7 @@ export default function CompanyInfo({ companyId }: CompanyInfoProps) {
           {isEditing ? (
             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="company-phone">Telefone</Label>
+                <Label htmlFor="company-phone">{t('Telefone')}</Label>
                 <Input id="company-phone" value={formData?.phone || ''} onChange={(event) => handleInputChange('phone', event.target.value)} />
               </div>
               <div className="space-y-2">
@@ -1097,7 +1099,7 @@ export default function CompanyInfo({ companyId }: CompanyInfoProps) {
           ) : (
             <div className="min-w-0 space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <InfoItem label="Telefone" value={currentData.phone} icon={Phone} />
+                <InfoItem label={t('Telefone')} value={currentData.phone} icon={Phone} />
                 <InfoItem label="E-mail" value={currentData.email_public} icon={Mail} />
                 <InfoItem
                   label="Site institucional"

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useCallback } from 'react';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
 import { SectionHeader } from '@/components/review-dashboard/SectionHeader';
@@ -21,6 +22,7 @@ const tabs = [
 type TabId = (typeof tabs)[number]['id'];
 
 export default function ConfiguraçõesPage() {
+  const { t } = useDashboardCopy();
   const { loading } = useDashboardContext();
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [revoking, setRevoking] = useState(false);
@@ -54,7 +56,7 @@ export default function ConfiguraçõesPage() {
   return (
     <div className="space-y-6">
       <ReviewerPageHeader
-        title="Configurações"
+        title={t('Configurações')}
         description="Gerencie suas preferências, conta e segurança."
         breadcrumbs={[
           { label: 'Dashboard', href: '/review-dashboard' },
