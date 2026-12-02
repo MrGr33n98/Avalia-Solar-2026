@@ -7,6 +7,23 @@ module Api
         before_action :require_enabled!
         before_action :no_store!
 
+        def pending
+          return head :not_found unless ENV['MISSION_CONTROL_REVIEWS_ENABLED'] == 'true'
+
+          page = params.fetch(:page, 1).to_i.clamp(1, 10_000)
+          per_page = params.fetch(:per_page, 20).to_i.clamp(1, 100)
+          scope = MissionControlAssignment.joins(:mission_control_task)
+                                        .where(status: 'submitted')
+                                        .where('mission_control_assignments.submitted_at > ?', Time.current - ::MissionControl::ReviewProposal::REVIEW_WINDOW)
+                                        .where(mission_control_tasks: { status: 'ready' })
+                                        .where('mission_control_tasks.lock_version = mission_control_assignments.task_version')
+                                        .where.not(id: MissionControlProposalReview.select(:mission_control_assignment_id))
+          rows = scope.order(submitted_at: :desc, id: :desc).offset((page - 1) * per_page).limit(per_page)
+          render json: { data: rows.map(&:safe_summary),
+                         meta: { page: page, per_page: per_page, total: scope.count },
+                         execution_enabled: false }
+        end
+
         def create
           task = MissionControlTask.find(params[:task_id])
           attrs = params.require(:assignment).permit(:executor, :agent_name, :expected_version)
