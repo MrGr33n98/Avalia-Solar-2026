@@ -64,6 +64,7 @@ module MissionControl
       'lead_wizard_versions' => { model: -> { LeadWizardVersion }, search: %i[status template_key], order: :id },
       'leads' => { model: -> { Lead }, search: %i[city state], order: :id },
       'localized_content_entries' => { model: -> { LocalizedContentEntry }, search: %i[entity_type locale status], order: :id },
+      'market_company_presences' => { model: -> { MarketCompanyPresence }, search: %i[market_code state_code city status], order: :id },
       'marketplace_proposals' => { model: -> { MarketplaceProposal }, search: %i[reference status], order: :id },
       'material_downloads' => { model: -> { MaterialDownload }, search: %i[], order: :id },
       'news_items' => { model: -> { NewsItem }, search: %i[title status], order: :id },
