@@ -15,6 +15,22 @@ module MissionControl
           end
 
           case operation
+          when 'market_company_presence.create'
+            candidate = MarketCompanyPresence.new(input.except('operation'))
+            raise TypedAdapters::Invalid unless candidate.valid?
+
+            input.except('operation').map { |k, v| { 'field' => k, 'before' => nil, 'after' => v } }
+          when 'market_company_presence.update'
+            candidate = record.dup
+            candidate.assign_attributes(input.except('operation', id_key))
+            # Validate on the persisted record without changing its actual attributes.
+            changes = input.except('operation', id_key).filter_map do |field, value|
+              before = record.read_attribute(field)
+              { 'field' => field, 'before' => before, 'after' => value } unless before == value
+            end
+            raise TypedAdapters::Invalid if changes.empty?
+
+            changes
           when 'review.approve_media'
             media = record.review_media.find(input.fetch('media_id'))
             [{ 'field' => 'media_moderation_status', 'before' => media.moderation_status.to_s, 'after' => 'approved' }]
