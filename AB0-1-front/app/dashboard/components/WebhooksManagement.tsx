@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ interface WebhooksManagementProps {
 }
 
 export default function WebhooksManagement({ companyId }: WebhooksManagementProps) {
+  const { t } = useDashboardCopy();
   const [webhooks, setWebhooks] = useState<CompanyWebhook[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -212,7 +214,7 @@ export default function WebhooksManagement({ companyId }: WebhooksManagementProp
               <Table>
                 <TableHeader className="bg-white/5">
                   <TableRow className="border-white/10 hover:bg-transparent">
-                    <TableHead className="text-white/60">Status</TableHead>
+                    <TableHead className="text-white/60">{t('Status')}</TableHead>
                     <TableHead className="text-white/60">URL</TableHead>
                     <TableHead className="text-white/60">Eventos</TableHead>
                     <TableHead className="text-white/60">Assinatura (Secret)</TableHead>

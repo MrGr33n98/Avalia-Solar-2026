@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useState, useRef, type ChangeEvent, type KeyboardEvent } from 'react';
 import { Send, Paperclip, X, MessageSquareQuote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ export function MessageComposer({
   className,
   suggestions,
 }: MessageComposerProps) {
+  const { t } = useReviewsFlowCopy();
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -94,7 +96,7 @@ export function MessageComposer({
 
   return (
     <div className={cn('border-t border-slate-200 bg-white p-3 space-y-2', className)}>
-      {!!suggestions?.length && <div aria-label="Sugestões de mensagem" className="flex flex-wrap gap-2">{suggestions.map((suggestion) => <button type="button" key={suggestion} disabled={disabled || isSubmitting} onClick={() => { setText(suggestion); messageInputRef.current?.focus(); }} className="min-h-11 rounded-xl border border-blue-200 px-3 py-2 text-left text-xs text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50">{suggestion}</button>)}</div>}
+      {!!suggestions?.length && <div aria-label={t('Sugestões de mensagem')} className="flex flex-wrap gap-2">{suggestions.map((suggestion) => <button type="button" key={suggestion} disabled={disabled || isSubmitting} onClick={() => { setText(suggestion); messageInputRef.current?.focus(); }} className="min-h-11 rounded-xl border border-blue-200 px-3 py-2 text-left text-xs text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50">{suggestion}</button>)}</div>}
       {/* Attachments preview bar */}
       {attachments.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pt-1 pb-2">
@@ -134,7 +136,7 @@ export function MessageComposer({
           disabled={disabled || isSubmitting}
           onClick={() => fileInputRef.current?.click()}
           className="h-10 w-10 text-slate-500 hover:text-slate-700 rounded-xl"
-          title="Anexar foto ou PDF"
+          title={t('Anexar foto ou PDF')}
         >
           <Paperclip className="h-5 w-5" />
         </Button>
@@ -147,7 +149,7 @@ export function MessageComposer({
             disabled={disabled || isSubmitting}
             onClick={() => setSavedRepliesOpen(true)}
             className="h-10 w-10 text-slate-500 hover:text-blue-600 rounded-xl"
-            title="Respostas Rápidas"
+            title={t('Respostas Rápidas')}
           >
             <MessageSquareQuote className="h-5 w-5" />
           </Button>
@@ -155,7 +157,7 @@ export function MessageComposer({
 
         <Input
           ref={messageInputRef}
-          aria-label="Mensagem para a empresa"
+          aria-label={t('Mensagem para a empresa')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -168,7 +170,7 @@ export function MessageComposer({
           type="button"
           disabled={(!text.trim() && attachments.length === 0) || disabled || isSubmitting}
           onClick={handleSubmit}
-          aria-label="Enviar mensagem"
+          aria-label={t('Enviar mensagem')}
           className="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-2xs font-bold"
         >
           <Send className="h-4 w-4" />

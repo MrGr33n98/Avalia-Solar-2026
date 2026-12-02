@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { motion } from 'framer-motion';
 import { Star, User, Building2, ArrowRight, ThumbsUp, Check, X, MessageCircle } from 'lucide-react';
 import { Review, fetchApi } from '@/lib/api';
@@ -30,6 +31,7 @@ export default function ReviewCard({
   variant = 'user',
   onReply,
 }: ReviewCardProps) {
+  const { t } = useReviewsFlowCopy();
   const cardRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const [hasTrackedRead, setHasTrackedRead] = useState(false);
@@ -294,7 +296,7 @@ export default function ReviewCard({
                 <div className="flex items-center gap-1.5">
                   {isWhatsAppReview && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                      <MessageCircle className="h-3 w-3" /> Auditado via WhatsApp
+                      <MessageCircle className="h-3 w-3" /> {t('Auditado via WhatsApp')}
                     </span>
                   )}
                   {!isCompany && review.user && (
@@ -370,7 +372,7 @@ export default function ReviewCard({
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600">
                       <Check className="h-3 w-3" />
                     </span>
-                    O que foi bom
+                    {t('O que foi bom')}
                   </h5>
                   <ul className="text-sm text-green-800 space-y-1.5 pl-8">
                     {prosList.map((pro, i) => (
@@ -388,7 +390,7 @@ export default function ReviewCard({
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
                       <X className="h-3 w-3" />
                     </span>
-                    O que melhorar
+                    {t('O que melhorar')}
                   </h5>
                   <ul className="text-sm text-red-800 space-y-1.5 pl-8">
                     {consList.map((con, i) => (
@@ -408,7 +410,7 @@ export default function ReviewCard({
           {review.buyer_tip && (
             <div className="mt-4 p-4 bg-blue-50 border-l-4 border-blue-400 rounded-r-lg">
               <h5 className="text-xs font-bold text-blue-700 uppercase mb-1">
-                Dica para o comprador
+                {t('Dica para o comprador')}
               </h5>
               <p className="text-sm text-blue-900 italic">&ldquo;{review.buyer_tip}&rdquo;</p>
             </div>
@@ -444,7 +446,7 @@ export default function ReviewCard({
                 <div className="flex items-center gap-1.5">
                   {score.not_applicable ? (
                     <span className="text-[10px] font-bold text-slate-400 bg-slate-200 px-2 py-0.5 rounded uppercase">
-                      N/A
+                      {t('N/A')}
                     </span>
                   ) : (
                     <>
@@ -475,7 +477,7 @@ export default function ReviewCard({
         <div className="flex items-center justify-between pt-4 border-t border-slate-200">
           <button className="flex items-center space-x-2 text-slate-500 hover:text-slate-700 transition-colors rounded-lg px-3 py-1.5 hover:bg-slate-50">
             <ThumbsUp className="w-4 h-4" />
-            <span className="text-sm">Útil</span>
+            <span className="text-sm">{t('Útil')}</span>
           </button>
 
           <div className="flex items-center space-x-4 text-sm text-slate-500">
@@ -485,14 +487,14 @@ export default function ReviewCard({
                 type="button"
                 onClick={() => onReply(review)}
               >
-                Responder
+                {t('Responder')}
               </button>
             )}
             <button
               className="hover:text-slate-700 transition-colors rounded-lg px-3 py-1.5 hover:bg-slate-50"
               type="button"
             >
-              Compartilhar
+              {t('Compartilhar')}
             </button>
           </div>
         </div>

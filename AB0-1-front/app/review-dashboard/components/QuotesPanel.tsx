@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -41,6 +42,7 @@ export function QuotesPanel({
   onCancel,
   onTabChange,
 }: QuotesPanelProps) {
+  const { t } = useDashboardCopy();
   const [activeTab, setActiveTab] = useState('all');
 
   const filteredData = data.filter((item) => {
@@ -227,7 +229,7 @@ export function QuotesPanel({
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild className="rounded-xl font-bold">
                           <a href={`/messages?quoteId=${quote.id}`}>
-                            <MessageCircle className="mr-2 h-4 w-4" /> Mensagens
+                            <MessageCircle className="mr-2 h-4 w-4" /> {t('Mensagens')}
                           </a>
                         </DropdownMenuItem>
                         {['draft', 'pending_otp', 'verified'].includes(quote.status || '') && (

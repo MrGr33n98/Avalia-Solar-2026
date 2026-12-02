@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useEffect } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import Link from 'next/link';
@@ -12,6 +13,7 @@ export default function FavoritesError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useReviewsFlowCopy();
   useEffect(() => {
     console.error('Favorites Error Boundary caught error:', error);
     Sentry.captureException(error, {
@@ -28,9 +30,9 @@ export default function FavoritesError({
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 shadow-inner">
           <AlertTriangle className="h-7 w-7" aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900">Não foi possível carregar os favoritos</h2>
+        <h2 className="mt-4 text-xl font-bold text-slate-900">{t('Não foi possível carregar os favoritos')}</h2>
         <p className="mt-2 text-sm text-slate-600">
-          Ocorreu um erro inesperado ao carregar esta página. Você pode tentar novamente ou voltar à página inicial.
+          {t('Ocorreu um erro inesperado ao carregar esta página. Você pode tentar novamente ou voltar à página inicial.')}
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
@@ -39,14 +41,14 @@ export default function FavoritesError({
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            <span>Tentar Novamente</span>
+            <span>{t('Tentar Novamente')}</span>
           </button>
           <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <Home className="h-4 w-4" aria-hidden="true" />
-            <span>Voltar para Home</span>
+            <span>{t('Voltar para Home')}</span>
           </Link>
         </div>
       </div>

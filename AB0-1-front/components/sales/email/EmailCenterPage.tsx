@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
@@ -83,6 +84,7 @@ const formatDateTime = (value?: string) =>
     : '';
 
 export default function EmailCenterPage({ hideLayoutWrapper = false }: { hideLayoutWrapper?: boolean } = {}) {
+  const { t } = useDashboardCopy();
   const [activeFolder, setActiveFolder] = useState<
     'inbox' | 'sent' | 'drafts' | 'scheduled' | 'templates' | 'analytics'
   >('inbox');
@@ -219,7 +221,7 @@ export default function EmailCenterPage({ hideLayoutWrapper = false }: { hideLay
               onClick={fetchMessages}
               className="h-10 text-xs font-semibold text-slate-700 border-slate-200 rounded-xl"
             >
-              <RefreshCw className="w-3.5 h-3.5 mr-2 text-slate-500" /> Atualizar
+              <RefreshCw className="w-3.5 h-3.5 mr-2 text-slate-500" /> {t('Atualizar')}
             </Button>
             <Button
               onClick={() => setComposerOpen(true)}

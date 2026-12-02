@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useTransition, useMemo } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,6 +35,7 @@ import { useSalesPipelines } from '@/lib/api/sales/queries';
 import NutshellFilterBar from '@/components/sales/filters/NutshellFilterBar';
 
 export default function LeadsWorkspace() {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname() || '/dashboard/sales/leads';
@@ -114,7 +116,7 @@ export default function LeadsWorkspace() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-                    Leads
+                    {t('Leads')}
                   </h1>
                   {/* Seletor de Pipeline Ativo */}
                   <DropdownMenu>

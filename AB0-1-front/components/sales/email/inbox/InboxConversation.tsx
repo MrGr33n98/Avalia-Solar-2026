@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import {
   ArrowLeft,
@@ -44,6 +45,7 @@ export default function InboxConversation({
   onToggleContext,
   isContextOpen = true,
 }: InboxConversationProps) {
+  const { t } = useDashboardCopy();
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [expandedHeaders, setExpandedHeaders] = useState<Record<number, boolean>>({});
 
@@ -132,7 +134,7 @@ export default function InboxConversation({
                 Aberta
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleStatusChange('pending')}>
-                Pendente
+                {t('Pendente')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleStatusChange('resolved')}>
                 Resolvida

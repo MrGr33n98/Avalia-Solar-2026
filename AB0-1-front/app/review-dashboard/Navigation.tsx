@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -179,6 +180,7 @@ export function Header({
   onOpenCommand?: () => void;
   onOpenMobileNav?: () => void;
 }) {
+  const { t } = useDashboardCopy();
   const {
     unreadCount,
     unreadMessagesCount,
@@ -257,7 +259,7 @@ export function Header({
                   )}
                 </div>
                 <span className="hidden text-[11px] font-semibold text-slate-700 md:inline-block">
-                  Mensagens
+                  {t('Mensagens')}
                 </span>
               </button>
             </TooltipTrigger>
@@ -282,7 +284,7 @@ export function Header({
                       )}
                     </div>
                     <span className="hidden text-[11px] font-semibold text-slate-700 md:inline-block">
-                      Notificações
+                      {t('Notificações')}
                     </span>
                   </button>
                 </TooltipTrigger>
@@ -294,7 +296,7 @@ export function Header({
                 <NotificationDropdown />
               </PopoverContent>
             </Popover>
-            <TooltipContent>Notificações</TooltipContent>
+            <TooltipContent>{t('Notificações')}</TooltipContent>
           </Tooltip>
 
           {/* Botão de Atualizar */}
@@ -489,6 +491,7 @@ function SidebarContent({
   notificationsCount: number;
   onNavigate?: () => void;
 }) {
+  const { t } = useDashboardCopy();
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
@@ -610,7 +613,7 @@ function SidebarContent({
           }}
         >
           <LogOut className="mr-2 h-4 w-4" />
-          Sair
+          {t('Sair')}
         </Button>
       </div>
     </div>

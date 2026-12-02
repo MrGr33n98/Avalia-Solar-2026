@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React from 'react';
 import Link from 'next/link';
 import { Play, Pause, RotateCcw, ChevronRight, AlertCircle, Megaphone, CheckCircle2, RotateCw } from 'lucide-react';
@@ -47,6 +48,7 @@ export default function CampaignsTable({
   onResume,
   onRetryFailed,
 }: CampaignsTableProps) {
+  const { t } = useDashboardCopy();
   if (loading) {
     return (
       <div className="py-16 text-center space-y-3 bg-white rounded-lg border border-slate-200">
@@ -96,7 +98,7 @@ export default function CampaignsTable({
           <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 font-semibold select-none">
             <tr>
               <th className="p-3">Campanha</th>
-              <th className="p-3">Status</th>
+              <th className="p-3">{t('Status')}</th>
               <th className="p-3">Progresso Destinatários</th>
               <th className="p-3">Enviados / Entregues</th>
               <th className="p-3">Abertura / Clique</th>

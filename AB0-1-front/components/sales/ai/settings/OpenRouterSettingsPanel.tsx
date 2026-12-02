@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -115,6 +116,7 @@ const CONTEXT_FIELD_LABELS: Record<string, string> = {
 };
 
 export default function OpenRouterSettingsPanel() {
+  const { t } = useDashboardCopy();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -304,7 +306,7 @@ export default function OpenRouterSettingsPanel() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Atualizar
+            {t('Atualizar')}
           </button>
           {canEdit && (
             <button
@@ -787,7 +789,7 @@ export default function OpenRouterSettingsPanel() {
                     <th className="py-2 px-3">Modelo Resolvido</th>
                     <th className="py-2 px-3">Tokens</th>
                     <th className="py-2 px-3">Latência</th>
-                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">{t('Status')}</th>
                     <th className="py-2 px-3">Decisão Humana</th>
                   </tr>
                 </thead>

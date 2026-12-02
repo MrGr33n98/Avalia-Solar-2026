@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -40,6 +41,7 @@ type CableSubscription = {
 };
 
 export default function ChatClient() {
+  const { t } = useReviewsFlowCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -325,7 +327,7 @@ export default function ChatClient() {
 
   return (
     <div className="relative flex h-[calc(100dvh-var(--app-navbar-height))] w-full overflow-hidden bg-white pb-[var(--safe-area-inset-bottom)]">
-      {errorMessage && <div role="alert" className="absolute inset-x-3 top-3 z-20 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800">{errorMessage}<Button variant="outline" className="ml-3" onClick={() => void fetchConversations(Number(searchParams.get('company_id')) || undefined, undefined, Number(searchParams.get('marketplace_proposal_id')) || undefined)}>Tentar novamente</Button></div>}
+      {errorMessage && <div role="alert" className="absolute inset-x-3 top-3 z-20 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800">{errorMessage}<Button variant="outline" className="ml-3" onClick={() => void fetchConversations(Number(searchParams.get('company_id')) || undefined, undefined, Number(searchParams.get('marketplace_proposal_id')) || undefined)}>{t('Tentar novamente')}</Button></div>}
       {/* Sidebar: Conversation List */}
       <div
         className={cn(
@@ -360,7 +362,7 @@ export default function ChatClient() {
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  aria-label="Voltar às conversas"
+                  aria-label={t('Voltar às conversas')}
                   onClick={() => setIsMobileOpen(false)}
                   className="md:hidden min-h-11 min-w-11 p-1 text-slate-500 hover:text-slate-900"
                 >
@@ -406,7 +408,7 @@ export default function ChatClient() {
                           setActiveConversation((prev) => (prev ? { ...prev, status: 'resolved' } : null));
                         }}
                       >
-                        Marcar como Resolvida
+                        {t('Marcar como Resolvida')}
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem
@@ -419,15 +421,15 @@ export default function ChatClient() {
                         }
                       }}
                     >
-                      Bloquear Conversa
+                      {t('Bloquear Conversa')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
             </div>
 
-            {activeConversation.marketplace_proposal_id && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-blue-50 px-4 py-2 text-xs"><span className="font-medium text-blue-800">Proposta {activeConversation.marketplace_proposal_reference || activeConversation.marketplace_proposal_id}</span><Link href={'/review-dashboard/proposals?proposal=' + activeConversation.marketplace_proposal_id} className="inline-flex min-h-11 items-center font-semibold text-blue-700">Ver proposta</Link><p className="w-full text-slate-600">Conversa com a empresa, incluindo o histórico de atendimentos anteriores.</p></div>}
-            {loadingMessages && <p role="status" className="px-4 py-2 text-xs text-slate-500">Carregando mensagens…</p>}
+            {activeConversation.marketplace_proposal_id && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-blue-50 px-4 py-2 text-xs"><span className="font-medium text-blue-800">Proposta {activeConversation.marketplace_proposal_reference || activeConversation.marketplace_proposal_id}</span><Link href={'/review-dashboard/proposals?proposal=' + activeConversation.marketplace_proposal_id} className="inline-flex min-h-11 items-center font-semibold text-blue-700">{t('Ver proposta')}</Link><p className="w-full text-slate-600">{t('Conversa com a empresa, incluindo o histórico de atendimentos anteriores.')}</p></div>}
+            {loadingMessages && <p role="status" className="px-4 py-2 text-xs text-slate-500">{t('Carregando mensagens…')}</p>}
             {/* Timeline */}
             <MessageTimeline
               messages={messages}
@@ -449,9 +451,9 @@ export default function ChatClient() {
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/40">
             <MessageCircle className="h-12 w-12 text-slate-300 mb-3" />
-            <h3 className="text-sm font-bold text-slate-800">Selecione uma conversa</h3>
+            <h3 className="text-sm font-bold text-slate-800">{t('Selecione uma conversa')}</h3>
             <p className="text-xs text-slate-500 mt-1 max-w-sm">
-              Escolha um atendimento na lista lateral para visualizar o histórico de mensagens e responder.
+              {t('Escolha um atendimento na lista lateral para visualizar o histórico de mensagens e responder.')}
             </p>
           </div>
         )}

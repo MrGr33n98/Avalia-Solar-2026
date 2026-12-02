@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useEffect, useState } from 'react';
 import { reviewsApi, Review } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import {
 import { Star, MessageCircle, Calendar, Trash2, Edit2 } from 'lucide-react';
 
 export default function MyReviewsPage() {
+  const { t } = useReviewsFlowCopy();
   const { toast } = useToast();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,7 +116,7 @@ export default function MyReviewsPage() {
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-4xl mx-auto px-4">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Minhas Avaliações</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{t('Minhas Avaliações')}</h1>
         </div>
 
         {loading ? (
@@ -125,8 +127,8 @@ export default function MyReviewsPage() {
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
               <MessageCircle className="w-12 h-12 text-gray-300 mb-4" />
-              <h3 className="text-lg font-medium text-gray-900">Nenhuma avaliação encontrada</h3>
-              <p className="text-gray-500 mt-1">Você ainda não avaliou nenhuma empresa.</p>
+              <h3 className="text-lg font-medium text-gray-900">{t('Nenhuma avaliação encontrada')}</h3>
+              <p className="text-gray-500 mt-1">{t('Você ainda não avaliou nenhuma empresa.')}</p>
             </CardContent>
           </Card>
         ) : (
@@ -137,7 +139,7 @@ export default function MyReviewsPage() {
                   {editingId === r.id ? (
                     <div className="space-y-4">
                       <div className="grid gap-2">
-                        <label htmlFor={`rating-${r.id}`} className="text-sm font-medium">Nota (0–5)</label>
+                        <label htmlFor={`rating-${r.id}`} className="text-sm font-medium">{t('Nota (0–5)')}</label>
                         <Input 
                           id={`rating-${r.id}`} 
                           type="number" 
@@ -148,7 +150,7 @@ export default function MyReviewsPage() {
                         />
                       </div>
                       <div className="grid gap-2">
-                        <label htmlFor={`comment-${r.id}`} className="text-sm font-medium">Comentário</label>
+                        <label htmlFor={`comment-${r.id}`} className="text-sm font-medium">{t('Comentário')}</label>
                         <Textarea 
                           id={`comment-${r.id}`} 
                           value={form.comment} 
@@ -157,8 +159,8 @@ export default function MyReviewsPage() {
                         />
                       </div>
                       <div className="flex gap-2 justify-end">
-                        <Button variant="outline" onClick={cancelEdit}>Cancelar</Button>
-                        <Button onClick={saveEdit}>Salvar Alterações</Button>
+                        <Button variant="outline" onClick={cancelEdit}>{t('Cancelar')}</Button>
+                        <Button onClick={saveEdit}>{t('Salvar Alterações')}</Button>
                       </div>
                     </div>
                   ) : (
@@ -191,10 +193,10 @@ export default function MyReviewsPage() {
                         
                         <div className="flex gap-2">
                           <Button variant="outline" size="sm" onClick={() => startEdit(r)} className="h-8">
-                            <Edit2 className="w-3 h-3 mr-1" /> Editar
+                            <Edit2 className="w-3 h-3 mr-1" /> {t('Editar')}
                           </Button>
                           <Button variant="destructive" size="sm" onClick={() => confirmDelete(r.id)} className="h-8">
-                            <Trash2 className="w-3 h-3 mr-1" /> Excluir
+                            <Trash2 className="w-3 h-3 mr-1" /> {t('Excluir')}
                           </Button>
                         </div>
                       </div>
@@ -203,7 +205,7 @@ export default function MyReviewsPage() {
                         {r.comment ? (
                           <p className="whitespace-pre-wrap">{r.comment}</p>
                         ) : (
-                          <span className="italic text-gray-400">Sem comentário</span>
+                          <span className="italic text-gray-400">{t('Sem comentário')}</span>
                         )}
                       </div>
 
@@ -211,7 +213,7 @@ export default function MyReviewsPage() {
                         <div className="mt-4 pl-4 border-l-4 border-blue-100 bg-blue-50/50 p-3 rounded-r-md">
                           <div className="flex items-center gap-2 mb-1">
                             <p className="text-sm font-semibold text-blue-800">
-                              Resposta da empresa
+                              {t('Resposta da empresa')}
                             </p>
                             {r.replied_at && (
                               <span className="text-xs text-blue-600">
@@ -234,15 +236,15 @@ export default function MyReviewsPage() {
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir avaliação?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Excluir avaliação?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza que deseja excluir esta avaliação? Esta ação não pode ser desfeita.
+              {t('Tem certeza que deseja excluir esta avaliação? Esta ação não pode ser desfeita.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel>{t('Cancelar')}</AlertDialogCancel>
             <AlertDialogAction onClick={executeDelete} className="bg-red-600 hover:bg-red-700">
-              Excluir
+              {t('Excluir')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

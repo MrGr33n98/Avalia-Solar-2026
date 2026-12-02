@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -35,6 +36,7 @@ export default function ClaimPageClient({
   company: ClaimCompany;
   companyId: string;
 }) {
+  const { t } = useReviewsFlowCopy();
   const router = useRouter();
   const { user, loading: authLoading, isAuthenticated } = useAuth();
   const [contactEmail, setContactEmail] = useState('');
@@ -91,7 +93,7 @@ export default function ClaimPageClient({
   if (authLoading || !isAuthenticated) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-24 text-center text-muted-foreground" role="status">
-        Preparando sua solicitação…
+        {t('Preparando sua solicitação…')}
       </div>
     );
   }
@@ -103,17 +105,16 @@ export default function ClaimPageClient({
           <CardContent className="space-y-6 px-6 py-10 text-center sm:px-10">
             <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" aria-hidden="true" />
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold tracking-tight">Solicitação enviada</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{t('Solicitação enviada')}</h1>
               <p className="text-muted-foreground">
-                O pedido para gerenciar <strong>{company.name}</strong> está pendente de análise. O
-                envio não concede acesso ao perfil.
+                {t('O pedido para gerenciar')} <strong>{company.name}</strong> {t('está pendente de análise. O envio não concede acesso ao perfil.')}
               </p>
             </div>
             <Button
               variant="outline"
               onClick={() => router.push(`/companies/${encodeURIComponent(companyId)}`)}
             >
-              Voltar ao perfil
+              {t('Voltar ao perfil')}
             </Button>
           </CardContent>
         </Card>
@@ -128,36 +129,34 @@ export default function ClaimPageClient({
     <main className="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <Button asChild variant="ghost" className="mb-5 -ml-3">
         <a href={`/companies/${encodeURIComponent(companyId)}`}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Voltar ao perfil
+          <ArrowLeft className="mr-2 h-4 w-4" /> {t('Voltar ao perfil')}
         </a>
       </Button>
 
       <header className="mb-8 max-w-2xl space-y-3">
         <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
-          <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" /> Acesso ao perfil da empresa
+          <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" /> {t('Acesso ao perfil da empresa')}
         </div>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Solicite acesso para gerenciar este perfil
+          {t('Solicite acesso para gerenciar este perfil')}
         </h1>
         <p className="text-base leading-relaxed text-muted-foreground">
-          Envie seus dados para análise da equipe Avalia Solar. A solicitação fica pendente até a
-          revisão; nenhuma permissão é liberada automaticamente.
+          {t('Envie seus dados para análise da equipe Avalia Solar. A solicitação fica pendente até a revisão; nenhuma permissão é liberada automaticamente.')}
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-8">
         <Card className="shadow-sm">
           <CardHeader>
-            <CardTitle>Seus dados de contato</CardTitle>
+            <CardTitle>{t('Seus dados de contato')}</CardTitle>
             <CardDescription>
-              Informe como a equipe pode falar com você sobre este pedido. Os contatos são opcionais
-              e não alteram o e-mail da sua conta.
+              {t('Informe como a equipe pode falar com você sobre este pedido. Os contatos são opcionais e não alteram o e-mail da sua conta.')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="claim-account-email">E-mail da conta</Label>
+                <Label htmlFor="claim-account-email">{t('E-mail da conta')}</Label>
                 <Input
                   id="claim-account-email"
                   value={user?.email || ''}
@@ -165,13 +164,13 @@ export default function ClaimPageClient({
                   aria-describedby="claim-account-note"
                 />
                 <p id="claim-account-note" className="text-xs text-muted-foreground">
-                  Usado para identificar sua conta. Não será alterado.
+                  {t('Usado para identificar sua conta. Não será alterado.')}
                 </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="claim-contact-email">
                   E-mail para contato{' '}
-                  <span className="font-normal text-muted-foreground">(opcional)</span>
+                  <span className="font-normal text-muted-foreground">{t('(opcional)')}</span>
                 </Label>
                 <Input
                   id="claim-contact-email"
@@ -185,7 +184,7 @@ export default function ClaimPageClient({
               <div className="space-y-2">
                 <Label htmlFor="claim-contact-phone">
                   Telefone ou WhatsApp{' '}
-                  <span className="font-normal text-muted-foreground">(opcional)</span>
+                  <span className="font-normal text-muted-foreground">{t('(opcional)')}</span>
                 </Label>
                 <Input
                   id="claim-contact-phone"
@@ -200,12 +199,12 @@ export default function ClaimPageClient({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="claim-message">
-                  Mensagem <span className="font-normal text-muted-foreground">(opcional)</span>
+                  {t('Mensagem')} <span className="font-normal text-muted-foreground">{t('(opcional)')}</span>
                 </Label>
                 <Textarea
                   id="claim-message"
                   maxLength={2000}
-                  placeholder="Conte brevemente sua relação com a empresa."
+                  placeholder={t('Conte brevemente sua relação com a empresa.')}
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   rows={4}
@@ -222,17 +221,16 @@ export default function ClaimPageClient({
               <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
                 {submitting ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando…
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('Enviando…')}
                   </>
                 ) : (
                   <>
-                    Enviar solicitação <ArrowRight className="ml-2 h-4 w-4" />
+                    {t('Enviar solicitação')} <ArrowRight className="ml-2 h-4 w-4" />
                   </>
                 )}
               </Button>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Não é necessário anexar documentos nesta etapa. O envio não confirma propriedade nem
-                concede acesso.
+                {t('Não é necessário anexar documentos nesta etapa. O envio não confirma propriedade nem concede acesso.')}
               </p>
             </form>
           </CardContent>
@@ -241,7 +239,7 @@ export default function ClaimPageClient({
         <aside className="space-y-5">
           <Card className="overflow-hidden shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base">Perfil solicitado</CardTitle>
+              <CardTitle className="text-base">{t('Perfil solicitado')}</CardTitle>
             </CardHeader>
             <CardContent className="flex items-center gap-4">
               <div
@@ -276,18 +274,15 @@ export default function ClaimPageClient({
           <Card className="border-primary/15 bg-primary/[0.03] shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" /> O que acontece
-                depois?
+                <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" /> {t('O que acontece depois?')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
               <p>
-                A equipe revisa a solicitação e pode entrar em contato para confirmar o vínculo com
-                a empresa.
+                {t('A equipe revisa a solicitação e pode entrar em contato para confirmar o vínculo com a empresa.')}
               </p>
               <p>
-                O perfil só poderá ser gerenciado depois da aprovação. Esta solicitação não concede
-                selo de verificação nem altera o plano da empresa.
+                {t('O perfil só poderá ser gerenciado depois da aprovação. Esta solicitação não concede selo de verificação nem altera o plano da empresa.')}
               </p>
             </CardContent>
           </Card>
@@ -305,7 +300,7 @@ export default function ClaimPageClient({
               height={20}
               aria-hidden="true"
             />
-            Precisa de ajuda? Fale pelo WhatsApp
+            {t('Precisa de ajuda? Fale pelo WhatsApp')}
           </a>
         </aside>
       </div>

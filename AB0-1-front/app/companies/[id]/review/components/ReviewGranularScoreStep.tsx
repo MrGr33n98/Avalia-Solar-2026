@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -29,6 +30,7 @@ export function ReviewGranularScoreStep({
   onChange,
   values,
 }: ReviewGranularScoreStepProps) {
+  const { t } = useReviewsFlowCopy();
   const [criteria, setCriteria] = useState<Criterion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export function ReviewGranularScoreStep({
   if (loading) {
     return (
       <div className="space-y-3">
-        <h3 className="text-lg font-semibold">Avalie os detalhes do serviço</h3>
+        <h3 className="text-lg font-semibold">{t('Avalie os detalhes do serviço')}</h3>
         <div className="grid gap-2">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="space-y-2 rounded-lg border border-[#D0D5DD] p-3">
@@ -90,10 +92,10 @@ export function ReviewGranularScoreStep({
     return (
       <div className="space-y-2 border border-slate-300 bg-slate-50 p-6 text-center">
         <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">
-          Critérios Específicos
+          {t('Critérios Específicos')}
         </p>
         <p className="text-xs text-slate-500">
-          Esta categoria ainda não possui critérios técnicos detalhados para avaliação.
+          {t('Esta categoria ainda não possui critérios técnicos detalhados para avaliação.')}
         </p>
       </div>
     );
@@ -101,7 +103,7 @@ export function ReviewGranularScoreStep({
 
   return (
     <div className="space-y-3">
-      <h3 className="text-lg font-semibold text-[#0B1F4B]">Critérios de avaliação</h3>
+      <h3 className="text-lg font-semibold text-[#0B1F4B]">{t('Critérios de avaliação')}</h3>
       <div className="grid gap-2">
         {criteria.map((criterion) => (
           <div key={criterion.id} className="border border-[#D0D5DD] bg-white px-3 py-2">

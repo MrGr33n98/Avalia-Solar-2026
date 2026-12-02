@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import React from 'react';
 import { Tag, Info, Check } from 'lucide-react';
 import { BrandCatalogCombobox } from '@/components/review-dashboard/brands/BrandCatalogCombobox';
@@ -30,6 +31,7 @@ export function ReviewBrandUsageOptInStep({
   onChange,
   companyName,
 }: ReviewBrandUsageOptInStepProps) {
+  const { t } = useReviewsFlowCopy();
   const handleOptInChange = (choice: 'yes' | 'no' | 'later') => {
     if (choice === 'yes') {
       onChange({
@@ -67,7 +69,7 @@ export function ReviewBrandUsageOptInStep({
         </div>
         <div>
           <h3 className="text-sm font-bold text-slate-900 leading-snug">
-            Vincular Fabricante ou Marca Utilizada (Opcional)
+            {t('Vincular Fabricante ou Marca Utilizada (Opcional)')}
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
             Você utilizou equipamentos de alguma marca solar específica nesta experiência com {companyName || 'a empresa'}?
@@ -76,7 +78,7 @@ export function ReviewBrandUsageOptInStep({
       </div>
 
       {/* Opções Sim / Não / Agora não */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Opção de vínculo de marca">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label={t('Opção de vínculo de marca')}>
         <button
           type="button"
           onClick={() => handleOptInChange('yes')}
@@ -88,7 +90,7 @@ export function ReviewBrandUsageOptInStep({
           data-testid="opt-in-yes"
         >
           {data.optIn && <Check className="w-3.5 h-3.5" />}
-          <span>Sim, desejo vincular</span>
+          <span>{t('Sim, desejo vincular')}</span>
         </button>
 
         <button
@@ -101,7 +103,7 @@ export function ReviewBrandUsageOptInStep({
           }`}
           data-testid="opt-in-no"
         >
-          <span>Não utilizei marca específica</span>
+          <span>{t('Não utilizei marca específica')}</span>
         </button>
 
         <button
@@ -110,7 +112,7 @@ export function ReviewBrandUsageOptInStep({
           className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-500 hover:bg-slate-50 transition-colors"
           data-testid="opt-in-later"
         >
-          <span>Agora não</span>
+          <span>{t('Agora não')}</span>
         </button>
       </div>
 
@@ -119,7 +121,7 @@ export function ReviewBrandUsageOptInStep({
         <div className="pt-3 border-t border-slate-100 space-y-3.5 animate-fadeIn" data-testid="brand-selection-subform">
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1.5">
-              Fabricante do Equipamento *
+              {t('Fabricante do Equipamento *')}
             </label>
             <BrandCatalogCombobox
               value={data.brand}
@@ -129,7 +131,7 @@ export function ReviewBrandUsageOptInStep({
 
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1.5">
-              Como você atuou com esta marca? *
+              {t('Como você atuou com esta marca? *')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {CONTEXT_OPTIONS.map((opt) => (
@@ -153,7 +155,7 @@ export function ReviewBrandUsageOptInStep({
           <div className="flex items-start gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-600 leading-relaxed">
             <Info className="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5" />
             <p>
-              O vínculo será salvo como <strong>privado por padrão</strong> na sua Central do Avaliador com o status autodeclarado. A aprovação da sua avaliação pela moderação não certifica a marca automaticamente.
+              {t('O vínculo será salvo como')} <strong>{t('privado por padrão')}</strong> {t('na sua Central do Avaliador com o status autodeclarado. A aprovação da sua avaliação pela moderação não certifica a marca automaticamente.')}
             </p>
           </div>
         </div>

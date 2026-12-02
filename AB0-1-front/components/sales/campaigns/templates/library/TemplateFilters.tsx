@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ export function TemplateFilters({
   categoriesList,
   onReset,
 }: TemplateFiltersProps) {
+  const { t } = useDashboardCopy();
   return (
     <div className="space-y-4 rounded-lg border bg-card p-4 shadow-sm">
       <div className="flex items-center justify-between border-b pb-2">
@@ -55,7 +57,7 @@ export function TemplateFilters({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs font-medium">Status</Label>
+          <Label className="text-xs font-medium">{t('Status')}</Label>
           <Select value={status || 'all'} onValueChange={(val) => onStatusChange(val === 'all' ? '' : val)}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Todos os status" />

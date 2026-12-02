@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { 
   AreaChart as ReAreaChart, 
   Area, 
@@ -266,11 +267,12 @@ export function ProposalsChart({ data }: { data?: any[] }) {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function PerformanceChart({ data }: { data?: any[] }) {
+  const { t } = useDashboardCopy();
   const chartData = data && Array.isArray(data) && data.length > 0 ? data : [];
 
   return (
     <ChartCard
-      title="Performance"
+      title={t('Performance')}
       description="Taxa de conversão e interações"
     >
       {chartData.length === 0 ? (
