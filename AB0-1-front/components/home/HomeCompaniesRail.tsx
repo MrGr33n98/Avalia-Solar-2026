@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { CompanyDirectoryRow } from '@/components/companies/CompanyDirectoryRow';
 import { track } from '@/lib/analytics/consolidated';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 interface HomeCompaniesRailProps {
   companies: Company[];
@@ -296,6 +297,7 @@ export function HomeCompaniesRail({
   className,
   viewAllHref = '/companies',
 }: HomeCompaniesRailProps) {
+  const { t, locale } = useHomeCopy();
   const contextClient = React.useContext(QueryClientContext);
   const activeQueryClient = contextClient || getFallbackQueryClient();
 
@@ -671,27 +673,32 @@ export function HomeCompaniesRail({
               href={effectiveViewAll}
               className="col-start-2 row-start-2 inline-flex min-h-8 shrink-0 items-center justify-self-end gap-0.5 rounded-lg px-1.5 text-xs font-semibold leading-none text-blue-600 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:col-auto sm:row-auto sm:min-h-11 sm:px-2 sm:text-sm"
             >
-              Ver todas
+              {t('Ver todas')}
               <ChevronRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>
         {!strictGeo && !hasLocalMatches && normalizedState && queryCompanies !== undefined && (
           <p className="text-xs text-slate-500">
-            Ainda não há empresas com sede cadastrada em {resolvedStateLabel}. Exibindo empresas em destaque com atuação nacional.
+            {t(
+              'Ainda não há empresas com sede cadastrada em {region}. Exibindo empresas em destaque com atuação nacional.',
+              { region: resolvedStateLabel },
+            )}
           </p>
         )}
         {isError && needsQuery && (
           <div className="mt-2 flex items-center justify-between rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-2">
             <p className="text-xs font-medium text-red-800">
-              Não foi possível carregar empresas para {effectiveCity || resolvedStateLabel}.
+              {t('Não foi possível carregar empresas para {location}.', {
+                location: effectiveCity || resolvedStateLabel,
+              })}
             </p>
             <button
               type="button"
               onClick={() => refetch()}
               className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-bold text-red-800 shadow-2xs hover:bg-red-50 transition"
             >
-              Tentar novamente
+              {t('Tentar novamente')}
             </button>
           </div>
         )}
@@ -785,7 +792,7 @@ export function HomeCompaniesRail({
 
       {totalPages > 1 && (
         <nav
-          aria-label="Navegação entre páginas de empresas em destaque"
+          aria-label={t('Navegação entre páginas de empresas em destaque')}
           className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"
         >
           <div className="flex items-center gap-2">
@@ -793,7 +800,7 @@ export function HomeCompaniesRail({
               type="button"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage <= 1 || isFetching}
-              aria-label="Página anterior"
+              aria-label={t('Página anterior')}
               className={cn(
                 'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors',
                 'hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
@@ -801,33 +808,36 @@ export function HomeCompaniesRail({
               )}
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Anterior</span>
+              <span>{t('Anterior')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage >= totalPages || isFetching}
-              aria-label="Próxima página"
+              aria-label={t('Próxima página')}
               className={cn(
                 'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors',
                 'hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                 'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-700'
               )}
             >
-              <span>Próxima</span>
+              <span>{t('Próxima')}</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <span>
-              Página <strong className="font-bold text-slate-900">{currentPage}</strong> de{' '}
+              {t('Página')}{' '}
+              <strong className="font-bold text-slate-900">{currentPage}</strong>{' '}
+              {t('de')}{' '}
               <strong className="font-bold text-slate-900">{totalPages}</strong>
+              {locale === 'zh-CN' ? ' 页' : ''}
             </span>
             {totalCount > 0 && (
               <span className="text-slate-400">
-                • {totalCount} {totalCount === 1 ? 'empresa' : 'empresas'}
+                • {totalCount} {totalCount === 1 ? t('empresa') : t('empresas')}
               </span>
             )}
           </div>
