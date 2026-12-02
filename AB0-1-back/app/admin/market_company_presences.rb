@@ -8,15 +8,6 @@ ActiveAdmin.register MarketCompanyPresence do
   controller do
     before_action :require_us_market_admin
 
-    def create
-      params[:market_company_presence][:market_code] = 'US'
-      super
-    end
-
-    def build_new_resource
-      super.tap { |resource| resource.market_code = 'US' }
-    end
-
     private
 
     def require_us_market_admin
