@@ -1,6 +1,7 @@
 """Mission Control agent transport. Fixed endpoints, no command dispatch."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -58,14 +59,14 @@ def _summary(body: dict) -> dict:
 
 
 def operator_assignment(env: str, task_id: int, action: str, payload: dict | None = None) -> dict:
-    if type(task_id) is not int or task_id <= 0 or action not in ("issue", "show", "revoke"):
+    if type(task_id) is not int or task_id <= 0 or action not in ("issue", "show", "revoke", "review"):
         raise AgentError("Operação inválida.")
     token = os.environ.get("AVALIA_MISSION_OPERATOR_TOKEN", "").strip()
     if TOKEN_PATTERN.fullmatch(token):
         raise AgentError("Credencial de agente não pode operar como administrador.")
     path = f"/api/v1/admin/mission_control_tasks/{task_id}/assignment"
-    if action == "revoke":
-        path += "/revoke"
+    if action in ("revoke", "review"):
+        path += "/" + action
     body = _request(env, "GET" if action == "show" else "POST", path, token, payload)
     result = {"data": _summary(body), "execution_enabled": False}
     if action == "issue":
@@ -75,6 +76,14 @@ def operator_assignment(env: str, task_id: int, action: str, payload: dict | Non
         result["agent_token"] = secret
     if action == "show" and isinstance(body.get("proposal"), str):
         result["proposal"] = body["proposal"]
+    if action in ("show", "review") and isinstance(body.get("review"), dict):
+        review = body["review"]
+        if review.get("execution_authorized") is not False:
+            raise AgentError("Contrato de revisão incompatível.")
+        result["review"] = {k: review[k] for k in (
+            "decision", "reviewed_by_id", "reason", "task_version",
+            "proposal_digest", "reviewed_at", "execution_authorized"
+        ) if k in review and type(review[k]) in (str, int, bool)}
     return result
 
 
@@ -109,6 +118,10 @@ def render_assignment(result: dict) -> Group:
     output = [Text("MISSION CONTROL / AGENT ASSIGNMENT", style="as.primary"), table]
     if "proposal" in result:
         output.extend([Text("PROPOSTA NÃO EXECUTÁVEL", style="as.warning"), Text(_safe(result["proposal"]))])
+    if "review" in result:
+        review = result["review"]
+        output.extend([Text("REVISÃO HUMANA — SEM AUTORIZAÇÃO DE EXECUÇÃO", style="as.primary"),
+                       Text(_safe(review.get("decision", "-")) + " | " + _safe(review.get("reason", "-")))])
     output.append(Text("Nenhuma operação de negócio autorizada.", style="as.warning"))
     return Group(*output)
 
@@ -164,6 +177,41 @@ def register_agent_commands(mission, pass_ctx) -> None:
     def show(ctx, task_id):
         """Consulta atribuição e proposta de uma tarefa [R0]."""
         emit(ctx, lambda: operator_assignment(ctx.env, task_id, "show"))
+
+    @mission.command("proposal-review")
+    @click.argument("task_id", type=click.IntRange(1))
+    @click.option("--decision", required=True, type=click.Choice(["accepted", "rejected"]))
+    @click.option("--version", required=True, type=click.IntRange(0))
+    @click.option("--digest", required=True)
+    @click.option("--reason", required=True)
+    @pass_ctx
+    def proposal_review(ctx, task_id, decision, version, digest, reason):
+        """Registra revisão de proposta textual por operador; não autoriza execução [R2]."""
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not reason.strip() or len(reason) > 500:
+            raise click.ClickException("Digest ou motivo inválido.")
+        # A confirmação de terminal é defesa de UX; a API impõe autorização e integridade.
+        # Não aceitar --yes nem executar revisão em sessões não interativas.
+        if ctx.as_json or not click.get_text_stream("stdin").isatty() or not click.get_text_stream("stdout").isatty():
+            raise click.ClickException("Revisão exige terminal interativo de operador.")
+        try:
+            current = operator_assignment(ctx.env, task_id, "show")
+        except AgentError as exc:
+            raise click.ClickException(str(exc)) from None
+        proposal = current.get("proposal")
+        meta = current["data"]
+        if (not isinstance(proposal, str) or meta.get("status") != "submitted"
+                or meta.get("task_version") != version or meta.get("proposal_digest") != digest
+                or hashlib.sha256(proposal.encode("utf-8")).hexdigest() != digest
+                or "review" in current):
+            raise click.ClickException("Proposta mudou, não está disponível ou já foi revisada.")
+        get_console().print(render_assignment(current))
+        click.echo(f"Ambiente: {ctx.env} | Tarefa: {task_id} | Decisão: {decision}")
+        click.echo("A revisão não autoriza aplicação de alterações.")
+        if click.prompt("Digite o digest completo para confirmar", default="", show_default=False) != digest:
+            raise click.ClickException("Revisão cancelada.")
+        emit(ctx, lambda: operator_assignment(ctx.env, task_id, "review",
+            {"review": {"decision": decision, "expected_version": version,
+                        "expected_digest": digest, "reason": reason}}))
 
     @mission.command("agent-revoke")
     @click.argument("task_id", type=click.IntRange(1))
