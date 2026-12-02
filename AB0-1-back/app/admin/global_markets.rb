@@ -15,6 +15,12 @@ ActiveAdmin.register_page 'Global Markets' do
       end
       para 'DNS, TLS and frontend reachability require independent staging verification. Domain changes are deployment controlled.'
     end
+    panel 'US frontend readiness (not independently verified)' do
+      table_for snapshot[:markets].last[:frontend_capabilities].to_a do
+        column('Capability') { |row| row.first }
+        column('Configuration status') { |row| row.last }
+      end
+    end
     panel 'US company curation' do
       counts = snapshot[:markets].last[:presence_counts]
       para "Draft: #{counts.fetch('draft', 0)} | Published: #{counts.fetch('published', 0)} | Suspended: #{counts.fetch('suspended', 0)}"
