@@ -4,7 +4,7 @@ class CreateMarketCompanyPresences < ActiveRecord::Migration[7.0]
   def change
     create_table :market_company_presences do |t|
       t.references :company, null: false, foreign_key: true
-      t.string :market_code, null: false
+      t.string :market_code, null: false, default: 'US'
       t.string :state_code, null: false
       t.string :city, null: false
       t.string :evidence_url, null: false
