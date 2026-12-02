@@ -39,3 +39,6 @@ npx playwright test tests/e2e/global-us-market.spec.ts --project=chromium
 ```
 
 Replace example origins with owned staging hosts. The tests are opt-in and do not replace production readiness verification.
+
+## DOM-011–015 capability increment
+The US preview has localized metadata, a canonical only on the approved origin, robots disallow, no sitemap and no fabricated hreflang. Indexing remains disabled. Optional US-only manifest and network-only worker use `NEXT_PUBLIC_US_PWA_ENABLED`; never enable legacy BR offline queues on US. `NEXT_PUBLIC_US_BRAND_NAME` and `NEXT_PUBLIC_US_BRAND_COLOR` are validated build settings; images reuse the existing logo assets. The US analytics runtime requires `NEXT_PUBLIC_US_ANALYTICS_ENABLED=true`, a separate `NEXT_PUBLIC_US_GA_MEASUREMENT_ID`, canonical US origin, and explicit local consent. Advertising storage stays denied; GPC is respected. Cross-domain visitor stitching, GA admin configuration and consent audit integration remain out of scope until reviewed. All optional flags default false. Dockerfile accepts the public build arguments; production CI/CD variables and DNS remain unchanged. See `domain-launch-gates.md` for SSO and deployment blockers.
