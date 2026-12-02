@@ -6,7 +6,7 @@ import { UserAvatarDropdown } from '@/components/navigation/UserAvatarDropdown';
 import { HomeCompanyCard } from '@/components/home/HomeCompaniesRail';
 import { CompanyDirectoryRow } from '@/components/companies/CompanyDirectoryRow';
 import { publicNavigationText } from '@/lib/i18n/public-navigation-copy';
-import type { Locale } from '@/lib/i18n/navigation';
+import { NAVIGATION_MESSAGES, type Locale } from '@/lib/i18n/navigation';
 
 let mockLocaleState: { enabled: boolean; locale: Locale } = {
   enabled: true,
@@ -38,7 +38,7 @@ jest.mock('@/components/i18n/LocaleProvider', () => ({
     enabled: mockLocaleState.enabled,
     locale: mockLocaleState.locale,
     setLocale: jest.fn(),
-    messages: {},
+    messages: NAVIGATION_MESSAGES[mockLocaleState.locale],
     availableLocales: [],
     registerPageLocales: () => () => undefined,
   }),
@@ -131,7 +131,7 @@ describe('PWA navigation, mega menu, account menu, and company cards i18n', () =
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
 
     expect(
-      screen.getByText('Sign in to save companies, compare quotes, and track reviews.')
+      screen.getByText('Sign in to save companies, compare proposals and follow reviews.')
     ).toBeInTheDocument();
     expect(screen.getByText('Sign in')).toBeInTheDocument();
     expect(screen.getByText('Create account')).toBeInTheDocument();
@@ -143,9 +143,9 @@ describe('PWA navigation, mega menu, account menu, and company cards i18n', () =
     expect(screen.getByText('How it works')).toBeInTheDocument();
     expect(screen.getByText('Content')).toBeInTheDocument();
     expect(screen.getByText('For businesses')).toBeInTheDocument();
-    expect(screen.getByText('List on Avalia Solar')).toBeInTheDocument();
-    expect(screen.getByText('Plans & benefits')).toBeInTheDocument();
-    expect(screen.getByText('Help & support')).toBeInTheDocument();
+    expect(screen.getByText('Advertise on Avalia Solar')).toBeInTheDocument();
+    expect(screen.getByText('Plans and benefits')).toBeInTheDocument();
+    expect(screen.getByText('Help and support')).toBeInTheDocument();
     expect(screen.getByText('About Avalia Solar')).toBeInTheDocument();
 
     expect(screen.queryByText('Entrar na conta')).not.toBeInTheDocument();
@@ -166,13 +166,13 @@ describe('PWA navigation, mega menu, account menu, and company cards i18n', () =
     mockLocaleState = { enabled: true, locale: 'es' };
     const { rerender } = render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
     expect(screen.getByText('Iniciar sesión')).toBeInTheDocument();
-    expect(screen.getByText('Anunciarse en Avalia Solar')).toBeInTheDocument();
+    expect(screen.getByText('Anunciar en Avalia Solar')).toBeInTheDocument();
     expect(screen.getByText('Ayuda y soporte')).toBeInTheDocument();
 
     mockLocaleState = { enabled: true, locale: 'zh-CN' };
     rerender(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
     expect(screen.getByText('登录账户')).toBeInTheDocument();
-    expect(screen.getByText('入驻 Avalia Solar')).toBeInTheDocument();
+    expect(screen.getByText('在 Avalia Solar 投放广告')).toBeInTheDocument();
     expect(screen.getByText('帮助与支持')).toBeInTheDocument();
   });
 

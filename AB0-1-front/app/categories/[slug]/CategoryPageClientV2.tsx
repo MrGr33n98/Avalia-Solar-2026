@@ -39,6 +39,7 @@ import { Banner, Category, Company } from '@/lib/api';
 import { buildCategoryNavigationCapabilities } from '@/lib/seo/category-schema';
 import { openQuoteWizard } from '@/lib/quote-wizard';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLocalizedContent } from '@/hooks/useLocalizedContent';
 
 type CategoryBanner = Banner & { company_id?: number | null };
 
@@ -60,7 +61,8 @@ export default function CategoryPageClient({
   const pathname = usePathname();
 
   const slug = initialCategory?.seo_url || initialCategory?.slug || '';
-  const categoryName = initialCategory?.name || '';
+  const localizedFields = useLocalizedContent({ resource: 'categories', id: initialCategory.id });
+  const categoryName = localizedFields?.name || initialCategory?.name || '';
   const categoryId = initialCategory?.id || '';
 
   // Initialise from URL params so filters are shareable / survive back-navigation
@@ -262,7 +264,7 @@ export default function CategoryPageClient({
             name={categoryName}
             slug={initialCategory?.slug || initialCategory?.seo_url}
             description={
-              initialCategory?.short_description || initialCategory?.description || undefined
+              localizedFields?.short_description || localizedFields?.description || initialCategory?.short_description || initialCategory?.description || undefined
             }
             bannerUrl={initialCategory?.banner_url}
             parentCategory={initialCategory?.parent}
