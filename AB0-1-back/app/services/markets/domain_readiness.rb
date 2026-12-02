@@ -21,7 +21,10 @@ module Markets
           { code: 'BR', origin: 'https://www.avaliasolar.com.br', locale: 'pt-BR', currency: 'BRL', legacy: true },
           { code: 'US', origin: origin, locale: 'en-US', currency: 'USD', legacy: false,
             directory_enabled: UsDirectory.enabled?, expected_origin_configured: origin.present?,
-            presence_counts: counts, paid_ads: false, billing: false, seo_indexing: false }
+            presence_counts: counts, paid_ads: false, billing: false, seo_indexing: false,
+            frontend_capabilities: { sso: 'requires_identity_integration', analytics: 'requires_consent_and_configuration',
+                                     pwa: 'requires_staging_opt_in', branding: 'deployment_configurable',
+                                     seo: 'preview_noindex' } }
         ],
         verification: { dns: 'not_checked', tls: 'not_checked', frontend: 'not_checked' },
         configuration_mode: 'deployment_only',
