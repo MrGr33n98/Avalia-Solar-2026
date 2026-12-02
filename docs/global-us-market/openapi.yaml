@@ -63,9 +63,10 @@ paths:
                     maxItems: 50
                     items:
                       type: object
-                      required: [id, name, market, state, city]
+                      required: [id, company_id, name, market, state, city]
                       properties:
-                        id: { type: integer }
+                        id: { type: integer, description: Market directory entry identifier }
+                        company_id: { type: [integer, 'null'], description: Optional global company link }
                         name: { type: string }
                         market: { const: US }
                         state: { type: string, pattern: '^US-[A-Z]{2}$' }
