@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { useLocalizedContent } from '@/hooks/useLocalizedContent';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import Link from 'next/link';
 import Image from 'next/image';
 import { format } from 'date-fns';
@@ -22,6 +24,9 @@ interface PostHeaderProps {
 }
 
 export function PostHeader({ article }: PostHeaderProps) {
+  const { locale } = useLocale();
+  const fields = useLocalizedContent({ resource: 'articles', id: article.id });
+  const title = fields?.title || article.title;
   const publishedDate = article.published_date
     ? article.published_date
     : article.published_at
@@ -80,7 +85,7 @@ export function PostHeader({ article }: PostHeaderProps) {
             </>
           )}
           <BreadcrumbItem>
-            <BreadcrumbPage className="line-clamp-1 max-w-[200px] sm:max-w-[300px]">{article.title}</BreadcrumbPage>
+            <BreadcrumbPage className="line-clamp-1 max-w-[200px] sm:max-w-[300px]">{title}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
@@ -93,8 +98,9 @@ export function PostHeader({ article }: PostHeaderProps) {
         )}
         
         <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15] [text-wrap:balance]">
-          {article.title}
+          {title}
         </h1>
+        {fields?.excerpt && <p lang={locale} className="text-lg text-slate-600">{fields.excerpt}</p>}
 
         <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-b border-slate-100">
           <div className="flex items-center gap-4">
@@ -133,7 +139,7 @@ export function PostHeader({ article }: PostHeaderProps) {
               </Tooltip>
             </TooltipProvider>
             
-            <ShareButtons title={article.title} slug={slugOrId} />
+            <ShareButtons title={title} slug={slugOrId} />
           </div>
         </div>
       </div>

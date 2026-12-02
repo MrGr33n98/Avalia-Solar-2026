@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { COMPANY_PROFILE_COPY } from '@/lib/i18n/company-profile-copy';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Company, Review } from "@/lib/api";
@@ -43,6 +45,8 @@ export default function OverviewTab({
   reviewsLoading,
   onTabChange,
 }: OverviewTabProps) {
+  const { locale } = useLocale();
+  const copy = COMPANY_PROFILE_COPY[locale];
   const [isExpanded, setIsExpanded] = useState(false);
   const [relatedCompanies, setRelatedCompanies] = useState<Company[]>([]);
   const userLocation = useLocation();
@@ -264,8 +268,8 @@ export default function OverviewTab({
       <Card className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-4">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-xl font-bold tracking-tight text-slate-950">Sobre a Empresa</h2>
-            <p className="mt-1 text-[13px] text-slate-500">História, atuação e valores institucionais.</p>
+            <h2 className="text-xl font-bold tracking-tight text-slate-950">{copy.about}</h2>
+            <p className="mt-1 text-[13px] text-slate-500">{copy.history}</p>
           </div>
 
           <div className="max-w-none text-[15px] leading-7 text-slate-600 whitespace-pre-line">
@@ -283,7 +287,7 @@ export default function OverviewTab({
               onClick={() => setIsExpanded(!isExpanded)}
               className="self-start p-0 text-sm font-bold text-blue-700 hover:text-blue-800 h-auto"
             >
-              {isExpanded ? "Ver menos" : "Ler mais"}
+              {isExpanded ? copy.less : copy.more}
             </Button>
           )}
         </div>

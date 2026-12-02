@@ -33,6 +33,10 @@ import { normalizeCategoryKey } from '@/lib/categoryIcons';
 import { getFullImageUrl } from '@/utils/image';
 import { CategoryMotionIcon } from '../categories/CategoryMotionIcon';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { DRAWER_COPY } from '@/lib/i18n/drawer-copy';
+import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
+import { usePathname } from 'next/navigation';
 
 type MobileMenuView = 'main' | 'categories';
 
@@ -85,6 +89,9 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
 }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const router = useRouter();
+  const { locale, messages } = useLocale();
+  const copy = DRAWER_COPY[locale];
+  const currentLocale = localeFromPath(usePathname());
   const { categories, loading, error } = useCategoriesTree();
   const [view, setView] = useState<MobileMenuView>('main');
   const [selectedCategory, setSelectedCategory] = useState<CategoryTreeNode | null>(null);
@@ -92,7 +99,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
 
   const handleViewAllCategories = () => {
     closeDrawer();
-    router.push('/categories');
+    router.push(publicNavigationPath('/categories', currentLocale));
   };
 
   const visibleCategories = useMemo(
@@ -153,7 +160,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                   onClick={goBack}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-950 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
                   aria-label={
-                    selectedCategory ? 'Voltar para categorias' : 'Voltar ao menu principal'
+                    selectedCategory ? copy.backCategories : copy.backMain
                   }
                 >
                   <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -163,7 +170,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 <BrandLogo className="h-7" sizes="120px" />
               ) : (
                 <h2 className="truncate text-lg font-semibold tracking-tight text-slate-950">
-                  {selectedCategory ? selectedCategory.name : 'Categorias'}
+                  {selectedCategory ? selectedCategory.name : messages.categories}
                 </h2>
               )}
             </div>
@@ -172,7 +179,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
               type="button"
               onClick={closeDrawer}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
-              aria-label="Fechar menu principal"
+              aria-label={messages.closeMenu}
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -185,10 +192,10 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={
-                  selectedCategory ? `Buscar em ${selectedCategory.name}` : 'Buscar categorias'
+                  selectedCategory ? copy.searchIn.replace('{name}', selectedCategory.name) : copy.searchCategories
                 }
                 aria-label={
-                  selectedCategory ? `Buscar em ${selectedCategory.name}` : 'Buscar categorias'
+                  selectedCategory ? copy.searchIn.replace('{name}', selectedCategory.name) : copy.searchCategories
                 }
                 className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-950 outline-none placeholder:text-slate-400"
               />
@@ -232,7 +239,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
               className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-br from-neutral-900 to-neutral-700 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(0,0,0,0.12)] transition-colors hover:from-black hover:to-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
             >
               <Grid2X2 className="h-[18px] w-[18px]" aria-hidden="true" />
-              {isAuthenticated ? 'Ver todas as categorias' : 'Entrar para ver categorias'}
+              {isAuthenticated ? copy.viewAll : copy.signInCategories}
             </button>
           </div>
         )}
@@ -258,9 +265,10 @@ function DrawerLink({
   icon: React.ElementType;
   onClose: () => void;
 }) {
+  const currentLocale = localeFromPath(usePathname());
   return (
     <Link
-      href={href}
+      href={publicNavigationPath(href, currentLocale)}
       onClick={onClose}
       className={`${MOBILE_NAV_ITEM_CLASS} text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500`}
     >
@@ -294,18 +302,20 @@ function MainMenu({
   onOpenCategories: () => void;
   onLogout: () => Promise<void>;
 }) {
+  const { locale, messages } = useLocale();
+  const copy = DRAWER_COPY[locale];
   const marketplaceLinks = [
-    { href: '/', label: 'Início', icon: Home },
-    { href: '/companies', label: 'Empresas', icon: Building2 },
-    { href: '/compare', label: 'Comparar empresas', icon: ArrowRightLeft },
+    { href: '/', label: messages.home, icon: Home },
+    { href: '/companies', label: messages.companies, icon: Building2 },
+    { href: '/compare', label: copy.compareCompanies, icon: ArrowRightLeft },
   ];
 
   const accountLinks = [
-    { href: '/review-dashboard', label: 'Meu painel', icon: Home },
-    { href: '/review-dashboard/favorites', label: 'Empresas salvas', icon: Building2 },
-    { href: '/review-dashboard/reviews', label: 'Minhas avaliações', icon: Star },
-    { href: '/review-dashboard/proposals', label: 'Minhas propostas', icon: Megaphone },
-    { href: '/review-dashboard/settings', label: 'Configurações', icon: Settings },
+    { href: '/review-dashboard', label: copy.dashboard, icon: Home },
+    { href: '/review-dashboard/favorites', label: copy.saved, icon: Building2 },
+    { href: '/review-dashboard/reviews', label: copy.reviews, icon: Star },
+    { href: '/review-dashboard/proposals', label: copy.proposals, icon: Megaphone },
+    { href: '/review-dashboard/settings', label: copy.settings, icon: Settings },
   ];
 
   return (
@@ -335,7 +345,7 @@ function MainMenu({
       ) : (
         <div className="mb-3 border-b border-slate-200 pb-4">
           <p className="max-w-[270px] text-sm leading-relaxed text-slate-600">
-            Entre para salvar empresas, comparar propostas e acompanhar avaliações.
+            {copy.guestIntro}
           </p>
           <div className="mt-3 grid gap-2">
             <Button
@@ -343,7 +353,7 @@ function MainMenu({
               className="h-11 bg-blue-600 text-sm font-semibold text-white shadow-none hover:bg-blue-700"
             >
               <Link href="/login" onClick={onClose}>
-                Entrar na conta
+                {copy.signIn}
               </Link>
             </Button>
             <Button
@@ -352,15 +362,15 @@ function MainMenu({
               className="h-11 border-slate-300 bg-white text-sm font-semibold text-slate-900 shadow-none hover:bg-slate-50"
             >
               <Link href="/register" onClick={onClose}>
-                Criar conta
+                {copy.register}
               </Link>
             </Button>
           </div>
         </div>
       )}
 
-      <DrawerSectionLabel>Marketplace</DrawerSectionLabel>
-      <nav aria-label="Navegação do marketplace">
+      <DrawerSectionLabel>{copy.marketplace}</DrawerSectionLabel>
+      <nav aria-label={copy.marketplaceNav}>
         {marketplaceLinks.map((link) => (
           <DrawerLink key={link.href} {...link} onClose={onClose} />
         ))}
@@ -377,7 +387,7 @@ function MainMenu({
               strokeWidth={1.8}
             />
           </span>
-          <span className="min-w-0 flex-1">Categorias</span>
+          <span className="min-w-0 flex-1">{messages.categories}</span>
           <ChevronRight
             className={MOBILE_NAV_CHEVRON_CLASS}
             strokeWidth={1.75}
@@ -388,8 +398,8 @@ function MainMenu({
 
       {isAuthenticated && user?.role === 'review' && (
         <>
-          <DrawerSectionLabel>Minha conta</DrawerSectionLabel>
-          <nav aria-label="Minha conta">
+          <DrawerSectionLabel>{copy.account}</DrawerSectionLabel>
+          <nav aria-label={copy.account}>
             {accountLinks.map((link) => (
               <DrawerLink key={link.href} {...link} onClose={onClose} />
             ))}
@@ -397,27 +407,27 @@ function MainMenu({
         </>
       )}
 
-      <DrawerSectionLabel>Descoberta</DrawerSectionLabel>
-      <nav aria-label="Descoberta">
-        <DrawerLink href="/#como-funciona" label="Como funciona" icon={Info} onClose={onClose} />
-        <DrawerLink href="/blog" label="Conteúdo" icon={BookOpen} onClose={onClose} />
+      <DrawerSectionLabel>{copy.discover}</DrawerSectionLabel>
+      <nav aria-label={copy.discover}>
+        <DrawerLink href="/#como-funciona" label={messages.howItWorks} icon={Info} onClose={onClose} />
+        <DrawerLink href="/blog" label={messages.content} icon={BookOpen} onClose={onClose} />
       </nav>
 
-      <DrawerSectionLabel>Para empresas</DrawerSectionLabel>
-      <nav aria-label="Para empresas">
+      <DrawerSectionLabel>{messages.forCompanies}</DrawerSectionLabel>
+      <nav aria-label={messages.forCompanies}>
         <DrawerLink
           href="/register"
-          label="Anunciar no Avalia Solar"
+          label={copy.advertise}
           icon={Megaphone}
           onClose={onClose}
         />
-        <DrawerLink href="/pricing" label="Planos e benefícios" icon={Settings} onClose={onClose} />
+        <DrawerLink href="/pricing" label={copy.plans} icon={Settings} onClose={onClose} />
       </nav>
 
-      <DrawerSectionLabel>Institucional</DrawerSectionLabel>
-      <nav aria-label="Institucional">
-        <DrawerLink href="/help" label="Ajuda e suporte" icon={HelpCircle} onClose={onClose} />
-        <DrawerLink href="/about" label="Sobre o Avalia Solar" icon={Info} onClose={onClose} />
+      <DrawerSectionLabel>{copy.institutional}</DrawerSectionLabel>
+      <nav aria-label={copy.institutional}>
+        <DrawerLink href="/help" label={copy.help} icon={HelpCircle} onClose={onClose} />
+        <DrawerLink href="/about" label={copy.about} icon={Info} onClose={onClose} />
         {isAuthenticated && (
           <button
             type="button"
@@ -432,7 +442,7 @@ function MainMenu({
                 strokeWidth={1.8}
               />
             </span>
-            <span className="min-w-0 flex-1">Sair</span>
+            <span className="min-w-0 flex-1">{copy.logout}</span>
           </button>
         )}
       </nav>
@@ -461,14 +471,16 @@ function LoadingList() {
 }
 
 function ErrorState() {
+  const { locale } = useLocale();
+  const copy = DRAWER_COPY[locale];
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
       <div className="mb-4 rounded-2xl border border-neutral-200 bg-[#f0f0f0] p-4 text-neutral-700">
         <Zap className="h-8 w-8" aria-hidden="true" />
       </div>
-      <h3 className="mb-2 text-lg font-semibold text-slate-950">Menu em manutenção</h3>
+      <h3 className="mb-2 text-lg font-semibold text-slate-950">{copy.maintenance}</h3>
       <p className="mb-6 text-sm leading-relaxed text-slate-500">
-        Estamos ajustando as categorias. Tente recarregar ou explore todas as opções.
+        {copy.maintenanceBody}
       </p>
       <button
         type="button"
@@ -476,7 +488,7 @@ function ErrorState() {
         className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-neutral-300 bg-white px-6 text-sm font-semibold text-neutral-700 transition-colors hover:bg-[#f0f0f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
       >
         <RefreshCw className="h-4 w-4 text-neutral-700" aria-hidden="true" />
-        Recarregar menu
+        {copy.reload}
       </button>
     </div>
   );
@@ -552,6 +564,8 @@ function SubcategoryView({
   subcategories: CategoryTreeNode[];
   onClose: () => void;
 }) {
+  const { locale } = useLocale();
+  const copy = DRAWER_COPY[locale];
   return (
     <div className="border-t border-slate-200">
       <Link
@@ -573,7 +587,7 @@ function SubcategoryView({
           />
         </span>
         <p className="min-w-0 flex-1 text-[15px] font-medium leading-tight">
-          Ver tudo em {category.name}
+          {copy.viewIn.replace('{name}', category.name)}
         </p>
         <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} strokeWidth={1.75} aria-hidden="true" />
       </Link>
