@@ -6,7 +6,6 @@ import BlogIndexPage from '@/app/blog/page';
 import { notFound } from 'next/navigation';
 import { internationalPreviewMetadata } from '@/lib/i18n/preview-metadata';
 import { INTERNATIONAL_COPY } from '@/lib/i18n/international-copy';
-import { LIST_COPY } from '@/lib/i18n/international-list-copy';
 import { parseInternationalPrefix, parseInternationalResource } from '@/lib/i18n/routes';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +20,7 @@ function route(params: Props['params']) {
 
 export function generateMetadata({ params }: Props): Metadata {
   const { locale, resource } = route(params);
-  return internationalPreviewMetadata(INTERNATIONAL_COPY[locale][resource], LIST_COPY[locale].intro, `/${resource}`);
+  return internationalPreviewMetadata(INTERNATIONAL_COPY[locale][resource], INTERNATIONAL_COPY[locale].intro, `/${resource}`);
 }
 
 export default async function InternationalDirectoryPage({ params, searchParams }: Props) {
