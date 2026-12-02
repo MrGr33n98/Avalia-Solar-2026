@@ -23,6 +23,7 @@ _TAG_RE = re.compile(r"\s*\[(?:R[0-3])(?:/R[0-3])*\]\s*")
 
 # Rótulos curtos (≤ 34 chars) para a Welcome Screen e menus de topo.
 GROUP_LABELS: Dict[str, str] = {
+    "mission": "Mission Control e Kanban de filas",
     "founder": "Ritual diário e visão executiva",
     "system": "Saúde do sistema e contadores",
     "company": "Gerenciar empresas",
@@ -102,7 +103,7 @@ WELCOME_SECTIONS: List[Tuple[str, List[str]]] = [
     ("CONFIANÇA & REPUTAÇÃO", ["reviews", "reputation", "trust", "ranking", "badge", "curation", "moderation"]),
     ("INTELIGÊNCIA", ["seo", "aeo", "gsc", "research", "news", "knowledge", "content", "ai"]),
     ("COMUNIDADE & IDENTIDADE", ["users", "privacy", "notifications", "messaging", "chat", "reviewer", "social", "groups"]),
-    ("OPERAÇÕES", ["ops", "geo", "waha", "workflow", "cron", "jobs", "mcp"]),
+    ("OPERAÇÕES", ["mission", "ops", "geo", "waha", "workflow", "cron", "jobs", "mcp"]),
     ("GOVERNANÇA", ["tools", "auth", "context", "policy", "plan", "audit"]),
     ("INTERATIVO", ["shell", "menu", "tree", "completion"]),
 ]
