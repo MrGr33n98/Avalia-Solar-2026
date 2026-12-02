@@ -15,7 +15,19 @@ test.describe('Global Markets — opt-in staging contracts', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
     await expect(page.getByRole('heading', { name: 'Featured companies' })).toBeVisible();
     await expect(page.getByTestId('country-selector')).toHaveValue('US');
-    await expect(page.locator('script[src*="googletagmanager"], script[src*="posthog"], link[rel="manifest"]')).toHaveCount(0);
+    await expect(page.locator('script[src*="googletagmanager"], script[src*="posthog"]')).toHaveCount(0);
+    const manifest = await request.get(new URL('/us-market-manifest.webmanifest', usOrigin!).href);
+    if (process.env.PLAYWRIGHT_US_PWA_ENABLED === 'true') {
+      expect(manifest.status()).toBe(200);
+      expect(await manifest.json()).toMatchObject({ lang: 'en-US', start_url: '/', scope: '/' });
+      await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/us-market-manifest.webmanifest');
+      expect((await request.get(new URL('/us-market-sw.js', usOrigin!).href)).status()).toBe(200);
+    } else {
+      expect(manifest.status()).toBe(404);
+      await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+    }
+    const robots = await request.get(new URL('/robots.txt', usOrigin!).href);
+    expect(await robots.text()).toContain('Disallow: /');
 
     for (const path of ['/companies', '/dashboard', '/api/v1/companies', '/manifest.webmanifest', '/sw.js', '/sitemap.xml']) {
       const denied = await request.get(new URL(path, usOrigin!).href, { maxRedirects: 0 });
