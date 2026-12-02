@@ -36,3 +36,6 @@ Run backend migration first. Then configure US_MARKET_DIRECTORY_ENABLED=true on 
 - Next: npm run typecheck; npm test -- --runInBand; npm run build
 - Smoke legacy BR Home, ads, sitemap, auth, US preview and public-host firewall.
 - Contract: openapi.yaml (preview contract only).
+
+## Multi-domain follow-up
+See [multi-domain.md](multi-domain.md) for the gated origin registry, host routing, isolated shell, proxy template and staging checks. Mission Control reader and R3 typed draft/create/update adapters added; CI approval pending. No new domain has been registered or configured in production.
