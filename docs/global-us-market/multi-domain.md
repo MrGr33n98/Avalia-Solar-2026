@@ -27,3 +27,15 @@ Domain registration/SSL issuance, production DNS changes, dynamic database-backe
 
 ## Operator diagnostics
 Set `US_MARKET_PUBLIC_ORIGIN` in Rails to the same approved HTTPS origin as the Next build. The ActiveAdmin Global Markets page and `avalia mission hub global_markets` display the expected origin, currency, directory flag and presence counts. They are deliberately read-only and do not certify DNS/TLS or change deployment flags. Use the opt-in Playwright staging test with explicit BR and US origins for external checks.
+
+### Two-origin staging smoke
+Build the staging frontend with `NEXT_PUBLIC_PUBLIC_ORIGIN` pointing to the BR staging origin, and the existing US origin/preview flags set for staging. Run from AB0-1-front:
+
+```sh
+PLAYWRIGHT_GLOBAL_MARKETS_STAGING=true \
+PLAYWRIGHT_BR_MARKET_ORIGIN=https://br-staging.example \
+PLAYWRIGHT_US_MARKET_ORIGIN=https://us-staging.example \
+npx playwright test tests/e2e/global-us-market.spec.ts --project=chromium
+```
+
+Replace example origins with owned staging hosts. The tests are opt-in and do not replace production readiness verification.
