@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 class MarketCompanyPresence < ApplicationRecord
   belongs_to :company
   validates :company_id, uniqueness: { scope: :market_code }
@@ -11,6 +13,14 @@ class MarketCompanyPresence < ApplicationRecord
   validate :valid_evidence_url
 
   scope :published_us, -> { where(market_code: 'US', status: 'published') }
+
+  def self.ransackable_attributes(_auth_object = nil)
+    %w[id company_id market_code state_code city status created_at updated_at]
+  end
+
+  def self.ransackable_associations(_auth_object = nil)
+    []
+  end
 
   private
 
