@@ -36,13 +36,25 @@ RSpec.describe 'US market directory', type: :request do
       expect(JSON.parse(response.body)['data']).to eq([])
       presence.update!(status: 'published')
       get '/api/v1/markets/US/companies', params: { state: 'US-CA' }
-      expect(JSON.parse(response.body)['data']).to eq([{ 'id' => company.id, 'name' => company.name, 'market' => 'US',
+      expect(JSON.parse(response.body)['data']).to eq([{ 'id' => presence.id, 'company_id' => company.id, 'name' => company.name, 'market' => 'US',
                                                          'state' => 'US-CA', 'city' => 'Los Angeles' }])
       get '/api/v1/markets/US/companies', params: { state: 'US-TX' }
       expect(JSON.parse(response.body)['data']).to eq([])
       presence.update!(status: 'suspended')
       get '/api/v1/markets/US/companies'
       expect(JSON.parse(response.body)['data']).to eq([])
+    end
+
+    it 'publishes native US identities without creating a Brazilian Company' do
+      expect do
+        MarketCompanyPresence.create!(business_name: 'Example US Native Solar', state_code: 'US-TX',
+                                      city: 'Austin', evidence_url: 'https://example.com/solar', status: 'published')
+      end.not_to change(Company, :count)
+      get '/api/v1/markets/US/companies', params: { state: 'US-TX' }
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data')).to contain_exactly(
+        hash_including('company_id' => nil, 'name' => 'Example US Native Solar', 'market' => 'US', 'state' => 'US-TX')
+      )
     end
 
     it 'does not fall back to the Brazilian directory' do
