@@ -70,3 +70,58 @@ def test_submit_payload_limit(monkeypatch):
     with pytest.raises(agents.AgentError):
         agents.agent_action("local", "submit", "x" * 16385)
     mock.assert_not_called()
+
+
+def test_proposal_review_requires_interactive_terminal(monkeypatch):
+    mock = MagicMock()
+    monkeypatch.setattr(agents, "operator_assignment", mock)
+    args = ["mission", "proposal-review", "9", "--decision", "accepted",
+            "--version", "2", "--digest", "a" * 64, "--reason", "Revisado"]
+    for prefix in ([], ["--json"]):
+        result = CliRunner().invoke(cli, prefix + args)
+        assert result.exit_code != 0
+        assert "terminal interativo" in result.output
+    mock.assert_not_called()
+
+
+def test_review_checks_digest_and_confirmation(monkeypatch):
+    import hashlib
+    proposal = "Revisar documentos"
+    digest = hashlib.sha256(proposal.encode()).hexdigest()
+    mock = MagicMock(side_effect=[
+        {"data": {"status": "submitted", "task_version": 2, "proposal_digest": digest},
+         "proposal": proposal, "execution_enabled": False},
+        {"data": {"status": "submitted"}, "review": {"decision": "accepted",
+         "execution_authorized": False}, "execution_enabled": False}
+    ])
+    monkeypatch.setattr(agents, "operator_assignment", mock)
+    stream = MagicMock()
+    stream.isatty.return_value = True
+    monkeypatch.setattr(agents.click, "get_text_stream", lambda *_: stream)
+    monkeypatch.setattr(agents.click, "prompt", lambda *a, **kw: digest)
+    result = CliRunner().invoke(cli, ["mission", "proposal-review", "9", "--decision", "accepted",
+                               "--version", "2", "--digest", digest, "--reason", "Revisado"])
+    assert result.exit_code == 0, result.output
+    assert mock.call_count == 2
+    assert mock.call_args.args[2] == "review"
+    assert mock.call_args.args[3]["review"]["expected_digest"] == digest
+
+
+def test_proposal_queue_only_returns_safe_metadata(monkeypatch):
+    monkeypatch.setenv("AVALIA_MISSION_OPERATOR_TOKEN", "admin-token")
+    mock = MagicMock(return_value={"data": [{"status": "submitted", "task_id": 9,
+                                           "proposal": "private", "token_digest": "secret"}],
+                                   "meta": {"page": 1, "total": 1}, "execution_enabled": False})
+    monkeypatch.setattr(agents, "_request", mock)
+    result = agents.proposal_queue("local")
+    assert result["items"] == [{"status": "submitted", "task_id": 9}]
+    assert result["execution_enabled"] is False
+    assert mock.call_args.args[1] == "GET"
+
+
+def test_review_response_cannot_authorize_execution(monkeypatch):
+    monkeypatch.setenv("AVALIA_MISSION_OPERATOR_TOKEN", "admin-token")
+    monkeypatch.setattr(agents, "_request", lambda *a, **kw: {
+        "data": {"status": "submitted"}, "review": {"execution_authorized": True}})
+    with pytest.raises(agents.AgentError):
+        agents.operator_assignment("local", 9, "show")
