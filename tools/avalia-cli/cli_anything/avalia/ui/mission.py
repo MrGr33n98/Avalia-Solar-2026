@@ -265,6 +265,10 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
 
     register_agent_commands(mission, pass_ctx)
 
+    from cli_anything.avalia.ui.mission_plans import register_plan_commands
+
+    register_plan_commands(mission, pass_ctx)
+
     @mission.command("open")
     @pass_ctx
     def open_mission(ctx: Any) -> None:
