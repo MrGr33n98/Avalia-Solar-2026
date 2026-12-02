@@ -27,8 +27,19 @@ export function isUsMarketHost(host: string, configuredOrigin?: string): boolean
     (normalized === hostname || (hostname.startsWith('www.') && normalized === hostname.slice(4))));
 }
 
-export function marketDestination(market: 'BR' | 'US', currentIsUs: boolean, origin?: string, crossDomain = false): string {
-  if (market === 'BR') return currentIsUs ? BR_ORIGIN : '/';
+export function marketDestination(market: 'BR' | 'US', currentIsUs: boolean, origin?: string, crossDomain = false, brOrigin?: string): string {
+  let brazil = BR_ORIGIN;
+  if (brOrigin) {
+    try {
+      const url = new URL(brOrigin);
+      if (url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+          url.pathname === '/' && !url.search && !url.hash &&
+          !isUsMarketHost(url.hostname, origin) && !/^(app|crm|api|auth|admin)\./.test(url.hostname)) {
+        brazil = url.origin;
+      }
+    } catch { /* retain canonical BR origin */ }
+  }
+  if (market === 'BR') return currentIsUs ? brazil : '/';
   return crossDomain ? (parseUsOrigin(origin) || US_PREVIEW_PATH) : US_PREVIEW_PATH;
 }
 
