@@ -1,0 +1,80 @@
+openapi: 3.1.0
+info:
+  title: Avalia Solar US Directory Preview
+  version: 0.1.0
+paths:
+  /api/v1/markets/US:
+    get:
+      summary: Return enabled US preview configuration and subdivisions
+      responses:
+        '200':
+          description: US configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, states]
+                properties:
+                  data:
+                    type: object
+                    required: [code, default_locale, currency, capabilities]
+                    properties:
+                      code: { const: US }
+                      default_locale: { const: en-US }
+                      currency: { const: USD }
+                      capabilities:
+                        type: object
+                        properties:
+                          directory: { type: boolean }
+                          paid_ads: { const: false }
+                          billing: { const: false }
+                          seo_indexing: { const: false }
+                  states:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name]
+                      properties:
+                        code: { type: string, pattern: '^US-[A-Z]{2}$' }
+                        name: { type: string }
+        '404': { description: Preview disabled }
+  /api/v1/markets/US/companies:
+    get:
+      summary: List up to 50 explicitly published US presences
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string, pattern: '^US-[A-Z]{2}$' }
+        - name: city
+          in: query
+          description: Optional curated city name, requires state
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Directory results without BR fallback
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      required: [id, name, market, state, city]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        market: { const: US }
+                        state: { type: string, pattern: '^US-[A-Z]{2}$' }
+                        city: { type: string }
+                  meta:
+                    type: object
+                    required: [market, has_more]
+                    properties:
+                      market: { const: US }
+                      has_more: { type: boolean }
+        '404': { description: Preview disabled }
+        '422': { description: Invalid geographic parameters }
