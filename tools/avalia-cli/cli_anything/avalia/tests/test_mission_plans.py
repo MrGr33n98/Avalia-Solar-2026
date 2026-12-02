@@ -37,6 +37,22 @@ def test_show_fails_closed_on_execution_contract(monkeypatch):
         plans.request_plan("local", 7)
 
 
+@pytest.mark.parametrize("operation,spec", list(plans.ADAPTERS.items()))
+def test_all_registered_adapter_previews(monkeypatch, operation, spec):
+    monkeypatch.setenv("AVALIA_MISSION_OPERATOR_TOKEN", "operator")
+    response = body()
+    id_key, fields = spec
+    response["data"]["payload"].update(operation=operation, **{id_key: 9},
+        changes=[{"field": field, "before": None, "after": "value"} for field in fields])
+    monkeypatch.setattr(plans, "_request", lambda *args: response)
+    result = plans.request_plan("local", 7)
+    assert result["data"]["payload"]["operation"] == operation
+    assert len(result["data"]["payload"]["changes"]) == len(fields)
+    response["data"]["payload"]["changes"][0]["field"] = "password"
+    with pytest.raises(plans.AgentError):
+        plans.request_plan("local", 7)
+
+
 def test_cli_preview_and_agent_denial(monkeypatch):
     monkeypatch.setenv("AVALIA_MISSION_OPERATOR_TOKEN", "operator")
     mock = MagicMock(return_value=body())

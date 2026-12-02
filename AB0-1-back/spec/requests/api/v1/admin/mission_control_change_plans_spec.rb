@@ -194,6 +194,60 @@ RSpec.describe 'Mission Control typed change plans', type: :request do
       expect(mfa_admin.reload.mission_control_otp_consumed_at).to be_present
     end
 
+    {
+      'product.update_seo_title' => -> { FactoryBot.create(:product, seo_title: 'Título original de produto solar') },
+      'category.update_seo_title' => -> { FactoryBot.create(:category, seo_title: 'Título original de categoria solar') },
+      'article.update_seo_title' => -> { Article.create!(title: 'Artigo inicial', status: 'draft', category: FactoryBot.create(:category), author: FactoryBot.create(:admin_user), seo_title: 'Título original de artigo solar') },
+      'review.request_analysis' => -> { FactoryBot.create(:review, category: FactoryBot.create(:category), rating: 4) },
+      'chat_lead.qualify' => -> { FactoryBot.create(:chat_lead, sales_status: 'new') },
+      'company_service.update_description' => -> { CompanyService.create!(company: FactoryBot.create(:company), category: FactoryBot.create(:category), name: 'Serviço solar', slug: 'servico-solar', description: 'Descrição anterior') },
+      'brand.update_name' => -> { FactoryBot.create(:brand) },
+      'knowledge_article.update_draft_title' => -> { FactoryBot.create(:knowledge_article, status: 'draft') },
+      'company.update_seo_description' => -> { FactoryBot.create(:company) },
+      'product.update_seo_description' => -> { FactoryBot.create(:product) },
+      'category.update_seo_description' => -> { FactoryBot.create(:category) },
+      'article.update_seo_description' => -> { Article.create!(title: 'Artigo inicial', status: 'draft', category: FactoryBot.create(:category), author: FactoryBot.create(:admin_user)) },
+      'product.update_name' => -> { FactoryBot.create(:product) },
+      'company_service.update_name' => -> { CompanyService.create!(company: FactoryBot.create(:company), category: FactoryBot.create(:category), name: 'Serviço solar', slug: 'servico-solar') },
+      'knowledge_article.update_draft_content' => -> { FactoryBot.create(:knowledge_article, status: 'draft') },
+      'chat_lead.mark_contacted' => -> { FactoryBot.create(:chat_lead, sales_status: 'qualified') }
+    }.each do |operation, builder|
+      it "executes #{operation} through approved plan and real TOTP" do
+        record = builder.call.reload
+        _, id_key, field, department, kind = MissionControl::TypedAdapters.definition(operation)
+        value = { review_analysis: 'in_analysis', qualify: 'qualified', contacted: 'contacted' }.fetch(kind, 'Novo título ou descrição de energia solar')
+        input = { 'operation' => operation, id_key => record.id, field => value }
+        text = input.to_json
+        digest = Digest::SHA256.hexdigest(text)
+        task.update!(department: department)
+        assignment.update!(task_version: task.lock_version, proposal: text, proposal_digest: digest)
+        MissionControl::ReviewProposal.call(assignment: assignment, actor: admin, decision: 'accepted',
+                                           expected_version: task.lock_version, expected_digest: digest, reason: 'Reviewed')
+        post path, params: { plan: { expected_version: task.lock_version, expected_proposal_digest: digest } },
+                   headers: headers_for(admin), as: :json
+        expect(response).to have_http_status(:ok), response.body
+        plan = MissionControlChangePlan.find_by!(mission_control_assignment: assignment)
+        if operation == 'review.request_analysis'
+          expect(plan.payload).to include('review_id' => record.id,
+                                          'proposal_review_id' => plan.mission_control_proposal_review_id)
+        end
+        plan.payload.fetch('changes').each do |change|
+          expect(record.reload.read_attribute(change['field'])).to eq(change['before'])
+        end
+        post "#{path}/apply", params: apply_body(plan, ROTP::TOTP.new(otp_secret).now), headers: headers_for(admin), as: :json
+        expect(response).to have_http_status(:ok), response.body
+        plan.payload.fetch('changes').each do |change|
+          expect(record.reload.read_attribute(change['field'])).to eq(change['after'])
+        end
+        expect(task.reload.status).to eq('done')
+        expect(MissionControlExecution.where(mission_control_change_plan: plan).count).to eq(1)
+        if %w[chat_lead.qualify chat_lead.mark_contacted].include?(operation)
+          prior = operation == 'chat_lead.qualify' ? 'new' : 'qualified'
+          expect(record.chat_lead_activities.where(old_status: prior, new_status: value, performed_by_id: mfa_admin.id)).to exist
+        end
+      end
+    end
+
     it 'rejects stale snapshots without mutation or completion' do
       plan = build_preview
       company.update_columns(seo_title: 'Concurrent change', updated_at: Time.current + 1.second)
@@ -204,6 +258,41 @@ RSpec.describe 'Mission Control typed change plans', type: :request do
       expect(MissionControlExecution.where(mission_control_change_plan: plan)).not_to exist
       expect(mfa_admin.reload.mission_control_otp_consumed_at).to be_present
     end
+  end
+
+  it 'has an exact closed operation registry with strict input keys' do
+    expected = %w[company.update_seo_title product.update_seo_title category.update_seo_title
+                  article.update_seo_title review.request_analysis chat_lead.qualify
+                  company_service.update_description brand.update_name knowledge_article.update_draft_title
+                  company.update_seo_description product.update_seo_description category.update_seo_description article.update_seo_description
+                  product.update_name company_service.update_name knowledge_article.update_draft_content chat_lead.mark_contacted]
+    registry = MissionControl::TypedAdapters::REGISTRY
+    expect(registry.keys).to match_array(expected)
+    registry.each do |operation, (_, id_key, field, _, kind)|
+      value = { review_analysis: 'in_analysis', qualify: 'qualified', contacted: 'contacted' }.fetch(kind, 'A valid proposed value')
+      input = { 'operation' => operation, id_key => 1, field => value }
+      expect(MissionControl::BuildChangePlan.parse(input.to_json)).to eq(input)
+      expect { MissionControl::BuildChangePlan.parse(input.merge('admin' => 'true').to_json) }.to raise_error(MissionControl::BuildChangePlan::Invalid)
+      expect { MissionControl::BuildChangePlan.parse(input.merge(id_key => '1').to_json) }.to raise_error(MissionControl::BuildChangePlan::Invalid)
+    end
+  end
+
+  it 'builds a product preview and refuses department mismatch without changing the product' do
+    product = FactoryBot.create(:product, seo_title: 'Título original de produto solar')
+    text = { operation: 'product.update_seo_title', product_id: product.id, seo_title: 'Título de produto proposto' }.to_json
+    digest = Digest::SHA256.hexdigest(text)
+    task.update!(department: 'products')
+    assignment.update!(task_version: task.lock_version, proposal: text, proposal_digest: digest)
+    MissionControl::ReviewProposal.call(assignment: assignment, actor: admin, decision: 'accepted',
+                                       expected_version: task.lock_version, expected_digest: digest, reason: 'Reviewed')
+    post path, params: { plan: { expected_version: task.lock_version, expected_proposal_digest: digest } },
+               headers: headers_for(admin), as: :json
+    expect(response).to have_http_status(:ok)
+    expect(JSON.parse(response.body).dig('data', 'payload')).to include('product_id' => product.id, 'operation' => 'product.update_seo_title')
+    expect(product.reload.seo_title).to eq('Título original de produto solar')
+    task.update!(department: 'companies')
+    get path, headers: headers_for(admin)
+    expect(JSON.parse(response.body)['fresh']).to be(false)
   end
 
   it 'permanece desabilitado sem flag' do

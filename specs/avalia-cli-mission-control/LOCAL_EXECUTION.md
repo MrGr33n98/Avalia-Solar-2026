@@ -1,6 +1,6 @@
 # Mission Control — isolated execution pilot
 
-Scope: exact approved company.update_seo_title only. Existing agent claim, heartbeat, submit, proposal review and preview contracts remain unchanged. The operator, never the agent, explicitly approves the displayed digest and applies it in one transaction. The task moves to done only with a persisted receipt. The existing board shows done. A timeout is ambiguous: query execution-show, do not blindly retry.
+Scope: exact approved typed operations listed in TYPED_ADAPTERS.md; local pilot only. Existing agent claim, heartbeat, submit, proposal review and preview contracts remain unchanged. The operator, never the agent, explicitly approves the displayed digest and applies it in one transaction. The task moves to done only with a persisted receipt. The existing board shows done. A timeout is ambiguous: query execution-show, do not blindly retry.
 
 ## Local prerequisites
 - Isolated development database and local API on 127.0.0.1:3001, never a production database or real integrations.

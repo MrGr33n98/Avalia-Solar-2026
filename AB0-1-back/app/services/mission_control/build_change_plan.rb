@@ -58,18 +58,8 @@ module MissionControl
 
     def self.parse(proposal)
       value = parse_flat_object(proposal)
-      unless value.is_a?(Hash) && value.keys.sort == %w[company_id operation seo_title] &&
-             value['operation'] == OPERATION && value['company_id'].is_a?(Integer) &&
-             value['company_id'].positive? && value['company_id'] <= 9_223_372_036_854_775_807
-        raise Invalid
-      end
-      title = value['seo_title']
-      unless title.is_a?(String) && title.valid_encoding? && title == title.strip &&
-             title.length.between?(1, 70) && !title.match?(/[[:cntrl:]<>\p{Cf}]/)
-        raise Invalid
-      end
-      value
-    rescue JSON::ParserError, TypeError, ArgumentError
+      TypedAdapters.validate_input!(value)
+    rescue JSON::ParserError, TypeError, ArgumentError, TypedAdapters::Invalid
       raise Invalid
     end
 
@@ -85,7 +75,7 @@ module MissionControl
         assignment.lock!
         review = MissionControlProposalReview.find_by(mission_control_assignment: assignment)
         now = Time.current
-        unless task.department == 'companies' && task.status == 'ready' &&
+        unless task.status == 'ready' &&
                task.lock_version == expected_version && assignment.task_version == expected_version &&
                assignment.status == 'submitted' && assignment.submitted_at &&
                assignment.submitted_at + ReviewProposal::REVIEW_WINDOW > now &&
@@ -98,21 +88,19 @@ module MissionControl
         end
 
         input = parse(assignment.proposal)
-        company = Company.lock.find(input.fetch('company_id'))
-        # Reuse the domain's actual SEO formatting, without saving the record.
-        # Refuse non-idempotent titles (e.g. repeated brand suffixes).
-        candidate = company.dup
-        candidate.seo_title = input.fetch('seo_title')
-        after = candidate.display_seo_title
-        candidate.seo_title = after
-        raise Invalid if after.blank? || candidate.display_seo_title != after || company.seo_title == after
+        operation = input.fetch('operation')
+        _, id_key, _, department, = TypedAdapters.definition(operation)
+        raise Conflict unless task.department == department
+
+        record = TypedAdapters.record(operation, input.fetch(id_key), lock: true)
+        changes = TypedAdapters.changes(record, input)
 
         payload = {
-          'schema_version' => 1, 'operation' => OPERATION, 'environment' => Rails.env.to_s,
+          'schema_version' => 1, 'operation' => operation, 'environment' => Rails.env.to_s,
           'task_id' => task.id, 'task_version' => expected_version, 'assignment_id' => assignment.id,
-          'review_id' => review.id, 'proposal_digest' => expected_proposal_digest,
-          'company_id' => company.id, 'record_updated_at' => company.updated_at.utc.iso8601(6),
-          'changes' => [{ 'field' => 'seo_title', 'before' => company.seo_title, 'after' => after }]
+          proposal_review_key(id_key) => review.id, 'proposal_digest' => expected_proposal_digest,
+          id_key => record.id, 'record_updated_at' => record.updated_at.utc.iso8601(6),
+          'changes' => changes
         }
         existing = MissionControlChangePlan.find_by(mission_control_assignment: assignment)
         if existing
@@ -127,24 +115,42 @@ module MissionControl
           expires_at: [now + TTL, assignment.submitted_at + ReviewProposal::REVIEW_WINDOW].min
         )
       end
+    rescue TypedAdapters::Invalid
+      raise Invalid
+    rescue ActiveRecord::RecordNotFound
+      raise Conflict
     end
 
-    # Informational freshness only; a future apply service must recheck under locks.
+    # Legacy company plans keep their original digest and review_id key.
+    # Review-target operations must never overwrite the proposal review identity.
+    def self.proposal_review_key(id_key)
+      id_key == 'review_id' ? 'proposal_review_id' : 'review_id'
+    end
+
+    # Informational freshness only; apply rechecks under locks.
     def self.fresh?(plan)
       payload = plan.payload
       assignment = plan.mission_control_assignment
       task = assignment.mission_control_task
       review = plan.mission_control_proposal_review
-      company = Company.find_by(id: payload['company_id'])
+      operation = payload.fetch('operation')
+      _, id_key, _, department, = TypedAdapters.definition(operation)
+      input = parse(assignment.proposal)
+      return false unless input['operation'] == operation && input[id_key] == payload[id_key]
+
+      record = TypedAdapters.record(operation, payload.fetch(id_key))
       plan.expires_at > Time.current && digest(payload) == plan.digest &&
         assignment.status == 'submitted' && assignment.proposal.is_a?(String) &&
         Digest::SHA256.hexdigest(assignment.proposal) == payload['proposal_digest'] &&
         assignment.proposal_digest == payload['proposal_digest'] &&
-        task.status == 'ready' && task.department == 'companies' &&
+        task.status == 'ready' && task.department == department &&
         task.lock_version == payload['task_version'] && assignment.task_version == task.lock_version &&
+        payload[proposal_review_key(id_key)] == review.id && review.task_version == task.lock_version &&
         review.decision == 'accepted' && review.proposal_digest == payload['proposal_digest'] &&
-        company.present? && company.updated_at.utc.iso8601(6) == payload['record_updated_at'] &&
-        company.seo_title == payload.fetch('changes').first.fetch('before')
+        record.updated_at.utc.iso8601(6) == payload['record_updated_at'] &&
+        TypedAdapters.changes(record, input) == payload.fetch('changes')
+    rescue Invalid, TypedAdapters::Invalid, ActiveRecord::RecordNotFound, KeyError, TypeError
+      false
     end
   end
 end
