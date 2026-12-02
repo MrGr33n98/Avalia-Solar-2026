@@ -39,3 +39,6 @@ Run backend migration first. Then configure US_MARKET_DIRECTORY_ENABLED=true on 
 
 ## Multi-domain follow-up
 See [multi-domain.md](multi-domain.md) for the gated origin registry, host routing, isolated shell, proxy template and staging checks. Mission Control reader and R3 typed draft/create/update adapters added; CI approval pending. No new domain has been registered or configured in production.
+
+## Native US catalog increment
+The directory now supports native businesses without creating BR Company rows: business_name and stable business_slug identify native entries, with an optional company_id for a linked global business. The unreleased preview API returns the directory entry ID in `id` and nullable global `company_id`. This is not yet full US SaaS onboarding or a global identity merge system. Rollback must preserve native data; the second migration refuses destructive rollback if native entries exist. ActiveAdmin and typed R3 operations are extended; no real business records were created.
