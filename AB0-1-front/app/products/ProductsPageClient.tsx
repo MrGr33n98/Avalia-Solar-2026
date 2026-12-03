@@ -62,7 +62,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     specs: {} as Record<string, ProductSpecFilterValue>,
     minRating: ['2','3','4','5'].includes(searchParams.get('supplier_min_rating') || '') ? searchParams.get('supplier_min_rating')! : 'all',
     onlyVerified: searchParams.get('supplier_verified') === 'true',
-    onlyTested: false as boolean
   });
 
   // Debounce price range to avoid hammering the URL on every slider tick
@@ -191,8 +190,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     });
   }, [searchParams, maxPrice]);
 
-  // Local filtering — price range, spec, rating, verified and tested filters applied client-side
-  // (search, category, sort are handled by the backend)
+  // Legacy technical filtering remains local until the family-specific API is integrated.
   const activeSpecFilters = useMemo(() => Object.entries(filters.specs || {}).filter(
     ([, value]) => value !== undefined && value !== null && value !== '' && value !== 'all'
   ), [filters.specs]);
@@ -230,7 +228,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
       return true;
     });
-  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified, filters.onlyTested]);
+  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified]);
 
   const paginatedProducts = filteredProducts;
 
@@ -258,7 +256,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       specs: {},
       minRating: 'all',
       onlyVerified: false,
-      onlyTested: false
     });
     setSearchQuery('');
     setCurrentPage(1);
