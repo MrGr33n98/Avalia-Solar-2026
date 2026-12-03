@@ -7,12 +7,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { favoritesApi, type FavoritableType } from '@/lib/api/favorites';
 import { track } from '@/lib/analytics/lazy';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function FavoriteButton({
   favoritableType,
   favoritableId,
   initialFavorited = false,
+  loadStatusOnMount = false,
   source = 'unknown',
   className,
   onChange,
@@ -20,6 +21,7 @@ export function FavoriteButton({
   favoritableType: FavoritableType;
   favoritableId: number;
   initialFavorited?: boolean;
+  loadStatusOnMount?: boolean;
   source?: string;
   className?: string;
   onChange?: (favorited: boolean) => void;
@@ -28,9 +30,34 @@ export function FavoriteButton({
   const { isAuthenticated } = useAuth();
   const [favorited, setFavorited] = useState(initialFavorited);
   const [loading, setLoading] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+
+  useEffect(() => {
+    if (!loadStatusOnMount) return;
+    if (!isAuthenticated) {
+      setFavorited(initialFavorited);
+      return;
+    }
+
+    let current = true;
+    setCheckingStatus(true);
+    void favoritesApi
+      .status(favoritableType, [favoritableId])
+      .then(({ favorites }) => {
+        if (current) setFavorited(Boolean(favorites[String(favoritableId)]));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (current) setCheckingStatus(false);
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [favoritableId, favoritableType, initialFavorited, isAuthenticated, loadStatusOnMount]);
 
   const toggle = async () => {
-    if (loading) return;
+    if (loading || checkingStatus) return;
     if (!isAuthenticated) {
       const redirect = `${window.location.pathname}${window.location.search}`;
       window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
@@ -64,7 +91,7 @@ export function FavoriteButton({
     <button
       type="button"
       onClick={toggle}
-      disabled={loading}
+      disabled={loading || checkingStatus}
       aria-label={t(favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos')}
       aria-pressed={favorited}
       className={cn(

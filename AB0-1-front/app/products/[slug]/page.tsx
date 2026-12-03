@@ -13,6 +13,7 @@ import {
   companiesApiSafe,
   productsApiSafe,
 } from '@/lib/api-client';
+import { buildProductJsonLd } from '@/lib/seo/product-jsonld';
 import ProductDetailClient from './ProductDetailClient';
 
 interface Props {
@@ -84,13 +85,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.avaliasolar.com.br';
     const canonicalUrl = `${siteUrl}/products/${params.slug}`;
+    const description = product.description?.trim() || undefined;
 
     return {
       title: `${product.name} | Avalia Solar`,
-      description: `${product.description || ''} - Categoria: ${product.category?.name || product.categories?.[0]?.name || 'N/A'}. Oferecido por: ${product.company?.name || 'Avalia Solar'}`,
+      description,
       openGraph: {
         title: `${product.name} - Produto de Energia Solar`,
-        description: `${product.description || ''} - Categoria: ${product.category?.name || product.categories?.[0]?.name || 'N/A'}. Oferecido por: ${product.company?.name || 'Avalia Solar'}`,
+        description,
         url: canonicalUrl,
         type: 'website',
         images: product.image_url ? [{ url: product.image_url }] : [],
@@ -98,7 +100,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       twitter: {
         card: 'summary_large_image',
         title: `${product.name} | Avalia Solar`,
-        description: product.description || '',
+        description,
       },
       alternates: {
         canonical: canonicalUrl,
@@ -130,37 +132,7 @@ export default async function ProductDetailPage({ params }: Props) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.avaliasolar.com.br';
   const canonicalUrl = `${siteUrl}/products/${params.slug}`;
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    '@id': canonicalUrl,
-    name: pageData.product.name,
-    description: pageData.product.description || undefined,
-    image: pageData.product.image_url || undefined,
-    sku: pageData.product.sku || undefined,
-    brand: {
-      '@type': 'Brand',
-      name: pageData.product.brand?.name || pageData.company?.name || 'Avalia Solar',
-    },
-    ...(pageData.product.price ? {
-      offers: {
-        '@type': 'Offer',
-        price: pageData.product.price,
-        priceCurrency: 'BRL',
-        availability: 'https://schema.org/InStock',
-        url: canonicalUrl,
-      },
-    } : {}),
-    ...(pageData.reviewsData?.summary?.total_reviews && pageData.reviewsData.summary.total_reviews > 0 ? {
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: pageData.reviewsData.summary.average_rating,
-        reviewCount: pageData.reviewsData.summary.total_reviews,
-        bestRating: '5',
-        worstRating: '1',
-      },
-    } : {}),
-  };
+  const jsonLd = buildProductJsonLd(pageData.product, canonicalUrl);
 
   return (
     <>

@@ -35,6 +35,37 @@ RSpec.describe 'MCP tools API', type: :request do
       expect(response.parsed_body['meta']).to include('request_id', 'execution_ms')
     end
 
+    it 'paginates active products and preserves the legacy response key' do
+      first_product = create(:product, name: 'Painel Solar 1', status: 'active')
+      second_product = create(:product, name: 'Painel Solar 2', status: 'active')
+      create(:product, name: 'Painel Solar draft', status: 'draft')
+
+      post '/api/v1/mcp/tools/search_products',
+           params: { arguments: { query: 'solar', limit: 1 } }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      first_page = response.parsed_body.fetch('data')
+      expect(first_page).to include('schema_version' => 1, 'count' => 1)
+      expect(first_page.fetch('products').first.fetch('id')).to eq(first_page.fetch('items').first.fetch('id'))
+      expect(first_page.fetch('next_cursor')).to be_present
+
+      post '/api/v1/mcp/tools/search_products',
+           params: { arguments: { query: 'solar', limit: 1, cursor: first_page.fetch('next_cursor') } }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      second_page = response.parsed_body.fetch('data')
+      expect(second_page.fetch('items').first.fetch('id')).not_to eq(first_page.fetch('items').first.fetch('id'))
+      expect([first_product.id, second_product.id]).to include(second_page.fetch('items').first.fetch('id'))
+    end
+
+    it 'rejects unimplemented search filters instead of silently ignoring them' do
+      post '/api/v1/mcp/tools/search_products',
+           params: { arguments: { query: 'solar', market: 'BR' } }, as: :json
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body.dig('error', 'code')).to eq('invalid_params')
+    end
+
     it 'does not expose company metrics without authentication' do
       post '/api/v1/mcp/tools/get_company_dashboard_metrics', params: { arguments: {} }, as: :json
 

@@ -101,6 +101,35 @@ export interface LocalSolarPageResponse {
   };
 }
 
+export type ProductComparisonReason =
+  | 'conditions_unverified'
+  | 'template_not_shared'
+  | 'unit_unverified'
+  | 'unit_mismatch'
+  | 'value_unknown';
+
+export interface ProductComparisonValue {
+  product_id: number;
+  value: unknown;
+  unit: string | null;
+}
+
+export interface ProductComparisonRow {
+  key: string;
+  label: string;
+  unit: string | null;
+  type: string;
+  values: ProductComparisonValue[];
+  reason?: ProductComparisonReason;
+}
+
+export interface ProductComparisonResponse {
+  products: Product[];
+  comparisons: ProductComparisonRow[];
+  non_comparable: ProductComparisonRow[];
+  error?: string;
+}
+
 const SAFE_API_CACHE = new Map<string, { expiresAt: number; data: unknown }>();
 const SAFE_API_IN_FLIGHT = new Map<string, Promise<unknown>>();
 const SAFE_API_DEFAULT_TTL_MS = 5 * 60 * 1000;
@@ -1167,13 +1196,13 @@ export const productsApiSafe = {
       return { filters: [] };
     }
   },
-  compare: async (ids: number[]): Promise<any> => {
+  compare: async (ids: number[]): Promise<ProductComparisonResponse> => {
     try {
       const url = `products/compare${buildQueryParams({ ids })}`;
-      return await fetchApiSafe<any>(url);
+      return await fetchApiSafe<ProductComparisonResponse>(url);
     } catch (error) {
       console.error('Error comparing products:', error);
-      return { products: [], comparisons: [] };
+      return { products: [], comparisons: [], non_comparable: [], error: 'comparison_unavailable' };
     }
   },
 };

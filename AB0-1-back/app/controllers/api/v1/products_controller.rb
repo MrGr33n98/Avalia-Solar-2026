@@ -152,29 +152,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   # GET /api/v1/products/compare?ids[]=1&ids[]=2
   def compare
-    ids = Array(params[:ids]).map(&:to_i).uniq
-    return render json: { error: 'ids obrigatorios' }, status: :bad_request if ids.empty?
-
-    products = Product.includes(product_specifications: :spec_template, categories: [], company: []).where(id: ids)
-    comparable_templates = SpecTemplate.comparable
-
-    comparisons = comparable_templates.map do |tmpl|
-      {
-        key: tmpl.key,
-        label: tmpl.label,
-        unit: tmpl.unit,
-        type: tmpl.value_type,
-        values: products.map do |product|
-          spec = product.product_specifications.detect { |ps| ps.spec_template_id == tmpl.id }
-          { product_id: product.id, value: spec&.value }
-        end
-      }
-    end
-
-    render json: {
-      products: products.map { |p| p.as_json(include_specs: true) },
-      comparisons: comparisons
-    }
+    result = ProductComparisonService.call(params[:ids])
+    render json: result.fetch(:body), status: result.fetch(:status)
   rescue StandardError => e
     Rails.logger.error("[Products#compare] #{e.message}")
     render json: { error: 'Erro ao comparar produtos' }, status: :internal_server_error
@@ -231,7 +210,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   def set_product
-    @product = Product.find(params[:id])
+    @product = Product.active_status.find(params[:id])
   end
 
   def product_params

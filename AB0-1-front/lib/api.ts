@@ -599,6 +599,26 @@ export interface ProductSpecification {
   seo_weight?: number;
 }
 
+export interface ProductOfferSummary {
+  id: number;
+  price: number | null;
+  stock: number | null;
+  lead_time_days: number | null;
+  installation_available: boolean | null;
+  coverage: unknown;
+  commercial_terms: string | null;
+}
+
+export interface ProductCompanyRelationship {
+  company_id: number;
+  company_name: string;
+  company_slug: string;
+  relationship_type: string;
+  authorized: boolean;
+  territories: unknown;
+  offers: ProductOfferSummary[];
+}
+
 export interface ProductReviewScore {
   id?: number;
   title: string;
@@ -703,6 +723,7 @@ export interface Product {
   category?: Partial<Pick<Category, 'id' | 'name' | 'seo_url'>> | null;
   categories?: Array<Partial<Pick<Category, 'id' | 'name' | 'seo_url'>>>;
   specs?: ProductSpecification[];
+  company_relationships?: ProductCompanyRelationship[];
 }
 
 // Tipo para produtos em destaque no perfil público
