@@ -558,8 +558,16 @@ end
   def ready_for_activation?
     return false if name.blank? || name.length < 2
     return false if email.blank? || !SIMPLE_EMAIL_REGEX.match?(email)
-    return false unless Locations::BrLocations.valid_state?(state)
-    return false unless Locations::BrLocations.valid_city?(state, city)
+    return false unless country_code.to_s.strip.upcase.presence.nil? || country_code.to_s.strip.upcase.match?(/\A[A-Z]{2}\z/)
+
+    if brazilian?
+      return false unless Locations::BrLocations.valid_state?(state)
+      return false unless Locations::BrLocations.valid_city?(state, city)
+    else
+      return false if city.blank?
+      return false if state.present? && Locations::BrLocations.valid_state?(state)
+    end
+
     return false unless categories.any?
     return false unless phone.present? || whatsapp.present? || email_public.present?
 
@@ -894,7 +902,7 @@ end
   end
 
   def brazilian?
-    country_code.blank? || country_code == 'BR'
+    country_code.blank? || country_code.to_s.strip.upcase == 'BR'
   end
 
   def normalize_country_code
@@ -902,16 +910,15 @@ end
   end
 
   def validate_state_in_dataset
+    # A preliminary record may omit its location. Activation enforces presence
+    # separately; supplied values must still pass country-specific validation.
+    return if state.blank?
+
     if brazilian?
-      if state.blank?
-        errors.add(:state, 'obrigatório para empresas no Brasil')
-      elsif !Locations::BrLocations.valid_state?(state)
-        errors.add(:state, 'inválido')
-      end
+      errors.add(:state, 'inválido') unless Locations::BrLocations.valid_state?(state)
       return
     end
 
-    return if state.blank?
     return unless Locations::BrLocations.valid_state?(state)
 
     errors.add(:state, 'não pode ser UF brasileira para empresa internacional')
