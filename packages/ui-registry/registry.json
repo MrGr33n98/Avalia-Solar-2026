@@ -614,6 +614,1217 @@
         "distribution": "internal",
         "status": "prototype"
       }
+    },
+    {
+      "name": "as-intelligence-tokens",
+      "type": "registry:lib",
+      "title": "Avalia Solar UI v2 SDK Tokens",
+      "description": "Container-query density tokens, brand header, numeric indivisibility, and responsive table CSS (Spec 032).",
+      "registryDependencies": [
+        "@avalia-solar/as-tokens"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/v2.css",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/v2.css"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "as-intelligence-contracts",
+      "type": "registry:lib",
+      "title": "Avalia Solar Intelligence SDK Contracts",
+      "description": "Zod v4 contracts, envelope metadata, deterministic metric math, and quote sanitization (Spec 032).",
+      "dependencies": [
+        "zod@^4.2.0"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/contracts.ts",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/contracts.ts"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "as-intelligence-primitives",
+      "type": "registry:lib",
+      "title": "Avalia Solar Intelligence SDK Primitives",
+      "description": "ASWidgetBrandHeader, ASCompanyAvatar, ASNumericValue, ASEvidenceFooter, and SDKWidgetShell.",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-intelligence-tokens",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-primitives",
+        "@avalia-solar/as-host-bridge",
+        "@avalia-solar/as-localization"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/primitives.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/primitives.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "as-intelligence-families",
+      "type": "registry:lib",
+      "title": "Avalia Solar Intelligence 14 Layout Families",
+      "description": "All 14 Spec 032 compact UI v2 layout family views (Comparison, Matrix, Radar, Scorecard, Ranking, Trend, Funnel, Simulator, Network, ActionPlan, Form, Media, SWOT, Integration).",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-host-bridge",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/families.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/families.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "as-intelligence-catalog",
+      "type": "registry:lib",
+      "title": "Avalia Solar Spec 032 159-Entry Catalog",
+      "description": "Full 159-entry candidate deduplication matrix mapping to 42 canonical UI v2 blueprints.",
+      "files": [
+        {
+          "path": "src/sdk/catalog.ts",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/catalog.ts"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "market-intelligence-sdk",
+      "type": "registry:lib",
+      "title": "Market Intelligence SDK (MI01-MI12)",
+      "description": "Suite completa dos 12 widgets de inteligência competitiva, reputação e posicionamento de mercado.",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-contracts",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives",
+        "@avalia-solar/as-intelligence-families"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "company-dashboard-sdk",
+      "type": "registry:lib",
+      "title": "Company Dashboard SDK (CD00-CD13)",
+      "description": "Suite dos 14 blueprints do painel B2B da empresa (Copilot, Success Score, SaaS ROI, Ranking, Buyer Journey, Leads, Propostas, Entitlement).",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-host-bridge",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives",
+        "@avalia-solar/as-intelligence-families"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "enterprise-intelligence-sdk",
+      "type": "registry:lib",
+      "title": "Enterprise Intelligence SDK (9 Priority EI)",
+      "description": "Suite dos 9 blueprints executivos prioritários UI v2 (Competitor Gap, Growth Prioritizer, Revenue Simulator, BCG, Lost Opps, Partner Match, Subscription Value, AI Readiness, ABR).",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-host-bridge",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives",
+        "@avalia-solar/as-intelligence-families"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "public-commerce-sdk",
+      "type": "registry:lib",
+      "title": "Public Commerce SDK (PC01-PC07)",
+      "description": "Suite dos 7 widgets da jornada pública solar (Smart Match, Product Passport, Solar Quote Analyzer, Compatibility, Warranty, Due Diligence, Alternative Brands).",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-host-bridge",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives",
+        "@avalia-solar/as-intelligence-families"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "as-intelligence-standalone",
+      "type": "registry:lib",
+      "title": "Avalia Solar SDK Standalone Bridge",
+      "description": "Standalone MCP App host dispatcher and envelope fallback for UI v2 SDK surfaces.",
+      "dependencies": [
+        "react@^18.2.0"
+      ],
+      "registryDependencies": [
+        "@avalia-solar/as-host-bridge",
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/standalone.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/standalone.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "as-intelligence-sdk",
+      "type": "registry:lib",
+      "title": "Avalia Solar Complete UI SDK Barrel",
+      "description": "Exportação unificada de contratos, primitivas, 14 famílias, catálogo 159-em-42 e todos os 4 SDKs.",
+      "registryDependencies": [
+        "@avalia-solar/as-intelligence-contracts",
+        "@avalia-solar/as-intelligence-primitives",
+        "@avalia-solar/as-intelligence-families",
+        "@avalia-solar/as-intelligence-catalog",
+        "@avalia-solar/market-intelligence-sdk",
+        "@avalia-solar/company-dashboard-sdk",
+        "@avalia-solar/enterprise-intelligence-sdk",
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/index.ts",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/index.ts"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-market-quadrant",
+      "type": "registry:block",
+      "title": "MI01 Market Quadrant",
+      "description": "Matriz 2x2 de posicionamento competitivo no mercado solar.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-competitive-radar",
+      "type": "registry:block",
+      "title": "MI02 Competitive Radar",
+      "description": "Radar multi-eixo comparativo com séries nominais.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-competitive-battlecard",
+      "type": "registry:block",
+      "title": "MI03 Competitive Battlecard",
+      "description": "Comparativo lado a lado reutilizando CompareIntegratorsPayload.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-buyer-intent-radar",
+      "type": "registry:block",
+      "title": "MI04 Buyer Intent Radar",
+      "description": "Radar de sinais observados de intenção do comprador.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-competitive-share-of-voice",
+      "type": "registry:block",
+      "title": "MI05 Competitive Share of Voice",
+      "description": "Distribuição de presença e menções em categorias avaliadas.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-market-opportunity-matrix",
+      "type": "registry:block",
+      "title": "MI06 Market Opportunity Matrix",
+      "description": "Matriz demanda x oferta regional com denominadores declarados.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-product-value-matrix",
+      "type": "registry:block",
+      "title": "MI07 Product Value Matrix",
+      "description": "Comparativo de eficiência, garantia e preço em classes equivalentes.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-ai-visibility-benchmark",
+      "type": "registry:block",
+      "title": "MI08 AI Visibility Benchmark",
+      "description": "Presença e citações em respostas de IAs por conjunto versionado.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-reputation-benchmark",
+      "type": "registry:block",
+      "title": "MI09 Reputation Benchmark",
+      "description": "Comparativo de avaliações aprovadas e tempo de resposta por coorte.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-brand-growth-intelligence",
+      "type": "registry:block",
+      "title": "MI10 Brand Growth Intelligence",
+      "description": "Séries temporais de descoberta, tráfego e conversão da marca.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-smart-reviews-intelligence",
+      "type": "registry:block",
+      "title": "MI11 Smart Reviews Intelligence",
+      "description": "Inteligência de coleta, sentimento e temas em avaliações aprovadas.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "mi-executive-company-scorecard",
+      "type": "registry:block",
+      "title": "MI12 Executive Company Scorecard",
+      "description": "Visão executiva consolidada de dimensões verificadas da empresa.",
+      "registryDependencies": [
+        "@avalia-solar/market-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/market-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/market-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-company-copilot",
+      "type": "registry:block",
+      "title": "CD00 Company Copilot",
+      "description": "Copiloto privado da empresa com sugestões somente leitura e histórico.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-company-success-score",
+      "type": "registry:block",
+      "title": "CD01 Company Success Score",
+      "description": "Índice explicável de adoção e execução do perfil empresarial.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-saas-roi-intelligence",
+      "type": "registry:block",
+      "title": "CD02 SaaS ROI Intelligence",
+      "description": "Receita atribuída e métricas comerciais separadas de ROI causal.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-ranking-intelligence",
+      "type": "registry:block",
+      "title": "CD03 Ranking Intelligence",
+      "description": "Evolução histórica de posição nas categorias com metodologia declarada.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-buyer-journey-graph",
+      "type": "registry:block",
+      "title": "CD04 Buyer Journey Graph",
+      "description": "Funil privado de descoberta até solicitação de orçamento.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-review-collection-center",
+      "type": "registry:block",
+      "title": "CD05 Review Collection Center",
+      "description": "Central de coleta e canais elegíveis de novas avaliações.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-reputation-action-center",
+      "type": "registry:block",
+      "title": "CD06 Reputation Action Center",
+      "description": "Rascunhos assistidos de resposta a avaliações sem envio automático.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-lead-opportunity-matrix",
+      "type": "registry:block",
+      "title": "CD07 Lead Opportunity Matrix",
+      "description": "Matriz de leads qualificados e SLA da conta.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-proposal-intelligence",
+      "type": "registry:block",
+      "title": "CD08 Proposal Intelligence",
+      "description": "Saúde, ciclo e gargalos de propostas comerciais emitidas.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-brand-page-health-audit",
+      "type": "registry:block",
+      "title": "CD09 Brand Page Health Audit",
+      "description": "Auditoria editorial e completude do perfil público da empresa.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-product-portfolio-intelligence",
+      "type": "registry:block",
+      "title": "CD10 Product Portfolio Intelligence",
+      "description": "Performance de SKUs cadastrados e interesse orgânico.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-gated-content-intelligence",
+      "type": "registry:block",
+      "title": "CD11 Gated Content Intelligence",
+      "description": "Conversão de materiais ricos e e-books publicados.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-ads-intelligence",
+      "type": "registry:block",
+      "title": "CD12 Ads Intelligence",
+      "description": "Separação estrita e métricas de campanhas patrocinadas.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "cd-plan-entitlement",
+      "type": "registry:block",
+      "title": "CD13 Plan Entitlement",
+      "description": "Quotas reais, uso do plano e recursos bloqueados sem exagero.",
+      "registryDependencies": [
+        "@avalia-solar/company-dashboard-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/company-dashboard.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/company-dashboard.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-competitor-gap-intelligence",
+      "type": "registry:block",
+      "title": "EI06 Competitor Gap Intelligence",
+      "description": "Comparativo de lacunas por dimensão contra coorte concorrente.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-growth-opportunity-prioritizer",
+      "type": "registry:block",
+      "title": "EI11 Growth Opportunity Prioritizer",
+      "description": "Plano priorizado por impacto x esforço sem execução automática.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-revenue-opportunity-simulator",
+      "type": "registry:block",
+      "title": "EI16 Revenue Opportunity Simulator",
+      "description": "Simulador puro determinístico de receita incremental.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-product-bcg-matrix",
+      "type": "registry:block",
+      "title": "EI21 Product BCG Matrix",
+      "description": "Classificação de portfólio solar por participação x crescimento.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-lost-opportunity-intelligence",
+      "type": "registry:block",
+      "title": "EI17 Lost Opportunity Intelligence",
+      "description": "Diagnóstico de perda no funil e motivos declarados.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-partner-match-intelligence",
+      "type": "registry:block",
+      "title": "EI26 Partner Match Intelligence",
+      "description": "Afinidade técnica entre fabricantes, distribuidores e integradores.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-subscription-value-report",
+      "type": "registry:block",
+      "title": "EI46 Subscription Value Report",
+      "description": "Relatório de valor entregue na assinatura B2B.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-ai-agent-readiness-audit",
+      "type": "registry:block",
+      "title": "EI36 AI Agent Readiness Audit",
+      "description": "Auditoria SWOT e prontidão de dados estruturados para agentes IA.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "ei-annual-business-review",
+      "type": "registry:block",
+      "title": "EI50 Annual Business Review",
+      "description": "Revisão executiva anual com evidências de período e tendência.",
+      "registryDependencies": [
+        "@avalia-solar/enterprise-intelligence-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/enterprise-intelligence.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/enterprise-intelligence.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-smart-company-match",
+      "type": "registry:block",
+      "title": "PC01 Smart Company Match",
+      "description": "Correspondência factual de integradores sem vencedor absoluto.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-product-passport",
+      "type": "registry:block",
+      "title": "PC02 Product Passport",
+      "description": "Passaporte técnico verificável de equipamento solar.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-solar-quote-analyzer",
+      "type": "registry:block",
+      "title": "PC03 Solar Quote Analyzer",
+      "description": "Analisador privado de orçamento solar com redação de PII e prompt injection.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-product-compatibility-checker",
+      "type": "registry:block",
+      "title": "PC04 Product Compatibility Checker",
+      "description": "Verificador de compatibilidade técnica com unknown quando faltar firmware.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-warranty-intelligence",
+      "type": "registry:block",
+      "title": "PC05 Warranty Intelligence",
+      "description": "Inteligência de cobertura e termos públicos de garantia.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-company-due-diligence",
+      "type": "registry:block",
+      "title": "PC06 Company Due Diligence",
+      "description": "Verificação pública estruturada de histórico e sinais da empresa.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
+    },
+    {
+      "name": "pc-alternative-brands-explorer",
+      "type": "registry:block",
+      "title": "PC07 Alternative Brands Explorer",
+      "description": "Exploração imparcial de fabricantes e integradores equivalentes.",
+      "registryDependencies": [
+        "@avalia-solar/public-commerce-sdk"
+      ],
+      "files": [
+        {
+          "path": "src/sdk/public-commerce.tsx",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/public-commerce.tsx"
+        }
+      ],
+      "meta": {
+        "version": "0.2.0",
+        "license": "UNLICENSED",
+        "distribution": "internal",
+        "status": "implemented"
+      }
     }
   ]
 }

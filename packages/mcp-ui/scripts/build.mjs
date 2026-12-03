@@ -23,6 +23,52 @@ const SURFACES = [
   { id: 'compare', entry: 'entries/compare.html', uri: 'ui://avalia-solar/compare/v1.html' },
   { id: 'categories', entry: 'entries/categories.html', uri: 'ui://avalia-solar/categories/v1.html' },
   { id: 'storefront', entry: 'entries/storefront.html', uri: 'ui://avalia-solar/storefront/v1.html' },
+  { id: 'battlecard', entry: 'entries/battlecard.html', uri: 'ui://avalia-solar/battlecard/v2.html' },
+  {
+    id: 'market-radar',
+    entry: 'entries/market-radar.html',
+    uri: 'ui://avalia-solar/market-radar/v2.html',
+  },
+  {
+    id: 'reputation-intelligence',
+    entry: 'entries/reputation-intelligence.html',
+    uri: 'ui://avalia-solar/reputation-intelligence/v2.html',
+  },
+  {
+    id: 'company-copilot',
+    entry: 'entries/company-copilot.html',
+    uri: 'ui://avalia-solar/company-copilot/v2.html',
+  },
+  {
+    id: 'company-operations',
+    entry: 'entries/company-operations.html',
+    uri: 'ui://avalia-solar/company-operations/v2.html',
+  },
+  {
+    id: 'enterprise-analytics',
+    entry: 'entries/enterprise-analytics.html',
+    uri: 'ui://avalia-solar/enterprise-analytics/v2.html',
+  },
+  {
+    id: 'enterprise-simulator',
+    entry: 'entries/enterprise-simulator.html',
+    uri: 'ui://avalia-solar/enterprise-simulator/v2.html',
+  },
+  {
+    id: 'enterprise-review',
+    entry: 'entries/enterprise-review.html',
+    uri: 'ui://avalia-solar/enterprise-review/v2.html',
+  },
+  {
+    id: 'public-commerce-match',
+    entry: 'entries/public-commerce-match.html',
+    uri: 'ui://avalia-solar/public-commerce-match/v2.html',
+  },
+  {
+    id: 'public-quote-analyzer',
+    entry: 'entries/public-quote-analyzer.html',
+    uri: 'ui://avalia-solar/public-quote-analyzer/v2.html',
+  },
 ];
 
 async function run() {

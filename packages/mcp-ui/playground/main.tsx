@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../src/design/tokens.css';
 import '../src/design/motion.css';
+import '../src/sdk/v2.css';
 import { HostProvider } from '../src/bridge/host-adapter';
-import { PLAYGROUND_ITEMS, type PreviewState } from './items';
+import { PLAYGROUND_GROUPS, PLAYGROUND_ITEMS, type PreviewState } from './items';
 
 const WIDTHS = [280, 320, 360, 390, 480, 720, 960, 1120] as const;
 const STATES: PreviewState[] = ['ready', 'loading', 'empty', 'error'];
@@ -33,7 +34,7 @@ const Playground: React.FC = () => {
         <p role="note" style={{ fontWeight: 700, color: 'var(--as-danger)', margin: '0 0 8px' }}>
           FIXTURE / NÃO PRODUÇÃO
         </p>
-        {(['Marketplace', 'Trust'] as const).map((group) => (
+        {PLAYGROUND_GROUPS.map((group) => (
           <section key={group}>
             <h2 style={{ fontSize: 13, margin: '12px 0 4px' }}>{group}</h2>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>

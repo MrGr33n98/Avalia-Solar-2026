@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sdk": "./src/sdk/index.ts",
+    "./sdk/v2.css": "./src/sdk/v2.css"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
