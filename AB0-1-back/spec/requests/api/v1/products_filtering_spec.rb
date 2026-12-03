@@ -268,6 +268,30 @@ RSpec.describe 'Api::V1::Products', type: :request do
     end
   end
 
+  describe 'disabled technical filtering' do
+    around do |example|
+      previous = ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED']
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = 'false'
+      example.run
+    ensure
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = previous
+    end
+
+    it 'advertises the disabled capability' do
+      get '/api/v1/products/filters'
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)['technical_filters_enabled']).to eq(false)
+    end
+
+    it 'does not silently return unfiltered products or facets' do
+      ['/api/v1/products', '/api/v1/products/filters'].each do |path|
+        get path, params: { product_type: 'solar.painel' }
+        expect(response).to have_http_status(:service_unavailable)
+        expect(JSON.parse(response.body).dig('error', 'code')).to eq('TECHNICAL_FILTERS_DISABLED')
+      end
+    end
+  end
+
   describe 'gated technical filtering' do
     around do |example|
       previous = ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED']

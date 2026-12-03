@@ -7,6 +7,7 @@ export type InitialProducts = {
   data: Product[];
   meta: { total: number; page: number; per_page: number; total_pages: number };
   filters: {
+    technical_filters_enabled?: boolean;
     filters?: unknown[];
     categories?: unknown[];
     companies?: unknown[];
