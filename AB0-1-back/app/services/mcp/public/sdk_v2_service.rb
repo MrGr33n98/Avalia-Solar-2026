@@ -258,7 +258,7 @@ module Mcp
       def log_share(value, max_value)
         return 0.0 unless max_value.positive?
 
-        (Math.log1p(value) / Math.log1p(max_value) * 100).round(1)
+        (Math.log(1 + value) / Math.log(1 + max_value) * 100).round(1)
       end
 
       def market_summary(total, avg)
