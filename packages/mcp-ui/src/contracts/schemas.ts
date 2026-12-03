@@ -95,8 +95,20 @@ export const ListSolarCategoriesPayloadSchema = createEnvelopeSchema(
   })
 );
 
+/** Identidade pública da empresa nos payloads v1 (mesmo formato do SDK v2). */
+export const PublicCompanyIdentitySchema = z.object({
+  company_id: z.number().int().positive(),
+  name: z.string().min(1),
+  slug: z.string().min(1),
+  logo_url: z.string().url().nullable().optional(),
+  image_version: z.string().nullable().optional(),
+  profile_url: z.string().url().optional(),
+  verification_state: z.enum(['platform_verified', 'unverified']),
+});
+
 export const GetIntegratorReputationPayloadSchema = createEnvelopeSchema(
   z.object({
+    company: PublicCompanyIdentitySchema.optional(),
     total_approved: z.number().int().min(0),
     average_rating: z.number().min(1).max(5).nullable(),
     rating_distribution: z.record(z.string(), z.number().int().min(0)),

@@ -6,6 +6,15 @@ module Mcp
     class SdkV2Service
       B = SdkV2Builders
 
+      # Metodologia pública e determinística do quadrante (MI01). Sem ela o widget trata o
+      # posicionamento como não aprovado e mostra só "amostra insuficiente", sem plot nem logos.
+      MARKET_QUADRANT_METHODOLOGY = {
+        id: 'market-quadrant-approved-reviews',
+        version: '1.0.0',
+        label: 'Volume e nota de avaliações aprovadas',
+        approved: true
+      }.freeze
+
       def call(name:, arguments:)
         args = InputValidator.normalize(name, arguments)
         case name
@@ -28,19 +37,23 @@ module Mcp
         scope = filtered_company_scope(args)
         companies = scope.order(Arel.sql('companies.rating_avg DESC NULLS LAST, companies.rating_count DESC NULLS LAST'))
                          .limit(args['limit'] || 12)
-        points = companies.map { |company| market_point(company) }
+        points = quadrant_points(companies)
         segments = Category.where(status: 'active').order(:name).limit(6).map do |cat|
           { id: cat.seo_url, label: cat.name }
         end
         build_response('MI01', 'platform_derived', {
-          xAxisLabel: 'Avaliações aprovadas',
-          yAxisLabel: 'Nota média (0–5)',
+          xAxisLabel: 'Volume de avaliações',
+          yAxisLabel: 'Nota média',
+          xMid: median(points.filter_map { |pt| pt[:eligible] ? pt[:x] : nil }),
+          yMid: median(points.filter_map { |pt| pt[:eligible] ? pt[:y] : nil }),
           points: points,
           segments: segments
         }, [
           'Posicionamento baseado apenas em avaliações aprovadas e contagem pública.',
+          'Volume em escala logarítmica relativa à maior empresa do recorte; nota de 0 a 5 convertida para 0 a 100.',
           'Patrocínio nunca altera coordenadas do quadrante.'
-        ], scope_info: { region: args['state'], segment_id: args['category_slug'] }.compact)
+        ], scope_info: { region: args['state'], segment_id: args['category_slug'] }.compact,
+           methodology: MARKET_QUADRANT_METHODOLOGY)
       end
 
       def reputation_intelligence(args)
@@ -200,8 +213,9 @@ module Mcp
         }, ['Validação preliminar baseada apenas nos dados informados e catálogo público.'])
       end
 
-      def build_response(widget, source_type, props, limitations, scope_info: nil)
-        meta = B.meta_block(source_type: source_type, limitations: limitations, scope: scope_info)
+      def build_response(widget, source_type, props, limitations, scope_info: nil, methodology: nil)
+        meta = B.meta_block(source_type: source_type, limitations: limitations, scope: scope_info,
+                            methodology: methodology)
         B.envelope(widget: widget, meta: meta, props: props, limitations: limitations, source_type: source_type)
       end
 
@@ -219,17 +233,47 @@ module Mcp
         scope
       end
 
-      def market_point(company)
-        stats = B.review_stats(company)
+      # O plot do SDK (MatrixPlotView) desenha em 0–100 nos dois eixos. Antes o backend
+      # mandava a contagem bruta (x) e a nota 0–5 (y), e todos os pontos colapsavam na base.
+      def quadrant_points(companies)
+        stats = companies.to_h { |company| [company.id, B.review_stats(company)] }
+        max_total = stats.values.map { |row| row[:total].to_i }.max.to_i
+        companies.map { |company| market_point(company, stats.fetch(company.id), max_total) }
+      end
+
+      def market_point(company, stats, max_total)
+        total = stats[:total].to_i
+        avg = stats[:avg]
         {
           id: "co-#{company.id}",
           label: company.name,
-          x: stats[:total],
-          y: stats[:avg],
+          x: log_share(total, max_total),
+          y: avg.nil? ? nil : (avg.to_f * 20).round(1),
           company: B.company_identity(company),
-          eligible: !stats[:avg].nil?,
-          summary: "#{stats[:total]} avaliações"
+          eligible: !avg.nil? && total.positive?,
+          summary: market_summary(total, avg)
         }
+      end
+
+      def log_share(value, max_value)
+        return 0.0 unless max_value.positive?
+
+        (Math.log(1 + value) / Math.log(1 + max_value) * 100).round(1)
+      end
+
+      def market_summary(total, avg)
+        reviews = total == 1 ? '1 avaliação aprovada' : "#{total} avaliações aprovadas"
+        return reviews if avg.nil?
+
+        "#{reviews} · nota #{format('%.1f', avg).tr('.', ',')}"
+      end
+
+      def median(values)
+        return nil if values.empty?
+
+        sorted = values.sort
+        mid = sorted.length / 2
+        (sorted.length.odd? ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2.0).round(1)
       end
 
       def comparison_row(id, label, unit, higher_is_better, companies)

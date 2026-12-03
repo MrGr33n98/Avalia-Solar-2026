@@ -1,11 +1,11 @@
 import React from 'react';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  SDK_SCHEMA_VERSION,
-  type IntelligenceEnvelopeMeta,
-  type SdkSourceType,
-  type WidgetState,
+import type {
+  IntelligenceEnvelopeMeta,
+  SdkSourceType,
+  WidgetState,
 } from './contracts';
+import { SDK_SCHEMA_VERSION } from './domain';
 import { SDKWidgetShell } from './primitives';
 
 export type StandaloneWidgetComponent = React.ComponentType<Record<string, unknown>>;

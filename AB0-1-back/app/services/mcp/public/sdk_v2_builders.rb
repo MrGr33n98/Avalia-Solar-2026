@@ -9,21 +9,11 @@ module Mcp
       module_function
 
       def safe_logo_url(company)
-        url = company.logo_url.to_s.strip
-        url.start_with?('https://') ? url : nil
-      rescue StandardError
-        nil
+        CompanyIdentity.safe_logo_url(company)
       end
 
       def company_identity(company)
-        {
-          company_id: company.id,
-          name: company.name.to_s.first(160),
-          slug: company.slug,
-          logo_url: safe_logo_url(company),
-          profile_url: "#{PROFILE_ORIGIN}/companies/#{company.slug}",
-          verification_state: company.verified? ? 'platform_verified' : 'unverified'
-        }
+        CompanyIdentity.build(company)
       end
 
       def metric(id:, label:, value:, unit: 'count', status: nil, display_text: nil, note: nil)

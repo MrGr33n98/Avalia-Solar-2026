@@ -41,6 +41,21 @@ module Mcp
     PUBLIC_ID = { 'type' => 'integer', 'minimum' => 1 }.freeze
     PAGE_LIMIT = { 'type' => 'integer', 'minimum' => 1, 'maximum' => MAX_LIMIT }.freeze
     CURSOR = { 'type' => 'string', 'minLength' => 1, 'maxLength' => 512 }.freeze
+    # Identidade pública da empresa (logo, nome e selo), igual em todos os widgets.
+    COMPANY_IDENTITY = {
+      'type' => 'object',
+      'properties' => {
+        'company_id' => PUBLIC_ID,
+        'name' => { 'type' => 'string' },
+        'slug' => { 'type' => 'string' },
+        'logo_url' => { 'type' => %w[string null] },
+        'image_version' => { 'type' => %w[string null] },
+        'profile_url' => { 'type' => 'string' },
+        'verification_state' => { 'type' => 'string', 'enum' => %w[platform_verified unverified] }
+      },
+      'required' => %w[company_id name slug verification_state],
+      'additionalProperties' => false
+    }.freeze
 
     class << self
       def list
@@ -219,6 +234,7 @@ module Mcp
         input: COMPANY_REFERENCE,
         output: envelope(
           {
+            'company' => COMPANY_IDENTITY,
             'total_approved' => { 'type' => 'integer', 'minimum' => 0 },
             'average_rating' => { 'type' => %w[number null], 'minimum' => 1, 'maximum' => 5 },
             'rating_distribution' => { 'type' => 'object' },

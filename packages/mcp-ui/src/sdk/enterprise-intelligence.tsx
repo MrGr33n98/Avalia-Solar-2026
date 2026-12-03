@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  calculateRevenueSimulation,
-  type CompanyIdentity,
-  type IntelligenceEnvelopeMeta,
-  type IntelligenceMetric,
+import type {
+  CompanyIdentity,
+  IntelligenceEnvelopeMeta,
+  IntelligenceMetric,
 } from './contracts';
+import { calculateRevenueSimulation } from './domain';
 import {
   ActionPlanView,
   ComparisonMatrixView,
@@ -53,9 +53,9 @@ export const CompetitorGapIntelligence: React.FC<CompetitorGapIntelligenceProps>
 }) => (
   <SDKWidgetShell
     widgetId="EI06"
-    moduleLabel="Competitive Intelligence"
-    title="Competitive Gap Analysis"
-    subtitle="Delta calculado frente ao melhor valor válido da coorte — desconhecidos nunca imputados"
+    moduleLabel="Inteligência competitiva"
+    title="Análise de lacunas competitivas"
+    subtitle="Diferença para o melhor resultado entre empresas parecidas"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -99,9 +99,9 @@ export const GrowthOpportunityPrioritizer: React.FC<GrowthOpportunityPrioritizer
 }) => (
   <SDKWidgetShell
     widgetId="EI11"
-    moduleLabel="Growth Intelligence"
+    moduleLabel="Inteligência de crescimento"
     title="Priorizador de Oportunidades de Crescimento"
-    subtitle="Impacto estimado versus esforço operacional (sem execução automática)"
+    subtitle="Impacto estimado versus esforço de cada ação"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -123,26 +123,33 @@ export const GrowthOpportunityPrioritizer: React.FC<GrowthOpportunityPrioritizer
 export interface RevenueOpportunitySimulatorProps {
   meta: IntelligenceEnvelopeMeta;
   company: CompanyIdentity;
-  initialVisits?: number;
-  initialConversionRatePct?: number;
-  initialCloseRatePct?: number;
-  initialAverageTicketBrl?: number;
+  initialVisits?: number | null;
+  initialConversionRatePct?: number | null;
+  initialCloseRatePct?: number | null;
+  initialAverageTicketBrl?: number | null;
   onRetry?: () => void;
+}
+
+function parseOptionalNumber(raw: string): number | null {
+  if (raw.trim() === '') return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export const RevenueOpportunitySimulator: React.FC<RevenueOpportunitySimulatorProps> = ({
   meta,
   company,
-  initialVisits = 1200,
-  initialConversionRatePct = 4.5,
-  initialCloseRatePct = 18,
-  initialAverageTicketBrl = 28500,
+  // Sem valores inventados: o que o backend não informa fica vazio para o usuário preencher.
+  initialVisits = null,
+  initialConversionRatePct = null,
+  initialCloseRatePct = null,
+  initialAverageTicketBrl = null,
   onRetry,
 }) => {
-  const [visits, setVisits] = useState(initialVisits);
-  const [conversionRatePct, setConversionRatePct] = useState(initialConversionRatePct);
-  const [closeRatePct, setCloseRatePct] = useState(initialCloseRatePct);
-  const [averageTicketBrl, setAverageTicketBrl] = useState(initialAverageTicketBrl);
+  const [visits, setVisits] = useState<number | null>(initialVisits);
+  const [conversionRatePct, setConversionRatePct] = useState<number | null>(initialConversionRatePct);
+  const [closeRatePct, setCloseRatePct] = useState<number | null>(initialCloseRatePct);
+  const [averageTicketBrl, setAverageTicketBrl] = useState<number | null>(initialAverageTicketBrl);
 
   const result = calculateRevenueSimulation({
     visits,
@@ -161,9 +168,9 @@ export const RevenueOpportunitySimulator: React.FC<RevenueOpportunitySimulatorPr
   return (
     <SDKWidgetShell
       widgetId="EI16"
-      moduleLabel="Revenue Intelligence"
+      moduleLabel="Inteligência de receita"
       title="Simulador de Oportunidade de Receita"
-      subtitle="Cálculo local determinístico: Contatos = Visitas × Conversão; Vendas = Contatos × Fechamento"
+      subtitle="Vendas = visitas × conversão × fechamento"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -210,8 +217,9 @@ export const RevenueOpportunitySimulator: React.FC<RevenueOpportunitySimulatorPr
                   min={0}
                   step={10}
                   className="as-input"
-                  value={visits}
-                  onChange={(e) => setVisits(Number(e.target.value))}
+                  value={visits ?? ''}
+                  placeholder="Informe"
+                  onChange={(e) => setVisits(parseOptionalNumber(e.target.value))}
                 />
               </label>
               <label className="as-sdk-stack" style={{ gap: '4px', fontSize: '0.75rem' }}>
@@ -222,8 +230,9 @@ export const RevenueOpportunitySimulator: React.FC<RevenueOpportunitySimulatorPr
                   max={100}
                   step={0.1}
                   className="as-input"
-                  value={conversionRatePct}
-                  onChange={(e) => setConversionRatePct(Number(e.target.value))}
+                  value={conversionRatePct ?? ''}
+                  placeholder="Informe"
+                  onChange={(e) => setConversionRatePct(parseOptionalNumber(e.target.value))}
                 />
               </label>
               <label className="as-sdk-stack" style={{ gap: '4px', fontSize: '0.75rem' }}>
@@ -234,8 +243,9 @@ export const RevenueOpportunitySimulator: React.FC<RevenueOpportunitySimulatorPr
                   max={100}
                   step={0.5}
                   className="as-input"
-                  value={closeRatePct}
-                  onChange={(e) => setCloseRatePct(Number(e.target.value))}
+                  value={closeRatePct ?? ''}
+                  placeholder="Informe"
+                  onChange={(e) => setCloseRatePct(parseOptionalNumber(e.target.value))}
                 />
               </label>
               <label className="as-sdk-stack" style={{ gap: '4px', fontSize: '0.75rem' }}>
@@ -245,8 +255,9 @@ export const RevenueOpportunitySimulator: React.FC<RevenueOpportunitySimulatorPr
                   min={0}
                   step={500}
                   className="as-input"
-                  value={averageTicketBrl}
-                  onChange={(e) => setAverageTicketBrl(Number(e.target.value))}
+                  value={averageTicketBrl ?? ''}
+                  placeholder="Informe"
+                  onChange={(e) => setAverageTicketBrl(parseOptionalNumber(e.target.value))}
                 />
               </label>
             </div>
@@ -278,7 +289,7 @@ export const ProductBCGMatrix: React.FC<ProductBCGMatrixProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="EI21"
-    moduleLabel="Product Intelligence"
+    moduleLabel="Inteligência de produtos"
     title={usesRealShareAndGrowth ? 'Matriz BCG de Portfólio' : 'Matriz de Demanda e Adoção (Proxy)'}
     subtitle={
       usesRealShareAndGrowth
@@ -331,9 +342,9 @@ export const LostOpportunityIntelligence: React.FC<LostOpportunityIntelligencePr
   return (
     <SDKWidgetShell
       widgetId="EI17"
-      moduleLabel="Revenue Recovery"
+      moduleLabel="Recuperação de receita"
       title="Inteligência de Oportunidades Perdidas"
-      subtitle="Totais reconciliados — causas desconhecidas não são convertidas em inferência"
+      subtitle="Oportunidades perdidas e motivos registrados"
       badgeText={reconciled ? 'Totais reconciliados' : 'Divergência de reconciliação'}
       badgeTone={reconciled ? 'verified' : 'warning'}
       state={meta.state}
@@ -389,9 +400,9 @@ export const PartnerMatchIntelligence: React.FC<PartnerMatchIntelligenceProps> =
   return (
     <SDKWidgetShell
       widgetId="EI26"
-      moduleLabel="Partner Intelligence"
+      moduleLabel="Inteligência de parceiros"
       title="Compatibilidade de Parceiros Comerciais"
-      subtitle="Afinidade explicada por cobertura e categoria (não presume vínculo formal)"
+      subtitle="Afinidade por região atendida e categoria"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -469,9 +480,9 @@ export const SubscriptionValueReport: React.FC<SubscriptionValueReportProps> = (
 }) => (
   <SDKWidgetShell
     widgetId="EI46"
-    moduleLabel="SaaS Value"
+    moduleLabel="Valor da assinatura"
     title="Relatório de Valor da Assinatura"
-    subtitle="Uso de recursos e retorno atribuído no período — sem confundir receita com lucro"
+    subtitle="Recursos usados e retorno atribuído no período"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -485,7 +496,7 @@ export const SubscriptionValueReport: React.FC<SubscriptionValueReportProps> = (
     <div className="as-sdk-stack">
       <ASCompanyIdentityRow
         company={company}
-        size={48}
+        size={40}
         action={
           <ASNumericValue
             value={headlineMetric.value}
@@ -520,9 +531,9 @@ export const AIAgentReadinessAudit: React.FC<AIAgentReadinessAuditProps> = ({
   return (
     <SDKWidgetShell
       widgetId="EI36"
-      moduleLabel="Agentic Commerce"
+      moduleLabel="Comércio assistido"
       title="Auditoria de Prontidão para Agentes IA"
-      subtitle="Requisitos estruturais observados — prontidão técnica não garante recomendação em modelos"
+      subtitle="Requisitos do perfil para aparecer em assistentes de IA"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -536,7 +547,7 @@ export const AIAgentReadinessAudit: React.FC<AIAgentReadinessAuditProps> = ({
       <div className="as-sdk-stack">
         <ASCompanyIdentityRow
           company={company}
-          size={48}
+          size={40}
           action={
             showScore && readinessScore ? (
               <ASNumericValue
@@ -588,9 +599,9 @@ export const AnnualBusinessReview: React.FC<AnnualBusinessReviewProps> = ({
   return (
     <SDKWidgetShell
       widgetId="EI50"
-      moduleLabel="Executive Business Review"
+      moduleLabel="Revisão executiva"
       title="Revisão Executiva de Negócio"
-      subtitle="Síntese periódica autorizada — plano sugerido não é executado automaticamente"
+      subtitle="Resumo do período e próximos passos sugeridos"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -602,7 +613,7 @@ export const AnnualBusinessReview: React.FC<AnnualBusinessReviewProps> = ({
       onRetry={onRetry}
     >
       <div className="as-sdk-stack">
-        <ASCompanyIdentityRow company={company} size={64} />
+        <ASCompanyIdentityRow company={company} size={56} />
         <div className="as-sdk-filter-bar" role="tablist" aria-label="Dimensões da revisão">
           <button
             type="button"

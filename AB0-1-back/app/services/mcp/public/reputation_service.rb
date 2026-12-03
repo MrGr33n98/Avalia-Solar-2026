@@ -23,6 +23,7 @@ module Mcp
           data_as_of: Time.current.utc.iso8601,
           source_type: 'review_aggregate',
           data: {
+            company: CompanyIdentity.build(company),
             total_approved: total,
             average_rating: total.positive? ? approved.average(:rating)&.to_f&.round(2) : nil,
             rating_distribution: distribution,

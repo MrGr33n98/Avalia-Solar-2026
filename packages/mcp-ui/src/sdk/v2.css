@@ -135,28 +135,6 @@
   margin: 0;
 }
 
-/* ASCompanyAvatar: círculo estável, object-fit contain, fundo claro neutro preservando logo no dark mode */
-.as-sdk-avatar {
-  border-radius: 50%;
-  border: 1px solid var(--as-border-subtle);
-  background: #ffffff;
-  color: #0f172a;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.as-sdk-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
 /* ASNumericValue: valor numérico absolutamente indivisível (G16) */
 .as-num-group {
   display: inline-flex;
@@ -175,10 +153,13 @@
   flex-shrink: 0;
 }
 
-.as-num-unknown {
+/* Especificidade maior que .as-sdk-kpi-value: "Não informado" em 22 px estourava o tile
+   de KPI em 320 px (o texto é indivisível por design). */
+.as-num-unknown,
+.as-num-indivisible.as-num-unknown {
   font-size: 0.75rem;
   line-height: 1rem;
-  color: var(--as-text-subtle);
+  color: var(--as-text-muted);
   white-space: nowrap;
 }
 
@@ -239,6 +220,12 @@
   white-space: nowrap;
 }
 
+.as-sdk-pill-wrap {
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .as-sdk-pill[data-tone="verified"],
 .as-sdk-pill[data-tone="positive"] {
   background: var(--as-brand-green-soft);
@@ -295,6 +282,19 @@
   white-space: nowrap;
 }
 
+/* Primeira coluna fixa: na rolagem horizontal o usuário não perde o critério da linha. */
+.as-comp-table tbody th[scope="row"],
+.as-comp-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--as-bg);
+}
+
+.as-comp-table thead th:first-child {
+  background: var(--as-bg-subtle);
+}
+
 .as-comp-table thead th {
   background: var(--as-bg-subtle);
   font-weight: 600;
@@ -331,7 +331,9 @@
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
 }
 
 .as-sdk-btn-primary {
@@ -351,6 +353,25 @@
   background: var(--as-brand-primary-soft);
   border-color: var(--as-brand-primary);
   color: var(--as-brand-link);
+}
+
+/* Botão de conteúdo (legendas, sugestões): texto à esquerda e quebra natural. */
+.as-sdk-btn-content {
+  justify-content: flex-start;
+  text-align: start;
+  max-width: 100%;
+}
+
+.as-sdk-company-link {
+  color: var(--as-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.as-sdk-company-link:hover,
+.as-sdk-company-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Visualization containers */

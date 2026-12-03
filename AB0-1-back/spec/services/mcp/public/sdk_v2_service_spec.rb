@@ -62,6 +62,24 @@ RSpec.describe Mcp::Public::SdkV2Service do
       end
     end
 
+    it 'normaliza o quadrante do market radar para 0–100 e declara a metodologia' do
+      allow(Mcp::Public::SdkV2Builders).to receive(:review_stats) do |row|
+        row.id == company.id ? { total: 120, avg: 4.8 } : { total: 3, avg: 4.0 }
+      end
+
+      payload = Mcp::Public::Executor.call(name: 'get_market_radar', arguments: {}, principal: 'anon')
+      data = Mcp::Public::OutputValidator.validate!(name: 'get_market_radar', payload: payload)['data']
+      points = data.dig('props', 'points').index_by { |pt| pt.dig('company', 'company_id') }
+
+      expect(data.dig('meta', 'methodology', 'approved')).to be(true)
+      expect(points.fetch(company.id)).to include('x' => 100.0, 'y' => 96.0, 'eligible' => true)
+      expect(points.fetch(peer.id)['x']).to be_within(0.2).of(28.9)
+      expect(points.fetch(peer.id)['y']).to eq(80.0)
+      expect(points.values.map { |pt| pt['x'] }).to all(be_between(0, 100))
+      expect(data.dig('props', 'xMid')).to be_between(0, 100)
+      expect(points.fetch(company.id)['summary']).to eq('120 avaliações aprovadas · nota 4,8')
+    end
+
     it 'executes get_reputation_intelligence for a company slug and passes OutputValidator' do
       payload = Mcp::Public::Executor.call(
         name: 'get_reputation_intelligence',

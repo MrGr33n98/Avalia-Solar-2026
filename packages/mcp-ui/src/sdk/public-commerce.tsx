@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  calculateQuoteMetrics,
-  sanitizeQuoteText,
-  type CompanyIdentity,
-  type IntelligenceEnvelopeMeta,
-  type IntelligenceMetric,
+import type {
+  CompanyIdentity,
+  IntelligenceEnvelopeMeta,
+  IntelligenceMetric,
 } from './contracts';
+import { calculateQuoteMetrics, sanitizeQuoteText } from './domain';
 import {
   ComparisonMatrixView,
   FormEditorView,
@@ -55,7 +54,7 @@ export const SmartCompanyMatch: React.FC<SmartCompanyMatchProps> = ({
   return (
     <SDKWidgetShell
       widgetId="PC01"
-      moduleLabel="Public Discovery"
+      moduleLabel="Descoberta pública"
       title="Correspondência Inteligente de Empresas"
       subtitle={`Critérios ativos: ${criteriaQuery} (sem ordenação patrocinada ou vencedor absoluto)`}
       state={meta.state}
@@ -145,7 +144,7 @@ export const ProductPassport: React.FC<ProductPassportProps> = ({
   return (
     <SDKWidgetShell
       widgetId="PC02"
-      moduleLabel="Product Passport"
+      moduleLabel="Passaporte do produto"
       title={productName}
       subtitle={`SKU público: ${sku} · ${categoryLabel} (sem dados de proprietário ou serial privado)`}
       badgeText="Passaporte Público SKU"
@@ -256,9 +255,9 @@ export const SolarQuoteAnalyzer: React.FC<SolarQuoteAnalyzerProps> = ({
   return (
     <SDKWidgetShell
       widgetId="PC03"
-      moduleLabel="Quote Analyzer"
+      moduleLabel="Análise de orçamento"
       title="Analisador Privado de Orçamento Solar"
-      subtitle="Análise documental isolada na sessão — sem envio automático ou venda de leads"
+      subtitle="Seus dados ficam nesta conversa, sem envio a empresas"
       badgeText="Sessão privada isolada"
       badgeTone="verified"
       state={meta.state}
@@ -276,7 +275,7 @@ export const SolarQuoteAnalyzer: React.FC<SolarQuoteAnalyzerProps> = ({
           <div className="as-sdk-row as-sdk-wrap">
             {identifiedBrands.map((brand) => (
               <span key={brand.company_id} className="as-sdk-pill">
-                <ASCompanyAvatar company={brand} size={24} decorative />
+                <ASCompanyAvatar company={brand} size={32} decorative />
                 <span>{brand.name}</span>
               </span>
             ))}
@@ -427,9 +426,9 @@ export const ProductCompatibilityChecker: React.FC<ProductCompatibilityCheckerPr
   return (
     <SDKWidgetShell
       widgetId="PC04"
-      moduleLabel="Technical Compatibility"
+      moduleLabel="Compatibilidade técnica"
       title="Verificador de Compatibilidade Técnica"
-      subtitle="Baseado exclusivamente em modelo exato e firmware documentado — nunca inferido pela marca"
+      subtitle="Compatibilidade pelo modelo e firmware documentados"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -445,7 +444,7 @@ export const ProductCompatibilityChecker: React.FC<ProductCompatibilityCheckerPr
           <div className="as-sdk-row as-sdk-wrap">
             {manufacturers.map((m) => (
               <span key={m.company_id} className="as-sdk-pill">
-                <ASCompanyAvatar company={m} size={24} decorative />
+                <ASCompanyAvatar company={m} size={32} decorative />
                 <span>{m.name}</span>
               </span>
             ))}
@@ -514,7 +513,7 @@ export const WarrantyIntelligence: React.FC<WarrantyIntelligenceProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="PC05"
-    moduleLabel="Warranty Intelligence"
+    moduleLabel="Inteligência de garantias"
     title="Comparador de Garantias por SKU e Mercado"
     subtitle={`Termos versionados (${termsVersion}) — ausência de dado não equivale a ausência de garantia`}
     state={meta.state}
@@ -552,9 +551,9 @@ export const CompanyDueDiligence: React.FC<CompanyDueDiligenceProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="PC06"
-    moduleLabel="Trust Intelligence"
+    moduleLabel="Inteligência de reputação"
     title="Checklist Público de Due Diligence"
-    subtitle="Verificação cadastral na plataforma não equivale a certificação ou garantia de execução"
+    subtitle="Itens para conferir antes de fechar com a empresa"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -566,7 +565,7 @@ export const CompanyDueDiligence: React.FC<CompanyDueDiligenceProps> = ({
     onRetry={onRetry}
   >
     <div className="as-sdk-stack">
-      <ASCompanyIdentityRow company={company} size={48} />
+      <ASCompanyIdentityRow company={company} size={40} />
       <IntegrationStatusView checks={checks} />
     </div>
   </SDKWidgetShell>
@@ -598,9 +597,9 @@ export const AlternativeBrandsExplorer: React.FC<AlternativeBrandsExplorerProps>
   return (
     <SDKWidgetShell
       widgetId="PC07"
-      moduleLabel="Alternative Explorer"
+      moduleLabel="Explorador de alternativas"
       title="Alternativas Comparáveis no Mercado"
-      subtitle="Alternativa não pressupõe equivalência técnica idêntica nem ordenação paga"
+      subtitle="Opções parecidas, sem ordem paga"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
