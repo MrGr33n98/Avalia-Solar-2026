@@ -80,6 +80,39 @@ test.describe('carrossel compacto de categorias de produtos', () => {
     }
   });
 
+  test('grade mobile possui duas colunas e lista continua disponível', async ({ page }) => {
+    const data = [
+      { id: 901, name: 'Bateria de teste A', price: 1000, status: 'active', featured: true, company: { id: 1, name: 'Fornecedor de teste', verified: true } },
+      { id: 902, name: 'Bateria de teste B com nome longo', price: 2000, status: 'active', company: { id: 2, name: 'Fornecedor de teste B' } },
+    ];
+    await page.route(/\/api\/v1\/products(?:\?|$)/, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data, meta: { total: 2, page: 1, per_page: 12, total_pages: 1 } }),
+    }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/products');
+    // Alterar ordenação força uma consulta client-side mesmo com dados SSR.
+    await page.getByRole('combobox', { name: 'Ordenar por' }).click();
+    await page.getByRole('option', { name: 'Menor preço' }).click();
+    const grid = page.getByTestId('products-results-grid');
+    await expect(grid.getByRole('heading', { name: data[0].name })).toBeVisible();
+    for (const width of [320, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const rects = await grid.locator(':scope > article').evaluateAll((els) =>
+        els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right }; })
+      );
+      expect(rects).toHaveLength(2);
+      expect(Math.abs(rects[0].y - rects[1].y)).toBeLessThanOrEqual(1);
+      expect(rects[1].x).toBeGreaterThan(rects[0].right);
+      expect(rects[1].right).toBeLessThanOrEqual(width);
+    }
+    await page.getByTestId('products-view-toggle').locator('button').nth(0).click();
+    await expect(grid).toHaveAttribute('data-view', 'list');
+    await page.getByTestId('products-view-toggle').locator('button').nth(1).click();
+    await expect(grid).toHaveAttribute('data-view', 'grid');
+  });
+
   test('desktop: seis cards completos na mesma fileira', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/products');
