@@ -268,6 +268,45 @@ RSpec.describe 'Api::V1::Products', type: :request do
     end
   end
 
+  describe 'gated technical filtering' do
+    around do |example|
+      previous = ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED']
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = 'true'
+      example.run
+    ensure
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = previous
+    end
+
+    let!(:power) do
+      SpecTemplate.create!(product_type: 'solar.painel', key: 'potencia_wp', label: 'Power',
+                           value_type: 'decimal', filterable: true, seo_weight: 1)
+    end
+
+    before do
+      ProductSpecification.create!(product: product_cheap, spec_template: power, value_number: 400)
+      ProductSpecification.create!(product: product_mid, spec_template: power, value_number: 600)
+      ProductSpecification.create!(product: draft_product, spec_template: power, value_number: 650)
+    end
+
+    it 'filters the full active catalog before pagination' do
+      get '/api/v1/products', params: { product_type: 'solar.painel', specs: { potencia_wp: { min: 550 } }, per_page: 1 }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json['data'].map { |product| product['id'] }).to eq([product_mid.id])
+      expect(json['meta']['total']).to eq(1)
+    end
+
+    it 'rejects unknown filters' do
+      get '/api/v1/products', params: { product_type: 'solar.painel', specs: { unknown: { min: 1 } } }
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'rejects inverted numeric intervals' do
+      get '/api/v1/products', params: { product_type: 'solar.painel', specs: { potencia_wp: { min: 600, max: 400 } } }
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+  end
+
   describe 'GET /api/v1/products/:id' do
     it 'returns an active product' do
       get "/api/v1/products/#{product_cheap.id}"
