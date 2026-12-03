@@ -3,6 +3,8 @@ import { isInternationalPreviewPath, localeFromPath } from '@/lib/i18n/routes';
 import { resolveSurfaceFromHost } from '@/lib/host-context';
 import { SURFACE_ORIGINS, isCanonicalSurfaceHost } from '@/lib/routing/surface-origins';
 import { suspendedSocialDestination } from '@/lib/mvp-reviews';
+import { parseUsOrigin, isUsMarketHost, usHostDecision, US_PREVIEW_PATH } from '@/lib/markets/domain-registry';
+import { usBrand } from '@/lib/markets/us-brand';
 import {
   HOME_HERO_EXPERIMENT_COOKIE,
   HOME_HERO_EXPERIMENT_TTL_DAYS,
@@ -125,6 +127,75 @@ function buildCompaniesCategoriesPath(
 // This middleware runs on the edge
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const marketHost = request.headers.get('host') || '';
+  const usOrigin = process.env.NEXT_PUBLIC_US_MARKET_ORIGIN;
+  const usPreview = process.env.US_MARKET_PREVIEW_ENABLED === 'true';
+  const usDomain = usPreview && process.env.US_MARKET_DOMAIN_ENABLED === 'true';
+  const marketHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+  const decision = usHostDecision(pathname, request.method, marketHost, usOrigin, usDomain);
+
+  // The internal shell marker is never accepted from an external request.
+  if (request.headers.has('x-avalia-us-shell')) {
+    return new NextResponse('Not Found', { status: 404, headers: marketHeaders });
+  }
+  // Only the configured canonical US origin may serve the dedicated PWA assets.
+  const configuredUsOrigin = parseUsOrigin(usOrigin);
+  const canonicalUs = usDomain && configuredUsOrigin &&
+    marketHost.toLowerCase().replace(/:\d+$/, '') === new URL(configuredUsOrigin).hostname;
+  if (['/us-market-manifest.webmanifest', '/us-market-sw.js'].includes(pathname)) {
+    if (!canonicalUs || process.env.NEXT_PUBLIC_US_PWA_ENABLED !== 'true' ||
+        !['GET', 'HEAD'].includes(request.method)) {
+      return new NextResponse('Not Found', { status: 404, headers: marketHeaders });
+    }
+    if (pathname === '/us-market-sw.js') {
+      const response = NextResponse.next();
+      Object.entries(marketHeaders).forEach(([key, value]) => response.headers.set(key, value));
+      return response;
+    }
+    const brand = usBrand();
+    return NextResponse.json({
+      id: '/', name: brand.name + ' US', short_name: brand.name, lang: 'en-US',
+      start_url: '/', scope: '/', display: 'standalone', theme_color: brand.primary,
+      background_color: '#ffffff', icons: [
+        { src: '/icons/avalia-solar-192x192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/avalia-solar-512x512.png', sizes: '512x512', type: 'image/png' }
+      ]
+    }, { headers: { ...marketHeaders, 'Content-Type': 'application/manifest+json' } });
+  }
+  if (isUsMarketHost(marketHost, usOrigin) && pathname === '/robots.txt') {
+    return new NextResponse('User-agent: *\nDisallow: /\n', {
+      headers: { ...marketHeaders, 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  }
+  if (canonicalUs && ['/icons/avalia-solar-192x192.png', '/icons/avalia-solar-512x512.png',
+      '/icons/avalia-solar-apple-touch-180x180.png'].includes(pathname) &&
+      ['GET', 'HEAD'].includes(request.method)) {
+    return NextResponse.next();
+  }
+  if (decision === 'deny') {
+    return new NextResponse('Not Found', { status: 404, headers: marketHeaders });
+  }
+  if (decision === 'directory') {
+    const origin = parseUsOrigin(usOrigin)!;
+    const canonicalHost = new URL(origin).hostname;
+    if (marketHost.toLowerCase().replace(/:\d+$/, '') !== canonicalHost || pathname !== '/') {
+      const target = new URL('/', origin);
+      request.nextUrl.searchParams.forEach((value, key) => {
+        if (key === 'state' || key === 'city') target.searchParams.set(key, value);
+      });
+      return NextResponse.redirect(target, { status: 307, headers: marketHeaders });
+    }
+    const target = request.nextUrl.clone();
+    target.pathname = US_PREVIEW_PATH;
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-avalia-us-shell', '1');
+    const response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
+    Object.entries(marketHeaders).forEach(([key, value]) => response.headers.set(key, value));
+    return response;
+  }
+  // Preserve existing API routing on BR, CRM, and app hosts.
+  if (pathname === '/api' || pathname.startsWith('/api/')) return NextResponse.next();
+
   // Internal preview/import tools must not be exposed to anonymous production visitors.
   if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_EXPOSE_INTERNAL_TOOLS !== 'true' &&
       ['/admin/categories', '/debug-design', '/test-images', '/banner-studio']
@@ -248,6 +319,21 @@ export async function middleware(request: NextRequest) {
 
   const surface = resolveSurfaceFromHost(host);
   const search = request.nextUrl.search;
+
+  if (pathname === '/markets/us' || pathname.startsWith('/markets/us/')) {
+    const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+    if (pathname !== '/markets/us' || surface !== 'public' || process.env.US_MARKET_PREVIEW_ENABLED !== 'true') {
+      return new NextResponse('Not Found', { status: 404, headers });
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      return new NextResponse('Not Found', { status: 404, headers });
+    }
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-avalia-us-shell', '1');
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
+    return response;
+  }
 
   // International previews are separate routes, never rewrites of protected paths.
   if (localeFromPath(pathname)) {
@@ -427,5 +513,6 @@ export const config = {
      * - favicon.ico (favicon file)
      */
     '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    '/api/:path*',
   ],
 };

@@ -64,6 +64,7 @@ module MissionControl
       'lead_wizard_versions' => { model: -> { LeadWizardVersion }, search: %i[status template_key], order: :id },
       'leads' => { model: -> { Lead }, search: %i[city state], order: :id },
       'localized_content_entries' => { model: -> { LocalizedContentEntry }, search: %i[entity_type locale status], order: :id },
+      'market_company_presences' => { model: -> { MarketCompanyPresence }, search: %i[business_name business_slug market_code state_code city status], order: :id },
       'marketplace_proposals' => { model: -> { MarketplaceProposal }, search: %i[reference status], order: :id },
       'material_downloads' => { model: -> { MaterialDownload }, search: %i[], order: :id },
       'news_items' => { model: -> { NewsItem }, search: %i[title status], order: :id },
@@ -162,6 +163,8 @@ module MissionControl
         }
       when 'buyer_intent'
         buyer_intent_diagnostics
+      when 'global_markets'
+        Markets::DomainReadiness.call
       else
         { hub: hub.to_s, available_resources: RESOURCES.keys.sort, note: 'Hub consolidado via Mission Control API' }
       end
