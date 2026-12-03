@@ -9,7 +9,10 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
     scope = apply_catalog_filters(scope)
 
-    if ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
+    if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
+      return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
+    end
+    if technical_filters_enabled?
       scope = ProductSpecifications::FilterQuery.call(scope, family: params[:product_type], filters: params[:specs])
     end
 
@@ -95,12 +98,16 @@ class Api::V1::ProductsController < Api::V1::BaseController
   def filters
     active_products = Product.where(status: Product.statuses[:active])
     templates = SpecTemplate.filterable.order(product_type: :asc, seo_weight: :desc)
-    if ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true' && params[:product_type].present?
+    if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
+      return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
+    end
+    if technical_filters_enabled? && (params.key?(:product_type) || params.key?(:specs))
       context = apply_catalog_filters(active_products)
       selected = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
       facets = ProductSpecifications::FacetQuery.call(context, family: params[:product_type], filters: params[:specs])
       response.headers['Cache-Control'] = 'no-store'
       return render json: {
+        technical_filters_enabled: true,
         filters: facets,
         categories: product_categories_payload(active_products),
         companies: product_companies_payload(active_products),
@@ -137,6 +144,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
     end
 
     render json: {
+      technical_filters_enabled: technical_filters_enabled?,
       filters: payload,
       categories: product_categories_payload(active_products),
       companies: product_companies_payload(active_products),
@@ -205,6 +213,10 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   private
+
+  def technical_filters_enabled?
+    ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
+  end
 
   def apply_catalog_filters(scope)
     if params[:company_id].present?
