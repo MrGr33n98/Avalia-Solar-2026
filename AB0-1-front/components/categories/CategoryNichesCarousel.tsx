@@ -56,8 +56,7 @@ export default function CategoryNichesCarousel({ niches = [] }: CategoryNichesCa
   // CDSI-060 (J19 / J20): Exibe exclusivamente subcategorias/nichos reais e ativos.
   // Não injeta FALLBACK_NICHES genéricos em categorias sem filhos.
   const displayNiches = niches
-    .filter((niche) => (!niche.status || niche.status === 'active') && Boolean(getNicheHref(niche)))
-    ;
+    .filter((niche) => (!niche.status || niche.status === 'active') && Boolean(getNicheHref(niche)));
   const { locale } = useLocale();
   const copy = COPY[locale];
   const track = useRef<HTMLDivElement>(null);
@@ -95,7 +94,7 @@ export default function CategoryNichesCarousel({ niches = [] }: CategoryNichesCa
               <button type="button" aria-label={copy[4]} disabled={!edges.right} onClick={() => move(1)} className="hidden h-8 w-8 items-center justify-center rounded-md border disabled:opacity-30 sm:inline-flex"><ChevronRight className="h-4 w-4" /></button>
             </>}
           <Link
-            href={publicNavigationPath('/categories', locale)}
+            href={publicNavigationPath('/categories', locale === 'pt-BR' ? null : locale)}
             className="group inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700"
           >
             {copy[1]}
