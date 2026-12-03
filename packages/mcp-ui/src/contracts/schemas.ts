@@ -56,6 +56,7 @@ export const IntegratorSchema = z.object({
   slug: requiredString,
   profile_url: url,
   logo_url: optionalUrl,
+  image_version: optionalText,
   headquarters: z.object({
     city: optionalText,
     state: optionalText,
@@ -136,6 +137,7 @@ export const ComparisonCompanySchema = z.object({
   slug: requiredString,
   profile_url: url,
   logo_url: optionalUrl,
+  image_version: optionalText,
   verification_state: verificationState,
 });
 

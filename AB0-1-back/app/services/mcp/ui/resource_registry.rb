@@ -317,11 +317,12 @@ module Mcp
         end
 
         def resource_meta(entry)
+          resource_domains = allowed_resource_domains
           ui_meta = {
             'prefersBorder' => true,
             'csp' => {
               'connectDomains' => [],
-              'resourceDomains' => allowed_resource_domains,
+              'resourceDomains' => resource_domains,
               'frameDomains' => []
             }
           }
@@ -330,6 +331,11 @@ module Mcp
 
           {
             'ui' => ui_meta,
+            'openai/widgetCSP' => {
+              'connect_domains' => [],
+              'resource_domains' => resource_domains,
+              'frame_domains' => []
+            },
             'openai/ui' => { 'availableDisplayModes' => entry[:display_modes] },
             'openai/widgetPrefersBorder' => true,
             'openai/widgetDescription' => entry[:description]
