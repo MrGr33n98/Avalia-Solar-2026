@@ -18,6 +18,8 @@ interface UseProductsParams {
   page?: number;
   per_page?: number;
   include_specs?: boolean;
+  product_type?: string;
+  technicalQuery?: string;
 }
 
 export type ProductSpecFilterValue = string | number | boolean | [number, number] | null;
@@ -68,6 +70,7 @@ export interface ProductPriceRange {
 interface UseProductsResult {
   products: Product[];
   filtersMeta: ProductSpecFilterMeta[];
+  technicalFiltersEnabled: boolean;
   categoriesMeta: ProductCategoryFilter[];
   companiesMeta: ProductCompanyFilter[];
   brandsMeta: ProductBrandFilter[];
@@ -90,14 +93,15 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState<number>(initialData?.meta.total ?? 0);
   const [totalPages, setTotalPages] = useState<number>(initialData?.meta.total_pages ?? 1);
-  const filtersMetaFetched = useRef(Boolean(initialData?.filters));
+  const [technicalFiltersEnabled, setTechnicalFiltersEnabled] = useState(false);
+  const filtersMetaFetched = useRef(false);
 
   // Stable key for params to avoid infinite loop
   const paramsKey = JSON.stringify(params || {});
   const hydratedKeyRef = useRef<string | null>(initialData ? paramsKey : null);
 
   useEffect(() => {
-    if (hydratedKeyRef.current === paramsKey) {
+    if (hydratedKeyRef.current === paramsKey && !params?.product_type && filtersMetaFetched.current) {
       hydratedKeyRef.current = null;
       return;
     }
@@ -116,9 +120,18 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
           });
         }
 
+        const facetParams = new URLSearchParams();
+        if (params?.product_type) {
+          Object.entries(cleanParams).forEach(([key, value]) => {
+            if (!['page', 'per_page', 'sort', 'include_specs', 'technicalQuery'].includes(key)) facetParams.set(key, String(value));
+          });
+          new URLSearchParams(params.technicalQuery || '').forEach((value, key) => {
+            if (key.startsWith('specs[')) facetParams.append(key, value);
+          });
+        }
         const [result, filters] = await Promise.all([
           productsApiSafe.getAllPaginated({ include_specs: false, ...cleanParams, signal: controller.signal }),
-          filtersMetaFetched.current ? Promise.resolve(null) : productsApiSafe.getFilters(),
+          params?.product_type ? productsApiSafe.getFilters(facetParams.toString(), controller.signal) : productsApiSafe.getFilters(undefined, controller.signal),
         ]);
 
         if (cancelled) return;
@@ -128,11 +141,17 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
         setTotalPages(result.meta.total_pages);
 
         if (filters) {
-          setFiltersMeta(filters?.filters || []);
+          setTechnicalFiltersEnabled(filters.technical_filters_enabled === true);
+          setFiltersMeta((filters.filters || []).map((facet: ProductSpecFilterMeta) => ({
+            ...facet,
+            options: Array.isArray(facet.options)
+              ? facet.options.map((option: any) => typeof option === 'object' && option !== null ? option.value : option)
+              : facet.options,
+          })));
           setCategoriesMeta(filters?.categories || []);
           setCompaniesMeta(filters?.companies || []);
           setBrandsMeta(filters?.brands || []);
-          setPriceRangeMeta(filters?.price_range || { min: 0, max: 0 });
+          if (!params?.product_type) setPriceRangeMeta(filters?.price_range || { min: 0, max: 0 });
           filtersMetaFetched.current = true;
         }
 
@@ -160,6 +179,7 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
   return {
     products,
     filtersMeta,
+    technicalFiltersEnabled,
     categoriesMeta,
     companiesMeta,
     brandsMeta,
