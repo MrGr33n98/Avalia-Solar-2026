@@ -44,11 +44,16 @@ for (const item of ['pc-smart-company-match', 'mi-market-quadrant']) {
     await page.goto(`/playground.html?item=${item}&theme=light&width=360&state=ready`);
     const frame = page.locator(`[data-registry-preview="${item}"]`);
     await expect(frame).toBeVisible();
-    await expect(frame.locator('[data-sdk-primitive="CompanyAvatar"] img').first()).toBeVisible();
+    const images = frame.locator('[data-sdk-primitive="CompanyAvatar"] img');
+    await expect(images.first()).toBeAttached();
+    const imageCount = await images.count();
+    for (let index = 0; index < imageCount; index += 1) {
+      const image = images.nth(index);
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 10000 }).toBe(true);
+    }
 
-    const avatars = await frame.evaluate(async (el) => {
-      const imgs = Array.from(el.querySelectorAll<HTMLImageElement>('[data-sdk-primitive="CompanyAvatar"] img'));
-      await Promise.all(imgs.map((img) => (img.complete ? null : img.decode().catch(() => null))));
+    const avatars = await frame.evaluate((el) => {
       return Array.from(el.querySelectorAll<HTMLElement>('[data-sdk-primitive="CompanyAvatar"]')).map((avatar) => {
         const box = avatar.getBoundingClientRect();
         const img = avatar.querySelector('img');
@@ -128,7 +133,7 @@ for (const item of SDK_REPRESENTATIVE_ITEMS) {
       const blocking = axe.violations.filter(
         (v) => v.impact === 'serious' || v.impact === 'critical'
       );
-      expect(blocking.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+      expect(blocking.map((v) => ({ id: v.id, nodes: v.nodes.map((node) => ({ target: node.target, summary: node.failureSummary })) }))).toEqual([]);
     });
   }
 }
