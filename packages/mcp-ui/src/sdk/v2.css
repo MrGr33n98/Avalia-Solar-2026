@@ -153,10 +153,13 @@
   flex-shrink: 0;
 }
 
-.as-num-unknown {
+/* Especificidade maior que .as-sdk-kpi-value: "Não informado" em 22 px estourava o tile
+   de KPI em 320 px (o texto é indivisível por design). */
+.as-num-unknown,
+.as-num-indivisible.as-num-unknown {
   font-size: 0.75rem;
   line-height: 1rem;
-  color: var(--as-text-subtle);
+  color: var(--as-text-muted);
   white-space: nowrap;
 }
 
