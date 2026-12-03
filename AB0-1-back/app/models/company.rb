@@ -558,7 +558,7 @@ end
   def ready_for_activation?
     return false if name.blank? || name.length < 2
     return false if email.blank? || !SIMPLE_EMAIL_REGEX.match?(email)
-    return false unless country_code.to_s.strip.upcase.presence.nil? || country_code.to_s.strip.upcase.match?(/\A[A-Z]{2}\z/)
+    return false unless (country_code.to_s.strip.upcase.presence || 'BR').match?(/\A[A-Z]{2}\z/)
 
     if brazilian?
       return false unless Locations::BrLocations.valid_state?(state)
