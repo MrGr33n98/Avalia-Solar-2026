@@ -140,6 +140,28 @@ describe('sitemap', () => {
     await expect(getCompanySitemapEntries()).rejects.toThrow('HTTP 503');
   });
 
+  it('gera o sitemap do blog com uma única chamada à listagem de artigos publicados', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          { slug: 'guia-energia-solar', updated_at: '2026-11-01T00:00:00Z' },
+          { slug: '', updated_at: '2026-11-02T00:00:00Z' },
+        ],
+      }),
+    } as Response);
+
+    fetchSpy.mockClear();
+    const entries = await getSitemapEntriesBySection('blog');
+
+    const urls = fetchSpy.mock.calls.map(([input]) => String(input));
+    expect(urls.filter((url) => /\/articles\?/.test(url))).toHaveLength(1);
+    expect(urls.filter((url) => /\/articles\/[^?]/.test(url))).toEqual([]);
+    expect(entries.map((entry) => entry.url)).toEqual([
+      'https://www.avaliasolar.com.br/blog/guia-energia-solar',
+    ]);
+  });
+
   it('keeps robots pointing to the sitemap index as the primary discovery source', () => {
     const robotsConfig = robots();
 

@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# Uma auditoria por commit: o segundo deploy cancela a execução disparada pelo primeiro.
+concurrency:
+  group: seo-post-deploy-audit-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   audit:
     name: Audit public SEO contracts
@@ -29,26 +34,18 @@ jobs:
       github.event_name == 'schedule' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: TEMP diagnóstico do feed local_rankings
-        continue-on-error: true
-        run: |
-          for url in "/api/v1/companies?search=GreenFlux&per_page=3" "/api/v1/companies?q=GreenFlux&per_page=3" "/api/v1/companies/greenflux"; do
-            echo "=== $url"
-            curl -sS "https://www.avaliasolar.com.br$url" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" | python3 -c "import sys,re; t=sys.stdin.read(); print(len(t)); [print(m) for m in re.findall(r'.{0,80}\"(?:state|city|country)\":[^,]{0,40}', t)[:12]]" || true
-          done
-          for path in /api/v1/sitemaps/local_rankings; do
-            echo "=== $path"
-            for i in 1 2 3; do
-              curl -sS -o /tmp/body -w "HTTP %{http_code} time=%{time_total}s\n" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" "https://www.avaliasolar.com.br$path" || true
-              head -c 400 /tmp/body; echo
-            done
-          done
+      # Os dois deploys (backend e frontend) disparam esta auditoria quase juntos e o site
+      # ainda está trocando containers e aquecendo caches. Esperar evita 503 transitório.
+      - name: Aguardar estabilização pós-deploy
+        if: github.event_name == 'workflow_run'
+        run: sleep 180
+
       - name: Run public SEO audit
         id: audit
         continue-on-error: true
