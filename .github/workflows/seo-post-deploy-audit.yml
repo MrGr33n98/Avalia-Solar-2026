@@ -38,7 +38,12 @@ jobs:
       - name: TEMP diagnóstico do feed local_rankings
         continue-on-error: true
         run: |
-          for path in /api/v1/sitemaps/local_rankings /api/v1/sitemaps/local_solar_pages /sitemaps/local-rankings/sitemap.xml; do
+          for q in GreenFlux Etrel Amsterd; do
+            echo "=== companies search=$q"
+            curl -sS "https://www.avaliasolar.com.br/api/v1/companies?search=$q&per_page=5" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" \
+              | python3 -c "import sys,json; d=json.load(sys.stdin); rows=d.get('data', d) if isinstance(d, dict) else d; rows=rows if isinstance(rows, list) else rows.get('companies', []); [print(repr(r.get('name')), 'state=', repr(r.get('state')), 'city=', repr(r.get('city')), 'country=', repr(r.get('country'))) for r in rows[:5]]" || true
+          done
+          for path in /api/v1/sitemaps/local_rankings; do
             echo "=== $path"
             for i in 1 2 3; do
               curl -sS -o /tmp/body -w "HTTP %{http_code} time=%{time_total}s\n" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" "https://www.avaliasolar.com.br$path" || true
