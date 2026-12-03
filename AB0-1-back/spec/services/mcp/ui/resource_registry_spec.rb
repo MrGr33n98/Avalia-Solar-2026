@@ -37,7 +37,9 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     expect(search.dig('_meta', 'ui', 'csp', 'connectDomains')).to eq([])
     expect(search.dig('_meta', 'ui', 'csp', 'resourceDomains')).to eq([
       'https://www.avaliasolar.com.br',
-      'https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com'
+      'https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com'
     ])
     expect(search.dig('_meta', 'openai/ui', 'availableDisplayModes')).to eq(%w[inline fullscreen])
   end
@@ -134,6 +136,18 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
 
     search = described_class.list.find { |r| r['uri'] == 'ui://avalia-solar/search/v1.html' }
     expect(search.dig('_meta', 'ui', 'csp', 'resourceDomains')).to include('https://cdn.avaliasolar.com.br')
+  end
+
+  it 'allows live logo origins on compare resources even with a legacy explicit allowlist' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')
+
+    resource = described_class.read('ui://avalia-solar/compare/v1.html')
+    expect(resource.dig('_meta', 'ui', 'csp', 'resourceDomains')).to include(
+      'https://avalia-backups.nyc3.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com'
+    )
+    expect(resource.dig('_meta', 'ui', 'csp', 'connectDomains')).to eq([])
   end
 
   it 'includes configured Spaces bucket origins in resourceDomains so company logos render in ChatGPT' do

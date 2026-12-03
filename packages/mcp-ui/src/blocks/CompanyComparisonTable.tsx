@@ -82,7 +82,7 @@ export const CompanyComparisonTable: React.FC<CompanyComparisonTableProps> = ({ 
                 <th key={company.id} scope="col" style={{ minWidth: '160px' }}>
                   <div className="as-stack" style={{ gap: '6px' }}>
                     <div className="as-row" style={{ gap: '8px' }}>
-                      <LogoAvatar name={company.name} logoUrl={company.logo_url} />
+                      <LogoAvatar name={company.name} logoUrl={company.logo_url} loading="eager" />
                       <span className="as-title-md as-name">{company.name}</span>
                     </div>
                     <VerificationBadge state={company.verification_state} />

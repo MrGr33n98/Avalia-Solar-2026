@@ -1,5 +1,5 @@
 import { useWidgetCopy } from '../bridge/localization';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
 import { EvidenceCard } from '../blocks/EvidenceCard';
@@ -136,16 +136,24 @@ export const CompanyAvatar: React.FC<{
   size?: number;
   decorative?: boolean;
   companyId?: number;
-}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId }) => {
-  const [failed, setFailed] = useState(false);
+  loading?: 'eager' | 'lazy';
+}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId, loading = 'lazy' }) => {
   const src = versionedLogoSrc(sanitizeExternalHttpsUrl(logoUrl), imageVersion);
+  return <CompanyAvatarContent key={src ?? ''} {...{ name, src, size, decorative, companyId, loading }} />;
+};
+
+const CompanyAvatarContent: React.FC<{
+  name: string;
+  src: string | null;
+  size?: number;
+  decorative: boolean;
+  companyId?: number;
+  loading: 'eager' | 'lazy';
+}> = ({ name, src, size, decorative, companyId, loading }) => {
+  const [status, setStatus] = useState<'pending' | 'loaded' | 'failed'>('pending');
   const px = normalizeAvatarSize(size);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-
-  const showImage = Boolean(src) && !failed;
+  const showImage = Boolean(src) && status === 'loaded';
+  const shouldLoad = Boolean(src) && status !== 'failed';
 
   return (
     <span
@@ -157,18 +165,19 @@ export const CompanyAvatar: React.FC<{
       style={{ '--as-avatar-size': `${px}px` } as React.CSSProperties}
       aria-hidden={decorative || !showImage ? 'true' : undefined}
     >
-      {showImage ? (
+      {!showImage ? initialsForName(name) : null}
+      {shouldLoad ? (
         <img
           src={src as string}
           alt={decorative ? '' : `Logotipo de ${name}`}
-          loading="lazy"
+          loading={loading}
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          style={showImage ? undefined : { position: 'absolute', width: 1, height: 1, opacity: 0 }}
+          onLoad={() => setStatus('loaded')}
+          onError={() => setStatus('failed')}
         />
-      ) : (
-        initialsForName(name)
-      )}
+      ) : null}
     </span>
   );
 };
@@ -179,8 +188,9 @@ export const LogoAvatar: React.FC<{
   logoUrl?: string | null;
   imageVersion?: string | null;
   size?: number;
-}> = ({ name, logoUrl, imageVersion, size = 40 }) => (
-  <CompanyAvatar name={name} logoUrl={logoUrl} imageVersion={imageVersion} size={size} />
+  loading?: 'eager' | 'lazy';
+}> = ({ name, logoUrl, imageVersion, size = 40, loading }) => (
+  <CompanyAvatar name={name} logoUrl={logoUrl} imageVersion={imageVersion} size={size} loading={loading} />
 );
 
 export const VerificationBadge: React.FC<{
