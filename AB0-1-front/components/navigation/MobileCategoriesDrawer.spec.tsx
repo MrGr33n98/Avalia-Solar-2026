@@ -1,6 +1,7 @@
 import { createElement, type ImgHTMLAttributes } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MobileCategoriesDrawer } from './MobileCategoriesDrawer';
+import { reviewerNavItems } from '@/components/review-dashboard/reviewerNavigation';
 
 jest.mock('next/image', () => ({
   __esModule: true,
@@ -92,6 +93,17 @@ describe('MobileCategoriesDrawer Component', () => {
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
     expect(screen.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/favorites');
     expect(screen.getByTestId('mobile-main-menu').querySelector('a[href="/chat"]')).toBeNull();
+  });
+
+  it('oculta Chat no menu lateral autenticado sem remover a rota do registry', () => {
+    mockUser = { name: 'Avaliador Teste', role: 'review' };
+    render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'Minhas avaliações' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Produtos que uso' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Chat' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-main-menu').querySelector('a[href="/chat"]')).toBeNull();
+    expect(reviewerNavItems.find(item => item.id === 'chat')?.href).toBe('/chat');
   });
   it('exibe acesso direto ao catálogo de produtos no menu lateral', () => {
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);

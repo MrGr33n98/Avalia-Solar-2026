@@ -55,7 +55,7 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
   return (
     <article className="as-card as-stack" aria-label={company.name} data-company-id={company.id}>
       <div className="as-row" style={{ alignItems: 'flex-start' }}>
-        <LogoAvatar name={company.name} logoUrl={company.logo_url} />
+        <LogoAvatar name={company.name} logoUrl={company.logo_url} imageVersion={company.image_version} />
         <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
           <div className="as-row as-wrap" style={{ gap: '6px' }}>
             <h2 className="as-title-md as-name">{company.name}</h2>

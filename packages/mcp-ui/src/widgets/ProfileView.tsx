@@ -86,7 +86,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <div className="as-card as-stack" style={{ gap: '12px' }}>
         {hero}
         <div className="as-row" style={{ alignItems: 'flex-start', gap: '12px' }}>
-          <LogoAvatar name={company.name} logoUrl={company.logo_url} size={56} />
+          <LogoAvatar name={company.name} logoUrl={company.logo_url} imageVersion={company.image_version} size={56} loading="eager" />
           <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
             <h2 className="as-title-lg as-name">{company.name}</h2>
             <div className="as-row as-wrap" style={{ gap: '6px' }}>

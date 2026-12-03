@@ -134,7 +134,7 @@ export const CompanyAvatar: React.FC<{
   decorative?: boolean;
   companyId?: number;
   loading?: 'eager' | 'lazy';
-}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId, loading = 'lazy' }) => {
+}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId, loading = 'eager' }) => {
   const src = versionedLogoSrc(sanitizeExternalHttpsUrl(logoUrl), imageVersion);
   const [image, setImage] = useState({ src, status: 0 });
   // React resets state before committing a changed image; old events cannot reveal it.

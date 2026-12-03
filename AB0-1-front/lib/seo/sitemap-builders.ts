@@ -31,7 +31,9 @@ type ApiRecord = Record<string, unknown>;
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
-const SITEMAP_FETCH_TIMEOUT_MS = 6_000;
+// 6 s deixava sem folga os feeds mais lentos (categorias ~4 s, blog ~6 s) e qualquer
+// lentidão logo após um deploy virava 503. Robôs de busca toleram respostas mais lentas.
+const SITEMAP_FETCH_TIMEOUT_MS = 15_000;
 const MAX_URLS_PER_SITEMAP = 50_000;
 const CATEGORY_SITEMAP_PAGE_SIZE = 200;
 const CATEGORY_SITEMAP_MAX_PAGES = 250;
@@ -293,33 +295,13 @@ export function getStaticSitemapEntries(): MetadataRoute.Sitemap {
 }
 
 export async function getBlogSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+  // A listagem já devolve só artigos publicados. Antes cada artigo era buscado de novo
+  // (N+1): deixava o sitemap lento e o `show` da API incrementava views_count a cada geração.
   const posts = await fetchRecords('articles?per_page=100');
-  const validPosts = await Promise.all(
-    posts.map(async (post) => {
-      const slug = getString(post, 'slug');
-      if (!slug) return null;
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), SITEMAP_FETCH_TIMEOUT_MS);
-
-      try {
-        const response = await fetch(buildApiUrl(`articles/${encodeURIComponent(slug)}`), {
-          method: 'GET',
-          next: { revalidate: 3600 },
-          signal: controller.signal,
-        });
-        return response.ok ? post : null;
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timeout);
-      }
-    })
-  );
 
   return normalizeSitemapEntries(
-    validPosts
-      .filter((post): post is ApiRecord => Boolean(post))
+    posts
+      .filter((post) => Boolean(getString(post, 'slug')))
       .map((post) => ({
         url: absoluteUrl(`/blog/${getString(post, 'slug')}`),
         lastModified: getString(post, 'updated_at') || STATIC_SITEMAP_LAST_MODIFIED,
