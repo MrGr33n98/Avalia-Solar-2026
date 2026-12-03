@@ -3,32 +3,127 @@
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { Check, Circle, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useDashboardContext } from './DashboardLayoutClient';
+import { useDashboardContext, type ReviewDashboardSummary } from './DashboardLayoutClient';
 import { track } from '@/lib/analytics/lazy';
+import type { Review } from '@/lib/api';
+import { formatRating, formatReviewDate, getReviewStatus } from '@/lib/review-status';
 import { ReviewCompanyAvatar } from '@/components/review-dashboard/ReviewCompanyAvatar';
-import { ReviewMetricStrip } from '@/components/review-dashboard/ReviewMetricStrip';
+import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
+import { Panel } from '@/components/review-dashboard/ui/Panel';
+import { StatCard } from '@/components/review-dashboard/ui/StatCard';
+import { ProgressBar } from '@/components/review-dashboard/ui/ProgressBar';
+import { ReviewStatusSteps } from '@/components/review-dashboard/ui/ReviewStatusSteps';
+import {
+  ActivityTimeline,
+  type ActivityItem,
+} from '@/components/review-dashboard/ui/ActivityTimeline';
 
-function statusLabel(status?: string) {
-  if (status === 'approved') return 'Publicada';
-  if (status === 'pending' || status === 'in_analysis') return 'Em análise';
-  if (status === 'rejected') return 'Rejeitada';
-  if (status === 'archived') return 'Arquivada';
-  return 'Registrada';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const numberFormat = new Intl.NumberFormat('pt-BR');
+
+const primaryLink =
+  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+const secondaryLink =
+  'inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+const textLink = 'text-sm font-semibold text-primary hover:underline underline-offset-4';
+
+function formatCount(value?: number | null) {
+  return typeof value === 'number' ? numberFormat.format(value) : '—';
 }
 
-function statusTone(status?: string) {
-  if (status === 'approved') return 'border-[#A7F0BA] bg-[#DEFBE6] text-[#0E6027]';
-  if (status === 'pending' || status === 'in_analysis') return 'border-[#F1C21B] bg-[#FCF4D6] text-[#684E00]';
-  if (status === 'rejected') return 'border-[#FFB3B8] bg-[#FFF1F1] text-[#A2191F]';
-  return 'border-[#DDE5EF] bg-[#F4F7FB] text-[#525252]';
+/** Avaliações enviadas por semana nas últimas 8 semanas (dados reais da lista). */
+function weeklyCounts(reviews: Review[], now: number) {
+  const buckets = new Array(8).fill(0) as number[];
+  for (const review of reviews) {
+    const created = new Date(review.created_at).getTime();
+    if (Number.isNaN(created)) continue;
+    const weeksAgo = Math.floor((now - created) / (7 * DAY_MS));
+    if (weeksAgo >= 0 && weeksAgo < 8) buckets[7 - weeksAgo] += 1;
+  }
+  return buckets;
 }
 
-function formatDate(dateText: string) {
-  const value = new Date(dateText);
-  return Number.isNaN(value.getTime())
-    ? 'Data indisponível'
-    : new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(value);
+function relativeTime(value?: string | null) {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const days = Math.floor((Date.now() - date.getTime()) / DAY_MS);
+  if (days <= 0) return 'Hoje';
+  if (days === 1) return 'Ontem';
+  if (days < 30) return `Há ${days} dias`;
+  return formatReviewDate(value);
+}
+
+function activityTone(type?: string): ActivityItem['tone'] {
+  if (!type) return 'neutral';
+  if (type.includes('approved') || type.includes('published')) return 'success';
+  if (type.includes('rejected')) return 'danger';
+  if (type.includes('answered') || type.includes('reply')) return 'primary';
+  if (type.includes('achievement') || type.includes('badge')) return 'highlight';
+  if (type.includes('created')) return 'warning';
+  return 'neutral';
+}
+
+interface NextAction {
+  eyebrow: string;
+  title: string;
+  description: string;
+  cta: string;
+  href: string;
+}
+
+function resolveNextAction(
+  counts: { total: number; published: number; rejected: number },
+  firstRejected: Review | undefined,
+  profile: ReviewDashboardSummary['profile']
+): NextAction {
+  if (counts.total === 0) {
+    return {
+      eyebrow: 'Comece por aqui',
+      title: 'Faça sua primeira avaliação',
+      description:
+        'Conte como foi a instalação ou o atendimento de uma empresa que você contratou.',
+      cta: 'Encontrar empresa',
+      href: '/companies',
+    };
+  }
+  if (firstRejected) {
+    return {
+      eyebrow: 'Precisa de ajuste',
+      title: 'Corrija a avaliação rejeitada',
+      description: 'Ajuste o texto e reenvie para a moderação. Sua avaliação volta para análise.',
+      cta: 'Corrigir e reenviar',
+      href: `/review-dashboard/reviews?review=${firstRejected.id}`,
+    };
+  }
+  const completion = profile?.completion_percent;
+  if (typeof completion === 'number' && completion < 100) {
+    return {
+      eyebrow: 'Perfil',
+      title: `Complete seu perfil (${completion}%)`,
+      description: 'Um perfil completo deixa suas avaliações mais confiáveis para quem lê.',
+      cta: 'Completar perfil',
+      href: '/review-dashboard/profile',
+    };
+  }
+  if (counts.published > 0) {
+    return {
+      eyebrow: 'Ajude mais pessoas',
+      title: 'Compartilhe uma avaliação publicada',
+      description: 'Quem está pesquisando uma empresa decide melhor com relatos reais.',
+      cta: 'Ver avaliações',
+      href: '/review-dashboard/reviews',
+    };
+  }
+  return {
+    eyebrow: 'Continue contribuindo',
+    title: 'Avalie outra empresa que você contratou',
+    description: 'Cada avaliação ajuda outras pessoas a escolher melhor.',
+    cta: 'Avaliar empresa',
+    href: '/companies',
+  };
 }
 
 export default function ReviewerOverviewPage() {
@@ -36,14 +131,18 @@ export default function ReviewerOverviewPage() {
   const { user } = useAuth();
   const { summary, reviews, summaryLoading, reviewsLoading, error, reviewsError, onRefresh } =
     useDashboardContext();
-  const firstName = user?.name?.trim().split(/\s+/)[0] || 'Olá';
+  const firstName = user?.name?.trim().split(/\s+/)[0] || '';
+  const loadingCounts = summaryLoading || reviewsLoading;
 
   const overview = useMemo(() => {
     const local = {
       total: reviews.length,
-      published: reviews.filter((review) => review.status === 'approved').length,
-      pending: reviews.filter((review) => ['pending', 'in_analysis'].includes(review.status || '')).length,
-      rejected: reviews.filter((review) => review.status === 'rejected').length,
+      published: reviews.filter((review) => getReviewStatus(review.status).key === 'published')
+        .length,
+      pending: reviews.filter((review) => getReviewStatus(review.status).key === 'in_review')
+        .length,
+      rejected: reviews.filter((review) => getReviewStatus(review.status).key === 'rejected')
+        .length,
     };
     const counts = summary?.kpis?.reviews;
     return {
@@ -54,12 +153,44 @@ export default function ReviewerOverviewPage() {
     };
   }, [reviews, summary]);
 
-  const recentReviews = useMemo(
-    () => [...reviews]
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 5),
+  const { trend, last30 } = useMemo(() => {
+    const now = Date.now();
+    return {
+      trend: weeklyCounts(reviews, now),
+      last30: reviews.filter((review) => now - new Date(review.created_at).getTime() <= 30 * DAY_MS)
+        .length,
+    };
+  }, [reviews]);
+
+  const recentReviews = useMemo(() => reviews.slice(0, 5), [reviews]);
+  const firstRejected = useMemo(
+    () => reviews.find((review) => getReviewStatus(review.status).key === 'rejected'),
     [reviews]
   );
+
+  const activities: ActivityItem[] = useMemo(
+    () =>
+      (summary?.recent_activities ?? []).slice(0, 5).map((activity, index) => ({
+        id: String(activity.id ?? `${activity.type ?? 'activity'}-${index}`),
+        title: activity.title,
+        time: relativeTime(activity.occurred_at) ?? activity.time,
+        tone: activityTone(activity.type),
+      })),
+    [summary?.recent_activities]
+  );
+
+  const impact = summary?.impact;
+  const gamification = summary?.gamification;
+  const level = gamification?.level;
+  const greenScore = gamification?.green_score;
+  const pointsToNext =
+    level?.next && typeof greenScore === 'number'
+      ? Math.max(0, level.threshold - greenScore)
+      : null;
+  const profile = summary?.profile;
+  const profileItems = profile?.items ?? [];
+  const nextAction = resolveNextAction(overview, firstRejected, profile);
+  const impacted = impact?.impacted_people;
 
   useEffect(() => {
     if (!summaryLoading) {
@@ -71,92 +202,271 @@ export default function ReviewerOverviewPage() {
     }
   }, [summaryLoading, overview.total, overview.pending]);
 
+  const title = firstName
+    ? typeof impacted === 'number' && impacted > 0
+      ? `${firstName}, suas avaliações já foram lidas ${formatCount(impacted)} vezes.`
+      : `${firstName}, acompanhe suas avaliações.`
+    : 'Acompanhe suas avaliações.';
+
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-4 pb-8 text-[#161616] sm:space-y-5">
-      <header className="border-l-[3px] border-[#0F62FE] bg-white px-4 py-4 sm:px-6 sm:py-6">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#525252]">
-          Central de avaliações
-        </p>
-        <h1 className="mt-2 text-[23px] font-semibold leading-[1.15] tracking-tight text-[#0F2F64] sm:text-3xl">
-          {firstName}, acompanhe suas avaliações.
-        </h1>
-        <p className="mt-2 max-w-2xl text-xs leading-5 text-[#525252] sm:text-sm">
-          Veja o status, acompanhe a moderação e compartilhe experiências reais.
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
-          <Link href="/companies" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#0F62FE] px-2 text-center text-[11px] font-semibold text-white transition hover:bg-[#0043CE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F62FE] sm:px-5 sm:text-sm">
-            + Avaliar empresa
-          </Link>
-          <Link href="/review-dashboard/reviews" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#C6C6C6] bg-white px-2 text-center text-[11px] font-semibold text-[#0F2F64] transition hover:bg-[#EDF5FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F62FE] sm:px-5 sm:text-sm">
-            {t('Minhas avaliações')}
-          </Link>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-6xl space-y-4 pb-8 sm:space-y-5">
+      <ReviewerPageHeader
+        eyebrow="Central de avaliações"
+        title={title}
+        description="Veja o status, acompanhe a moderação e compartilhe experiências reais."
+        action={
+          <>
+            <Link href="/review-dashboard/reviews" className={secondaryLink}>
+              {t('Minhas avaliações')}
+            </Link>
+            <Link href="/companies" className={primaryLink}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('Avaliar empresa')}
+            </Link>
+          </>
+        }
+      />
 
       {(error || reviewsError) && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-l-[3px] border-[#B28600] bg-[#FCF4D6] px-4 py-3 text-xs text-[#684E00]">
-          <span>Parte dos dados não está disponível. Tente atualizar o painel.</span>
-          <button type="button" onClick={onRefresh} className="min-h-9 font-semibold underline underline-offset-2">{t('Atualizar')}</button>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm text-foreground"
+        >
+          <span>{t('Parte dos dados não está disponível. Tente atualizar o painel.')}</span>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="min-h-9 font-semibold text-primary underline underline-offset-2"
+          >
+            {t('Atualizar')}
+          </button>
         </div>
       )}
 
-      <ReviewMetricStrip
-        total={overview.total}
-        published={overview.published}
-        pending={overview.pending}
-        rejected={overview.rejected}
-        loading={summaryLoading || reviewsLoading}
-      />
+      <section
+        aria-label={t('Métricas')}
+        className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4"
+      >
+        <StatCard
+          label="Publicadas"
+          value={formatCount(overview.published)}
+          hint={
+            last30 > 0 ? `${last30} ${last30 === 1 ? 'enviada' : 'enviadas'} em 30 dias` : undefined
+          }
+          hintTone="success"
+          trend={trend}
+          trendTone="primary"
+          href="/review-dashboard/reviews"
+          loading={loadingCounts}
+        />
+        <StatCard
+          label="Em análise"
+          value={formatCount(overview.pending)}
+          hint={
+            overview.rejected > 0
+              ? `${overview.rejected} para corrigir`
+              : overview.pending > 0
+                ? 'Aguardando moderação'
+                : undefined
+          }
+          hintTone={overview.rejected > 0 ? 'danger' : 'warning'}
+          href="/review-dashboard/reviews"
+          loading={loadingCounts}
+        />
+        <StatCard
+          label="Leituras"
+          value={formatCount(impact?.impacted_people)}
+          hint="Das avaliações publicadas"
+          loading={summaryLoading}
+        />
+        <StatCard
+          label="Votos úteis"
+          value={formatCount(impact?.helpful_votes)}
+          hint="Marcações de “útil”"
+          loading={summaryLoading}
+        />
+      </section>
 
-      <section className="overflow-hidden rounded-lg border border-[#DDE5EF] bg-white">
-        <div className="flex items-center justify-between gap-2 border-b border-[#E0E0E0] px-4 py-3 sm:px-5">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-[#0F2F64]">Avaliações recentes</h2>
-            <p className="text-[11px] text-[#6F6F6F]">Acompanhe suas contribuições</p>
-          </div>
-          <Link href="/review-dashboard/reviews" className="shrink-0 rounded px-2 py-2 text-xs font-semibold text-[#0F62FE] hover:bg-[#EDF5FF]">Ver todas →</Link>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
+          <Panel
+            flush
+            title={t('Avaliações recentes')}
+            action={
+              <Link href="/review-dashboard/reviews" className={textLink}>
+                {t('Ver todas')}
+              </Link>
+            }
+          >
+            {reviewsLoading ? (
+              <div className="space-y-2 p-4" role="status" aria-label={t('Carregando avaliações')}>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
+                ))}
+              </div>
+            ) : recentReviews.length ? (
+              <ul className="divide-y divide-border/60">
+                {recentReviews.map((review) => {
+                  const companyName =
+                    typeof review.company === 'string'
+                      ? review.company
+                      : review.company?.name || 'Empresa avaliada';
+                  const companyLogo =
+                    typeof review.company === 'string' ? null : review.company?.logo_url;
+                  return (
+                    <li key={review.id}>
+                      <Link
+                        href={'/review-dashboard/reviews?review=' + review.id}
+                        className="flex min-h-[60px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                      >
+                        <ReviewCompanyAvatar name={companyName} logoUrl={companyLogo} size="sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-foreground">
+                            {companyName}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            <span className="text-highlight" aria-hidden="true">
+                              ★
+                            </span>{' '}
+                            <span className="sr-only">Nota </span>
+                            {formatRating(review.rating)} · {formatReviewDate(review.created_at)}
+                          </span>
+                        </span>
+                        <ReviewStatusSteps status={review.status} className="shrink-0" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="px-5 py-8 text-center">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t('Você ainda não avaliou nenhuma empresa')}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('Compartilhe sua experiência para ajudar outras pessoas.')}
+                </p>
+                <Link href="/companies" className={`${primaryLink} mt-4`}>
+                  {t('Encontrar empresa')}
+                </Link>
+              </div>
+            )}
+          </Panel>
+
+          {activities.length > 0 && (
+            <Panel title={t('Atividade')}>
+              <ActivityTimeline items={activities} />
+            </Panel>
+          )}
         </div>
 
-        {reviewsLoading ? (
-          <div className="space-y-2 p-4" role="status" aria-label="Carregando avaliações">
-            {[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse bg-[#F4F7FB]" />)}
-          </div>
-        ) : recentReviews.length ? (
-          <ul className="divide-y divide-[#E0E0E0]">
-            {recentReviews.map((review) => {
-              const companyName = typeof review.company === 'string'
-                ? review.company : review.company?.name || 'Empresa avaliada';
-              const companyLogo = typeof review.company === 'string' ? null : review.company?.logo_url;
-              return (
-                <li key={review.id}>
-                  <Link
-                    href={'/review-dashboard/reviews?review=' + review.id}
-                    className="flex min-h-[69px] items-center gap-2.5 px-3 py-2.5 transition hover:bg-[#F4F7FB] sm:gap-3 sm:px-5"
-                  >
-                    <ReviewCompanyAvatar name={companyName} logoUrl={companyLogo} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-[#0F2F64] sm:text-sm">{companyName}</span>
-                      <span className="mt-0.5 block text-[11px] text-[#6F6F6F]">
-                        <span className="font-semibold text-[#B28600]">★</span>{' '}
-                        {typeof review.rating === 'number' ? review.rating.toFixed(1).replace('.', ',') : '—'} / 5 · {formatDate(review.created_at)}
+        <div className="min-w-0 space-y-4 sm:space-y-5">
+          <Panel tone="primary" aria-label={t('Próxima melhor ação')}>
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+              {t(nextAction.eyebrow)}
+            </p>
+            <h2 className="mt-1 text-base font-semibold text-foreground">{t(nextAction.title)}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {t(nextAction.description)}
+            </p>
+            <Link href={nextAction.href} className={`${primaryLink} mt-3`}>
+              {t(nextAction.cta)}
+            </Link>
+          </Panel>
+
+          {level && (
+            <Panel
+              title={t('Seu nível')}
+              action={
+                <span className="rounded-full bg-highlight/20 px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                  {level.name}
+                </span>
+              }
+            >
+              <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+                <span>
+                  {pointsToNext !== null
+                    ? `${formatCount(pointsToNext)} pontos para ${level.next}`
+                    : t('Nível máximo alcançado')}
+                </span>
+                <span className="tabular-nums">{level.progress}%</span>
+              </div>
+              <ProgressBar
+                className="mt-2"
+                tone="highlight"
+                value={level.progress}
+                label={level.next ? `Progresso até o nível ${level.next}` : 'Nível máximo'}
+              />
+              <dl className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-muted/60 px-3 py-2">
+                  <dt className="text-xs text-muted-foreground">Green score</dt>
+                  <dd className="text-lg font-semibold tabular-nums text-success">
+                    {formatCount(greenScore)}
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-muted/60 px-3 py-2">
+                  <dt className="text-xs text-muted-foreground">{t('Ranking regional')}</dt>
+                  <dd className="text-lg font-semibold tabular-nums text-foreground">
+                    {typeof gamification?.regional_ranking === 'number'
+                      ? `#${gamification.regional_ranking}`
+                      : '—'}
+                  </dd>
+                </div>
+              </dl>
+              <Link
+                href="/review-dashboard/achievements"
+                className={`${textLink} mt-3 inline-block`}
+              >
+                {t('Ver conquistas')}
+              </Link>
+            </Panel>
+          )}
+
+          {typeof profile?.completion_percent === 'number' && profile.completion_percent < 100 && (
+            <Panel
+              title={t('Perfil completo')}
+              action={
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                  {profile.completion_percent}%
+                </span>
+              }
+            >
+              <ProgressBar
+                value={profile.completion_percent}
+                label={t('Perfil completo')}
+                tone="success"
+              />
+              {profileItems.length > 0 && (
+                <ul className="mt-3 space-y-2 text-sm">
+                  {profileItems.slice(0, 5).map((item) => (
+                    <li key={item.key} className="flex items-center gap-2">
+                      {item.completed ? (
+                        <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                      ) : (
+                        <Circle
+                          className="h-4 w-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        className={item.completed ? 'text-muted-foreground' : 'text-foreground'}
+                      >
+                        <span className="sr-only">
+                          {item.completed ? 'Concluído: ' : 'Pendente: '}
+                        </span>
+                        {item.label}
                       </span>
-                    </span>
-                    <span className={'max-w-[105px] shrink-0 rounded-full border px-2 py-1 text-center text-[10px] font-medium sm:max-w-none sm:text-xs ' + statusTone(review.status)}>
-                      {statusLabel(review.status)}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="px-5 py-8 text-center">
-            <h3 className="text-sm font-semibold text-[#0F2F64]">Você ainda não avaliou nenhuma empresa</h3>
-            <p className="mt-1 text-xs text-[#6F6F6F]">Compartilhe sua experiência para ajudar outras pessoas.</p>
-            <Link href="/companies" className="mt-3 inline-flex min-h-10 items-center rounded bg-[#0F62FE] px-4 text-xs font-semibold text-white hover:bg-[#0043CE]">Encontrar empresa</Link>
-          </div>
-        )}
-      </section>
-    </main>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link href="/review-dashboard/profile" className={`${textLink} mt-3 inline-block`}>
+                {t('Completar perfil')}
+              </Link>
+            </Panel>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

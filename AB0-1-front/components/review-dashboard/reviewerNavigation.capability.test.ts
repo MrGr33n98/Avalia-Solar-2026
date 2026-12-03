@@ -12,15 +12,17 @@ describe('Buyer commerce capability (Spec 034)', () => {
     return mod!;
   }
 
-  it('mantém o registry MVP atual quando a capability está OFF', () => {
+  it('mantém o registry MVP (com Chat, sem Propostas) quando a capability está OFF', () => {
     const nav = loadWith({ REVIEWS_ONLY_MVP: true, BUYER_PROPOSALS_ENABLED: false });
     expect(nav.reviewerNavItems.map((item) => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'chat',
       'solutions',
       'achievements',
       'profile',
     ]);
+    expect(nav.reviewerNavItems.some((item) => item.id === 'proposals')).toBe(false);
   });
 
   it('inclui Propostas e Chat sem reativar Creator/Social quando a capability está ON', () => {

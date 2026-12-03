@@ -185,7 +185,7 @@ export default function ConfiguraçõesPage() {
 
               <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
                 <SectionHeader title="Seus Direitos como Titular de Dados" />
-                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-[#17468D]">
+                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-primary">
                   <ShieldCheck className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <p>
                     Em conformidade com a LGPD (Lei 13.709/2018), você possui total controle sobre suas autodeclarações de marcas, projetos e dados pessoais. Você pode editar, alternar visibilidade ou excluir qualquer declaração factual a qualquer momento.

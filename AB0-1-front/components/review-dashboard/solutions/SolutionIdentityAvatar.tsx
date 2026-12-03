@@ -50,8 +50,8 @@ export function SolutionIdentityAvatar({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#DDE5EF] font-semibold tracking-tight ${
-        showImage ? 'bg-white' : 'bg-[#F4F7FB] text-[#17468D]'
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 font-semibold tracking-tight ${
+        showImage ? 'bg-white' : 'bg-muted text-primary'
       } ${SIZE_CLASSES[size]}`}
       aria-label={`Solução: ${safeName}`}
       title={safeName}

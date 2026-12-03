@@ -39,39 +39,45 @@ export function ReviewerIdentityCard() {
   return (
     <section
       aria-label="Identidade do avaliador"
-      className="mx-3 mb-3 rounded-xl border border-slate-200 bg-white px-3 py-4 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3"
       data-testid="reviewer-identity-card"
     >
       <Link
         href="/review-dashboard/profile"
         aria-label="Editar meus dados de perfil"
-        className="group relative mx-auto mb-3 block h-16 w-16 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        className="group relative block h-10 w-10 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-lg font-semibold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-sm font-semibold text-primary">
           {avatarUrl ? (
             <Image
               src={avatarUrl}
               alt=""
-              width={64}
-              height={64}
+              width={40}
+              height={40}
               unoptimized
-              className="h-16 w-16 object-cover"
+              className="h-10 w-10 object-cover"
             />
-          ) : initials(name)}
+          ) : (
+            initials(name)
+          )}
         </span>
-        <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 shadow-sm group-hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground group-hover:text-primary">
+          <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
         </span>
       </Link>
-      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white" title={name}>{name}</p>
-      {profession && <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">{profession}</p>}
-      {company && <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">{company}</p>}
-      {membershipDate && (
-        <p className="mt-2 flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-          <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
-          Membro desde {membershipDate}
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-foreground" title={name}>
+          {name}
         </p>
-      )}
+        {profession && <p className="truncate text-xs text-muted-foreground">{profession}</p>}
+        {company && <p className="truncate text-xs text-muted-foreground">{company}</p>}
+        {membershipDate && (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+            <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Membro desde {membershipDate}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

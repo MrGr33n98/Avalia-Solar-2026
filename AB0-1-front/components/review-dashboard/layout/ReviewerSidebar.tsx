@@ -45,7 +45,7 @@ export function ReviewerSidebar() {
     <TooltipProvider delayDuration={200}>
       <aside
         className={cn(
-          'hidden lg:flex flex-col border-r border-slate-200/80 bg-white/95 backdrop-blur-sm transition-all duration-200 ease-in-out',
+          'hidden lg:flex flex-col border-r border-border/70 bg-card/95 backdrop-blur-sm transition-[width] duration-200 ease-in-out motion-reduce:transition-none',
           'sticky top-[var(--app-navbar-height)] h-[calc(100dvh-var(--app-navbar-height))] shrink-0 z-20'
         )}
         style={{ width: collapsed ? layout.sidebarCollapsed : layout.sidebarExpanded }}
@@ -54,7 +54,7 @@ export function ReviewerSidebar() {
         {/* Header */}
         {!collapsed && (
           <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {t('MEU PAINEL')}
             </span>
             {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && (
@@ -86,7 +86,7 @@ export function ReviewerSidebar() {
           </ul>
 
           {/* Hide the divider when account links live only in the avatar menu. */}
-          {systemItems.length > 0 && <Separator className="my-3 bg-slate-100" />}
+          {systemItems.length > 0 && <Separator className="my-3 bg-border/60" />}
 
           {/* System nav */}
           <ul className="space-y-0.5">
@@ -103,12 +103,12 @@ export function ReviewerSidebar() {
         </nav>
 
         {/* Collapse toggle */}
-        <div className="border-t border-slate-100 p-3">
+        <div className="border-t border-border/60 p-3">
           <button
             onClick={toggleCollapsed}
             className={cn(
-              'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-500',
-              'hover:bg-slate-50 hover:text-slate-700 transition-colors'
+              'flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground',
+              'transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
             )}
             aria-label={collapsed ? t('Expandir menu') : t('Recolher menu')}
           >
@@ -145,17 +145,18 @@ function SidebarItem({
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
+        'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active
-          ? 'bg-blue-50 text-blue-700 font-bold shadow-[inset_3px_0_0_#2563eb]'
-          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+          ? 'bg-primary/10 font-semibold text-primary'
+          : 'text-foreground/80 hover:bg-muted hover:text-foreground',
         collapsed && 'justify-center px-0'
       )}
     >
       <Icon
+        aria-hidden="true"
         className={cn(
-          'h-5 w-5 shrink-0',
-          active ? 'text-[#1e5eff]' : 'text-slate-400 group-hover:text-slate-600'
+          'h-[18px] w-[18px] shrink-0',
+          active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
         )}
       />
 
@@ -163,10 +164,13 @@ function SidebarItem({
 
       {/* Notification dot */}
       {item.badge === 'dot' && !collapsed && (
-        <span className="ml-auto h-2 w-2 rounded-full bg-blue-600" />
+        <span className="ml-auto h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
       )}
       {item.badge === 'dot' && collapsed && (
-        <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-blue-600" />
+        <span
+          className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-primary"
+          aria-hidden="true"
+        />
       )}
     </Link>
   );

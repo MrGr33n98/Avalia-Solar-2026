@@ -84,9 +84,16 @@ export interface ReviewDashboardSummary {
     badge: string;
   }>;
   recent_activities?: Array<{
-    icon: string;
+    id?: string | number | null;
+    type?: string;
     title: string;
-    time: string;
+    subtitle?: string | null;
+    occurred_at?: string | null;
+    review_id?: number | null;
+    company_id?: number | null;
+    /** Campos legados (schema v1). */
+    icon?: string;
+    time?: string;
   }>;
   profile?: {
     completion_percent?: number;
@@ -182,6 +189,9 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
   const [solutionsError, setSolutionsError] = useState<string | null>(null);
   const [removingSolutionId, setRemovingSolutionId] = useState<string | null>(null);
 
+  // Recarrega só ao entrar/sair de Propostas, não a cada troca de aba do painel.
+  const inProposals = pathname?.startsWith('/review-dashboard/proposals') ?? false;
+
   const fetchDashboardData = useCallback(
     async (isRefresh = false) => {
       if (!user) return;
@@ -206,7 +216,7 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
         setReviewsError(null);
         try {
           // Overview now shows recent real reviews; keep proposals isolated.
-          if (pathname?.startsWith('/review-dashboard/proposals')) {
+          if (inProposals) {
             setReviews([]);
             return;
           }
@@ -244,7 +254,7 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
         setLeadsError(null);
         try {
           // The Reviews MVP must not fetch unrelated commercial opportunities.
-          if (!pathname?.startsWith('/review-dashboard/proposals')) {
+          if (!inProposals) {
             setLeads([]);
             return;
           }
@@ -283,7 +293,7 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
           setRefreshing(false);
         });
     },
-    [user, router, pathname]
+    [user, router, inProposals]
   );
 
   useEffect(() => {
@@ -362,24 +372,28 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
 
   if (authLoading || isRedirecting) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      <div
+        className="flex min-h-screen items-center justify-center bg-background"
+        role="status"
+        aria-label="Carregando painel"
+      >
+        <Loader2 className="h-7 w-7 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!user || !canAccessReviewDashboard(user.role)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
         <div className="max-w-md text-center">
-          <h2 className="mb-2 text-2xl font-bold text-slate-900">Acesso Restrito</h2>
-          <p className="mb-6 text-slate-600">
+          <h2 className="mb-2 text-xl font-semibold text-foreground">Acesso restrito</h2>
+          <p className="mb-6 text-sm text-muted-foreground">
             Você não tem acesso a esta área com a conta atual. Entre novamente com uma conta
             autorizada.
           </p>
           <button
             onClick={() => router.push('/login')}
-            className="rounded-none bg-slate-950 px-6 py-3 font-semibold text-white hover:bg-slate-800"
+            className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Fazer login novamente
           </button>
