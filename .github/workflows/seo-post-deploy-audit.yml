@@ -35,6 +35,16 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      - name: TEMP diagnóstico do feed local_rankings
+        continue-on-error: true
+        run: |
+          for path in /api/v1/sitemaps/local_rankings /api/v1/sitemaps/local_solar_pages /sitemaps/local-rankings/sitemap.xml; do
+            echo "=== $path"
+            for i in 1 2 3; do
+              curl -sS -o /tmp/body -w "HTTP %{http_code} time=%{time_total}s\n" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" "https://www.avaliasolar.com.br$path" || true
+              head -c 400 /tmp/body; echo
+            done
+          done
       - name: Run public SEO audit
         id: audit
         continue-on-error: true
