@@ -194,23 +194,18 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
     }
   };
 
-  const handleViewReputation = async (integrator: Integrator) => {
+  const handleViewReputation = async (
+    companyId: number, name: string, verificationState: Integrator['verification_state']
+  ) => {
     const res = await callTool(
       'get_integrator_reputation',
-      { company_id: integrator.id },
+      { company_id: companyId },
       GetIntegratorReputationPayloadSchema
     );
     if (res) {
-      setSubView({
-        kind: 'reputation',
-        companyName: integrator.name,
-        verificationState: integrator.verification_state,
-        payload: res,
-      });
+      setSubView({ kind: 'reputation', companyName: name, verificationState, payload: res });
       recordMcpUiEvent({
-        surface: 'search',
-        action: 'reputation_opened',
-        companyIds: [integrator.id],
+        surface: 'search', action: 'reputation_opened', companyIds: [companyId],
       });
     }
   };
@@ -237,16 +232,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
       <ProfileView
         payload={subView.payload}
         onBack={() => setSubView({ kind: 'list' })}
-        onOpenReputation={async (companyId, name, vState) => {
-          const res = await callTool(
-            'get_integrator_reputation',
-            { company_id: companyId },
-            GetIntegratorReputationPayloadSchema
-          );
-          if (res) {
-            setSubView({ kind: 'reputation', companyName: name, verificationState: vState, payload: res });
-          }
-        }}
+        onOpenReputation={handleViewReputation}
         onOpenExternal={(_, companyId) => {
           recordMcpUiEvent({ surface: 'profile', action: 'external_profile_clicked', companyIds: [companyId] });
         }}
@@ -277,27 +263,19 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
     );
   }
 
-  if (status === 'loading' && !payload) {
+  if (!payload && (status === 'loading' || status === 'offline' || errorMessage)) {
     return (
-      <AppFrame label={t("Busca de integradores solares")} busy>
-        <SectionHeader title={t("Integradores Solares")} subtitle={t("Consultando…")} />
-        <SkeletonList count={3} />
-      </AppFrame>
-    );
-  }
-
-  if (status === 'offline' && !payload) {
-    return (
-      <AppFrame label={t("Busca de integradores solares")}>
-        <ErrorState message={t("Você está offline.")} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Busca de integradores solares")}>
-        <ErrorState message={errorMessage} onRetry={() => void runSearch()} />
+      <AppFrame label={t("Busca de integradores solares")} busy={status === 'loading'}>
+        {status === 'loading' ? (
+          <>
+            <SectionHeader title={t("Integradores Solares")} subtitle={t("Consultando…")} />
+            <SkeletonList count={3} />
+          </>
+        ) : status === 'offline' ? (
+          <ErrorState message={t("Você está offline.")} />
+        ) : errorMessage ? (
+          <ErrorState message={errorMessage} onRetry={() => void runSearch()} />
+        ) : null}
       </AppFrame>
     );
   }
@@ -436,7 +414,7 @@ export const SearchWidgetView: React.FC<SearchWidgetViewProps> = ({
               );
             },
             onViewProfile: (item) => void handleViewProfile(item),
-            onViewReputation: (item) => void handleViewReputation(item),
+            onViewReputation: (item) => void handleViewReputation(item.id, item.name, item.verification_state),
           }}
         />
       )}

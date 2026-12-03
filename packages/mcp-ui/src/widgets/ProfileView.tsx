@@ -43,30 +43,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const { t } = useWidgetCopy();
   const [expandedBio, setExpandedBio] = useState(false);
 
-  if (loading && !payload) {
-    return (
-      <AppFrame label={t("Perfil do integrador")} busy>
-        <SectionHeader title={t("Perfil do Integrador")} subtitle={t("Carregando informações públicas...")} />
-        <SkeletonList count={1} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Perfil do integrador")}>
-        <ErrorState message={errorMessage} onRetry={onRetry} />
-      </AppFrame>
-    );
-  }
-
   if (!payload) {
     return (
-      <AppFrame label={t("Perfil do integrador")}>
-        <EmptyState
+      <AppFrame label={t("Perfil do integrador")} busy={loading}>
+        {loading ? (
+          <>
+            <SectionHeader title={t("Perfil do Integrador")} subtitle={t("Carregando informações públicas...")} />
+            <SkeletonList count={1} />
+          </>
+        ) : errorMessage ? (
+          <ErrorState message={errorMessage} onRetry={onRetry} />
+        ) : (
+          <EmptyState
           title={t("Empresa não encontrada")}
           description={t("Nenhuma empresa ativa foi localizada para exibir o perfil.")}
         />
+        )}
       </AppFrame>
     );
   }
