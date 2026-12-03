@@ -16,6 +16,7 @@ import {
 import { useLocale } from './LocaleProvider';
 import LocaleFlag from './LocaleFlag';
 import { cn } from '@/lib/utils';
+import styles from './LanguageSwitcher.module.css';
 
 // Região exibida abaixo do nome nativo, para diferenciar pt-BR de pt-PT com rótulos regionais.
 const LOCALE_REGIONS: Record<Locale, string> = {
@@ -57,9 +58,27 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         className={cn(
           'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue data-[state=open]:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
           compact ? 'h-11 min-w-11' : 'h-9 min-w-11',
+          styles.trigger,
         )}
       >
-        <Globe className="h-4 w-4 text-brand-blue dark:text-blue-300" aria-hidden="true" />
+        <svg
+          className="h-4 w-4 shrink-0 text-brand-blue dark:text-blue-300"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+          data-testid="language-globe"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M2 12h20" />
+          <path className={cn(styles.meridian, styles.trailing)} d="M12 2a10 10 0 0 1 0 20" />
+          <path className={cn(styles.meridian, styles.leading)} d="M12 2a10 10 0 0 1 0 20" />
+          <path className={cn(styles.meridian, styles.incoming)} d="M12 2a10 10 0 0 1 0 20" />
+        </svg>
         <span aria-hidden="true" className={compact ? 'hidden sm:inline' : undefined}>
           {LOCALE_SHORT_LABELS[locale]}
         </span>
