@@ -93,15 +93,15 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState<number>(initialData?.meta.total ?? 0);
   const [totalPages, setTotalPages] = useState<number>(initialData?.meta.total_pages ?? 1);
-  const [technicalFiltersEnabled, setTechnicalFiltersEnabled] = useState(false);
-  const filtersMetaFetched = useRef(false);
+  const [technicalFiltersEnabled, setTechnicalFiltersEnabled] = useState(initialData?.filters?.technical_filters_enabled === true);
+  const filtersMetaFetched = useRef(Boolean(initialData?.filters));
 
   // Stable key for params to avoid infinite loop
   const paramsKey = JSON.stringify(params || {});
   const hydratedKeyRef = useRef<string | null>(initialData ? paramsKey : null);
 
   useEffect(() => {
-    if (hydratedKeyRef.current === paramsKey && !params?.product_type && filtersMetaFetched.current) {
+    if (hydratedKeyRef.current === paramsKey && !params?.product_type && !params?.technicalQuery) {
       hydratedKeyRef.current = null;
       return;
     }
@@ -131,7 +131,7 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
         }
         const [result, filters] = await Promise.all([
           productsApiSafe.getAllPaginated({ include_specs: false, ...cleanParams, signal: controller.signal }),
-          params?.product_type ? productsApiSafe.getFilters(facetParams.toString(), controller.signal) : productsApiSafe.getFilters(undefined, controller.signal),
+          params?.product_type ? productsApiSafe.getFilters(facetParams.toString(), controller.signal) : filtersMetaFetched.current ? Promise.resolve(null) : productsApiSafe.getFilters(undefined, controller.signal),
         ]);
 
         if (cancelled) return;
@@ -152,7 +152,7 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
           setCompaniesMeta(filters?.companies || []);
           setBrandsMeta(filters?.brands || []);
           if (!params?.product_type) setPriceRangeMeta(filters?.price_range || { min: 0, max: 0 });
-          filtersMetaFetched.current = true;
+          filtersMetaFetched.current = !params?.product_type;
         }
 
         setError(null);
