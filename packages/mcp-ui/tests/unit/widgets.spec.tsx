@@ -82,6 +82,25 @@ describe('R1 MCP Interactive UI Widgets', () => {
     );
   });
 
+  it('loads the public profile logo eagerly and retains the image version through the bridge', () => {
+    const logo = 'https://avalia-backups.nyc3.digitaloceanspaces.com/test-logo';
+    window.__AVALIA_MCP_HARNESS__ = {
+      toolOutput: {
+        ...FIXTURE_PROFILE,
+        data: { integrator: { ...FIXTURE_PROFILE.data.integrator, logo_url: logo, image_version: 'v1' } },
+      },
+    };
+    const { container } = render(
+      <HostProvider appName="profile-logo-test"><ProfileStandaloneView /></HostProvider>
+    );
+    const img = container.querySelector('[data-sdk-primitive="CompanyAvatar"] img')!;
+    expect(img).toHaveAttribute('src', logo + '?v=v1');
+    expect(img).toHaveAttribute('loading', 'eager');
+    fireEvent.load(img);
+    expect(img.closest('[data-sdk-primitive="CompanyAvatar"]')).not.toHaveAttribute('data-fallback');
+    expect(screen.getByRole('img', { name: /Logotipo de Solar Staging Alfa/i })).toBeInTheDocument();
+  });
+
   it('W04: ReputationStandaloneView renders null rating cleanly for 0 approved reviews', () => {
     window.__AVALIA_MCP_HARNESS__ = {
       toolOutput: FIXTURE_REPUTATION_ZERO,
