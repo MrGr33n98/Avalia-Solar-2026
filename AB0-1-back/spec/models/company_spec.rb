@@ -128,11 +128,45 @@ RSpec.describe Company, type: :model do
   end
 
   describe 'country_code validations and serializers' do
-    it 'exige UF brasileira valida quando country_code == BR' do
-      company = build(:company, country_code: 'BR', state: nil, city: nil)
+    it 'permite cadastro pendente brasileiro sem UF e cidade, mas nao permite ativacao' do
+      company = build(:company, status: 'pending', country_code: 'BR', state: nil, city: nil, cnpj: nil)
+
+      expect(company).to be_valid
+      expect(company.ready_for_activation?).to be(false)
+      company.status = 'active'
+      company.categories << category
+      expect(company).not_to be_valid
+      expect(company.errors[:state]).to be_present
+      expect(company.errors[:city]).to be_present
+    end
+
+    it 'rejeita UF invalida quando informada mesmo em cadastro pendente' do
+      company = build(:company, status: 'pending', country_code: 'BR', state: 'ZZ', city: nil)
 
       expect(company).not_to be_valid
       expect(company.errors[:state]).to be_present
+    end
+
+    it 'rejeita cidade brasileira informada sem UF mesmo em cadastro pendente' do
+      company = build(:company, status: 'pending', country_code: 'BR', state: nil, city: 'São Paulo')
+
+      expect(company).not_to be_valid
+      expect(company.errors[:city]).to be_present
+    end
+
+    it 'permite ativacao internacional com cidade e sem UF' do
+      company = build(:company, status: 'active', country_code: 'NL', state: nil, city: 'Amsterdã')
+
+      expect(company.ready_for_activation?).to be(true)
+      expect(company).to be_valid
+    end
+
+    it 'impede ativacao internacional sem cidade' do
+      company = build(:company, status: 'active', country_code: 'NL', state: nil, city: nil)
+
+      expect(company.ready_for_activation?).to be(false)
+      expect(company).not_to be_valid
+      expect(company.errors[:city]).to be_present
     end
 
     it 'permite state em branco para empresa internacional e rejeita UF brasileira' do
@@ -140,6 +174,7 @@ RSpec.describe Company, type: :model do
       expect(intl).to be_valid
 
       invalid_intl = build(:company, country_code: 'NL', state: 'SP', city: 'Amsterdã')
+      expect(invalid_intl.ready_for_activation?).to be(false)
       expect(invalid_intl).not_to be_valid
       expect(invalid_intl.errors[:state]).to be_present
     end
