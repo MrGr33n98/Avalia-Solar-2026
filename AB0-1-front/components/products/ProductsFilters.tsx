@@ -44,6 +44,7 @@ interface ProductsFiltersProps {
   specFiltersMeta?: ProductSpecFilterMeta[]
   activeSpecFilters?: Record<string, ProductSpecFilterValue>
   onClearFilters: () => void
+  hideHeading?: boolean
   showSort?: boolean
   totalProducts?: number
   companiesCount?: number
@@ -67,6 +68,7 @@ export function ProductsFilters({
   specFiltersMeta = [],
   activeSpecFilters = {},
   onClearFilters,
+  hideHeading = false,
   showSort = true,
   totalProducts = 0,
   companiesCount = 0
@@ -74,7 +76,8 @@ export function ProductsFilters({
   const labels = useCatalogUi()
   const instanceId = useId()
   const categoryImages = useMemo(() => new Map(resolveQuickProductCategories(categories).map(item => [item.categoryId, item.imageSrc])), [categories])
-  const priceCeiling = Math.max(maxPrice, filters.priceRange[0], filters.priceRange[1], 100)
+  const priceCeiling = Math.max(maxPrice, filters.priceRange[0] + 100, filters.priceRange[1], 100)
+  const selectedPriceMax = filters.priceRange[1] || priceCeiling
   const [techOpen, setTechOpen] = useState(false)
   const [brandSearch, setBrandSearch] = useState("")
   const [showAllBrands, setShowAllBrands] = useState(false)
@@ -101,7 +104,7 @@ export function ProductsFilters({
     filters.company !== 'all' || 
     filters.brand !== 'all' ||
     filters.priceRange[0] > 0 || 
-    (maxPrice > 0 && filters.priceRange[1] < maxPrice) ||
+    filters.priceRange[1] > 0 ||
     filters.minRating !== undefined && filters.minRating !== 'all' ||
     filters.onlyVerified === true ||
     filters.onlyTested === true ||
@@ -202,7 +205,7 @@ export function ProductsFilters({
 
   return (
     <div className="space-y-3 text-left" data-testid="products-filters">
-      <div className="flex items-center justify-between">
+      {!hideHeading && <div className="flex items-center justify-between">
         <h3 className="text-base font-extrabold text-slate-900 tracking-tight">{labels.filters}</h3>
         {hasActiveFilters && (
           <button
@@ -212,7 +215,7 @@ export function ProductsFilters({
             {labels.clear}
           </button>
         )}
-      </div>
+      </div>}
 
       {hasActiveFilters && (
         <div className="flex flex-wrap gap-1.5 pb-2">
@@ -231,9 +234,9 @@ export function ProductsFilters({
               {brandById.get(filters.brand)?.name || labels.brand} <X className="h-3 w-3" />
             </Badge>
           )}
-          {(filters.priceRange[0] > 0 || (maxPrice > 0 && filters.priceRange[1] < maxPrice)) && (
-            <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('priceRange', [0, maxPrice])}>
-              {formatCurrencyCompact(filters.priceRange[0])} - {formatCurrencyCompact(filters.priceRange[1])} <X className="h-3 w-3" />
+          {(filters.priceRange[0] > 0 || filters.priceRange[1] > 0) && (
+            <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('priceRange', [0, 0])}>
+              {formatCurrencyCompact(filters.priceRange[0])} - {formatCurrencyCompact(selectedPriceMax)} <X className="h-3 w-3" />
             </Badge>
           )}
           {filters.minRating !== undefined && filters.minRating !== 'all' && (
@@ -393,17 +396,17 @@ export function ProductsFilters({
         </summary>
         <div className="pt-2 px-1">
           <Slider
-            value={[filters.priceRange[0], filters.priceRange[1]]}
+            value={[filters.priceRange[0], selectedPriceMax]}
             max={priceCeiling}
             step={100}
             minStepsBetweenThumbs={1}
-            onValueChange={(val) => onFilterChange('priceRange', val as [number, number])}
+            onValueChange={(val) => onFilterChange('priceRange', [val[0], val[1] === priceCeiling ? 0 : val[1]])}
             className="[&_.relative]:bg-blue-600 [&_[role=slider]]:border-blue-600 [&_[role=slider]]:bg-white [&_[role=slider]]:shadow-sm"
           />
         </div>
         <div className="flex justify-between items-center text-[11px] font-bold text-slate-400">
           <span>{formatCurrencyCompact(filters.priceRange[0])}</span>
-          <span>{formatCurrencyCompact(filters.priceRange[1])}</span>
+          <span>{formatCurrencyCompact(selectedPriceMax)}</span>
         </div>
       </details>
 
