@@ -79,8 +79,8 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
     mockUnreadMessagesCount = 0;
   });
 
-  describe('Renderização e Estrutura dos 5 Itens conforme Autenticação', () => {
-    it('renderiza os 5 itens com a aba "Entrar" para usuário não autenticado', () => {
+  describe('Renderização e Estrutura dos 6 Itens conforme Autenticação', () => {
+    it('renderiza os 6 itens com a aba "Entrar" para usuário não autenticado', () => {
       mockIsAuthenticated = false;
       render(<MobileBottomNav />);
 
@@ -91,6 +91,7 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
 
       expect(screen.getByTestId('mobile-nav-home')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-companies')).toBeInTheDocument();
+      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('href', '/products');
       expect(screen.getByTestId('mobile-nav-search')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-compare')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-login')).toBeInTheDocument();
@@ -98,13 +99,14 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
 
       expect(screen.getByText('Início')).toBeInTheDocument();
       expect(screen.getByText('Empresas')).toBeInTheDocument();
+      expect(screen.getByText('Produtos')).toBeInTheDocument();
       expect(screen.getByText('Buscar')).toBeInTheDocument();
       expect(screen.getByText('Comparar')).toBeInTheDocument();
       expect(screen.getByText('Entrar')).toBeInTheDocument();
       expect(screen.queryByText('Mensagens')).not.toBeInTheDocument();
     });
 
-    it('renderiza os 5 itens com a aba "Mensagens" para usuário autenticado', () => {
+    it('renderiza os 6 itens com a aba "Mensagens" para usuário autenticado', () => {
       mockIsAuthenticated = true;
       render(<MobileBottomNav />);
 
@@ -126,6 +128,20 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       rerender(<MobileBottomNav />);
       expect(screen.getByTestId('mobile-nav-companies')).toHaveAttribute('aria-current', 'page');
       expect(screen.getByTestId('mobile-nav-home')).not.toHaveAttribute('aria-current');
+
+      mockPathname = '/products/example-product';
+      rerender(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('aria-current', 'page');
+
+      mockPathname = '/en/products/example-product';
+      rerender(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('href', '/en/products');
+      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('aria-current', 'page');
+
+      mockPathname = '/en/products/compare';
+      rerender(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-products')).not.toHaveAttribute('aria-current');
+      expect(screen.getByTestId('mobile-nav-compare')).toHaveAttribute('aria-current', 'page');
 
       mockPathname = '/search';
       rerender(<MobileBottomNav />);

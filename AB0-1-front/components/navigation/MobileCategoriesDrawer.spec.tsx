@@ -85,6 +85,12 @@ jest.mock('@/hooks/useCategoriesTree', () => ({
 }));
 
 describe('MobileCategoriesDrawer Component', () => {
+  it('exibe acesso direto ao catálogo de produtos no menu lateral', () => {
+    render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'Produtos' })).toHaveAttribute('href', '/products');
+  });
+
   it('renderiza categorias no drawer com os novos ícones 3D', () => {
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
 
