@@ -109,30 +109,31 @@ module Api
       private
 
       def fetch_local_rankings
-        # Pega todas as combinações de category_slug, state, city
-        # Onde a empresa está publicada (active/published) e aprovada (verified não é obrigatório para SEO, 
-        # mas segundo a regra do usuário, deve ser: active, published, approved).
-        # Nota: status 'active' usualmente significa aprovada/publicada, dependendo do modelo.
-        
-        # O projeto usa `status: 'active'` para empresas ativas.
-        # Vamos assumir: status: 'active' e, se existir published_at, ele deve estar preenchido.
-        
+        # Combinações categoria × UF × cidade com pelo menos 3 empresas ativas.
+        # Os dois `where.not` precisam ser separados: com um hash único o Rails (>= 6.1)
+        # gera NOT (city vazia AND state vazio), deixando passar empresas com cidade e sem
+        # UF (ex.: empresas internacionais), o que derrubava o sitemap inteiro com 503.
         results = ::Company.joins(:categories)
-                         .where(companies: { status: 'active' }, categories: { status: 'active' })
-                         .where.not(companies: { city: [nil, ''], state: [nil, ''] })
-                         .group('categories.seo_url', 'companies.state', 'companies.city')
-                         .having('COUNT(companies.id) >= 3')
-                         .pluck('categories.seo_url', 'companies.state', 'companies.city', 'MAX(companies.updated_at)')
+                           .where(companies: { status: 'active' }, categories: { status: 'active' })
+                           .where.not(companies: { city: [nil, ''] })
+                           .where.not(companies: { state: [nil, ''] })
+                           .group('categories.seo_url', 'companies.state', 'companies.city')
+                           .having('COUNT(companies.id) >= 3')
+                           .pluck('categories.seo_url', 'companies.state', 'companies.city', 'MAX(companies.updated_at)')
 
-        # Deduplicar e formatar (pluck já deduplica agrupamentos)
-        results.map do |category_slug, state, city, updated_at|
-          {
-            category_slug: category_slug,
-            state: state.downcase,
-            city_slug: ::Locations::CoverageNormalizer.city_slug(city),
-            updated_at: updated_at
-          }
-        end.uniq { |r| "#{r[:category_slug]}-#{r[:state]}-#{r[:city_slug]}" }
+        # A página /melhores-empresas/:categoria/:uf/:cidade consulta por UF: somente
+        # UFs brasileiras válidas e cidades com slug entram; o restante é ignorado em vez
+        # de invalidar o sitemap.
+        results.filter_map { |row| local_ranking_entry(*row) }
+               .uniq { |r| "#{r[:category_slug]}-#{r[:state]}-#{r[:city_slug]}" }
+      end
+
+      def local_ranking_entry(category_slug, state, city, updated_at)
+        uf = state.to_s.strip.upcase
+        city_slug = ::Locations::CoverageNormalizer.city_slug(city)
+        return if category_slug.blank? || city_slug.blank? || !::Locations::BrLocations.valid_state?(uf)
+
+        { category_slug: category_slug, state: uf.downcase, city_slug: city_slug, updated_at: updated_at }
       end
 
       def fetch_group_posts_data

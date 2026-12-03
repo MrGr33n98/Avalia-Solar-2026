@@ -160,4 +160,46 @@ RSpec.describe 'Sitemaps API', type: :request do
       expect(response.headers['Cache-Control']).to include('max-age=900')
     end
   end
+
+  describe 'GET /api/v1/sitemaps/local_rankings' do
+    let(:ranking_category) do
+      Category.create!(name: "Recarga #{SecureRandom.hex(4)}", description: 'EV', status: 'active')
+    end
+
+    before { Rails.cache.delete('sitemap_local_rankings') }
+
+    def companies_in(city:, state:, count: 3)
+      Array.new(count) do
+        company = create(:company, status: 'active', city: 'São Paulo', state: 'SP')
+        # update_columns reproduz dados legados/importados sem passar por normalizações.
+        company.update_columns(state: state, city: city)
+        company.categories << ranking_category
+        company
+      end
+    end
+
+    it 'ignora empresas com cidade e sem UF em vez de responder 503 (regressão do where.not em NAND)' do
+      companies_in(city: 'São Paulo', state: 'SP')
+      companies_in(city: 'Amsterdã', state: nil)
+      companies_in(city: 'Ljubljana', state: '')
+
+      get '/api/v1/sitemaps/local_rankings'
+
+      expect(response).to have_http_status(:ok)
+      entries = JSON.parse(response.body).fetch('data')
+      expect(entries).to include(
+        a_hash_including('category_slug' => ranking_category.seo_url, 'state' => 'sp', 'city_slug' => 'sao-paulo')
+      )
+      expect(entries.map { |entry| entry['city_slug'] }).not_to include('amsterda', 'ljubljana')
+    end
+
+    it 'descarta estados que não são UF brasileira válida' do
+      companies_in(city: 'Amsterdã', state: 'Holanda')
+
+      get '/api/v1/sitemaps/local_rankings'
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data').map { |entry| entry['city_slug'] }).not_to include('amsterda')
+    end
+  end
 end
