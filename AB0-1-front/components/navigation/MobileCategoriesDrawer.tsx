@@ -372,10 +372,10 @@ function MainMenu({
     { href: publicPath('/products'), label: messages.products, icon: Package },
   ];
 
-  // Mesma fonte de verdade do sidebar do painel do avaliador.
+  // Reutiliza o registry, mas Mensagens pertence à barra inferior pública.
   const isReviewerArea = !!user && canAccessReviewDashboard(user.role);
   const accountLinks = isReviewerArea
-    ? reviewerNavItems.map((item) => ({
+    ? reviewerNavItems.filter((item) => item.id !== 'chat').map((item) => ({
         href: item.href,
         label: dashboardText(locale, item.label),
         icon: item.icon,
