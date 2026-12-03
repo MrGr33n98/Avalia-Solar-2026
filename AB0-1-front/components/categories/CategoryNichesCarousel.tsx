@@ -53,9 +53,9 @@ export default function CategoryNichesCarousel({ niches = [] }: CategoryNichesCa
   }
 
   return (
-    <section className="bg-transparent py-4 sm:py-6" aria-labelledby="category-niches-heading">
+    <section className="bg-transparent py-2 md:py-4 lg:py-6" aria-labelledby="category-niches-heading">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-2 flex items-center justify-between md:mb-4 gap-3">
           <h2 id="category-niches-heading" className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
             Explorar Nichos
           </h2>
