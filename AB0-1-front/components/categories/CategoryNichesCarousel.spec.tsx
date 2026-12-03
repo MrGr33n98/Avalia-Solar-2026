@@ -81,7 +81,7 @@ describe('CategoryNichesCarousel — Layout e Legibilidade de Nichos', () => {
     }
   });
 
-  it('aplica classes responsivas adequadas (largura flexível e grid desktop para 8 itens)', () => {
+  it('aplica classes responsivas adequadas (linha única em todos os breakpoints)', () => {
     const { container } = render(<CategoryNichesCarousel niches={MERCADO_LIVRE_NICHES} />);
 
     const links = screen.getAllByRole('link').filter((l) => l.getAttribute('href')?.startsWith('/categories'));
@@ -90,12 +90,18 @@ describe('CategoryNichesCarousel — Layout e Legibilidade de Nichos', () => {
     const firstNicheLink = screen.getByRole('link', {
       name: new RegExp(MERCADO_LIVRE_NICHES[0].name, 'i'),
     });
-    expect(firstNicheLink).toHaveClass('w-[116px]', 'sm:w-[136px]', 'xl:w-full');
+    expect(firstNicheLink).toHaveClass('w-[104px]', 'sm:w-[128px]', 'shrink-0');
 
     const innerGrid = container.querySelector('[role="region"] > div');
     expect(innerGrid).not.toBeNull();
-    expect(innerGrid).toHaveClass('xl:grid');
-    expect(innerGrid).toHaveStyle({ gridTemplateColumns: 'repeat(8, minmax(0, 1fr))' });
+    expect(innerGrid).toHaveClass('flex', 'flex-nowrap');
+    expect(innerGrid).not.toHaveClass('xl:grid');
+  });
+
+  it('does not truncate the active niche list at ten items', () => {
+    const niches = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, name: 'Nicho ' + i, slug: 'nicho-' + i, status: 'active' }));
+    render(<CategoryNichesCarousel niches={niches} />);
+    expect(screen.getByRole('link', { name: 'Nicho 14' })).toBeInTheDocument();
   });
 
   it('preserva os atalhos de categorias solares legadas em SHORT_NAME_BY_LONG_NAME', () => {
