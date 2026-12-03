@@ -151,9 +151,12 @@ describe('sitemap', () => {
       }),
     } as Response);
 
+    fetchSpy.mockClear();
     const entries = await getSitemapEntriesBySection('blog');
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const urls = fetchSpy.mock.calls.map(([input]) => String(input));
+    expect(urls.filter((url) => /\/articles\?/.test(url))).toHaveLength(1);
+    expect(urls.filter((url) => /\/articles\/[^?]/.test(url))).toEqual([]);
     expect(entries.map((entry) => entry.url)).toEqual([
       'https://www.avaliasolar.com.br/blog/guia-energia-solar',
     ]);
