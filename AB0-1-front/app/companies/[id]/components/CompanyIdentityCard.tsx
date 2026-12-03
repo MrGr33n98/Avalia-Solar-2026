@@ -45,8 +45,8 @@ export default function CompanyIdentityCard({
   const copy = COMPANY_PROFILE_COPY[locale];
   const [badgeImageError, setBadgeImageError] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const { isFavorite, toggleFavorite } = useFavorites();
   const companyIdNum = Number(company.id);
+  const { isFavorite, toggleFavorite, loading: favoritesLoading } = useFavorites(companyIdNum);
   const isFav = isFavorite(companyIdNum);
   const reviewPath = buildCompanySubPath(company.slug, company.name, 'review', company.id);
 
@@ -56,12 +56,7 @@ export default function CompanyIdentityCard({
       company_name: company.name,
       action: isFav ? 'remove' : 'add',
     });
-    toggleFavorite(companyIdNum);
-    if (isFav) {
-      toast.info('Empresa removida dos favoritos.');
-    } else {
-      toast.success('Empresa adicionada aos favoritos!');
-    }
+    void toggleFavorite(companyIdNum);
   };
 
   const handleShare = async () => {
@@ -273,6 +268,8 @@ export default function CompanyIdentityCard({
             <button
               type="button"
               onClick={handleToggleFavorite}
+              disabled={favoritesLoading}
+              aria-pressed={isFav}
               aria-label={isFav ? copy.remove : copy.favorite}
               title={isFav ? copy.remove : copy.favorite}
               className="group inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-xl md:h-11 md:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
