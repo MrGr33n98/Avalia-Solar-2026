@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
+import Image from "next/image"
+import { resolveQuickProductCategories } from "@/lib/products/quick-product-categories"
 import { useCatalogUi } from "@/components/i18n/useCatalogUi"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -70,6 +72,9 @@ export function ProductsFilters({
   companiesCount = 0
 }: ProductsFiltersProps) {
   const labels = useCatalogUi()
+  const instanceId = useId()
+  const categoryImages = useMemo(() => new Map(resolveQuickProductCategories(categories).map(item => [item.categoryId, item.imageSrc])), [categories])
+  const priceCeiling = Math.max(maxPrice, filters.priceRange[0], filters.priceRange[1], 100)
   const [techOpen, setTechOpen] = useState(false)
   const [brandSearch, setBrandSearch] = useState("")
   const [showAllBrands, setShowAllBrands] = useState(false)
@@ -196,7 +201,7 @@ export function ProductsFilters({
   }
 
   return (
-    <div className="space-y-5 text-left">
+    <div className="space-y-3 text-left" data-testid="products-filters">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-extrabold text-slate-900 tracking-tight">{labels.filters}</h3>
         {hasActiveFilters && (
@@ -279,15 +284,14 @@ export function ProductsFilters({
       <Separator />
 
       {/* Tipo de Produto / Categorias */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <Label className="block text-sm font-extrabold text-slate-900">{labels.productType}</Label>
-          <ChevronUp className="h-4 w-4 text-slate-400" />
-        </div>
+      <details open className="group space-y-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+          {labels.productType}<ChevronDown className="h-4 w-4 text-slate-400 group-open:rotate-180" />
+        </summary>
         {categories.length === 0 ? (
           <div className="py-2 text-xs text-slate-400">{labels.noCategories}</div>
         ) : (
-          <div className="max-h-60 space-y-2.5 overflow-y-auto pr-1">
+          <div className="max-h-60 space-y-0.5 overflow-y-auto pr-1">
             {categories.map((category) => {
               const value = String(category.id)
               const isChecked = filters.category === value
@@ -295,12 +299,14 @@ export function ProductsFilters({
                 <div key={category.id} className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Checkbox
-                      id={`check-cat-${category.id}`}
+                      id={`${instanceId}-cat-${category.id}`}
+                      className="!min-h-0 !min-w-0 h-[18px] w-[18px]"
                       checked={isChecked}
                       onCheckedChange={(checked) => onFilterChange('category', checked ? value : 'all')}
                     />
-                    <Label htmlFor={`check-cat-${category.id}`} className="cursor-pointer truncate text-sm font-semibold text-slate-500 hover:text-slate-900">
-                      {category.name}
+                    <Label htmlFor={`${instanceId}-cat-${category.id}`} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 hover:text-slate-900">
+                      {categoryImages.get(category.id) && <Image src={categoryImages.get(category.id)!} alt="" width={28} height={28} className="h-7 w-7 shrink-0 object-contain" />}
+                      <span className="min-w-0 break-words">{category.name}</span>
                     </Label>
                   </div>
                   <span className="text-xs font-semibold text-slate-400">({category.products_count})</span>
@@ -309,16 +315,15 @@ export function ProductsFilters({
             })}
           </div>
         )}
-      </div>
+      </details>
 
       <Separator />
 
       {/* Marca / Brand com busca */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <Label className="block text-sm font-extrabold text-slate-900">{labels.brand}</Label>
-          <ChevronUp className="h-4 w-4 text-slate-400" />
-        </div>
+      <details open className="group space-y-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+          {labels.brand}<ChevronDown className="h-4 w-4 text-slate-400 group-open:rotate-180" />
+        </summary>
         
         {brands.length === 0 ? (
           <div className="py-2 text-xs text-slate-400">{labels.noBrands}</div>
@@ -333,7 +338,7 @@ export function ProductsFilters({
               className="h-9 rounded-none border-slate-300 text-xs placeholder-slate-400 focus-visible:ring-blue-500/20"
             />
 
-            <div className="max-h-60 space-y-2.5 overflow-y-auto pr-1">
+            <div className="max-h-60 space-y-0.5 overflow-y-auto pr-1">
               {visibleBrands.map((brand) => {
                 const value = String(brand.id)
                 const isChecked = filters.brand === value
@@ -341,11 +346,12 @@ export function ProductsFilters({
                   <div key={brand.id} className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
                       <Checkbox
-                        id={`check-brand-${brand.id}`}
+                        id={`${instanceId}-brand-${brand.id}`}
+                        className="!min-h-0 !min-w-0 h-[18px] w-[18px]"
                         checked={isChecked}
                         onCheckedChange={(checked) => onFilterChange('brand', checked ? value : 'all')}
                       />
-                      <Label htmlFor={`check-brand-${brand.id}`} className="cursor-pointer truncate text-sm font-semibold text-slate-500 hover:text-slate-900">
+                      <Label htmlFor={`${instanceId}-brand-${brand.id}`} className="flex min-h-11 flex-1 cursor-pointer items-center text-xs font-medium text-slate-700">
                         {brand.name}
                       </Label>
                     </div>
@@ -365,20 +371,30 @@ export function ProductsFilters({
             )}
           </div>
         )}
-      </div>
+      </details>
 
       <Separator />
 
-      {/* Faixa de Preço */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label className="block text-sm font-extrabold text-slate-900">{labels.priceRange}</Label>
-          <ChevronUp className="h-4 w-4 text-slate-400" />
+      {/* Supplier is distinct from the equipment brand. */}
+      {companies.length > 0 && <>
+        <div className="space-y-1">
+          <Label htmlFor={`${instanceId}-supplier`} className="text-sm font-semibold text-slate-900">{labels.supplier}</Label>
+          <Select value={filters.company} onValueChange={(value) => onFilterChange("company", value)}>
+            <SelectTrigger id={`${instanceId}-supplier`} className="min-h-11 rounded-lg text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">{labels.all}</SelectItem>{companies.map(company => <SelectItem key={company.id} value={String(company.id)}>{company.name} ({company.products_count})</SelectItem>)}</SelectContent>
+          </Select>
         </div>
+        <Separator />
+      </>}
+      {/* Faixa de Preço */}
+      <details open className="group space-y-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+          {labels.priceRange}<ChevronDown className="h-4 w-4 text-slate-400 group-open:rotate-180" />
+        </summary>
         <div className="pt-2 px-1">
           <Slider
             value={[filters.priceRange[0], filters.priceRange[1]]}
-            max={Math.max(maxPrice, 25000)}
+            max={priceCeiling}
             step={100}
             minStepsBetweenThumbs={1}
             onValueChange={(val) => onFilterChange('priceRange', val as [number, number])}
@@ -386,17 +402,17 @@ export function ProductsFilters({
           />
         </div>
         <div className="flex justify-between items-center text-[11px] font-bold text-slate-400">
-          <span>R$ 0</span>
-          <span>R$ 25.000+</span>
+          <span>{formatCurrencyCompact(filters.priceRange[0])}</span>
+          <span>{formatCurrencyCompact(filters.priceRange[1])}</span>
         </div>
-      </div>
+      </details>
 
       <Separator />
 
       {/* Avaliação Mínima */}
-      <div className="space-y-3">
+      <div className="space-y-2">
         <Label className="block text-sm font-extrabold text-slate-900">{labels.minimumRating}</Label>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-4 gap-1">
           {["5", "4", "3", "2"].map((val) => {
             const num = Number(val);
             const isSelected = filters.minRating === val;
@@ -405,25 +421,17 @@ export function ProductsFilters({
               <button
                 key={val}
                 type="button"
+                aria-pressed={isSelected}
+                aria-label={`${num}★+`}
                 onClick={() => onFilterChange('minRating', isSelected ? 'all' : val)}
                 className={cn(
-                  "flex h-10 items-center justify-center gap-1.5 rounded-none border transition-colors",
+                  "flex min-h-11 !min-w-0 items-center justify-center gap-1 rounded-md border text-xs font-semibold transition-colors",
                   isSelected
                     ? "border-blue-600 bg-blue-50/20 text-blue-600 ring-1 ring-blue-600"
                     : "border-slate-200/70 hover:bg-slate-50 text-slate-700"
                 )}
               >
-                <div className="flex gap-0.5 text-amber-400">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className={cn(
-                        "w-3 h-3",
-                        i < num ? "fill-current" : "text-slate-200 fill-transparent"
-                      )}
-                    />
-                  ))}
-                </div>
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{num}{num < 5 ? "+" : ""}
               </button>
             )
           })}
@@ -433,39 +441,39 @@ export function ProductsFilters({
       <Separator />
 
       {/* Toggles inferiores */}
-      <div className="space-y-4 pt-1">
+      <div className="space-y-1">
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <Label htmlFor="toggle-verified" className="cursor-pointer text-sm font-bold text-slate-800">
+            <Label htmlFor={`${instanceId}-verified`} className="flex min-h-11 cursor-pointer items-center text-xs font-medium text-slate-800">
               {labels.verifiedOnly}
             </Label>
           </div>
           <Switch
-            id="toggle-verified"
+            id={`${instanceId}-verified`}
             checked={!!filters.onlyVerified}
             onCheckedChange={(checked) => onFilterChange('onlyVerified', checked)}
-            className="data-[state=checked]:bg-blue-600"
+            className="!min-h-0 !min-w-0 data-[state=checked]:bg-blue-600"
           />
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <Label htmlFor="toggle-tested" className="cursor-pointer text-sm font-bold text-slate-800">
+            <Label htmlFor={`${instanceId}-tested`} className="flex min-h-11 cursor-pointer items-center text-xs font-medium text-slate-800">
               {labels.testedOnly}
             </Label>
           </div>
           <Switch
-            id="toggle-tested"
+            id={`${instanceId}-tested`}
             checked={!!filters.onlyTested}
             onCheckedChange={(checked) => onFilterChange('onlyTested', checked)}
-            className="data-[state=checked]:bg-blue-600"
+            className="!min-h-0 !min-w-0 data-[state=checked]:bg-blue-600"
           />
         </div>
       </div>
 
       <Separator />
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         <button
           onClick={() => setTechOpen(!techOpen)}
           className="flex w-full items-center justify-between py-2 text-sm font-semibold text-slate-950 transition-colors hover:text-blue-700"
