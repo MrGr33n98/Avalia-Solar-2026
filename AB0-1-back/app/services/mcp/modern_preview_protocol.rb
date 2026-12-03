@@ -120,7 +120,7 @@ module Mcp
         return error(id, -32_602, 'Unexpected resources/list parameters.', :bad_request)
       end
 
-      success(id, { resources: ::Mcp::Ui::ResourceRegistry.list, ttlMs: 0, cacheScope: 'private' })
+      success(id, { resources: ::Mcp::Ui::ResourceRegistry.public_list, ttlMs: 0, cacheScope: 'private' })
     end
 
     def handle_resources_read(id, params)
@@ -129,7 +129,7 @@ module Mcp
       uri = params['uri']
       return error(id, -32_602, 'Resource URI is required.', :bad_request) unless uri.is_a?(String) && uri.present?
 
-      content = ::Mcp::Ui::ResourceRegistry.read(uri)
+      content = ::Mcp::Ui::ResourceRegistry.public_read(uri)
       return error(id, -32_602, 'Resource not found.', :not_found) unless content
 
       success(id, { contents: [content], ttlMs: 0, cacheScope: 'private' })

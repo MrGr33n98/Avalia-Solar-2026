@@ -7,11 +7,15 @@ require 'json'
 require 'net/http'
 require 'openssl'
 require 'uri'
+require 'zlib'
 
 class McpStagingSmoke
   VERSION = '2026-07-28'
   PUBLIC_NAMES = %w[list_integrators show_integrator_profile list_solar_categories get_integrator_reputation compare_integrators].freeze
   MAX_RESPONSE = 100_000
+  MAX_RESOURCE_RESPONSE = 1_048_576 # JSON envelope of self-contained HTML
+  MAX_RESOURCE_GZIP = 120 * 1024
+  LOGO_ORIGIN = 'https://avalia-backups.nyc3.digitaloceanspaces.com'
 
   def initialize
     @resource = URI.parse(ENV.fetch('MCP_SMOKE_RESOURCE_URL'))
@@ -112,7 +116,8 @@ class McpStagingSmoke
     response = Net::HTTP.start(@resource.host, @resource.port, use_ssl: true,
                                verify_mode: OpenSSL::SSL::VERIFY_PEER,
                                open_timeout: 5, read_timeout: 10) { |http| http.request(request) }
-    raise 'Oversized MCP response' if response.body.to_s.bytesize > MAX_RESPONSE
+    limit = method == 'resources/read' ? MAX_RESOURCE_RESPONSE : MAX_RESPONSE
+    raise 'Oversized MCP response' if response.body.to_s.bytesize > limit
     # No redirection, token forwarding or response-body logging.
     raise "Unexpected HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess) ||
                                                  response.is_a?(Net::HTTPBadRequest)
@@ -147,11 +152,27 @@ class McpStagingSmoke
     listed_uris = res_list.fetch('result').fetch('resources').map { |r| r.fetch('uri') }
     raise 'Incomplete MCP UI resources list' unless expected_uris.all? { |u| listed_uris.include?(u) }
 
-    res_read = post('resources/read', { 'uri' => 'ui://avalia-solar/search/v1.html' })
-    require_success!(res_read, 'resources/read')
-    content = res_read.fetch('result').fetch('contents').first
-    raise 'Invalid MCP App MIME type' unless content['mimeType'] == 'text/html;profile=mcp-app'
-    raise 'Missing HTML bundle payload' unless content['text'].to_s.match?(/<!doctype html>/i)
+    expected_uris.each do |uri|
+      res_read = post('resources/read', { 'uri' => uri })
+      require_success!(res_read, 'resources/read')
+      content = res_read.fetch('result').fetch('contents').first
+      raise 'Invalid MCP App MIME type' unless content['mimeType'] == 'text/html;profile=mcp-app'
+      html = content['text'].to_s
+      raise 'Missing HTML bundle payload' unless html.match?(/<!doctype html>/i)
+      raise 'Oversized MCP App bundle' if Zlib.gzip(html, level: 9).bytesize > MAX_RESOURCE_GZIP
+      csp = content.dig('_meta', 'ui', 'csp') || {}
+      raise 'Logo origin absent from resource CSP' unless Array(csp['resourceDomains']).include?(LOGO_ORIGIN)
+      raise 'Unexpected external connections' unless csp['connectDomains'] == []
+    end
+
+    private_uris = %w[company-copilot company-operations enterprise-analytics enterprise-simulator enterprise-review].map do |name|
+      "ui://avalia-solar/#{name}/v2.html"
+    end
+    raise 'Private resources exposed in public listing' unless (listed_uris & private_uris).empty?
+    private_uris.each do |uri|
+      denied = post('resources/read', { 'uri' => uri })
+      raise 'Private resource accessible on public MCP' unless denied['error'].is_a?(Hash)
+    end
   end
 end
 

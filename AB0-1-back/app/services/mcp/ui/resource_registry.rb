@@ -222,6 +222,18 @@ module Mcp
           end
         end
 
+        # Public transport must never discover tenant-scoped resource bundles, even
+        # when their independent canary flags are enabled.
+        def public_list
+          list.select { |resource| public_resource_uris.include?(resource['uri']) }
+        end
+
+        def public_read(uri)
+          return nil unless public_resource_uris.include?(uri)
+
+          read(uri)
+        end
+
         def read(uri)
           return nil unless enabled? && uri.is_a?(String)
 
@@ -261,6 +273,15 @@ module Mcp
         end
 
         private
+
+        def public_resource_uris
+          Mcp::PublicToolRegistry.names.flat_map do |name|
+            entry = SURFACES[name]
+            next [] unless surface_enabled?(entry)
+
+            [entry[:uri], surface_for(name)[:uri]]
+          end.uniq
+        end
 
         def profile_v2_enabled?
           %w[
