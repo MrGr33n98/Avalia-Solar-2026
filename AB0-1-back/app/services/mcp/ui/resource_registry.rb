@@ -213,9 +213,22 @@ module Mcp
         end
 
         def allowed_resource_domains
-          ENV['MCP_UI_RESOURCE_DOMAINS'].to_s.split(',').filter_map do |raw|
+          configured = ENV['MCP_UI_RESOURCE_DOMAINS'].to_s.split(',').filter_map do |raw|
             safe_https_origin(raw)
-          end.uniq
+          end
+          derived = derived_storage_resource_domains
+          (configured + derived).uniq
+        end
+
+        def derived_storage_resource_domains
+          candidates = [ENV.fetch('SPACES_ENDPOINT', nil), ENV.fetch('ACTIVE_STORAGE_HOST', nil)]
+          bucket = ENV['SPACES_BUCKET'].to_s.strip
+          region = ENV['SPACES_REGION'].to_s.strip.presence || 'nyc3'
+          if bucket.present? && region.present?
+            candidates << "https://#{bucket}.#{region}.digitaloceanspaces.com"
+            candidates << "https://#{bucket}.#{region}.cdn.digitaloceanspaces.com"
+          end
+          candidates.filter_map { |raw| safe_https_origin(raw) }
         end
 
         def safe_https_origin(raw)

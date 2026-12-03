@@ -105,4 +105,18 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
       }
     )
   end
+
+  it 'includes configured Spaces bucket origins in resourceDomains so company logos render in ChatGPT' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')
+    allow(ENV).to receive(:[]).with('SPACES_BUCKET').and_return('avalia-backups')
+    allow(ENV).to receive(:[]).with('SPACES_REGION').and_return('nyc3')
+
+    search = described_class.list.find { |r| r['uri'] == 'ui://avalia-solar/search/v1.html' }
+    expect(search.dig('_meta', 'ui', 'csp', 'resourceDomains')).to include(
+      'https://www.avaliasolar.com.br',
+      'https://avalia-backups.nyc3.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com'
+    )
+  end
 end

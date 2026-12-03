@@ -1,5 +1,5 @@
 import { useWidgetCopy } from '../bridge/localization';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
 import { EvidenceCard } from '../blocks/EvidenceCard';
@@ -111,6 +111,10 @@ export const LogoAvatar: React.FC<{
   const [failed, setFailed] = useState(false);
   const safeSrc = sanitizeExternalHttpsUrl(logoUrl);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [safeSrc]);
+
   return (
     <div
       className="as-avatar"
@@ -122,6 +126,7 @@ export const LogoAvatar: React.FC<{
           src={safeSrc}
           alt={`Logotipo de ${name}`}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       ) : (

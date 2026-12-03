@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
 import { useWidgetCopy } from '../bridge/localization';
@@ -109,10 +109,15 @@ export const ASCompanyAvatar: React.FC<{
 }> = ({ company, size = 40, decorative = false }) => {
   const [failed, setFailed] = useState(false);
   const safeUrl = sanitizeExternalHttpsUrl(company.logo_url);
+  const hasSignedQuery = Boolean(safeUrl && /X-Amz-Signature=/i.test(safeUrl));
   const srcWithVersion =
-    safeUrl && company.image_version
+    safeUrl && company.image_version && !hasSignedQuery
       ? `${safeUrl}${safeUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(company.image_version)}`
       : safeUrl;
+
+  useEffect(() => {
+    setFailed(false);
+  }, [srcWithVersion]);
 
   const padding = size <= 24 ? 2 : size <= 40 ? 4 : Math.round(size * 0.12);
   const fontSize = Math.max(10, Math.round(size * 0.34));
@@ -135,6 +140,7 @@ export const ASCompanyAvatar: React.FC<{
           src={srcWithVersion}
           alt={decorative ? '' : `Logotipo de ${company.name}`}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       ) : (
