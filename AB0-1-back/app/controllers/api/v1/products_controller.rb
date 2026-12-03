@@ -27,6 +27,10 @@ class Api::V1::ProductsController < Api::V1::BaseController
       scope = scope.joins(:categories).where(categories: { id: params[:category_id] }).distinct
     end
 
+    if ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
+      scope = ProductSpecifications::FilterQuery.call(scope, family: params[:product_type], filters: params[:specs])
+    end
+
     scope = case params[:sort]
             when 'price_asc'   then scope.order(price: :asc)
             when 'price_desc'  then scope.order(price: :desc)
@@ -48,6 +52,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
       data: LocalizedContent::ProductPresenter.call(paginated, locale: params[:locale], include_specs: include_specs),
       meta: { total: total, page: page, per_page: per_page, total_pages: total_pages }
     }
+  rescue ProductSpecifications::FilterQuery::InvalidFilter => e
+    render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
   rescue StandardError => e
     Rails.logger.error("Products error: #{e.message}")
     track_catalog_error(e, action: 'index')
