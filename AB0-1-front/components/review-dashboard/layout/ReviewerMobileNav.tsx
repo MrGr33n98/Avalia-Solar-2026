@@ -40,7 +40,6 @@ export function ReviewerMobileNav() {
         aria-label={t("Navegação do painel")}
         data-testid="reviewer-glass-nav"
         aria-hidden={isKeyboardOpen || undefined}
-        inert={isKeyboardOpen ? true : undefined}
       >
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-px h-5 rounded-full bg-white/35 dark:bg-white/[0.06]" />
         <div className="relative grid h-full" style={{ gridTemplateColumns: `repeat(${itemCount}, minmax(0, 1fr))` }}>
@@ -61,6 +60,7 @@ export function ReviewerMobileNav() {
               <Link
                 key={item.id}
                 href={targetHref}
+                tabIndex={isKeyboardOpen ? -1 : undefined}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
@@ -93,6 +93,7 @@ export function ReviewerMobileNav() {
           {hasMore && <button
             type="button"
             onClick={() => setDrawerOpen(true)}
+            tabIndex={isKeyboardOpen ? -1 : undefined}
             aria-expanded={drawerOpen}
             aria-haspopup="dialog"
             className={cn(
