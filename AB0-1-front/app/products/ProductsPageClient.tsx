@@ -329,8 +329,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       />
 
       <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 sm:py-4">
-        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] items-center gap-1.5 sm:flex sm:justify-between sm:gap-3">
-          <div className="min-w-0 text-left sm:mr-auto" role="status" aria-live="polite">
+        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-[390px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] sm:flex sm:justify-between sm:gap-3">
+          <div className="col-span-2 min-w-0 text-left min-[390px]:col-span-1 sm:mr-auto" role="status" aria-live="polite">
             <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
               {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
             </span>
@@ -340,7 +340,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
               <Select value={filters.sort} onValueChange={(val) => handleFilterChange('sort', val)}>
-                <SelectTrigger aria-label={labels.sort} className="h-11 min-w-0 w-full gap-1 rounded-lg border-slate-200 bg-white px-1.5 text-xs font-semibold shadow-none sm:w-44 sm:px-3">
+                <SelectTrigger aria-label={labels.sort} className="min-h-11 h-auto min-w-0 w-full gap-1 rounded-lg border-slate-200 bg-white px-1.5 py-1.5 text-left text-xs font-semibold leading-4 shadow-none [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:whitespace-normal [&>svg]:shrink-0 sm:w-44 sm:px-3">
                   <SelectValue placeholder={labels.relevance} />
                 </SelectTrigger>
                 <SelectContent>
@@ -413,7 +413,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           {/* Product Grid / Main content */}
           <main className="min-w-0 flex-1">
             {loading ? (
-              <div className={cn(
+              <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
                 "gap-2 sm:gap-3",
                 viewMode === 'grid'
                   ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
