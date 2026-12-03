@@ -11,6 +11,8 @@ interface UseProductsParams {
   category_id?: number | null;
   company_id?: number | null;
   brand_id?: number | null;
+  supplier_verified?: boolean;
+  supplier_min_rating?: number;
   price_min?: number | null;
   price_max?: number | null;
   featured?: boolean;

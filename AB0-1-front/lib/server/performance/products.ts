@@ -43,6 +43,9 @@ export const getInitialProducts = cache(async (search: string): Promise<InitialP
     const value = Number(params.get(key));
     if (params.has(key) && Number.isFinite(value) && value > 0) query[key] = value;
   }
+  if (params.get('supplier_verified') === 'true') query.supplier_verified = true;
+  const supplierRating = params.get('supplier_min_rating');
+  if (supplierRating && ['2','3','4','5'].includes(supplierRating)) query.supplier_min_rating = Number(supplierRating);
   const sort = params.get('sort');
   if (sort && sort !== 'relevance') query.sort = sort.slice(0, 40);
   try {

@@ -1104,6 +1104,8 @@ export const productsApiSafe = {
     category_id?: number;
     company_id?: number;
     brand_id?: number;
+    supplier_verified?: boolean;
+    supplier_min_rating?: number;
     price_min?: number;
     price_max?: number;
     featured?: boolean;

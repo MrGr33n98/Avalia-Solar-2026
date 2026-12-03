@@ -166,6 +166,28 @@ RSpec.describe 'Api::V1::Products', type: :request do
       end
     end
 
+    context 'with supplier quality filters' do
+      it 'filters verified suppliers before pagination and returns consistent totals' do
+        company.update_columns(verified: true)
+        other_company.update_columns(verified: false)
+        get '/api/v1/products', params: { supplier_verified: 'true', per_page: 1 }
+        expect(response).to have_http_status(:ok)
+        json = JSON.parse(response.body)
+        expect(json['meta']).to include('total' => 3, 'total_pages' => 3)
+        expect(json['data'].first['company_id']).to eq(company.id)
+      end
+
+      it 'filters minimum supplier rating before pagination' do
+        company.update_columns(rating_avg: 4.5)
+        other_company.update_columns(rating_avg: 2.5)
+        get '/api/v1/products', params: { supplier_min_rating: 4, per_page: 1 }
+        expect(response).to have_http_status(:ok)
+        json = JSON.parse(response.body)
+        expect(json['meta']['total']).to eq(3)
+        expect(json['data'].first['company_id']).to eq(company.id)
+      end
+    end
+
     context 'with price filters' do
       it 'returns products inside the requested price range' do
         get '/api/v1/products', params: { price_min: 400, price_max: 2500 }
