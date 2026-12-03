@@ -16,7 +16,7 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     expect(described_class.tool_meta('list_integrators')).to be_nil
   end
 
-  it 'lists all five versioned MCP Apps resources with strict CSP when enabled' do
+  it 'lists exactly five versioned MCP Apps resources by default with strict CSP when enabled' do
     allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
     allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return(
       'https://www.avaliasolar.com.br,https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com,http://insecure.local,*'
@@ -40,6 +40,27 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
       'https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com'
     ])
     expect(search.dig('_meta', 'openai/ui', 'availableDisplayModes')).to eq(%w[inline fullscreen])
+  end
+
+  it 'publica as superfícies v2 (spec-032) somente quando cada flag canary é ligada' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    v2_flags = described_class::CANARY_FLAGS - %w[MCP_UI_STOREFRONT_ENABLED]
+    v2_flags.each { |flag| allow(ENV).to receive(:[]).with(flag).and_return('true') }
+
+    uris = described_class.list.map { |r| r.fetch('uri') }
+    expect(uris.length).to eq(15)
+    expect(uris).to include(
+      'ui://avalia-solar/battlecard/v2.html',
+      'ui://avalia-solar/market-radar/v2.html',
+      'ui://avalia-solar/reputation-intelligence/v2.html',
+      'ui://avalia-solar/company-copilot/v2.html',
+      'ui://avalia-solar/company-operations/v2.html',
+      'ui://avalia-solar/enterprise-analytics/v2.html',
+      'ui://avalia-solar/enterprise-simulator/v2.html',
+      'ui://avalia-solar/enterprise-review/v2.html',
+      'ui://avalia-solar/public-commerce-match/v2.html',
+      'ui://avalia-solar/public-quote-analyzer/v2.html'
+    )
   end
 
   it 'reads compiled HTML strictly from allowlisted URIs and rejects path traversal' do

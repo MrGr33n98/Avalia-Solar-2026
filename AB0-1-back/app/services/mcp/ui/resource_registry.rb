@@ -64,6 +64,96 @@ module Mcp
           description: 'Vitrine digital completa do integrador solar com catálogo de produtos, projetos executados e simulador.',
           flag: 'MCP_UI_STOREFRONT_ENABLED',
           display_modes: %w[fullscreen inline]
+        }.freeze,
+        'compare_battlecard' => {
+          key: 'battlecard',
+          file: 'battlecard.v1.html',
+          uri: 'ui://avalia-solar/battlecard/v2.html',
+          name: 'Avalia Solar Battlecard',
+          description: 'Matriz comparativa v2 lado a lado entre integradores e marcas solares com evidências verificadas.',
+          flag: 'MCP_UI_BATTLECARD_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_market_radar' => {
+          key: 'market-radar',
+          file: 'market-radar.v1.html',
+          uri: 'ui://avalia-solar/market-radar/v2.html',
+          name: 'Avalia Solar Market Radar',
+          description: 'Radar competitivo de mercado solar com quadrantes de reputação, catálogo e cobertura regional.',
+          flag: 'MCP_UI_MARKET_RADAR_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_reputation_intelligence' => {
+          key: 'reputation-intelligence',
+          file: 'reputation-intelligence.v1.html',
+          uri: 'ui://avalia-solar/reputation-intelligence/v2.html',
+          name: 'Avalia Solar Reputation Intelligence',
+          description: 'Benchmark de reputação e confiança da marca solar frente à coorte da categoria.',
+          flag: 'MCP_UI_REPUTATION_INTELLIGENCE_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_company_copilot' => {
+          key: 'company-copilot',
+          file: 'company-copilot.v1.html',
+          uri: 'ui://avalia-solar/company-copilot/v2.html',
+          name: 'Avalia Solar Company Copilot',
+          description: 'Copiloto executivo da empresa com resumo operacional, alertas de perfil e plano de ação.',
+          flag: 'MCP_UI_COMPANY_COPILOT_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_company_operations' => {
+          key: 'company-operations',
+          file: 'company-operations.v1.html',
+          uri: 'ui://avalia-solar/company-operations/v2.html',
+          name: 'Avalia Solar Company Operations',
+          description: 'Painel operacional de leads, catálogo, saúde da Brand Page e recomendações acionáveis.',
+          flag: 'MCP_UI_COMPANY_OPERATIONS_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_enterprise_analytics' => {
+          key: 'enterprise-analytics',
+          file: 'enterprise-analytics.v1.html',
+          uri: 'ui://avalia-solar/enterprise-analytics/v2.html',
+          name: 'Avalia Solar Enterprise Analytics',
+          description: 'Inteligência competitiva de lacunas frente a concorrentes diretos da mesma categoria.',
+          flag: 'MCP_UI_ENTERPRISE_ANALYTICS_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_enterprise_simulator' => {
+          key: 'enterprise-simulator',
+          file: 'enterprise-simulator.v1.html',
+          uri: 'ui://avalia-solar/enterprise-simulator/v2.html',
+          name: 'Avalia Solar Enterprise Simulator',
+          description: 'Simulador interativo de conversão, volume de visitas e ticket médio para integradores solares.',
+          flag: 'MCP_UI_ENTERPRISE_SIMULATOR_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_enterprise_review' => {
+          key: 'enterprise-review',
+          file: 'enterprise-review.v1.html',
+          uri: 'ui://avalia-solar/enterprise-review/v2.html',
+          name: 'Avalia Solar Enterprise Review',
+          description: 'Revisão executiva de valor da assinatura, KPIs verificados e histórico de performance.',
+          flag: 'MCP_UI_ENTERPRISE_REVIEW_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'smart_company_match' => {
+          key: 'public-commerce-match',
+          file: 'public-commerce-match.v1.html',
+          uri: 'ui://avalia-solar/public-commerce-match/v2.html',
+          name: 'Avalia Solar Commerce Match',
+          description: 'Correspondência inteligente de empresas e marcas solares com cobertura regional e critérios.',
+          flag: 'MCP_UI_COMMERCE_MATCH_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'analyze_solar_quote' => {
+          key: 'public-quote-analyzer',
+          file: 'public-quote-analyzer.v1.html',
+          uri: 'ui://avalia-solar/public-quote-analyzer/v2.html',
+          name: 'Avalia Solar Quote Analyzer',
+          description: 'Analisador de orçamento solar com detecção de marcas no catálogo e checklist de compatibilidade.',
+          flag: 'MCP_UI_QUOTE_ANALYZER_ENABLED',
+          display_modes: %w[fullscreen inline]
         }.freeze
       }.freeze
 
@@ -72,7 +162,20 @@ module Mcp
       ).freeze
       URI_INDEX = SURFACES.values.index_by { |entry| entry[:uri] }.freeze
 
-      CANARY_FLAGS = %w[MCP_UI_STOREFRONT_ENABLED].freeze
+      # Superfícies novas ficam desligadas até o canary (ENV == 'true').
+      CANARY_FLAGS = %w[
+        MCP_UI_STOREFRONT_ENABLED
+        MCP_UI_BATTLECARD_ENABLED
+        MCP_UI_MARKET_RADAR_ENABLED
+        MCP_UI_REPUTATION_INTELLIGENCE_ENABLED
+        MCP_UI_COMPANY_COPILOT_ENABLED
+        MCP_UI_COMPANY_OPERATIONS_ENABLED
+        MCP_UI_ENTERPRISE_ANALYTICS_ENABLED
+        MCP_UI_ENTERPRISE_SIMULATOR_ENABLED
+        MCP_UI_ENTERPRISE_REVIEW_ENABLED
+        MCP_UI_COMMERCE_MATCH_ENABLED
+        MCP_UI_QUOTE_ANALYZER_ENABLED
+      ].freeze
 
       class << self
         def enabled?
