@@ -53,6 +53,9 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md" ]; then
             cat "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md" >> "$GITHUB_STEP_SUMMARY"
+            # Também no log: o artifact e o step summary não são legíveis em todo ambiente,
+            # e o diagnóstico de uma falha não deve depender deles.
+            cat "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md"
           fi
 
       - name: Upload JSON and Markdown artifacts
