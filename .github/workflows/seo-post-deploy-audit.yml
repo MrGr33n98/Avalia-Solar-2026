@@ -35,6 +35,20 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      - name: TEMP diagnóstico do feed local_rankings
+        continue-on-error: true
+        run: |
+          for url in "/api/v1/companies?search=GreenFlux&per_page=3" "/api/v1/companies?q=GreenFlux&per_page=3" "/api/v1/companies/greenflux"; do
+            echo "=== $url"
+            curl -sS "https://www.avaliasolar.com.br$url" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" | python3 -c "import sys,re; t=sys.stdin.read(); print(len(t)); [print(m) for m in re.findall(r'.{0,80}\"(?:state|city|country)\":[^,]{0,40}', t)[:12]]" || true
+          done
+          for path in /api/v1/sitemaps/local_rankings; do
+            echo "=== $path"
+            for i in 1 2 3; do
+              curl -sS -o /tmp/body -w "HTTP %{http_code} time=%{time_total}s\n" -H "User-Agent: AvaliaSolar-SEO-W0-Audit/1.0" "https://www.avaliasolar.com.br$path" || true
+              head -c 400 /tmp/body; echo
+            done
+          done
       - name: Run public SEO audit
         id: audit
         continue-on-error: true
@@ -53,6 +67,9 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md" ]; then
             cat "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md" >> "$GITHUB_STEP_SUMMARY"
+            # Também no log: o artifact e o step summary não são legíveis em todo ambiente,
+            # e o diagnóstico de uma falha não deve depender deles.
+            cat "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md"
           fi
 
       - name: Upload JSON and Markdown artifacts
