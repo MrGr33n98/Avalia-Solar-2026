@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useProductImage } from '@/hooks/useProductImage';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Star, Info } from 'lucide-react';
@@ -20,7 +21,6 @@ interface ProductCardProps {
 
 export default function ProductCard({ product, layout = 'vertical', density = 'default' }: ProductCardProps) {
   const compact = density === 'compact';
-  const [imageError, setImageError] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const brandContext = resolveBrandContext(product);
   const canRequestQuote = product.company ? canUsePaidConversion(product.company, 'quote') : false;
@@ -61,7 +61,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
         ? 'Indisponível'
         : 'Sob Consulta';
 
-  const displayImage = !imageError && product.image_url ? product.image_url : '';
+  const { src: displayImage, direct: directImage, onError: handleImageError } = useProductImage(product);
 
   const slugify = (text: string) =>
     text
@@ -152,7 +152,8 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                   alt={product.name}
                   fill
                   className="object-contain p-4 transition-transform duration-500 hover:scale-105"
-                  onError={() => setImageError(true)}
+                  onError={handleImageError}
+                  unoptimized={directImage || undefined}
                   sizes="(max-width: 640px) 100vw, 256px"
                   loading="lazy"
                 />
@@ -313,8 +314,9 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                     src={displayImage}
                     alt={product.name}
                     fill
-                    className={cn("object-contain", compact ? "px-2 pb-1 pt-10" : "p-6 transition-transform duration-500 group-hover:scale-105")}
-                    onError={() => setImageError(true)}
+                    className={cn("object-contain", compact ? "px-2 pb-1 pt-7" : "p-6 transition-transform duration-500 group-hover:scale-105")}
+                    onError={handleImageError}
+                  unoptimized={directImage || undefined}
                     sizes={compact ? "(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw" : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"}
                     loading="lazy"
                   />
@@ -368,7 +370,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             <Link href={friendlyUrl} className="block transition-colors group-hover:text-blue-700">
               <h2
                 itemProp="name"
-                className={cn("text-sm font-bold leading-snug text-slate-900", compact ? "[overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
+                className={cn("text-sm font-bold leading-snug text-slate-900", compact ? "line-clamp-3 [overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
               >
                 {product.name}
               </h2>
