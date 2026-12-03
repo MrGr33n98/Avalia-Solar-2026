@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { MoreHorizontal, X } from 'lucide-react';
 import {
   mobileBottomNavItems,
@@ -20,18 +21,35 @@ export function ReviewerMobileNav() {
   const searchParams = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const activeId = resolveActiveNavId(pathname, searchParams);
+  const { isKeyboardOpen } = useVirtualKeyboard();
+  const hasMore = mobileDrawerItems.length > 0;
+  const itemCount = mobileBottomNavItems.length + Number(hasMore);
+  const activeIndex = drawerOpen ? itemCount - 1 : mobileBottomNavItems.findIndex(item => item.id === activeId);
 
   return (
     <>
       {/* Bottom navigation bar */}
       <nav
         className={cn(
-          'fixed bottom-0 left-0 right-0 z-50 border-t border-border/70 bg-card/95 backdrop-blur-md lg:hidden',
-          'pb-[max(0px,env(safe-area-inset-bottom,0px))]'
+          'glass-surface fixed inset-x-3 bottom-[calc(12px+var(--safe-area-inset-bottom,0px))] z-50 mx-auto h-16 max-w-md rounded-full p-1.5 lg:hidden',
+          'border border-white/70 bg-white/[0.72] backdrop-blur-[18px] backdrop-saturate-[1.8]',
+          'shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06),0_10px_30px_rgba(15,23,42,0.16)] dark:border-white/10 dark:bg-slate-900/[0.72] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]',
+          'transition-[transform,opacity] duration-200 motion-reduce:transition-none',
+          isKeyboardOpen && 'translate-y-full opacity-0 pointer-events-none'
         )}
         aria-label={t("Navegação do painel")}
+        data-testid="reviewer-glass-nav"
+        aria-hidden={isKeyboardOpen || undefined}
+        inert={isKeyboardOpen ? true : undefined}
       >
-        <div className="flex h-14 items-center justify-around px-1">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-px h-5 rounded-full bg-white/35 dark:bg-white/[0.06]" />
+        <div className="relative grid h-full" style={{ gridTemplateColumns: `repeat(${itemCount}, minmax(0, 1fr))` }}>
+          {activeIndex >= 0 && (
+            <span aria-hidden="true" data-testid="reviewer-nav-lens"
+              className="pointer-events-none absolute inset-y-0 rounded-full border border-white/85 bg-primary/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.08)] dark:border-white/15 dark:bg-primary/25 transition-[left] duration-300 ease-out motion-reduce:transition-none"
+              style={{ width: `${100 / itemCount}%`, left: `${activeIndex * 100 / itemCount}%` }}
+            />
+          )}
           {mobileBottomNavItems.map((item) => {
             const Icon = item.icon;
             const targetHref = resolveNavHref(item, searchParams);
@@ -45,19 +63,12 @@ export function ReviewerMobileNav() {
                 href={targetHref}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[44px] min-h-[44px] transition-colors group',
+                  'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
                   active
                     ? 'text-primary font-semibold'
                     : 'text-muted-foreground hover:text-foreground font-medium'
                 )}
               >
-                {/* Indicador de aba ativa no topo */}
-                {active && (
-                  <span
-                    className="absolute top-0 h-0.5 w-6 rounded-full bg-primary"
-                    aria-hidden="true"
-                  />
-                )}
 
                 {/* Caixa dimensional rígida para os ícones ficarem no mesmo centro vertical */}
                 <div className="relative flex h-6 w-6 items-center justify-center">
@@ -71,7 +82,7 @@ export function ReviewerMobileNav() {
                   />
                 </div>
 
-                <span className="mt-0.5 max-w-[64px] truncate whitespace-nowrap text-[11px] leading-tight">
+                <span className="mt-0.5 max-w-full px-0.5 truncate whitespace-nowrap text-[11px] leading-tight">
                   {labelText}
                 </span>
               </Link>
@@ -79,24 +90,18 @@ export function ReviewerMobileNav() {
           })}
 
           {/* The drawer is hidden when only two review tabs are present. */}
-          {mobileDrawerItems.length > 0 && <button
+          {hasMore && <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-expanded={drawerOpen}
             aria-haspopup="dialog"
             className={cn(
-              'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[48px] min-h-[44px] transition-colors group',
+              'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
               drawerOpen
                 ? 'text-primary font-semibold'
                 : 'text-muted-foreground hover:text-foreground font-medium'
             )}
           >
-            {drawerOpen && (
-              <span
-                className="absolute top-0 h-0.5 w-6 rounded-full bg-primary"
-                aria-hidden="true"
-              />
-            )}
 
             <div className="flex h-6 w-6 items-center justify-center">
               <MoreHorizontal
