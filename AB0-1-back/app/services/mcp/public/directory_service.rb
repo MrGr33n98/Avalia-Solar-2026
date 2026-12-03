@@ -47,10 +47,7 @@ module Mcp
       end
 
       def safe_logo_url(company)
-        url = company.logo_url.to_s.strip
-        url.start_with?('https://') ? url : nil
-      rescue StandardError
-        nil
+        CompanyIdentity.safe_logo_url(company)
       end
 
       def active_scope

@@ -58,7 +58,7 @@ export const SolarCompanyCard: React.FC<SolarCompanyCardProps> = ({
         <LogoAvatar name={company.name} logoUrl={company.logo_url} />
         <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
           <div className="as-row as-wrap" style={{ gap: '6px' }}>
-            <h2 className="as-title-md as-break">{company.name}</h2>
+            <h2 className="as-title-md as-name">{company.name}</h2>
             <VerificationBadge state={company.verification_state} />
           </div>
           <RatingInline average={company.rating_average} count={company.rating_count} />

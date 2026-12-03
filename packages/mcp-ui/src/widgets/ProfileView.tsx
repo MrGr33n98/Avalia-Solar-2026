@@ -96,7 +96,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="as-row" style={{ alignItems: 'flex-start', gap: '12px' }}>
           <LogoAvatar name={company.name} logoUrl={company.logo_url} size={56} />
           <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
-            <h2 className="as-title-lg as-break">{company.name}</h2>
+            <h2 className="as-title-lg as-name">{company.name}</h2>
             <div className="as-row as-wrap" style={{ gap: '6px' }}>
               <VerificationBadge state={company.verification_state} showExplanation />
               <RatingInline average={company.rating_average} count={company.rating_count} />
