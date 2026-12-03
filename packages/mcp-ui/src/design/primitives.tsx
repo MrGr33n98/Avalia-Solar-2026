@@ -94,11 +94,8 @@ export const SectionHeader: React.FC<{
 );
 
 export function initialsForName(name: string): string {
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return 'AS';
+  const parts = name.trim().split(/\s+/);
+  if (!parts[0]) return 'AS';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
@@ -139,21 +136,12 @@ export const CompanyAvatar: React.FC<{
   loading?: 'eager' | 'lazy';
 }> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId, loading = 'lazy' }) => {
   const src = versionedLogoSrc(sanitizeExternalHttpsUrl(logoUrl), imageVersion);
-  return <CompanyAvatarContent key={src ?? ''} {...{ name, src, size, decorative, companyId, loading }} />;
-};
-
-const CompanyAvatarContent: React.FC<{
-  name: string;
-  src: string | null;
-  size?: number;
-  decorative: boolean;
-  companyId?: number;
-  loading: 'eager' | 'lazy';
-}> = ({ name, src, size, decorative, companyId, loading }) => {
-  const [status, setStatus] = useState<'pending' | 'loaded' | 'failed'>('pending');
+  const [image, setImage] = useState({ src, status: 0 });
+  // React resets state before committing a changed image; old events cannot reveal it.
+  if (image.src !== src) setImage({ src, status: 0 });
+  const status = image.src === src ? image.status : 0;
   const px = normalizeAvatarSize(size);
-  const showImage = Boolean(src) && status === 'loaded';
-  const shouldLoad = Boolean(src) && status !== 'failed';
+  const showImage = Boolean(src) && status === 1;
 
   return (
     <span
@@ -166,16 +154,17 @@ const CompanyAvatarContent: React.FC<{
       aria-hidden={decorative || !showImage ? 'true' : undefined}
     >
       {!showImage ? initialsForName(name) : null}
-      {shouldLoad ? (
+      {src && status !== 2 ? (
         <img
-          src={src as string}
+          key={src}
+          src={src}
           alt={decorative ? '' : `Logotipo de ${name}`}
           loading={loading}
           decoding="async"
           referrerPolicy="no-referrer"
-          style={showImage ? undefined : { position: 'absolute', width: 1, height: 1, opacity: 0 }}
-          onLoad={() => setStatus('loaded')}
-          onError={() => setStatus('failed')}
+          className={showImage ? undefined : 'as-sr-only'}
+          onLoad={() => setImage({ src, status: 1 })}
+          onError={() => setImage({ src, status: 2 })}
         />
       ) : null}
     </span>

@@ -71,7 +71,7 @@ export const CompanyComparisonTable: React.FC<CompanyComparisonTableProps> = ({ 
   return (
     <div className="as-stack" data-registry-item="company-comparison-table">
       <div className="as-table-wrap">
-        <table className="as-table">
+        <table className="as-table" data-count={companies.length}>
           <caption className="as-sr-only">
             Comparação objetiva entre {companies.map((c) => c.name).join(', ')}
           </caption>
@@ -79,10 +79,10 @@ export const CompanyComparisonTable: React.FC<CompanyComparisonTableProps> = ({ 
             <tr>
               <th scope="col">Critério</th>
               {companies.map((company) => (
-                <th key={company.id} scope="col" style={{ minWidth: '160px' }}>
+                <th key={company.id} scope="col">
                   <div className="as-stack" style={{ gap: '6px' }}>
-                    <div className="as-row" style={{ gap: '8px' }}>
-                      <LogoAvatar name={company.name} logoUrl={company.logo_url} loading="eager" />
+                    <div className="as-row as-wrap">
+                      <LogoAvatar name={company.name} logoUrl={company.logo_url} size={32} loading="eager" />
                       <span className="as-title-md as-name">{company.name}</span>
                     </div>
                     <VerificationBadge state={company.verification_state} />

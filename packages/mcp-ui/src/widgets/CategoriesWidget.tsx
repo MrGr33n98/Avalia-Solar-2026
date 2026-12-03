@@ -52,30 +52,23 @@ export const CategoriesWidgetView: React.FC = () => {
     );
   }
 
-  if (status === 'loading' && !payload) {
-    return (
-      <AppFrame label={t("Categorias de energia solar")} busy>
-        <SectionHeader title={t("Categorias Solares")} subtitle={t("Carregando taxonomia ativa...")} />
-        <SkeletonList count={2} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Categorias de energia solar")}>
-        <ErrorState message={errorMessage} />
-      </AppFrame>
-    );
-  }
-
   if (!payload || payload.data.categories.length === 0) {
+    const loading = status === 'loading' && !payload;
     return (
-      <AppFrame label={t("Categorias de energia solar")}>
-        <EmptyState
-          title={t("Nenhuma categoria ativa")}
-          description={t("Não existem categorias ativas publicadas no catálogo no momento.")}
-        />
+      <AppFrame label={t("Categorias de energia solar")} busy={loading}>
+        {loading ? (
+          <>
+            <SectionHeader title={t("Categorias Solares")} subtitle={t("Carregando taxonomia ativa...")} />
+            <SkeletonList count={2} />
+          </>
+        ) : errorMessage && !payload ? (
+          <ErrorState message={errorMessage} />
+        ) : (
+          <EmptyState
+            title={t("Nenhuma categoria ativa")}
+            description={t("Não existem categorias ativas publicadas no catálogo no momento.")}
+          />
+        )}
       </AppFrame>
     );
   }
