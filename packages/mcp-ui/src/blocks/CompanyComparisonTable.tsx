@@ -79,11 +79,11 @@ export const CompanyComparisonTable: React.FC<CompanyComparisonTableProps> = ({ 
             <tr>
               <th scope="col">Critério</th>
               {companies.map((company) => (
-                <th key={company.id} scope="col">
+                <th key={company.id} scope="col" style={{ minWidth: '160px' }}>
                   <div className="as-stack" style={{ gap: '6px' }}>
                     <div className="as-row" style={{ gap: '8px' }}>
                       <LogoAvatar name={company.name} logoUrl={company.logo_url} />
-                      <span className="as-title-md as-break">{company.name}</span>
+                      <span className="as-title-md as-name">{company.name}</span>
                     </div>
                     <VerificationBadge state={company.verification_state} />
                     <div className="as-row as-wrap" style={{ gap: '4px' }}>

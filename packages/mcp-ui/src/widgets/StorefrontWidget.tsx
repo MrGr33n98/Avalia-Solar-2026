@@ -66,7 +66,7 @@ export const StorefrontWidget: React.FC = () => {
         <div className="as-row" style={{ alignItems: 'flex-start', gap: '12px' }}>
           <LogoAvatar name={company.name} logoUrl={company.logo_url} size={56} />
           <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
-            <h2 className="as-title-lg as-break" style={{ margin: 0 }}>{company.name}</h2>
+            <h2 className="as-title-lg as-name" style={{ margin: 0 }}>{company.name}</h2>
             <div className="as-row as-wrap" style={{ gap: '6px' }}>
               <VerificationBadge
                 state={company.verified ? 'platform_verified' : 'unverified'}

@@ -127,6 +127,15 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     )
   end
 
+  it 'inclui o SPACES_CDN_HOST usado nas logos no resourceDomains' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')
+    allow(ENV).to receive(:[]).with('SPACES_CDN_HOST').and_return('cdn.avaliasolar.com.br')
+
+    search = described_class.list.find { |r| r['uri'] == 'ui://avalia-solar/search/v1.html' }
+    expect(search.dig('_meta', 'ui', 'csp', 'resourceDomains')).to include('https://cdn.avaliasolar.com.br')
+  end
+
   it 'includes configured Spaces bucket origins in resourceDomains so company logos render in ChatGPT' do
     allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
     allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')

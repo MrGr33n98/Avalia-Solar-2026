@@ -24,7 +24,7 @@ const PublicCommerceMatchStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="PC01"
-    moduleLabel="Public Commerce"
+    moduleLabel="Comércio público"
     fallbackTitle="Descoberta Pública Solar"
   />
 );

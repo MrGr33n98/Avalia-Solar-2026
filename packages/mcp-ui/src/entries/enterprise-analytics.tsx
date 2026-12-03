@@ -22,7 +22,7 @@ const EnterpriseAnalyticsStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="EI06"
-    moduleLabel="Enterprise Intelligence"
+    moduleLabel="Inteligência empresarial"
     fallbackTitle="Enterprise Analytics"
   />
 );

@@ -40,6 +40,9 @@ export interface MarketQuadrantProps {
   xAxisLabel: string;
   yAxisLabel: string;
   points: readonly MatrixPoint[];
+  /** Linhas divisórias em 0–100 (mediana da coorte enviada pelo backend). */
+  xMid?: number | null;
+  yMid?: number | null;
   segments?: ReadonlyArray<{ id: string; label: string }>;
   onSegmentChange?: (segmentId: string) => void;
   onRetry?: () => void;
@@ -50,6 +53,8 @@ export const MarketQuadrant: React.FC<MarketQuadrantProps> = ({
   xAxisLabel,
   yAxisLabel,
   points,
+  xMid,
+  yMid,
   segments = [],
   onSegmentChange,
   onRetry,
@@ -69,9 +74,9 @@ export const MarketQuadrant: React.FC<MarketQuadrantProps> = ({
   return (
     <SDKWidgetShell
       widgetId="MI01"
-      moduleLabel="Market Intelligence"
+      moduleLabel="Inteligência de mercado"
       title="Quadrante de Mercado"
-      subtitle="Posicionamento competitivo por segmento com evidências verificáveis"
+      subtitle="Volume e nota de avaliações aprovadas por empresa"
       state={resolvedState}
       stateReason={resolvedReason}
       scope={meta.scope}
@@ -102,7 +107,13 @@ export const MarketQuadrant: React.FC<MarketQuadrantProps> = ({
         ) : undefined
       }
     >
-      <MatrixPlotView xAxisLabel={xAxisLabel} yAxisLabel={yAxisLabel} points={points} />
+      <MatrixPlotView
+        xAxisLabel={xAxisLabel}
+        yAxisLabel={yAxisLabel}
+        points={points}
+        xMid={xMid ?? undefined}
+        yMid={yMid ?? undefined}
+      />
     </SDKWidgetShell>
   );
 };
@@ -122,9 +133,9 @@ export const CompetitiveRadar: React.FC<CompetitiveRadarProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="MI02"
-    moduleLabel="Competitive Intelligence"
+    moduleLabel="Inteligência competitiva"
     title="Radar Competitivo"
-    subtitle="Benchmark multidimensional entre 2 e 3 empresas em escala comparável"
+    subtitle="Comparação lado a lado de 2 ou 3 empresas"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -256,7 +267,7 @@ export const CompetitiveBattlecard: React.FC<CompetitiveBattlecardProps> = ({
   return (
     <SDKWidgetShell
       widgetId="MI03"
-      moduleLabel="Sales Intelligence"
+      moduleLabel="Inteligência de vendas"
       title="Battlecard Competitivo"
       subtitle="Comparação factual objetiva sem vencedor absoluto"
       state={resolvedMeta.state}
@@ -295,9 +306,9 @@ export const BuyerIntentRadar: React.FC<BuyerIntentRadarProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="MI04"
-    moduleLabel="Buyer Intelligence"
+    moduleLabel="Inteligência de compradores"
     title="Radar de Intenção de Compra"
-    subtitle="Sinais agregados do tenant sem exposição de identidade individual"
+    subtitle="Sinais agregados de interesse, sem identificar pessoas"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -333,8 +344,8 @@ export const CompetitiveShareOfVoice: React.FC<CompetitiveShareOfVoiceProps> = (
 }) => (
   <SDKWidgetShell
     widgetId="MI05"
-    moduleLabel="Market Intelligence"
-    title="Share of Voice Observável"
+    moduleLabel="Inteligência de mercado"
+    title="Participação na visibilidade"
     subtitle={`Universo: ${universeLabel} (não equivale a market share nacional)`}
     state={meta.state}
     stateReason={meta.state_reason}
@@ -367,9 +378,9 @@ export const MarketOpportunityMatrix: React.FC<MarketOpportunityMatrixProps> = (
 }) => (
   <SDKWidgetShell
     widgetId="MI06"
-    moduleLabel="Expansion Intelligence"
+    moduleLabel="Inteligência de expansão"
     title="Matriz de Oportunidade de Mercado"
-    subtitle="Oferta versus demanda na plataforma (sem coordenada inferida)"
+    subtitle="Oferta de empresas versus procura na plataforma"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -402,7 +413,7 @@ export const ProductValueMatrix: React.FC<ProductValueMatrixProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="MI07"
-    moduleLabel="Product Intelligence"
+    moduleLabel="Inteligência de produtos"
     title="Matriz Valor vs Desempenho"
     subtitle={`Classe equivalente: ${equivalentClass}`}
     state={meta.state}
@@ -440,7 +451,7 @@ export const AIVisibilityBenchmark: React.FC<AIVisibilityBenchmarkProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="MI08"
-    moduleLabel="Agentic Intelligence"
+    moduleLabel="Inteligência assistida"
     title="Benchmark de Visibilidade em IA"
     subtitle={`Amostra controlada: ${querySetId} · Host: ${modelHost}`}
     state={meta.state}
@@ -457,7 +468,7 @@ export const AIVisibilityBenchmark: React.FC<AIVisibilityBenchmarkProps> = ({
       <div className="as-sdk-row as-sdk-wrap">
         {companies.map((c) => (
           <span key={c.company_id} className="as-sdk-pill">
-            <ASCompanyAvatar company={c} size={24} decorative />
+            <ASCompanyAvatar company={c} size={32} decorative />
             <span>{c.name}</span>
           </span>
         ))}
@@ -489,7 +500,7 @@ export const ReputationBenchmark: React.FC<ReputationBenchmarkProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="MI09"
-    moduleLabel="Trust Intelligence"
+    moduleLabel="Inteligência de reputação"
     title="Benchmark de Reputação"
     subtitle={`Comparação da empresa frente à coorte: ${cohortName}`}
     state={meta.state}
@@ -503,7 +514,7 @@ export const ReputationBenchmark: React.FC<ReputationBenchmarkProps> = ({
     onRetry={onRetry}
   >
     <div className="as-sdk-stack">
-      <ASCompanyIdentityRow company={company} size={48} subtitle={`Coorte: ${cohortName}`} />
+      <ASCompanyIdentityRow company={company} size={40} subtitle={`Coorte: ${cohortName}`} />
       <ScorecardExecutiveView metrics={metrics} />
       <ComparisonMatrixView
         companies={cohortEntities}
@@ -533,9 +544,9 @@ export const BrandGrowthIntelligence: React.FC<BrandGrowthIntelligenceProps> = (
 }) => (
   <SDKWidgetShell
     widgetId="MI10"
-    moduleLabel="Growth Intelligence"
+    moduleLabel="Inteligência de crescimento"
     title="Inteligência de Crescimento da Marca"
-    subtitle="Funil e conversão da Brand Page (telemetria autorizada)"
+    subtitle="Visitas e contatos gerados pela página da empresa"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -571,9 +582,9 @@ export const SmartReviewsIntelligence: React.FC<SmartReviewsIntelligenceProps> =
 }) => (
   <SDKWidgetShell
     widgetId="MI11"
-    moduleLabel="Smart Reviews"
+    moduleLabel="Avaliações inteligentes"
     title="Inteligência de Coleta de Avaliações"
-    subtitle="Canais legítimos QR, NFC, link e WAHA (sem incentivar nota positiva)"
+    subtitle="Convites por QR, NFC, link e WhatsApp, sem pedir nota alta"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -613,7 +624,7 @@ export const ExecutiveCompanyScorecard: React.FC<ExecutiveCompanyScorecardProps>
   return (
     <SDKWidgetShell
       widgetId="MI12"
-      moduleLabel="Executive Intelligence"
+      moduleLabel="Inteligência executiva"
       title="Scorecard Executivo da Empresa"
       subtitle="Dimensões verificadas e ações sugeridas com evidência"
       state={meta.state}
@@ -629,7 +640,7 @@ export const ExecutiveCompanyScorecard: React.FC<ExecutiveCompanyScorecardProps>
       <div className="as-sdk-stack">
         <ASCompanyIdentityRow
           company={company}
-          size={64}
+          size={56}
           action={
             showComposite && compositeScore ? (
               <div className="as-sdk-card" style={{ padding: '8px 12px', textAlign: 'right' }}>

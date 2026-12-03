@@ -93,7 +93,7 @@ export const SectionHeader: React.FC<{
   </header>
 );
 
-function initialsForName(name: string): string {
+export function initialsForName(name: string): string {
   const parts = name
     .trim()
     .split(/\s+/)
@@ -103,38 +103,85 @@ function initialsForName(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-export const LogoAvatar: React.FC<{
+/** Tamanhos públicos do avatar: 32 (listas e tabelas), 40 (cards), 56 (herói). */
+export type CompanyAvatarSize = 32 | 40 | 56;
+
+/**
+ * Abaixo de 32 px uma logo horizontal fica ilegível; acima de 56 px o avatar
+ * disputa com o título. Qualquer tamanho pedido cai em um dos três degraus.
+ */
+export function normalizeAvatarSize(size: number | undefined): CompanyAvatarSize {
+  if (size === undefined || !Number.isFinite(size)) return 40;
+  if (size <= 32) return 32;
+  if (size <= 44) return 40;
+  return 56;
+}
+
+function versionedLogoSrc(url: string | null, imageVersion?: string | null): string | null {
+  if (!url || !imageVersion) return url;
+  // URLs assinadas não podem receber parâmetros extras sem invalidar a assinatura.
+  if (/X-Amz-Signature=/i.test(url)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(imageVersion)}`;
+}
+
+/**
+ * Avatar único da empresa para todos os widgets (v1 e SDK v2): quadrado
+ * arredondado, padding de 8% e logo inteira (object-fit: contain). Sem logo
+ * HTTPS válida ou com erro de carga, mostra as iniciais sobre a cor da marca.
+ */
+export const CompanyAvatar: React.FC<{
   name: string;
   logoUrl?: string | null;
-  size?: 44 | 56;
-}> = ({ name, logoUrl, size = 44 }) => {
+  imageVersion?: string | null;
+  size?: number;
+  decorative?: boolean;
+  companyId?: number;
+}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId }) => {
   const [failed, setFailed] = useState(false);
-  const safeSrc = sanitizeExternalHttpsUrl(logoUrl);
+  const src = versionedLogoSrc(sanitizeExternalHttpsUrl(logoUrl), imageVersion);
+  const px = normalizeAvatarSize(size);
 
   useEffect(() => {
     setFailed(false);
-  }, [safeSrc]);
+  }, [src]);
+
+  const showImage = Boolean(src) && !failed;
 
   return (
-    <div
-      className="as-avatar"
-      style={size === 56 ? { width: '56px', height: '56px', fontSize: '17px' } : undefined}
-      aria-hidden={!safeSrc || failed ? 'true' : undefined}
+    <span
+      className="as-company-avatar"
+      data-sdk-primitive="CompanyAvatar"
+      data-company-id={companyId}
+      data-size={px}
+      data-fallback={showImage ? undefined : 'true'}
+      style={{ '--as-avatar-size': `${px}px` } as React.CSSProperties}
+      aria-hidden={decorative || !showImage ? 'true' : undefined}
     >
-      {safeSrc && !failed ? (
+      {showImage ? (
         <img
-          src={safeSrc}
-          alt={`Logotipo de ${name}`}
+          src={src as string}
+          alt={decorative ? '' : `Logotipo de ${name}`}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       ) : (
-        <span>{initialsForName(name)}</span>
+        initialsForName(name)
       )}
-    </div>
+    </span>
   );
 };
+
+/** Compatibilidade com os widgets v1: mesmo avatar dos SDKs v2. */
+export const LogoAvatar: React.FC<{
+  name: string;
+  logoUrl?: string | null;
+  imageVersion?: string | null;
+  size?: number;
+}> = ({ name, logoUrl, imageVersion, size = 40 }) => (
+  <CompanyAvatar name={name} logoUrl={logoUrl} imageVersion={imageVersion} size={size} />
+);
 
 export const VerificationBadge: React.FC<{
   state: 'platform_verified' | 'unverified';
