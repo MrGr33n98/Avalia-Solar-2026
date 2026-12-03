@@ -58,7 +58,26 @@ test.describe('carrossel compacto de categorias de produtos', () => {
       }))
     );
     expect(new Set(sizes.map((item) => item.top)).size).toBe(1);
-    expect(sizes.every((item) => item.height <= 112)).toBe(true);
+    expect(sizes.every((item) => item.height <= 80)).toBe(true);
+  });
+
+  test('toolbar compacta sem overflow e alternador funcional em mobile', async ({ page }) => {
+    for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/products');
+      const toolbar = page.getByTestId('products-results-toolbar');
+      await expect(toolbar).toBeVisible();
+      await expect(page.getByTestId('products-view-toggle').locator('button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+      const bounds = await toolbar.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.height).toBeLessThanOrEqual(100);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      const buttons = page.getByTestId('products-view-toggle').locator('button');
+      await buttons.nth(0).click();
+      await expect(buttons.nth(0)).toHaveAttribute('aria-pressed', 'true');
+      await buttons.nth(1).click();
+      await expect(buttons.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    }
   });
 
   test('desktop: seis cards completos na mesma fileira', async ({ page }) => {
