@@ -133,7 +133,7 @@
   --app-navbar-height: calc(56px + var(--safe-area-inset-top));
   /* Barra pública: pílula de 64px + 12px de margem inferior (MobileBottomNav). */
   --mobile-nav-height: 76px;
-  --reviewer-mobile-nav-height: calc(64px + var(--safe-area-inset-bottom));
+  --reviewer-mobile-nav-height: calc(76px + var(--safe-area-inset-bottom));
 }
 
 @media (min-width: 1280px) {
