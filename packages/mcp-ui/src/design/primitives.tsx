@@ -153,7 +153,7 @@ export const CompanyAvatar: React.FC<{
       style={{ '--as-avatar-size': `${px}px` } as React.CSSProperties}
       aria-hidden={decorative || !showImage ? 'true' : undefined}
     >
-      {!showImage ? initialsForName(name) : null}
+      {!showImage ? <span className="as-avatar-initials" aria-hidden="true">{initialsForName(name)}</span> : null}
       {src && status !== 2 ? (
         <img
           key={src}
@@ -162,7 +162,7 @@ export const CompanyAvatar: React.FC<{
           loading={loading}
           decoding="async"
           referrerPolicy="no-referrer"
-          className={showImage ? undefined : 'as-sr-only'}
+          className={showImage ? undefined : 'as-avatar-image-pending'}
           onLoad={() => setImage({ src, status: 1 })}
           onError={() => setImage({ src, status: 2 })}
         />
