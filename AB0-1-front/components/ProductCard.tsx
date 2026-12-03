@@ -4,7 +4,8 @@ import Image from 'next/image';
 import { useProductImage } from '@/hooks/useProductImage';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Star, Info } from 'lucide-react';
+import { Star, Info, ShieldCheck } from 'lucide-react';
+import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
 import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
 import { track } from '@/lib/analytics/lazy';
@@ -77,6 +78,23 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
   }, [product.id, product.name]);
 
   const companyName = product.company?.name || 'Fornecedor não informado';
+  const supplierVerified = product.company?.verified === true;
+  // Technical certification is independent from supplier verification and featured placement.
+  const certification = product.certification;
+  const certified = certification?.status === 'verified' &&
+    certification.product_id === product.id &&
+    Boolean(certification.issuer?.trim() && certification.reference?.trim() && certification.verified_at?.trim()) &&
+    Number.isFinite(Date.parse(certification.verified_at)) &&
+    Date.parse(certification.verified_at) <= Date.now() &&
+    (certification.expires_at == null || Date.parse(certification.expires_at) > Date.now());
+  const certificationBadge = certified ? (
+    <span role="img" aria-label="Produto certificado" title="Produto certificado — certificação técnica validada" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-blue-200 bg-white text-blue-700">
+      <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+    </span>
+  ) : null;
+  const supplierBadge = supplierVerified ? (
+    <CompanyVerifiedBadge size="sm" tooltipText="Fornecedor marcado como verificado pelo Avalia Solar. Não representa certificação técnica do produto." triggerClassName="!min-h-0 !min-w-0" />
+  ) : null;
   const categoryName = product.categories?.[0]?.name || product.category?.name || 'Geral';
 
   // Extract rating & reviews (no mock)
@@ -166,11 +184,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                     Destaque
                   </span>
                 )}
-                {product.company?.verified && (
-                  <span className="inline-flex items-center rounded-md bg-[#10b981] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white shadow-sm">
-                    Verificado
-                  </span>
-                )}
+                {certificationBadge}
               </div>
             </div>
 
@@ -186,6 +200,11 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                     {product.name}
                   </h2>
                 </Link>
+
+                <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-500">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
+                  {supplierBadge}
+                </div>
 
                 {product.short_description && (
                   <p lang={product.translation?.translated_fields.includes('short_description') ? product.translation.requested_locale : undefined} className="text-xs text-slate-400 leading-relaxed line-clamp-2">
@@ -335,11 +354,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                   Destaque
                 </span>
               )}
-              {product.company?.verified && (
-                <span title="Fornecedor verificado" className={cn("inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 py-0.5 text-[9px] font-semibold uppercase text-emerald-700", compact ? "px-1 leading-3" : "px-2 tracking-wider shadow-sm")}>
-                  Verificado
-                </span>
-              )}
+              {certificationBadge}
             </div>
 
             {/* Favorite Icon (Coração) */}
@@ -379,6 +394,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             {/* Brand / Fornecedor */}
             <div className="flex min-w-0 items-center gap-1 text-[11px] font-semibold text-slate-500 mt-0.5">
               <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
+              {supplierBadge}
               {!compact && <button
                 type="button"
                 aria-label="Mais informações sobre a marca"
