@@ -3,7 +3,7 @@
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { localeSwitchDestination, localeFromPath, internationalHome } from '@/lib/i18n/routes';
-import { LOCALES, LOCALE_LABELS, LOCALE_SHORT_LABELS, resolveLocale, type Locale } from '@/lib/i18n/navigation';
+import { LOCALE_LABELS, LOCALE_SHORT_LABELS, resolveLocale, type Locale } from '@/lib/i18n/navigation';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,11 +20,13 @@ import { cn } from '@/lib/utils';
 // Região exibida abaixo do nome nativo, para diferenciar pt-BR de pt-PT com rótulos regionais.
 const LOCALE_REGIONS: Record<Locale, string> = {
   'pt-BR': 'Brasil',
-  en: 'International',
+  en: 'United States',
   es: 'Latinoamérica · España',
   'pt-PT': 'Portugal',
   'zh-CN': '中国大陆',
 };
+
+const DISPLAY_LOCALES: readonly Locale[] = ['pt-BR', 'zh-CN', 'en', 'es', 'pt-PT'];
 
 export default function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { enabled, locale, setLocale, messages, availableLocales } = useLocale();
@@ -75,7 +77,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="dark:bg-slate-800" />
         <DropdownMenuRadioGroup value={locale} onValueChange={choose}>
-          {LOCALES.map((item) => {
+          {DISPLAY_LOCALES.map((item) => {
             const active = item === locale;
             return (
               <DropdownMenuRadioItem

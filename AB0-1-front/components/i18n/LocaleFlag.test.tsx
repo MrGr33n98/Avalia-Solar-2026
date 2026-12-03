@@ -7,6 +7,7 @@ describe('LocaleFlag', () => {
     render(<LocaleFlag locale={locale} />);
     const flag = screen.getByTestId(`locale-flag-${locale}`);
     expect(flag.getAttribute('aria-hidden')).toBe('true');
-    expect(flag.style.backgroundImage).toMatch(/\/flags\/(br|gb|es|pt|cn)\.svg/);
+    if (locale === 'en') expect(flag.style.backgroundImage).toContain('/flags/us.svg');
+    expect(flag.style.backgroundImage).toMatch(/\/flags\/(br|us|es|pt|cn)\.svg/);
   });
 });
