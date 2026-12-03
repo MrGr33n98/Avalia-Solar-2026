@@ -23,10 +23,11 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/',
 }));
 
+let mockUser: { name: string; role: string } | null = null;
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
-    user: null,
-    isAuthenticated: false,
+    user: mockUser,
+    isAuthenticated: !!mockUser,
     logout: jest.fn(),
   }),
 }));
@@ -85,6 +86,13 @@ jest.mock('@/hooks/useCategoriesTree', () => ({
 }));
 
 describe('MobileCategoriesDrawer Component', () => {
+  beforeEach(() => { mockUser = null; });
+  it('exibe Favoritos no menu do avaliador sem duplicar Chat', () => {
+    mockUser = { name: 'Avaliador Teste', role: 'review' };
+    render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
+    expect(screen.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/favorites');
+    expect(screen.getByTestId('mobile-main-menu').querySelector('a[href="/chat"]')).toBeNull();
+  });
   it('exibe acesso direto ao catálogo de produtos no menu lateral', () => {
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
 
