@@ -2,7 +2,7 @@ import type { Locale } from '@/lib/i18n/navigation';
 
 const flags: Record<Locale, string> = {
   'pt-BR': 'br',
-  en: 'gb',
+  en: 'us',
   es: 'es',
   'pt-PT': 'pt',
   'zh-CN': 'cn',
