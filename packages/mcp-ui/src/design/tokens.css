@@ -165,7 +165,6 @@ a:focus-visible {
    logo inteira. Fundo branco preserva logos escuras também no tema escuro. */
 .as-company-avatar {
   --as-avatar-size: 40px;
-  position: relative;
   box-sizing: border-box;
   width: var(--as-avatar-size);
   height: var(--as-avatar-size);
@@ -175,9 +174,10 @@ a:focus-visible {
   border: 1px solid var(--as-border);
   background: #ffffff;
   color: var(--as-brand-navy);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  /* Iniciais e logo empilhadas na mesma célula: a <img> pendente mantém caixa real
+     para o lazy loading enquanto as iniciais ficam visíveis por cima. */
+  display: inline-grid;
+  place-items: center;
   overflow: hidden;
   font-weight: 700;
   font-size: calc(var(--as-avatar-size) * 0.36);
@@ -197,12 +197,8 @@ a:focus-visible {
   color: #bfdbfe;
 }
 
-.as-avatar-initials {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
+.as-company-avatar > * {
+  grid-area: 1 / 1;
 }
 
 .as-company-avatar img {
@@ -212,8 +208,7 @@ a:focus-visible {
   display: block;
 }
 
-/* Keep a real layout box for lazy loading while initials cover the pending image. */
-.as-company-avatar img.as-avatar-image-pending {
+.as-avatar-image-pending {
   opacity: 0;
 }
 
