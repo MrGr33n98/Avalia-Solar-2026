@@ -965,7 +965,7 @@ export function MarketplaceProposalsWorkspace() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   aria-label="Buscar empresa ou proposta"
                   placeholder="Buscar empresa ou proposta..."
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 />
                 {searchQuery && (
                   <button
