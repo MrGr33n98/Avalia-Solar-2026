@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../src/design/tokens.css';
+import '../src/design/widgets-v1.css';
 import '../src/design/motion.css';
 import '../src/sdk/v2.css';
 import { HostProvider } from '../src/bridge/host-adapter';
