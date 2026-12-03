@@ -34,6 +34,19 @@ describe('CategoryMotionIcon', () => {
     expect(screen.getByRole('img')).toHaveClass('object-contain');
   });
 
+  it('resolves conflicting fill defaults when a caller supplies fixed responsive dimensions', () => {
+    const { container } = render(
+      <CategoryMotionIcon
+        slug="energia-solar-residencial"
+        size="fill"
+        motionMode="entrance"
+        className="h-10 w-10 shrink-0 md:h-24 md:w-24"
+      />
+    );
+    expect(container.firstElementChild).toHaveClass('h-10', 'w-10', 'shrink-0', 'md:h-24', 'md:w-24');
+    expect(container.firstElementChild).not.toHaveClass('h-full', 'w-full');
+  });
+
   it('preserva className no caminho sem animação', () => {
     const { container } = render(
       <CategoryMotionIcon

@@ -240,6 +240,8 @@ export default function CategoryPageClient({
     sidebarFilters.projectType,
   ].filter(Boolean).length;
 
+  const navigationItems = buildCategoryNavigationCapabilities(initialCategory, slug);
+
   return (
     <div className="min-h-screen bg-white">
       {isLoading ? (
@@ -283,7 +285,7 @@ export default function CategoryPageClient({
             }
           />
 
-          <CategoryNavigation items={buildCategoryNavigationCapabilities(initialCategory, slug)} />
+          <CategoryNavigation items={navigationItems} activeHref={navigationItems[0]?.href} />
 
           <CategoryNichesCarousel niches={initialCategory?.subcategories || []} />
 
@@ -363,7 +365,7 @@ export default function CategoryPageClient({
                 {/* Toolbar & Listing Table */}
                 <div className="space-y-2 md:space-y-4">
                   {/* Search and Sort Toolbar */}
-                  <div className="relative z-10 min-w-0 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm md:sticky md:top-24 md:rounded-2xl md:p-3">
+                  <div className="relative z-10 min-w-0 rounded-xl border border-slate-200 bg-white p-1 shadow-sm md:sticky md:top-24 md:rounded-2xl md:p-3">
                     <div className="flex min-w-0 flex-nowrap items-center gap-2 md:gap-3">
                       <div className="relative min-w-0 flex-1 md:max-w-md">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
