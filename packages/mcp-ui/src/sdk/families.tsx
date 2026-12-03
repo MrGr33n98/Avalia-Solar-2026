@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  computeCohortBestDelta,
-  type CompanyIdentity,
-  type IntelligenceMetric,
-  type MetricStatus,
+import type {
+  CompanyIdentity,
+  IntelligenceMetric,
+  MetricStatus,
 } from './contracts';
+import { computeCohortBestDelta } from './domain';
 import { ASCompanyAvatar, ASMetricTile, ASNumericValue } from './primitives';
 
 /**
