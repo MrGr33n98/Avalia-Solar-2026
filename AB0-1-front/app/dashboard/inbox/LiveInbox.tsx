@@ -61,6 +61,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useRealtimeConnection } from '@/hooks/useRealtimeConnection';
 import EnterpriseSidebar from '../components/EnterpriseSidebar';
+import MobileBottomNavigation from '../components/MobileBottomNavigation';
 import DashboardToolbar from '../components/DashboardToolbar';
 import ThemeToggle from '../components/ThemeToggle';
 import { useCompanyDashboardData } from '../hooks/useCompanyDashboardData';
@@ -783,6 +784,20 @@ export default function LiveInbox() {
         onLockedTabClick={() => router.push('/dashboard?tab=product-pricing')}
       />
 
+      {!selectedId && !sidebarOpen && !detailsOpen && !savedRepliesOpen && !newConversationOpen && !buyerProfileOpen && (
+        <MobileBottomNavigation
+          activeTab="live-inbox"
+          onTabChange={(tab) => {
+            if (tab !== 'live-inbox') router.push(`/dashboard?tab=${encodeURIComponent(tab)}&company_id=${encodeURIComponent(companyIdStr)}`);
+          }}
+          onOpenNavigation={() => setSidebarOpen(true)}
+          pendingReviewsCount={dashboardStats?.pendingReviewsCount || 0}
+          visibleTabIds={visibleTabIds}
+          lockedTabIds={lockedTabIds}
+          onLockedTabClick={() => router.push(`/dashboard?tab=product-pricing&company_id=${encodeURIComponent(companyIdStr)}`)}
+        />
+      )}
+
       {/* Main Canvas Area - Pinned to 100% viewport */}
       <div className="flex-1 pl-[var(--enterprise-sidebar-width,64px)] transition-[padding] duration-200 flex flex-col h-full max-h-screen overflow-hidden">
         {/* Canonical Dashboard Navbar (Maintained as requested) */}
@@ -965,7 +980,7 @@ export default function LiveInbox() {
               </div>
 
               {/* Items List */}
-              <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100 pb-[calc(var(--mobile-nav-height)+var(--safe-area-inset-bottom))] md:pb-0">
                 {loading ? (
                   <div className="flex flex-col items-center justify-center p-12 text-center text-slate-400">
                     <Loader2 className="h-7 w-7 animate-spin text-blue-600 mb-2" />
