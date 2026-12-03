@@ -26,7 +26,7 @@ const MarketRadarStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="MI01"
-    moduleLabel="Market Intelligence"
+    moduleLabel="Inteligência de mercado"
     fallbackTitle="Radar Competitivo"
   />
 );

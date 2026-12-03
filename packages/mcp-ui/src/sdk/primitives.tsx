@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
 import { useWidgetCopy } from '../bridge/localization';
-import { OfficialMark } from '../design/primitives';
+import { CompanyAvatar, OfficialMark } from '../design/primitives';
 import type {
   CompanyIdentity,
   IntelligenceEvidenceItem,
@@ -19,7 +19,8 @@ import type {
  * ASWidgetBrandHeader, ASCompanyAvatar, ASNumericValue, ASEvidenceFooter, SDKWidgetShell.
  */
 
-export type AvatarSize = 24 | 32 | 40 | 48 | 64 | 80;
+/** Aceita os tamanhos legados; o avatar normaliza para 32, 40 ou 56 px. */
+export type AvatarSize = 24 | 32 | 40 | 48 | 56 | 64 | 80;
 
 const SOURCE_LABELS: Record<SdkSourceType, string> = {
   company_declared: 'Dados públicos declarados pela empresa',
@@ -44,13 +45,6 @@ const STATE_MESSAGES: Record<
   not_authorized: { title: 'Acesso restrito ao tenant autorizado', tone: 'danger' },
   denied: { title: 'Permissão necessária para visualizar esta superfície', tone: 'danger' },
 };
-
-function initialsForCompany(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'AS';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
 
 function formatBrtTimestamp(iso: string, locale: string): string {
   const parsed = new Date(iso);
@@ -88,7 +82,7 @@ export const ASWidgetBrandHeader: React.FC<{
       </div>
       <div className="as-sdk-row as-sdk-wrap" style={{ gap: '6px' }}>
         {scopeParts.length > 0 ? (
-          <span className="as-sdk-pill" title={scopeParts.join(' · ')}>
+          <span className="as-sdk-pill as-sdk-pill-wrap" title={scopeParts.join(' · ')}>
             {scopeParts.join(' · ')}
           </span>
         ) : null}
@@ -102,55 +96,21 @@ export const ASWidgetBrandHeader: React.FC<{
   );
 };
 
+/** Avatar da empresa nos SDKs v2: delega ao avatar único de design/primitives. */
 export const ASCompanyAvatar: React.FC<{
   company: Pick<CompanyIdentity, 'company_id' | 'name' | 'logo_url' | 'image_version'>;
   size?: AvatarSize;
   decorative?: boolean;
-}> = ({ company, size = 40, decorative = false }) => {
-  const [failed, setFailed] = useState(false);
-  const safeUrl = sanitizeExternalHttpsUrl(company.logo_url);
-  const hasSignedQuery = Boolean(safeUrl && /X-Amz-Signature=/i.test(safeUrl));
-  const srcWithVersion =
-    safeUrl && company.image_version && !hasSignedQuery
-      ? `${safeUrl}${safeUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(company.image_version)}`
-      : safeUrl;
-
-  useEffect(() => {
-    setFailed(false);
-  }, [srcWithVersion]);
-
-  const padding = size <= 24 ? 2 : size <= 40 ? 4 : Math.round(size * 0.12);
-  const fontSize = Math.max(10, Math.round(size * 0.34));
-
-  return (
-    <span
-      className="as-sdk-avatar"
-      data-sdk-primitive="ASCompanyAvatar"
-      data-company-id={company.company_id}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        padding: `${padding}px`,
-        fontSize: `${fontSize}px`,
-      }}
-      aria-hidden={decorative ? 'true' : undefined}
-    >
-      {srcWithVersion && !failed ? (
-        <img
-          src={srcWithVersion}
-          alt={decorative ? '' : `Logotipo de ${company.name}`}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span aria-label={decorative ? undefined : company.name}>
-          {initialsForCompany(company.name)}
-        </span>
-      )}
-    </span>
-  );
-};
+}> = ({ company, size = 40, decorative = false }) => (
+  <CompanyAvatar
+    name={company.name}
+    logoUrl={company.logo_url}
+    imageVersion={company.image_version}
+    size={size}
+    decorative={decorative}
+    companyId={company.company_id}
+  />
+);
 
 export const ASVerificationPill: React.FC<{
   state: 'platform_verified' | 'unverified';
@@ -187,7 +147,7 @@ export const ASCompanyIdentityRow: React.FC<{
       <div className="as-sdk-row" style={{ gap: '10px', minWidth: 0 }}>
         <ASCompanyAvatar company={company} size={size} decorative />
         <div className="as-sdk-stack" style={{ gap: '2px', minWidth: 0 }}>
-          <div className="as-sdk-row as-sdk-wrap" style={{ gap: '6px' }}>
+          <div className="as-sdk-row as-sdk-wrap" style={{ gap: '6px', minWidth: 0 }}>
             {safeProfileUrl ? (
               <a
                 href={safeProfileUrl}
@@ -197,13 +157,13 @@ export const ASCompanyIdentityRow: React.FC<{
                   event.preventDefault();
                   void openExternalUrl(safeProfileUrl);
                 }}
-                style={{ color: 'var(--as-text)', fontWeight: 600, textDecoration: 'none' }}
+                className="as-name as-sdk-company-link"
                 title={company.name}
               >
                 {company.name}
               </a>
             ) : (
-              <span style={{ fontWeight: 600 }} title={company.name}>
+              <span className="as-name" style={{ fontWeight: 600 }} title={company.name}>
                 {company.name}
               </span>
             )}
@@ -227,7 +187,7 @@ export function formatMetricValue(
     metric.status === 'not_authorized'
   ) {
     if (metric.status === 'not_authorized') return 'Restrito';
-    if (metric.status === 'insufficient') return 'Amostra insuf.';
+    if (metric.status === 'insufficient') return 'Amostra insuficiente';
     return 'Não informado';
   }
   if (metric.display_text) return metric.display_text;
@@ -288,8 +248,8 @@ export const ASNumericValue: React.FC<{
   delta = null,
   deltaUnit = 'pp',
 }) => {
-  const { locale } = useWidgetCopy();
-  const formatted = formatMetricValue(
+  const { locale, t } = useWidgetCopy();
+  const rawFormatted = formatMetricValue(
     {
       value: value ?? null,
       unit,
@@ -306,6 +266,8 @@ export const ASNumericValue: React.FC<{
     status === 'unknown' ||
     status === 'insufficient' ||
     status === 'not_authorized';
+  // Textos de fallback ("Não informado", "Restrito"...) passam pelo catálogo de tradução.
+  const formatted = isUnavailable ? t(rawFormatted) : rawFormatted;
 
   const deltaText =
     typeof delta === 'number' && Number.isFinite(delta)
@@ -532,6 +494,7 @@ export const SDKWidgetShell: React.FC<SDKWidgetShellProps> = ({
   children,
 }) => {
   const { safeArea } = useHostBridge();
+  const { t } = useWidgetCopy();
   const isNonReadyState = state !== 'ready' && state !== 'stale';
   const nonReadyMeta = isNonReadyState ? STATE_MESSAGES[state] : null;
 
@@ -540,7 +503,7 @@ export const SDKWidgetShell: React.FC<SDKWidgetShellProps> = ({
       className="as-sdk-root as-sdk-stack"
       data-widget-id={widgetId}
       data-widget-state={state}
-      aria-label={`${title} — ${moduleLabel}`}
+      aria-label={`${t(title)} — ${t(moduleLabel)}`}
       aria-busy={state === 'loading'}
       style={{
         paddingTop: safeArea.top > 0 ? `${safeArea.top + 12}px` : undefined,
@@ -556,8 +519,8 @@ export const SDKWidgetShell: React.FC<SDKWidgetShellProps> = ({
 
       <div className="as-sdk-title-block">
         <div className="as-sdk-stack" style={{ gap: '2px' }}>
-          <h1 className="as-sdk-title">{title}</h1>
-          {subtitle ? <p className="as-sdk-meta">{subtitle}</p> : null}
+          <h1 className="as-sdk-title">{t(title)}</h1>
+          {subtitle ? <p className="as-sdk-meta">{t(subtitle)}</p> : null}
         </div>
         {headerAction ? <div className="as-sdk-row">{headerAction}</div> : null}
       </div>

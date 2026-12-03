@@ -140,10 +140,10 @@ export function computeCohortBestDelta(
 }
 
 export interface RevenueSimulationInput {
-  visits: number;
-  conversionRatePct: number;
-  closeRatePct: number;
-  averageTicketBrl: number;
+  visits: number | null;
+  conversionRatePct: number | null;
+  closeRatePct: number | null;
+  averageTicketBrl: number | null;
 }
 
 export interface RevenueSimulationResult {

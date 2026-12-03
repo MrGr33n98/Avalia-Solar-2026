@@ -55,9 +55,9 @@ export const CompanyCopilot: React.FC<CompanyCopilotProps> = ({
   return (
     <SDKWidgetShell
       widgetId="CD00"
-      moduleLabel="Company Copilot"
+      moduleLabel="Copiloto da empresa"
       title="Copiloto da Empresa"
-      subtitle="Orquestração privada autorizada — nenhuma ação executada automaticamente"
+      subtitle="Resumo e ações sugeridas; nada é feito sem você"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -69,14 +69,14 @@ export const CompanyCopilot: React.FC<CompanyCopilotProps> = ({
       onRetry={onRetry}
     >
       <div className="as-sdk-stack">
-        <ASCompanyIdentityRow company={company} size={48} subtitle={briefingSummary} />
+        <ASCompanyIdentityRow company={company} size={40} subtitle={briefingSummary} />
         {suggestions.length > 0 ? (
           <div className="as-sdk-filter-bar" aria-label="Consultas sugeridas">
             {suggestions.map((q) => (
               <button
                 key={q}
                 type="button"
-                className="as-sdk-btn"
+                className="as-sdk-btn as-sdk-btn-content"
                 aria-pressed={selectedPrompt === q}
                 onClick={() => {
                   setSelectedPrompt(q);
@@ -115,9 +115,9 @@ export const CompanySuccessScore: React.FC<CompanySuccessScoreProps> = ({
   return (
     <SDKWidgetShell
       widgetId="CD01"
-      moduleLabel="Success Intelligence"
+      moduleLabel="Inteligência de sucesso"
       title="Score de Adoção e Sucesso"
-      subtitle="Adoção operacional na plataforma (não equivale à qualidade técnica de engenharia)"
+      subtitle="Uso dos recursos da plataforma pela empresa"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -131,7 +131,7 @@ export const CompanySuccessScore: React.FC<CompanySuccessScoreProps> = ({
       <div className="as-sdk-stack">
         <ASCompanyIdentityRow
           company={company}
-          size={64}
+          size={56}
           action={
             showAdoption && adoptionScore ? (
               <ASNumericValue
@@ -167,9 +167,9 @@ export const SaaSROIIntelligence: React.FC<SaaSROIIntelligenceProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD02"
-    moduleLabel="Value Intelligence"
+    moduleLabel="Inteligência de valor"
     title="Atribuição e Valor da Assinatura"
-    subtitle="Receita atribuída e contatos registrados — receita bruta não equivale a lucro líquido"
+    subtitle="Receita atribuída e contatos registrados (receita bruta)"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -209,9 +209,9 @@ export const RankingIntelligence: React.FC<RankingIntelligenceProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD03"
-    moduleLabel="Ranking Intelligence"
+    moduleLabel="Inteligência de ranking"
     title={`Posição em ${categoryName}`}
-    subtitle="Ranking orgânico por metodologia auditada — patrocínio não altera posição"
+    subtitle="Posição orgânica; patrocínio não muda o ranking"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -225,7 +225,7 @@ export const RankingIntelligence: React.FC<RankingIntelligenceProps> = ({
     <div className="as-sdk-stack">
       <ASCompanyIdentityRow
         company={company}
-        size={48}
+        size={40}
         subtitle={`Categoria: ${categoryName}`}
         action={
           <ASNumericValue
@@ -260,9 +260,9 @@ export const BuyerJourneyGraph: React.FC<BuyerJourneyGraphProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD04"
-    moduleLabel="Buyer Intelligence"
+    moduleLabel="Inteligência de compradores"
     title="Jornada e Atribuição de Compradores"
-    subtitle="Origem → Brand Page → Conversão observada (sem ligar eventos sem evidência)"
+    subtitle="Da origem do visitante ao contato pela página da empresa"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -297,9 +297,9 @@ export const ReviewCollectionCenter: React.FC<ReviewCollectionCenterProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD05"
-    moduleLabel="Review Collection"
+    moduleLabel="Coleta de avaliações"
     title="Central de Coleta de Avaliações"
-    subtitle="Convites, QR, NFC (quando provisionado) e conversão sem review gating"
+    subtitle="Convites por link, QR e NFC e quantos viram avaliação"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -339,9 +339,9 @@ export const ReputationActionCenter: React.FC<ReputationActionCenterProps> = ({
   return (
     <SDKWidgetShell
       widgetId="CD06"
-      moduleLabel="Reputation Manager"
+      moduleLabel="Gestão de reputação"
       title="Central de Reputação e Respostas"
-      subtitle="Apenas rascunho local revisado por humano — publicação automática bloqueada"
+      subtitle="Rascunho para você revisar antes de publicar"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -404,9 +404,9 @@ export const LeadOpportunityMatrix: React.FC<LeadOpportunityMatrixProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD07"
-    moduleLabel="Opportunity Intelligence"
+    moduleLabel="Inteligência de oportunidades"
     title="Matriz de Oportunidades de Leads"
-    subtitle="Coortes de leads próprios sem exposição de PII no modelo"
+    subtitle="Grupos de contatos, sem dados pessoais"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -442,9 +442,9 @@ export const ProposalIntelligence: React.FC<ProposalIntelligenceProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD08"
-    moduleLabel="Proposal Intelligence"
+    moduleLabel="Inteligência de propostas"
     title="Inteligência de Propostas"
-    subtitle="Estados, volume e taxas reais do tenant sem disparo automático"
+    subtitle="Situação, volume e taxas dos seus contatos"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -482,9 +482,9 @@ export const BrandPageHealthAudit: React.FC<BrandPageHealthAuditProps> = ({
   return (
     <SDKWidgetShell
       widgetId="CD09"
-      moduleLabel="Brand Intelligence"
+      moduleLabel="Inteligência de marca"
       title="Auditoria da Brand Page"
-      subtitle="Completude cadastral das seções (não confunde preenchimento com qualidade técnica)"
+      subtitle="Quanto de cada seção do perfil está preenchido"
       state={meta.state}
       stateReason={meta.state_reason}
       scope={meta.scope}
@@ -498,7 +498,7 @@ export const BrandPageHealthAudit: React.FC<BrandPageHealthAuditProps> = ({
       <div className="as-sdk-stack">
         <ASCompanyIdentityRow
           company={company}
-          size={48}
+          size={40}
           action={
             <ASNumericValue
               value={completenessMetric.value}
@@ -565,9 +565,9 @@ export const ProductPortfolioIntelligence: React.FC<ProductPortfolioIntelligence
 }) => (
   <SDKWidgetShell
     widgetId="CD10"
-    moduleLabel="Catalog Intelligence"
+    moduleLabel="Inteligência de catálogo"
     title="Portfólio e Interesse em Produtos"
-    subtitle="SKUs reais cadastrados e interesse observado"
+    subtitle="Produtos cadastrados e interesse observado"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -632,9 +632,9 @@ export const GatedContentIntelligence: React.FC<GatedContentIntelligenceProps> =
 }) => (
   <SDKWidgetShell
     widgetId="CD11"
-    moduleLabel="Content Intelligence"
+    moduleLabel="Inteligência de conteúdo"
     title="Materiais e Conteúdo Técnico"
-    subtitle="Downloads e conversões autorizadas por entitlement"
+    subtitle="Downloads e contatos gerados por materiais"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}
@@ -670,9 +670,9 @@ export const AdsIntelligence: React.FC<AdsIntelligenceProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD12"
-    moduleLabel="Ads Intelligence"
+    moduleLabel="Inteligência de anúncios"
     title="Campanhas Patrocinadas vs Orgânico"
-    subtitle="Segregação estrita entre mídia patrocinada e alcance orgânico (sem gasto automático)"
+    subtitle="Resultado patrocinado e orgânico, sempre separados"
     badgeText="Segregado: Pago vs Orgânico"
     badgeTone="accent"
     state={meta.state}
@@ -714,9 +714,9 @@ export const PlanEntitlement: React.FC<PlanEntitlementProps> = ({
 }) => (
   <SDKWidgetShell
     widgetId="CD13"
-    moduleLabel="Subscription Intelligence"
+    moduleLabel="Inteligência de assinatura"
     title={`Plano Atual: ${planName}`}
-    subtitle="Quotas reais do EntitlementService (sem contratação ou upgrade automático)"
+    subtitle="Uso do seu plano e limites disponíveis"
     state={meta.state}
     stateReason={meta.state_reason}
     scope={meta.scope}

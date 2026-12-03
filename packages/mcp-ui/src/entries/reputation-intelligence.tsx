@@ -28,7 +28,7 @@ const ReputationIntelligenceStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="MI09"
-    moduleLabel="Market Intelligence"
+    moduleLabel="Inteligência de mercado"
     fallbackTitle="Inteligência de Reputação"
   />
 );
