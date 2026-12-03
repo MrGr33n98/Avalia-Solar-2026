@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  calculateRevenueSimulation,
-  type CompanyIdentity,
-  type IntelligenceEnvelopeMeta,
-  type IntelligenceMetric,
+import type {
+  CompanyIdentity,
+  IntelligenceEnvelopeMeta,
+  IntelligenceMetric,
 } from './contracts';
+import { calculateRevenueSimulation } from './domain';
 import {
   ActionPlanView,
   ComparisonMatrixView,
