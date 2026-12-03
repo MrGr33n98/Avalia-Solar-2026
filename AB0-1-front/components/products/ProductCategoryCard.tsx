@@ -32,11 +32,11 @@ export function ProductCategoryCard({
       disabled={!available}
       onClick={() => onSelect(category)}
       className={cn(
-        'flex h-[108px] w-full flex-col items-center justify-start rounded-xl border',
-        'border-slate-200 bg-white px-2 py-2 text-center shadow-sm',
+        'flex min-h-[64px] w-full items-center gap-1.5 rounded-lg border',
+        'border-slate-200 bg-white px-1.5 py-1.5 text-left shadow-none',
         'transition-colors focus-visible:outline-none focus-visible:ring-2',
         'focus-visible:ring-blue-600 focus-visible:ring-offset-2',
-        'md:h-[112px] md:px-2.5 lg:h-[116px]',
+        'md:min-h-[72px] md:px-2 lg:min-h-[76px]',
         available
           ? 'cursor-pointer hover:border-blue-300 hover:bg-blue-50/30'
           : 'cursor-not-allowed opacity-65',
@@ -47,7 +47,7 @@ export function ProductCategoryCard({
         <span
           aria-hidden="true"
           data-testid="product-category-image-fallback"
-          className="h-10 w-10 shrink-0 rounded-lg bg-slate-100 md:h-11 md:w-11 lg:h-12 lg:w-12"
+          className="h-8 w-8 shrink-0 rounded-lg bg-slate-100 md:h-10 md:w-10"
         />
       ) : (
         <Image
@@ -58,20 +58,22 @@ export function ProductCategoryCard({
           aria-hidden="true"
           unoptimized={category.imageSrc.endsWith('.svg')}
           onError={() => setImageFailed(true)}
-          className="h-10 w-10 shrink-0 object-contain md:h-11 md:w-11 lg:h-12 lg:w-12"
+          className="h-8 w-8 shrink-0 object-contain md:h-10 md:w-10"
         />
       )}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span
         className={cn(
-          'mt-1 flex min-h-[24px] w-full items-center justify-center text-[11px]',
+          'block min-w-0 text-[11px]',
           'font-semibold leading-[1.1] text-slate-900 md:text-xs',
           selected && 'text-blue-700'
         )}
       >
-        <span className="line-clamp-2 break-words">{category.label}</span>
+        <span className="[overflow-wrap:anywhere]">{category.label}</span>
       </span>
-      <span className="mt-auto whitespace-nowrap text-[10px] font-medium leading-tight text-slate-500 md:text-[11px]">
+      <span className="text-[10px] font-medium leading-tight text-slate-500 md:text-[11px]">
         {countLabel}
+      </span>
       </span>
     </button>
   );
