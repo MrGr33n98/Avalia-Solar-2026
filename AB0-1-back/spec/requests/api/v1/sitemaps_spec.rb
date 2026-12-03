@@ -170,7 +170,7 @@ RSpec.describe 'Sitemaps API', type: :request do
 
     def companies_in(city:, state:, count: 3)
       Array.new(count) do
-        company = create(:company, status: 'active', city: city, state: 'SP')
+        company = create(:company, status: 'active', city: 'São Paulo', state: 'SP')
         # update_columns reproduz dados legados/importados sem passar por normalizações.
         company.update_columns(state: state, city: city)
         company.categories << ranking_category
