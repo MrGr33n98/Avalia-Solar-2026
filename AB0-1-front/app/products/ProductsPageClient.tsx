@@ -60,8 +60,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     ] as [number, number],
     sort: searchParams.get('sort') || 'relevance',
     specs: {} as Record<string, ProductSpecFilterValue>,
-    minRating: 'all' as string,
-    onlyVerified: false as boolean,
+    minRating: ['2','3','4','5'].includes(searchParams.get('supplier_min_rating') || '') ? searchParams.get('supplier_min_rating')! : 'all',
+    onlyVerified: searchParams.get('supplier_verified') === 'true',
     onlyTested: false as boolean
   });
 
@@ -83,13 +83,15 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
     brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
+    supplier_verified: filters.onlyVerified || undefined,
+    supplier_min_rating: filters.minRating !== 'all' ? Number(filters.minRating) : undefined,
     price_min: debouncedPriceRange[0] > 0 ? debouncedPriceRange[0] : undefined,
     price_max: debouncedPriceRange[1] > 0 ? debouncedPriceRange[1] : undefined,
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
     include_specs: hasActiveSpecFilters || undefined,
-  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
 
   const {
     products,
@@ -133,6 +135,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (filters.company !== 'all') params.set('company_id', filters.company);
     if (filters.brand !== 'all') params.set('brand_id', filters.brand);
     if (filters.sort !== 'relevance') params.set('sort', filters.sort);
+    if (filters.onlyVerified) params.set('supplier_verified', 'true');
+    if (filters.minRating !== 'all') params.set('supplier_min_rating', filters.minRating);
     if (currentPage > 1) params.set('page', String(currentPage));
     if (debouncedPriceRange[0] > 0) params.set('price_min', String(debouncedPriceRange[0]));
     if (debouncedPriceRange[1] > 0) params.set('price_max', String(debouncedPriceRange[1]));
@@ -140,7 +144,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (nextUrl !== `/products${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
       startTransition(() => router.replace(nextUrl, { scroll: false }));
     }
-  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage]);
+  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage]);
 
   // React to history navigation without clobbering an in-progress local filter edit.
   const previousUrlKey = useRef(searchParams.toString());
@@ -160,6 +164,9 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       const nextCompany = searchParams.get('company_id') || searchParams.get('company') || 'all';
       const nextBrand = searchParams.get('brand_id') || 'all';
       const nextSort = searchParams.get('sort') || 'relevance';
+      const rawRating = searchParams.get('supplier_min_rating') || '';
+      const nextRating = ['2','3','4','5'].includes(rawRating) ? rawRating : 'all';
+      const nextVerified = searchParams.get('supplier_verified') === 'true';
       const min = Number(searchParams.get('price_min') || 0);
       const max = Number(searchParams.get('price_max') || 0);
       const nextPriceRange: [number, number] = [
@@ -167,7 +174,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         Number.isFinite(max) && max > 0 ? max : 0,
       ];
       if (current.category === nextCategory && current.company === nextCompany &&
-          current.brand === nextBrand && current.sort === nextSort &&
+          current.brand === nextBrand && current.sort === nextSort && current.minRating === nextRating && current.onlyVerified === nextVerified &&
           current.priceRange[0] === nextPriceRange[0] && current.priceRange[1] === nextPriceRange[1]) {
         return current;
       }
@@ -177,6 +184,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         company: nextCompany,
         brand: nextBrand,
         sort: nextSort,
+        minRating: nextRating,
+        onlyVerified: nextVerified,
         priceRange: nextPriceRange,
       };
     });
@@ -190,22 +199,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
-      // Minimum rating filter
-      if (filters.minRating && filters.minRating !== 'all') {
-        const rating = Number(product.company?.rating_avg || 0);
-        if (rating < Number(filters.minRating)) return false;
-      }
-
-      // Verified filter
-      if (filters.onlyVerified) {
-        if (!product.company?.verified) return false;
-      }
-
-      // Tested by specialists (featured) filter
-      if (filters.onlyTested) {
-        if (!product.featured) return false;
-      }
-
       // Dynamic spec filters
 
 
