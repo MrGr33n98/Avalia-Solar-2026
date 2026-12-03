@@ -39,25 +39,16 @@ function renderCriterionCell(criterion: string, value: unknown): React.ReactNode
     const cov = value as { states?: string[]; cities?: string[] };
     const states = Array.isArray(cov.states) ? cov.states : [];
     const cities = Array.isArray(cov.cities) ? cov.cities : [];
-    if (states.length === 0 && cities.length === 0) return UNKNOWN;
-    return (
-      <span>
-        {states.length > 0 ? `UFs: ${states.join(', ')}` : ''}
-        {states.length > 0 && cities.length > 0 ? ' · ' : ''}
-        {cities.length > 0 ? `Cidades: ${cities.slice(0, 4).join(', ')}` : ''}
-      </span>
-    );
+    const text = [
+      states.length && `UFs: ${states.join(', ')}`,
+      cities.length && `Cidades: ${cities.join(', ')}`,
+    ].filter(Boolean).join(' · ');
+    return text ? <span>{text}</span> : UNKNOWN;
   }
 
-  if (criterion === 'categories' && Array.isArray(value)) {
-    if (value.length === 0) return UNKNOWN;
-    const names = value.map((item) => (item as { name?: string }).name).filter(Boolean);
-    return <span>{names.slice(0, 4).join(', ')}</span>;
-  }
-
-  if (criterion === 'services' && Array.isArray(value)) {
-    if (value.length === 0) return UNKNOWN;
-    return <span>{value.slice(0, 4).join(', ')}</span>;
+  if (Array.isArray(value) && (criterion === 'categories' || criterion === 'services')) {
+    const names = criterion === 'categories' ? value.map((item) => item?.name).filter(Boolean) : value;
+    return names.length ? <span>{names.join(', ')}</span> : UNKNOWN;
   }
 
   return <span>{String(value)}</span>;
