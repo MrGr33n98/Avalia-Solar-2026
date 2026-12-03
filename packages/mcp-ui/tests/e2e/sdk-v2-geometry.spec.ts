@@ -70,7 +70,8 @@ for (const item of ['pc-smart-company-match', 'mi-market-quadrant']) {
         expect(avatar.companyId, 'só a empresa sem logo pode cair nas iniciais').toBe('103');
       } else {
         expect(avatar.loaded, `logo ${avatar.companyId} carregada`).toBe(true);
-        expect(avatar.imgRatio, `logo ${avatar.companyId} ocupa o avatar`).toBeGreaterThanOrEqual(0.8);
+        // Área útil = avatar − borda de 1 px − padding de 8% de cada lado (≈ 78% em 32 px).
+        expect(avatar.imgRatio, `logo ${avatar.companyId} ocupa o avatar`).toBeGreaterThanOrEqual(0.75);
       }
     }
 
