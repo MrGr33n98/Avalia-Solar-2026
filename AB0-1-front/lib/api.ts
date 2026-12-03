@@ -690,6 +690,15 @@ export interface Product {
   category_id?: number;
   status?: string;
   featured?: boolean;
+  /** Optional server-validated evidence. Absence never implies certification. */
+  certification?: {
+    status: 'verified' | 'pending' | 'revoked' | 'expired';
+    product_id: number;
+    issuer: string;
+    reference: string;
+    verified_at: string;
+    expires_at?: string | null;
+  } | null;
   created_at: string;
   updated_at: string;
   image_url?: string;
