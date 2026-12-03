@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +11,7 @@ interface ApprovalsPanelProps {
 }
 
 export default function ApprovalsPanel({ companyId }: ApprovalsPanelProps) {
+  const { t } = useDashboardCopy();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function ApprovalsPanel({ companyId }: ApprovalsPanelProps) {
               <p className="text-xs text-white/40">Criado em {new Date(pc.created_at).toLocaleString()}</p>
             </div>
             <Badge variant="outline" className="bg-amber-100 text-amber-700 border-amber-200">
-              Pendente
+              {t('Pendente')}
             </Badge>
           </CardContent>
           {pc.rejection_reason && (

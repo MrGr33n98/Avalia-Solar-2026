@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,6 +32,7 @@ function formatDate(dateText: string) {
 }
 
 export default function ReviewerOverviewPage() {
+  const { t } = useDashboardCopy();
   const { user } = useAuth();
   const { summary, reviews, summaryLoading, reviewsLoading, error, reviewsError, onRefresh } =
     useDashboardContext();
@@ -86,7 +88,7 @@ export default function ReviewerOverviewPage() {
             + Avaliar empresa
           </Link>
           <Link href="/review-dashboard/reviews" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#C6C6C6] bg-white px-2 text-center text-[11px] font-semibold text-[#0F2F64] transition hover:bg-[#EDF5FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F62FE] sm:px-5 sm:text-sm">
-            Minhas avaliações
+            {t('Minhas avaliações')}
           </Link>
         </div>
       </header>
@@ -94,7 +96,7 @@ export default function ReviewerOverviewPage() {
       {(error || reviewsError) && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-l-[3px] border-[#B28600] bg-[#FCF4D6] px-4 py-3 text-xs text-[#684E00]">
           <span>Parte dos dados não está disponível. Tente atualizar o painel.</span>
-          <button type="button" onClick={onRefresh} className="min-h-9 font-semibold underline underline-offset-2">Atualizar</button>
+          <button type="button" onClick={onRefresh} className="min-h-9 font-semibold underline underline-offset-2">{t('Atualizar')}</button>
         </div>
       )}
 

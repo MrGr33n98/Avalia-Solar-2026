@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Users,
@@ -32,6 +33,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
 export default function WidgetEngagementReport() {
+  const { t } = useDashboardCopy();
   const [periodPreset, setPeriodPreset] = useState('30d');
   const [granularity, setGranularity] = useState<'day' | 'week' | 'month'>('day');
   const [loading, setLoading] = useState(true);
@@ -154,7 +156,7 @@ export default function WidgetEngagementReport() {
             onChange={(e) => setPeriodPreset(e.target.value)}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-lg px-3 py-1.5 shadow-xs cursor-pointer"
           >
-            <option value="7d">Últimos 7 dias</option>
+            <option value="7d">{t('Últimos 7 dias')}</option>
             <option value="30d">Últimos 30 dias</option>
             <option value="90d">Últimos 90 dias</option>
             <option value="this_month">Este Mês</option>

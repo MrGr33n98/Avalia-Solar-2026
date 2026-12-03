@@ -2,7 +2,7 @@
 
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { PRODUCT_LABELS } from '@/lib/i18n/product-labels';
-import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
+import { useLocalizedContent } from '@/hooks/useLocalizedContent';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -392,6 +392,9 @@ export default function ProductDetailClient({
   relatedProducts,
 }: ProductDetailClientProps) {
   const { locale } = useLocale();
+  const localizedFields = useLocalizedContent({ resource: 'products', id: product.id });
+  const shortDescription = localizedFields?.short_description || product.short_description;
+  const description = localizedFields?.description || product.description;
   const labels = PRODUCT_LABELS[process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' ? locale : 'pt-BR'];
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -658,8 +661,7 @@ export default function ProductDetailClient({
                         source="product_detail"
                       />
                     </div>
-                    {product.short_description ? <p className={labelClass}>{product.short_description}</p> : null}
-                    <LocalizedContentPreview resource="products" id={product.id} />
+                    {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -726,7 +728,7 @@ export default function ProductDetailClient({
                   <div className="space-y-8">
                     <div className="space-y-4">
                       <p className="whitespace-pre-wrap text-[13px] leading-[1.8] text-[var(--color-text-secondary)]">
-                          {product.description || labels.noDescription}
+                          {description || labels.noDescription}
                         </p>
 
                         <div className="space-y-3">

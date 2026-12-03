@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React from 'react';
 import Link from 'next/link';
 import {
@@ -72,6 +73,7 @@ export function ProposalCompactCard({
   onChoose,
   onConversation,
 }: ProposalCompactCardProps) {
+  const { t } = useDashboardCopy();
   const isSentOrReady = isProposalReceived(proposal);
   const isUnderAnalysis = proposal.status === 'draft' || proposal.status === 'under_review';
   const isComplete = isProposalCompleted(proposal);
@@ -302,7 +304,7 @@ export function ProposalCompactCard({
             title="Chat com a empresa"
           >
             <MessageCircle className="h-3.5 w-3.5 text-blue-600" />
-            <span className="hidden sm:inline">Chat</span>
+            <span className="hidden sm:inline">{t('Chat')}</span>
           </Button>
         )}
 

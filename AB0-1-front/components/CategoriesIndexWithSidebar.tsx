@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { CATEGORY_INDEX_COPY } from '@/lib/i18n/category-index-copy';
 import {
   ArrowLeft,
   ArrowRight,
@@ -344,6 +346,8 @@ function CategoryRow({
 /* -------------------------------------------------------------------------- */
 
 export default function CategoriesIndexWithSidebar() {
+  const { locale } = useLocale();
+  const copy = CATEGORY_INDEX_COPY[locale];
   /* ------------------------------------------------------------------------ */
   /* STATE — PRESERVADO                                                      */
   /* ------------------------------------------------------------------------ */
@@ -633,7 +637,7 @@ export default function CategoriesIndexWithSidebar() {
 
               <div>
                 <div className="mb-4 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:text-[11px]">
-                  <span>Início</span>
+                  <span>{copy.home}</span>
 
                   <ChevronRight className="h-3 w-3" />
 
@@ -688,7 +692,7 @@ export default function CategoriesIndexWithSidebar() {
 
                   <input
                     type="text"
-                    placeholder="Buscar categorias — ex.: baterias, wallbox, energia rural"
+                    placeholder={copy.search}
                     value={searchTerm}
                     onChange={(e) => {
                       setSearchTerm(
@@ -859,7 +863,7 @@ export default function CategoriesIndexWithSidebar() {
                   className="min-w-0 cursor-pointer bg-transparent text-[12px] font-bold text-slate-700 outline-none"
                 >
                   <option value="">
-                    Qualquer solução
+                    {copy.any}
                   </option>
 
                   <option value="solar">
@@ -929,7 +933,7 @@ export default function CategoriesIndexWithSidebar() {
                 />
 
                 <span className="text-[10px] font-bold text-slate-600 sm:text-[11px]">
-                  Somente com avaliações
+                  {copy.reviewed}
                 </span>
 
                 <div
@@ -1023,7 +1027,7 @@ export default function CategoriesIndexWithSidebar() {
               <div className="mb-5 flex flex-col gap-1 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-600">
-                    Seleção Avalia Solar
+                    {copy.featured}
                   </span>
 
                   <h2 className="mt-1 text-[22px] font-black tracking-[-0.025em] text-slate-950 sm:text-[25px]">
@@ -1098,13 +1102,13 @@ export default function CategoriesIndexWithSidebar() {
           <div className="mb-5 flex items-end justify-between gap-4">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-600">
-                Catálogo completo
+                {copy.catalog}
               </span>
 
               <h2 className="mt-1 text-[22px] font-black tracking-[-0.025em] text-slate-950 sm:text-[25px]">
                 {showSearch
                   ? `Resultados para "${debouncedSearch}"`
-                  : 'Soluções por categoria'}
+                  : copy.browse}
               </h2>
             </div>
 
@@ -1233,7 +1237,7 @@ export default function CategoriesIndexWithSidebar() {
 
         {totalPages > 1 && (
           <nav
-            aria-label="Paginação de categorias"
+            aria-label={copy.pagination}
             className="
               mt-8
               flex
@@ -1332,7 +1336,7 @@ export default function CategoriesIndexWithSidebar() {
               "
             >
               <span className="hidden sm:inline">
-                Próxima
+                {copy.next}
               </span>
 
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1378,7 +1382,7 @@ export default function CategoriesIndexWithSidebar() {
 
               <div>
                 <h3 className="text-[17px] font-black tracking-[-0.02em] text-slate-950 sm:text-[19px]">
-                  Não encontrou o que procura?
+                  {copy.help}
                 </h3>
 
                 <p className="mt-2 max-w-[540px] text-[12.5px] leading-5 text-slate-500 sm:text-[13.5px] sm:leading-6">
@@ -1419,7 +1423,7 @@ export default function CategoriesIndexWithSidebar() {
                 md:w-auto
               "
             >
-              Pedir orçamentos gratuitos
+              {copy.quote}
 
               <ArrowRight className="h-4 w-4" />
             </Link>

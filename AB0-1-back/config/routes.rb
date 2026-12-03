@@ -413,6 +413,8 @@ Rails.application.routes.draw do
       post 'posthog_webhook', to: 'posthog_webhooks#create'
       get 'posthog_webhook/health', to: 'posthog_webhooks#health'
 
+      get 'markets/US', to: 'us_market#show'
+      get 'markets/US/companies', to: 'us_market#companies'
       get 'states', to: 'companies#states'
       get 'local_solar_pages/:state/:city', to: 'local_solar_pages#show'
       get 'local_solar_pages/:state', to: 'local_solar_pages#show'
@@ -843,6 +845,7 @@ Rails.application.routes.draw do
       resource :notification_preferences, only: [:show, :update]
 
       namespace :mission_control do
+        get 'agent/brief', to: 'agent#brief'
         post 'agent/claim', to: 'agent#claim'
         post 'agent/heartbeat', to: 'agent#heartbeat'
         post 'agent/submit', to: 'agent#submit'
@@ -851,8 +854,87 @@ Rails.application.routes.draw do
       namespace :admin do
         resources :mission_control_tasks, only: %i[index create show] do
           post :transition, on: :member
+          post :add_dependency, on: :member
+          get :metrics, on: :collection
         end
         get 'mission_control_proposal_reviews', to: 'mission_control_assignments#pending'
+        get 'mission_control_diagnostics/readiness', to: 'mission_control_diagnostics#readiness'
+        get 'mission_control_diagnostics/inventory', to: 'mission_control_diagnostics#inventory'
+        get 'mission_control_diagnostics/parity', to: 'mission_control_diagnostics#parity'
+        get 'mission_control_adapters', to: 'mission_control_adapters#index'
+        get 'mission_control_resources/:resource', to: 'mission_control_resources#index'
+        get 'mission_control_resources/:resource/:id', to: 'mission_control_resources#show'
+        get 'mission_control_hubs/:hub', to: 'mission_control_resources#hub'
+
+        resources :mission_control_agents, only: %i[index create show] do
+          collection do
+            post :seed
+            post :recover_leases
+          end
+          member do
+            post :pause
+            post :resume
+            post :revoke
+          end
+        end
+
+        scope :mission_control_media, controller: 'mission_control_media' do
+          get '/', action: :index
+          post :upload
+          get :duplicates
+          get :orphans
+          post :cleanup
+        end
+
+        resources :mission_control_bulk_batches, only: %i[index create show] do
+          member do
+            post :approve
+            post :execute
+            post :pause
+            post :resume
+            post :cancel
+            post :retry_failed
+          end
+        end
+
+        resources :mission_control_workflows, only: %i[index create show] do
+          member do
+            get :preview
+            post :run
+          end
+        end
+
+        resources :mission_control_cron_jobs, only: %i[index create] do
+          member do
+            post :enable
+            post :disable
+            post :kill_switch
+            post :run_now
+            get :runs
+          end
+        end
+
+        scope :mission_control_recovery, controller: 'mission_control_recovery' do
+          get :executions
+          get :dead_letters
+          post 'dead_letters/:id/retry', action: :retry_dead_letter
+          post 'executions/:execution_id/rollback_preview', action: :rollback_preview
+          post 'compensation_plans/:id/approve', action: :rollback_approve
+          post 'compensation_plans/:id/apply', action: :rollback_apply
+          get :rollback_history
+        end
+
+        scope :mission_control_observability, controller: 'mission_control_observability' do
+          get :health
+          get :metrics
+          get :audit
+        end
+        scope 'mission_control_tasks/:task_id/change_plan' do
+          post '/', to: 'mission_control_change_plans#create'
+          get '/', to: 'mission_control_change_plans#show'
+          post 'apply', to: 'mission_control_executions#create'
+          get 'receipt', to: 'mission_control_executions#show'
+        end
         scope 'mission_control_tasks/:task_id/assignment' do
           post '/', to: 'mission_control_assignments#create'
           get '/', to: 'mission_control_assignments#show'

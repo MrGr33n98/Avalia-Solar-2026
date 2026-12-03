@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -209,6 +210,7 @@ export function ProposalSummary({
   activeTab?: ProposalTab;
   onTabChange?: (tab: ProposalTab) => void;
 }) {
+  const { t } = useDashboardCopy();
   const [localTab, setLocalTab] = useState<ProposalTab>(normalizeProposalTab(initialTab));
   const activeTab = controlledTab ?? localTab;
   const setActiveTab = (value: string) => {
@@ -388,10 +390,10 @@ export function ProposalSummary({
             variant="outline"
             size="sm"
             className="rounded-xl border-border bg-card h-9 w-9 p-0 flex items-center justify-center text-muted-foreground"
-            title="Mais opções"
+            title={t('Mais opções')}
           >
             <MoreHorizontal className="h-4 w-4" />
-            <span className="sr-only">Mais opções</span>
+            <span className="sr-only">{t('Mais opções')}</span>
           </Button>
         </div>
       </div>
@@ -470,7 +472,7 @@ export function ProposalSummary({
             value="summary"
             className="shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs text-muted-foreground hover:text-foreground hover:bg-muted/50"
           >
-            Visão geral
+            {t('Visão geral')}
           </TabsTrigger>
           <TabsTrigger
             value="technical"
@@ -506,7 +508,7 @@ export function ProposalSummary({
             value="company"
             className="shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs text-muted-foreground hover:text-foreground hover:bg-muted/50"
           >
-            Empresa
+            {t('Empresa')}
           </TabsTrigger>
           <TabsTrigger
             value="history"

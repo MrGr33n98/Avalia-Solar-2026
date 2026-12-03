@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 import { CompanyDirectoryRow } from '@/components/companies/CompanyDirectoryRow';
 import { track } from '@/lib/analytics/consolidated';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
+import CountrySelector from '@/components/market/CountrySelector';
 
 interface HomeCompaniesRailProps {
   companies: Company[];
@@ -68,6 +70,7 @@ export function CompanyNameWithBadge({
   company: Company;
   href: string;
 }) {
+  const { t } = useHomeCopy();
   if (!company.verified) {
     return (
       <h3 className="min-w-0 text-[12px] font-bold leading-4 text-slate-950 sm:text-sm lg:text-[13px] lg:leading-tight">
@@ -89,7 +92,7 @@ export function CompanyNameWithBadge({
       <Link
         href={href}
         title={company.name}
-        aria-label={`Ver perfil de ${company.name}`}
+        aria-label={t('Ver perfil de {name}', { name: company.name })}
         className="absolute inset-0 z-10 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       />
 
@@ -127,6 +130,7 @@ export function HomeCompanyCard({
   desktopOnly?: boolean;
   targetState?: string;
 }) {
+  const { t } = useHomeCopy();
   const [logoError, setLogoError] = React.useState(false);
   const companyHref = buildCompanyPath(company.slug, company.name, company.id);
   const logoUrl =
@@ -152,13 +156,13 @@ export function HomeCompanyCard({
       <div className="flex min-w-0 items-start justify-between gap-1 lg:contents">
         <Link
           href={companyHref}
-          aria-label={`Ver perfil de ${company.name}`}
+          aria-label={t('Ver perfil de {name}', { name: company.name })}
           className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:h-14 sm:w-14 lg:col-start-1 lg:row-start-1 lg:h-11 lg:w-11"
         >
           {hasValidLogo ? (
             <Image
               src={logoUrl}
-              alt={`Logotipo ${company.name}`}
+              alt={t('Logotipo {name}', { name: company.name })}
               fill
               sizes="(min-width: 1024px) 44px, (min-width: 640px) 56px, 48px"
               unoptimized={bypassImageOptimizer}
@@ -167,7 +171,7 @@ export function HomeCompanyCard({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-slate-50">
-              <Building2 className="h-5 w-5 text-slate-400" aria-label="Logotipo não informado" />
+              <Building2 className="h-5 w-5 text-slate-400" aria-label={t('Logotipo não informado')} />
             </div>
           )}
         </Link>
@@ -201,14 +205,14 @@ export function HomeCompanyCard({
               <span>({rating.count})</span>
             </div>
           ) : (
-            <span>Sem avaliações</span>
+            <span>{t('Sem avaliações')}</span>
           )}
 
           {targetState && company.state && company.state.toUpperCase() !== targetState.toUpperCase() && (
             <>
               <span className="text-slate-300 select-none">•</span>
               <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.2 text-[10px] font-medium text-slate-600">
-                Atende {targetState.toUpperCase()}
+                {t('Atende {state}', { state: targetState.toUpperCase() })}
               </span>
             </>
           )}
@@ -296,6 +300,7 @@ export function HomeCompaniesRail({
   className,
   viewAllHref = '/companies',
 }: HomeCompaniesRailProps) {
+  const { t, locale } = useHomeCopy();
   const contextClient = React.useContext(QueryClientContext);
   const activeQueryClient = contextClient || getFallbackQueryClient();
 
@@ -539,12 +544,12 @@ export function HomeCompaniesRail({
     [totalPages, currentPage, normalizedState, viewMode]
   );
 
-  const primaryTitle = title || 'Empresas em destaque';
+  const primaryTitle = title || t('Empresas em destaque');
   const locationSubtitle =
     !title && normalizedState
       ? hasLocalMatches
         ? resolvedStateLabel
-        : 'Atuação nacional'
+        : t('Atuação nacional')
       : null;
 
   const effectiveViewAll =
@@ -583,11 +588,14 @@ export function HomeCompaniesRail({
           >
             <h2
               id="home-companies-title"
-              className="col-start-1 row-start-1 min-w-0 sm:col-auto sm:row-auto"
+              className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-auto sm:row-auto"
             >
               <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-slate-950 sm:text-lg sm:font-bold lg:text-xl">
                 {primaryTitle}
               </span>
+              {allowGeo && process.env.NEXT_PUBLIC_US_MARKET_PREVIEW_ENABLED === 'true' && (
+                <CountrySelector market="BR" label="Country / País" />
+              )}
             </h2>
             {locationSubtitle ? (
               <p
@@ -599,19 +607,19 @@ export function HomeCompaniesRail({
             ) : null}
             {allowGeo && (
               <div data-testid="home-geo-filter-bar" className="col-start-1 row-start-2 flex h-8 min-w-0 items-center gap-1.5 sm:hidden">
-                <button type="button" onClick={openGeo} aria-label="Selecionar estado" aria-haspopup="dialog" aria-expanded={geoOpen}
+                <button type="button" onClick={openGeo} aria-label={t('Selecionar estado')} aria-haspopup="dialog" aria-expanded={geoOpen}
                   className="inline-flex h-8 min-h-0 min-w-0 flex-1 items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                   <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate min-[375px]:hidden">{normalizedState || 'UF'}</span>
-                  <span className="hidden min-w-0 truncate min-[375px]:inline">{resolvedStateLabel || 'Estado'}</span>
+                  <span className="truncate min-[375px]:hidden">{normalizedState || t('UF')}</span>
+                  <span className="hidden min-w-0 truncate min-[375px]:inline">{resolvedStateLabel || t('Estado')}</span>
                   <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={openGeo} aria-label="Selecionar cidade" aria-haspopup="dialog" aria-expanded={geoOpen}
+                <button type="button" onClick={openGeo} aria-label={t('Selecionar cidade')} aria-haspopup="dialog" aria-expanded={geoOpen}
                   className={cn('inline-flex h-8 min-h-0 min-w-0 flex-1 items-center justify-between gap-1 rounded-full border px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500', effectiveCity ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700')}>
-                  <span className="truncate">{effectiveCity || 'Cidade'}</span>
+                  <span className="truncate">{effectiveCity || t('Cidade')}</span>
                   <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={openGeo} aria-label="Filtros geográficos" aria-haspopup="dialog" aria-expanded={geoOpen}
+                <button type="button" onClick={openGeo} aria-label={t('Filtros geográficos')} aria-haspopup="dialog" aria-expanded={geoOpen}
                   className="inline-flex h-8 w-8 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                   <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -625,14 +633,14 @@ export function HomeCompaniesRail({
             {/* View Mode Switcher: Grid / List */}
             <div
               role="group"
-              aria-label="Alternar modo de visualização"
+              aria-label={t('Alternar modo de visualização')}
               data-testid="company-view-mode-switcher"
               className="col-start-2 row-start-1 inline-flex h-8 w-[68px] shrink-0 items-center justify-between justify-self-end gap-0.5 rounded-[10px] border border-[#E0E0E0] bg-white p-0.5 shadow-2xs sm:col-auto sm:row-auto"
             >
               <button
                 type="button"
                 onClick={() => handleViewModeChange('grid')}
-                aria-label="Visualização em grade"
+                aria-label={t('Visualização em grade')}
                 aria-pressed={viewMode === 'grid'}
                 className={cn(
                   "relative flex h-7 w-[30px] min-h-0 min-w-0 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
@@ -649,7 +657,7 @@ export function HomeCompaniesRail({
               <button
                 type="button"
                 onClick={() => handleViewModeChange('list')}
-                aria-label="Visualização em lista"
+                aria-label={t('Visualização em lista')}
                 aria-pressed={viewMode === 'list'}
                 className={cn(
                   "relative flex h-7 w-[30px] min-h-0 min-w-0 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
@@ -671,27 +679,32 @@ export function HomeCompaniesRail({
               href={effectiveViewAll}
               className="col-start-2 row-start-2 inline-flex min-h-8 shrink-0 items-center justify-self-end gap-0.5 rounded-lg px-1.5 text-xs font-semibold leading-none text-blue-600 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:col-auto sm:row-auto sm:min-h-11 sm:px-2 sm:text-sm"
             >
-              Ver todas
+              {t('Ver todas')}
               <ChevronRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>
         {!strictGeo && !hasLocalMatches && normalizedState && queryCompanies !== undefined && (
           <p className="text-xs text-slate-500">
-            Ainda não há empresas com sede cadastrada em {resolvedStateLabel}. Exibindo empresas em destaque com atuação nacional.
+            {t(
+              'Ainda não há empresas com sede cadastrada em {region}. Exibindo empresas em destaque com atuação nacional.',
+              { region: resolvedStateLabel },
+            )}
           </p>
         )}
         {isError && needsQuery && (
           <div className="mt-2 flex items-center justify-between rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-2">
             <p className="text-xs font-medium text-red-800">
-              Não foi possível carregar empresas para {effectiveCity || resolvedStateLabel}.
+              {t('Não foi possível carregar empresas para {location}.', {
+                location: effectiveCity || resolvedStateLabel,
+              })}
             </p>
             <button
               type="button"
               onClick={() => refetch()}
               className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-bold text-red-800 shadow-2xs hover:bg-red-50 transition"
             >
-              Tentar novamente
+              {t('Tentar novamente')}
             </button>
           </div>
         )}
@@ -702,22 +715,22 @@ export function HomeCompaniesRail({
           <SheetContent side="bottom" overlayClassName="bg-black/40"
             className="max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:duration-200 data-[state=closed]:duration-200 motion-reduce:animate-none"
             onCloseAutoFocus={(event) => { event.preventDefault(); geoTrigger.current?.focus(); }}>
-            <SheetTitle className="pr-10 text-lg font-semibold leading-6">Filtrar empresas</SheetTitle>
-            <SheetDescription className="sr-only">Escolha o estado e a cidade da sede cadastrada.</SheetDescription>
+            <SheetTitle className="pr-10 text-lg font-semibold leading-6">{t('Filtrar empresas')}</SheetTitle>
+            <SheetDescription className="sr-only">{t('Escolha o estado e a cidade da sede cadastrada.')}</SheetDescription>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <label className="min-w-0 space-y-1 text-xs font-medium text-slate-700">
-                <span>Estado</span>
+                <span>{t('Estado')}</span>
                 <select value={draftState} onChange={(event) => { setDraftState(event.target.value); setDraftCity(''); }}
                   className="h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
                   {Object.entries(STATE_LABELS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
                 </select>
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-slate-700">
-                <span>Cidade</span>
+                <span>{t('Cidade')}</span>
                 <select value={draftCity} onChange={(event) => setDraftCity(event.target.value)}
                   disabled={citiesQuery.isFetching || citiesQuery.isError}
                   className="h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 disabled:opacity-60">
-                  <option value="">{citiesQuery.isFetching ? 'Carregando…' : 'Todas as cidades'}</option>
+                  <option value="">{citiesQuery.isFetching ? t('Carregando…') : t('Todas as cidades')}</option>
                   {draftCity && !citiesQuery.data?.includes(draftCity) && <option value={draftCity}>{draftCity}</option>}
                   {citiesQuery.data?.map((city) => <option key={city} value={city}>{city}</option>)}
                 </select>
@@ -725,22 +738,22 @@ export function HomeCompaniesRail({
             </div>
             {citiesQuery.isError && (
               <div role="alert" className="mt-2 flex items-center justify-between gap-2 text-xs text-red-700">
-                Não foi possível carregar as cidades.
-                <button type="button" className="underline" onClick={() => citiesQuery.refetch()}>Tentar carregar cidades novamente</button>
+                {t('Não foi possível carregar as cidades.')}
+                <button type="button" className="underline" onClick={() => citiesQuery.refetch()}>{t('Tentar carregar cidades novamente')}</button>
               </div>
             )}
-            {citiesQuery.isSuccess && !citiesQuery.data.length && <p className="mt-2 text-xs text-slate-500">Nenhuma cidade cadastrada para este estado.</p>}
-            <p className="mt-3 text-xs text-slate-500">Resultados pela sede cadastrada da empresa.</p>
+            {citiesQuery.isSuccess && !citiesQuery.data.length && <p className="mt-2 text-xs text-slate-500">{t('Nenhuma cidade cadastrada para este estado.')}</p>}
+            <p className="mt-3 text-xs text-slate-500">{t('Resultados pela sede cadastrada da empresa.')}</p>
             <div className="mt-4 flex items-center gap-3">
-              <button type="button" onClick={() => setDraftCity('')} className="min-h-11 shrink-0 px-2 text-sm font-medium text-slate-600">Limpar cidade</button>
+              <button type="button" onClick={() => setDraftCity('')} className="min-h-11 shrink-0 px-2 text-sm font-medium text-slate-600">{t('Limpar cidade')}</button>
               <button type="button" onClick={applyGeo} disabled={!draftState || Boolean(draftCity && !citiesQuery.data?.includes(draftCity))}
-                className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50">Aplicar filtros</button>
+                className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50">{t('Aplicar filtros')}</button>
             </div>
           </SheetContent>
         </Sheet>
       )}
-      {strictGeo && isFetching && !queryCompanies && <p role="status" className="py-4 text-center text-xs text-slate-500">Carregando empresas…</p>}
-      {strictGeo && !isFetching && !isError && queryCompanies?.length === 0 && <p role="status" className="rounded-lg border border-slate-200 py-4 text-center text-xs text-slate-500">Nenhuma empresa encontrada nesta localização. Altere os filtros.</p>}
+      {strictGeo && isFetching && !queryCompanies && <p role="status" className="py-4 text-center text-xs text-slate-500">{t('Carregando empresas…')}</p>}
+      {strictGeo && !isFetching && !isError && queryCompanies?.length === 0 && <p role="status" className="rounded-lg border border-slate-200 py-4 text-center text-xs text-slate-500">{t('Nenhuma empresa encontrada nesta localização. Altere os filtros.')}</p>}
 
       {/*
         Grid responsivo:
@@ -785,7 +798,7 @@ export function HomeCompaniesRail({
 
       {totalPages > 1 && (
         <nav
-          aria-label="Navegação entre páginas de empresas em destaque"
+          aria-label={t('Navegação entre páginas de empresas em destaque')}
           className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"
         >
           <div className="flex items-center gap-2">
@@ -793,7 +806,7 @@ export function HomeCompaniesRail({
               type="button"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage <= 1 || isFetching}
-              aria-label="Página anterior"
+              aria-label={t('Página anterior')}
               className={cn(
                 'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors',
                 'hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
@@ -801,33 +814,36 @@ export function HomeCompaniesRail({
               )}
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Anterior</span>
+              <span>{t('Anterior')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage >= totalPages || isFetching}
-              aria-label="Próxima página"
+              aria-label={t('Próxima página')}
               className={cn(
                 'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors',
                 'hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                 'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-700'
               )}
             >
-              <span>Próxima</span>
+              <span>{t('Próxima')}</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <span>
-              Página <strong className="font-bold text-slate-900">{currentPage}</strong> de{' '}
+              {t('Página')}{' '}
+              <strong className="font-bold text-slate-900">{currentPage}</strong>{' '}
+              {t('de')}{' '}
               <strong className="font-bold text-slate-900">{totalPages}</strong>
+              {locale === 'zh-CN' ? ' 页' : ''}
             </span>
             {totalCount > 0 && (
               <span className="text-slate-400">
-                • {totalCount} {totalCount === 1 ? 'empresa' : 'empresas'}
+                • {totalCount} {totalCount === 1 ? t('empresa') : t('empresas')}
               </span>
             )}
           </div>

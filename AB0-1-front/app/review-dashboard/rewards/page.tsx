@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
 import { MetricCard } from '@/components/review-dashboard/cards/MetricCard';
@@ -17,6 +18,7 @@ const tabs = [
 type TabId = (typeof tabs)[number]['id'];
 
 export default function RecompensasPage() {
+  const { t } = useDashboardCopy();
   const { loading, summary } = useDashboardContext();
   const [activeTab, setActiveTab] = useState<TabId>('all');
 
@@ -40,7 +42,7 @@ export default function RecompensasPage() {
   return (
     <div className="space-y-6">
       <ReviewerPageHeader
-        title="Recompensas"
+        title={t('Recompensas')}
         description="Troque seus pontos acumulados por cupons, descontos e prêmios."
         breadcrumbs={[{ label: 'Dashboard', href: '/review-dashboard' }, { label: 'Recompensas' }]}
       />

@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useMemo, useState } from 'react';
 import { Search, Building2, User, MessageCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -29,6 +30,7 @@ export function ConversationList({
   onRefresh,
   className,
 }: ConversationListProps) {
+  const { t } = useReviewsFlowCopy();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'pending_company'>('all');
 
@@ -68,14 +70,14 @@ export function ConversationList({
         <div className="flex items-center justify-between">
           <h2 className="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-blue-600" />
-            <span>Mensagens</span>
+            <span>{t('Mensagens')}</span>
           </h2>
           {onRefresh && (
             <button
               type="button"
               onClick={onRefresh}
               className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-              title="Atualizar conversas"
+              title={t('Atualizar conversas')}
             >
               <RefreshCw className="h-4 w-4" />
             </button>
@@ -87,7 +89,7 @@ export function ConversationList({
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar conversas..."
+            placeholder={t('Buscar conversas...')}
             className="pl-9 text-xs rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white"
           />
         </div>
@@ -104,7 +106,7 @@ export function ConversationList({
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             )}
           >
-            Todas
+            {t('Todas')}
           </button>
           <button
             type="button"
@@ -116,7 +118,7 @@ export function ConversationList({
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             )}
           >
-            <span>Não lidas</span>
+            <span>{t('Não lidas')}</span>
           </button>
           {viewerRole === 'Company' && (
             <button
@@ -129,7 +131,7 @@ export function ConversationList({
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               )}
             >
-              Aguardando
+              {t('Aguardando')}
             </button>
           )}
         </div>
@@ -152,7 +154,7 @@ export function ConversationList({
         ) : filteredConversations.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-400 space-y-2">
             <AlertCircle className="h-8 w-8 text-slate-300 mx-auto" />
-            <p>Nenhuma conversa encontrada.</p>
+            <p>{t('Nenhuma conversa encontrada.')}</p>
           </div>
         ) : (
           filteredConversations.map((conv) => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -323,6 +324,7 @@ export default function OverviewTab({
   health,
   nextBestActions,
 }: OverviewTabProps) {
+  const { t } = useDashboardCopy();
   const { user } = useAuth();
   const [period, setPeriod] = useState<Period>(30);
 
@@ -613,7 +615,7 @@ export default function OverviewTab({
             />
             <MetricCard
               icon={UsersRound}
-              title="Leads"
+              title={t('Leads')}
               value={formatNumber(metrics.leads)}
               comparison={metrics.leadsTrend}
               available={detailedAnalyticsAvailable}
@@ -847,7 +849,7 @@ export default function OverviewTab({
                         <th className="px-3 py-2.5">Origem</th>
                         <th className="px-3 py-2.5">Interesse</th>
                         <th className="px-3 py-2.5">Recebido em</th>
-                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-3 py-2.5">{t('Status')}</th>
                         <th className="px-3 py-2.5 text-right">Ação</th>
                       </tr>
                     </thead>

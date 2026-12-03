@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useState } from 'react';
 import SalesLayoutWrapper from '@/components/sales/layout/SalesLayoutWrapper';
 
@@ -26,6 +27,7 @@ function formatTime(value: string | null): string {
 }
 
 export default function WhatsappCrmPage() {
+  const { t } = useDashboardCopy();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [selected, setSelected] = useState<Thread | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -73,7 +75,7 @@ export default function WhatsappCrmPage() {
             <p className="mt-1 text-sm text-slate-600">Eventos comerciais do número oficial, sem conteúdo de mensagens ou telefones.</p>
           </div>
           <button type="button" onClick={() => void reload()} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100">
-            Atualizar
+            {t('Atualizar')}
           </button>
         </header>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

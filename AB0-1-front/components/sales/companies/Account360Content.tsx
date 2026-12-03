@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
@@ -88,6 +89,7 @@ export default function Account360Content({
   initialAccount,
   onClose,
 }: Account360ContentProps) {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -257,7 +259,7 @@ export default function Account360Content({
               href="/dashboard/sales/accounts"
               className="hover:text-blue-900 transition-colors font-medium"
             >
-              Empresas
+              {t('Empresas')}
             </Link>
             <span>/</span>
             <span className="font-semibold text-slate-900 truncate max-w-xs">{account.name}</span>
@@ -873,7 +875,7 @@ export default function Account360Content({
                 onClick={handleRefreshAll}
                 className="h-7 text-xs font-semibold text-slate-600"
               >
-                <RotateCw className="mr-1.5 h-3 w-3" /> Atualizar
+                <RotateCw className="mr-1.5 h-3 w-3" /> {t('Atualizar')}
               </Button>
             </div>
 

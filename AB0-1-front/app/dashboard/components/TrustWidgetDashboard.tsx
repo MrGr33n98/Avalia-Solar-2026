@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState } from 'react';
 import { 
   ShieldCheck, 
@@ -49,6 +50,7 @@ interface TrustWidgetDashboardProps {
 type WidgetStyle = 'default' | 'compact' | 'circular' | 'split';
 
 export default function TrustWidgetDashboard({ company }: TrustWidgetDashboardProps) {
+  const { t } = useDashboardCopy();
   const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [style, setStyle] = useState<WidgetStyle>('default');
@@ -111,7 +113,7 @@ export default function TrustWidgetDashboard({ company }: TrustWidgetDashboardPr
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
           <span>WIDGET</span>
           <span className="text-slate-300">/</span>
-          <span className="text-blue-600 font-bold">Widget de Confiança</span>
+          <span className="text-blue-600 font-bold">{t('Widget de Confiança')}</span>
         </div>
         <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-100 shadow-sm">
           <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

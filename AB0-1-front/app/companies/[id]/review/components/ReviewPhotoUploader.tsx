@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ImagePlus, Loader2, X } from 'lucide-react';
 import { reviewUploadsApi } from '@/lib/api';
@@ -20,6 +21,7 @@ export function ReviewPhotoUploader({
 }: {
   onChange: (mediaIds: number[], uploading: boolean) => void;
 }) {
+  const { t } = useReviewsFlowCopy();
   const inputRef = useRef<HTMLInputElement>(null);
   const objectUrls = useRef<string[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -107,11 +109,11 @@ export function ReviewPhotoUploader({
     <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-bold text-slate-900">Fotos da sua experiência</p>
-          <p className="text-xs text-slate-500">JPG, PNG ou WebP • até 5 MB • máximo 6 fotos</p>
+          <p className="text-sm font-bold text-slate-900">{t('Fotos da sua experiência')}</p>
+          <p className="text-xs text-slate-500">{t('JPG, PNG ou WebP • até 5 MB • máximo 6 fotos')}</p>
         </div>
         <button type="button" onClick={() => inputRef.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 text-xs font-bold text-blue-700 hover:bg-blue-50">
-          <ImagePlus className="h-4 w-4" /> Adicionar fotos
+          <ImagePlus className="h-4 w-4" /> {t('Adicionar fotos')}
         </button>
       </div>
       <input ref={inputRef} type="file" accept={ACCEPTED_TYPES.join(',')} multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
@@ -119,7 +121,7 @@ export function ReviewPhotoUploader({
         <div className="flex gap-2 overflow-x-auto pb-1">
           {photos.map((photo) => (
             <div key={photo.id} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
-              <img src={photo.previewUrl} alt="Foto selecionada para avaliação" className="h-full w-full object-cover" />
+              <img src={photo.previewUrl} alt={t('Foto selecionada para avaliação')} className="h-full w-full object-cover" />
               <button type="button" onClick={() => void remove(photo)} aria-label={`Remover foto ${photo.name}`} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white"><X className="h-3 w-3" /></button>
               <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[9px] text-white">
                 {photo.status === 'uploading' && <Loader2 className="h-3 w-3 animate-spin" />}

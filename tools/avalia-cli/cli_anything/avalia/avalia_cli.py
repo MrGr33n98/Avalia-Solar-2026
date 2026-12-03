@@ -5551,8 +5551,16 @@ register_enterprise_modules(
 )
 
 from cli_anything.avalia.ui.mission import register_mission
+from cli_anything.avalia.ui.mission_agents_mgmt import register_agents_management_commands
+from cli_anything.avalia.ui.mission_bulk import register_bulk_commands
+from cli_anything.avalia.ui.mission_media import register_media_commands
+from cli_anything.avalia.ui.mission_workflows import register_workflow_and_cron_commands
 
 register_mission(cli, pass_ctx)
+register_media_commands(cli, pass_ctx)
+register_bulk_commands(cli, pass_ctx)
+register_agents_management_commands(cli, pass_ctx)
+register_workflow_and_cron_commands(cli, pass_ctx)
 
 # Attach Spec 035 Rich CLI Design System (contextual group menus + premium --help)
 from cli_anything.avalia.ui.help_formatter import attach_rich_ui_to_tree

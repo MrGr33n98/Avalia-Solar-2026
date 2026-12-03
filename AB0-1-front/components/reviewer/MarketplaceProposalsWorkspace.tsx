@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -148,6 +149,7 @@ function CompanyAvatar({ proposal }: { proposal: MarketplaceProposal }) {
 
 
 export function MarketplaceProposalsWorkspace() {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -419,7 +421,7 @@ export function MarketplaceProposalsWorkspace() {
             Meu painel / Propostas
           </div>
           <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            Minhas propostas
+            {t('Minhas propostas')}
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500 font-normal sm:font-medium">
             Acompanhe as respostas das empresas e escolha com mais segurança.
@@ -435,7 +437,7 @@ export function MarketplaceProposalsWorkspace() {
           className="shrink-0 h-9 gap-1.5 rounded-xl border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
         >
           <RefreshCw className={cn('h-3.5 w-3.5 text-slate-500', refreshing && 'animate-spin')} />
-          <span className="hidden sm:inline">Atualizar</span>
+          <span className="hidden sm:inline">{t('Atualizar')}</span>
         </Button>
       </header>
 
@@ -614,7 +616,7 @@ export function MarketplaceProposalsWorkspace() {
                   onClick={() => navigate(null)}
                   className="rounded-xl font-bold border-slate-300 hover:bg-slate-100"
                 >
-                  Minhas propostas
+                  {t('Minhas propostas')}
                 </Button>
                 {detailErrorState.config.secondaryAction?.href && (
                   <Button
@@ -895,7 +897,7 @@ export function MarketplaceProposalsWorkspace() {
           {/* ── VISÃO GERAL (STATUS RESUMO COM 3 COLUNAS FIXAS NO PWA) ── */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>Visão geral</span>
+              <span>{t('Visão geral')}</span>
               <span className="text-[11px] font-normal text-slate-500">Todas as propostas</span>
             </div>
             <ProposalStatusSummary
@@ -1067,7 +1069,7 @@ export function MarketplaceProposalsWorkspace() {
                     className="h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-8 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 focus:border-blue-500 focus:outline-none cursor-pointer"
                   >
                     <option value="recent">Mais recentes</option>
-                    <option value="oldest">Mais antigas</option>
+                    <option value="oldest">{t('Mais antigas')}</option>
                     <option value="highest">Maior valor</option>
                     <option value="lowest">Menor valor</option>
                   </select>
@@ -1125,10 +1127,10 @@ export function MarketplaceProposalsWorkspace() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-5 py-3.5">Empresa</th>
+                    <th className="px-5 py-3.5">{t('Empresa')}</th>
                     <th className="px-5 py-3.5">Sistema / Local</th>
                     <th className="px-5 py-3.5">Valor total</th>
-                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5">{t('Status')}</th>
                     <th className="px-5 py-3.5 text-right">Ações</th>
                   </tr>
                 </thead>

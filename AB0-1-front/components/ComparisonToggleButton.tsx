@@ -7,6 +7,7 @@ import { track } from '@/lib/analytics/lazy';
 import { useComparisonIntent } from '@/lib/analytics/hooks/useIntentTracking';
 import { openComparisonDock } from '@/lib/floating-widget-events';
 import { CompareCheckboxControl } from '@/components/compare/CompareCheckboxControl';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 export interface ComparisonToggleButtonProps {
   company: Company;
@@ -26,6 +27,7 @@ export default function ComparisonToggleButton({
   className,
   disabled = false,
 }: ComparisonToggleButtonProps) {
+  const { t } = useHomeCopy();
   const {
     isInComparison,
     addToComparison,
@@ -88,10 +90,10 @@ export default function ComparisonToggleButton({
   const isDisabled = disabled || comparisonLoading || (!isSelected && !canAddMore);
 
   const tooltipTitle = isSelected
-    ? `Remover ${company.name} da comparação`
+    ? t('Remover {name} da comparação', { name: company.name })
     : !canAddMore
-      ? `Limite máximo de empresas atingido (${count}/${maxComparison})`
-      : `Adicionar ${company.name} à comparação`;
+      ? t('Limite máximo de empresas atingido ({count}/{max})', { count, max: maxComparison })
+      : t('Adicionar {name} à comparação', { name: company.name });
 
   return (
     <CompareCheckboxControl

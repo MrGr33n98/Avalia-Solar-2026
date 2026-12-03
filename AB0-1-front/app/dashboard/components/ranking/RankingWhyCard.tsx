@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React from 'react';
 import {
   CheckCircle2,
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function RankingWhyCard({ data }: Props) {
+  const { t } = useDashboardCopy();
   const drivers = data?.score_drivers?.items || [];
   const currentScore = data?.ranking?.score != null ? Number(data.ranking.score) : null;
   const currentPosition = data?.ranking?.position;
@@ -120,7 +122,7 @@ export function RankingWhyCard({ data }: Props) {
             <div className="space-y-3 rounded-xl border border-amber-500/20 bg-amber-50/30 p-3.5 dark:border-amber-500/20 dark:bg-amber-950/20">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                 <TrendingUp className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                <span>Oportunidades</span>
+                <span>{t('Oportunidades')}</span>
               </div>
 
               {opportunities.length > 0 ? (

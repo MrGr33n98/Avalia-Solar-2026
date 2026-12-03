@@ -1,10 +1,12 @@
 'use client';
 
 import React, {
+  useCallback,
   useEffect,
 } from 'react';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 import {
   AnimatePresence,
@@ -19,6 +21,7 @@ import {
 
 import {
   useCategoriesTree,
+  type CategoryTreeNode,
 } from '@/hooks/useCategoriesTree';
 
 import {
@@ -32,6 +35,12 @@ import {
 import {
   CategoryMotionIcon,
 } from './CategoryMotionIcon';
+
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { usePublicNavigationCopy } from '@/components/i18n/usePublicNavigationCopy';
+import { localizeCategoryContent } from '@/lib/i18n/home-copy';
+import type { Locale } from '@/lib/i18n/navigation';
+import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
 
 /* -------------------------------------------------------------------------- */
 /*                                   TYPES                                    */
@@ -109,12 +118,54 @@ export const CategoriesMegaMenu:
     onClose,
     id,
   }) => {
+    const { enabled, locale } = useLocale();
+    const activeLocale: Locale = enabled ? locale : 'pt-BR';
+    const t = usePublicNavigationCopy();
+    const pathname = usePathname();
+    const routeLocale = localeFromPath(pathname);
+    const publicPath = (path: string) => publicNavigationPath(path, routeLocale);
+
+    const localizeCategoryName = useCallback(
+      (cat: Pick<CategoryTreeNode, 'name' | 'slug' | 'seo_url'>) =>
+        localizeCategoryContent(activeLocale, {
+          name: cat.name,
+          slug: cat.slug,
+          seo_url: cat.seo_url,
+        }).name,
+      [activeLocale],
+    );
+
     const {
       categories,
       loading,
       error,
       filterCategories,
     } = useCategoriesTree();
+
+    const filterLocalizedCategories = useCallback(
+      (tree: CategoryTreeNode[], query: string): CategoryTreeNode[] => {
+        const trimmed = query.trim().toLowerCase();
+        if (!trimmed) return tree;
+        if (activeLocale === 'pt-BR') return filterCategories(tree, query);
+
+        const matches = (node: CategoryTreeNode) =>
+          node.name.toLowerCase().includes(trimmed) ||
+          localizeCategoryName(node).toLowerCase().includes(trimmed);
+
+        return tree.reduce<CategoryTreeNode[]>((acc, cat) => {
+          const parentMatch = matches(cat);
+          const matchingChildren = (cat.children || []).filter(matches);
+          if (parentMatch || matchingChildren.length > 0) {
+            acc.push({
+              ...cat,
+              children: parentMatch ? cat.children : matchingChildren,
+            });
+          }
+          return acc;
+        }, []);
+      },
+      [activeLocale, filterCategories, localizeCategoryName],
+    );
 
     const {
       searchTerm: searchQuery,
@@ -124,7 +175,7 @@ export const CategoriesMegaMenu:
       clearSearch,
     } = useCategorySearchTransition(
       categories,
-      filterCategories,
+      filterLocalizedCategories,
     );
 
     /* ---------------------------------------------------------------------- */
@@ -267,23 +318,17 @@ export const CategoriesMegaMenu:
                 </div>
 
                 <h3 className="text-lg font-bold tracking-[-0.02em] text-slate-950">
-                  Menu em
-                  manutenção
+                  {t('Menu em manutenção')}
                 </h3>
 
                 <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                  Estamos
-                  otimizando a
-                  árvore de
-                  categorias para
-                  você. Enquanto
-                  isso, explore
-                  nossa listagem
-                  completa.
+                  {t(
+                    'Estamos otimizando a árvore de categorias para você. Enquanto isso, explore nossa listagem completa.',
+                  )}
                 </p>
 
                 <Link
-                  href="/categories"
+                  href={publicPath('/categories')}
                   onClick={
                     onClose
                   }
@@ -311,8 +356,7 @@ export const CategoriesMegaMenu:
                     focus-visible:ring-offset-2
                   "
                 >
-                  Acessar todas as
-                  categorias
+                  {t('Acessar todas as categorias')}
 
                   <ArrowRight
                     className="h-4 w-4"
@@ -474,9 +518,7 @@ export const CategoriesMegaMenu:
                             sm:text-[15px]
                           "
                         >
-                          {
-                            category.name
-                          }
+                          {localizeCategoryName(category)}
                         </span>
                       </div>
                     </Link>
@@ -560,9 +602,7 @@ export const CategoriesMegaMenu:
                                     </span>
 
                                     <span className="truncate">
-                                      {
-                                        child.name
-                                      }
+                                      {localizeCategoryName(child)}
                                     </span>
                                   </Link>
                                 ),
@@ -598,13 +638,7 @@ export const CategoriesMegaMenu:
                                   focus-visible:ring-offset-2
                                 "
                               >
-                                Ver todas (
-                                {
-                                  category
-                                    .children
-                                    .length
-                                }
-                                )
+                                {t('Ver todas ({count})', { count: category.children.length })}
 
                                 <ArrowRight
                                   className="
@@ -675,7 +709,7 @@ export const CategoriesMegaMenu:
               id={id}
               role="dialog"
               aria-modal="true"
-              aria-label="Explorar categorias e nichos de energia solar"
+              aria-label={t('Explorar categorias e nichos de energia solar')}
               initial={{
                 opacity: 0,
                 y: 6,
@@ -754,15 +788,11 @@ export const CategoriesMegaMenu:
                   <div className="flex items-center">
                     <div>
                       <p className="text-sm font-bold tracking-[-0.01em] text-slate-950">
-                        Explorar
-                        categorias
+                        {t('Explorar categorias')}
                       </p>
 
                       <p className="hidden text-[11px] text-slate-500 sm:block">
-                        Encontre
-                        rapidamente
-                        a solução
-                        ideal.
+                        {t('Encontre rapidamente a solução ideal.')}
                       </p>
                     </div>
                   </div>
@@ -816,21 +846,16 @@ export const CategoriesMegaMenu:
                     >
                       <div>
                         <h2 className="text-[17px] font-bold tracking-[-0.025em] text-slate-950">
-                          Explorar
-                          categorias
+                          {t('Explorar categorias')}
                         </h2>
 
                         <p className="mt-2 text-[12.5px] leading-5 text-slate-500">
-                          Encontre
-                          empresas
-                          especializadas
-                          no que você
-                          precisa.
+                          {t('Encontre empresas especializadas no que você precisa.')}
                         </p>
                       </div>
 
                       <Link
-                        href="/categories"
+                        href={publicPath('/categories')}
                         onClick={
                           onClose
                         }
@@ -860,8 +885,7 @@ export const CategoriesMegaMenu:
                           focus-visible:ring-blue-500
                         "
                       >
-                        Ver todas as
-                        categorias
+                        {t('Ver todas as categorias')}
 
                         <ArrowRight
                           className="
@@ -933,16 +957,11 @@ export const CategoriesMegaMenu:
                         </div>
 
                         <p className="relative mt-3 text-[13px] font-bold text-slate-950">
-                          Precisa de
-                          ajuda?
+                          {t('Precisa de ajuda?')}
                         </p>
 
                         <p className="relative mt-1 text-[11.5px] leading-5 text-slate-500">
-                          Peça
-                          orientações
-                          e compare
-                          propostas
-                          verificadas.
+                          {t('Peça orientações e compare propostas verificadas.')}
                         </p>
 
                         <Link
@@ -968,8 +987,7 @@ export const CategoriesMegaMenu:
                             focus-visible:ring-blue-500
                           "
                         >
-                          Comparar
-                          gratuitamente
+                          {t('Comparar gratuitamente')}
 
                           <ArrowRight
                             className="
@@ -1019,8 +1037,7 @@ export const CategoriesMegaMenu:
                   >
                     <div className="flex min-w-0 items-center gap-3 overflow-hidden">
                       <span className="hidden shrink-0 text-[11px] font-semibold text-slate-500 sm:inline">
-                        Populares
-                        agora:
+                        {t('Populares agora:')}
                       </span>
 
                       <div
@@ -1072,9 +1089,7 @@ export const CategoriesMegaMenu:
                                   focus-visible:ring-blue-500
                                 "
                               >
-                                {
-                                  cat.name
-                                }
+                                {localizeCategoryName(cat)}
                               </Link>
                             ),
                           )}
@@ -1082,7 +1097,7 @@ export const CategoriesMegaMenu:
                     </div>
 
                     <Link
-                      href="/categories"
+                      href={publicPath('/categories')}
                       onClick={
                         onClose
                       }
@@ -1105,11 +1120,7 @@ export const CategoriesMegaMenu:
                         md:self-auto
                       "
                     >
-                      Mais de{' '}
-                      {
-                        categories.length
-                      }{' '}
-                      categorias
+                      {t('Mais de {count} categorias', { count: categories.length })}
 
                       <ArrowRight
                         className="

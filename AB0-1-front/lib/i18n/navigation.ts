@@ -33,7 +33,7 @@ export function browserLocale(languages: readonly string[]): Locale {
 }
 
 const ptBR = {
-  language: 'Idioma (prévia: apenas navegação)',
+  language: 'Idioma',
   home: 'Início',
   homeLabel: 'Ir para a página inicial',
   companies: 'Empresas',
@@ -63,7 +63,7 @@ type NavigationMessages = typeof ptBR;
 export const NAVIGATION_MESSAGES: Record<Locale, NavigationMessages> = {
   'pt-BR': ptBR,
   en: {
-    language: 'Language (navigation preview only)',
+    language: 'Language',
     home: 'Home', homeLabel: 'Go to the home page',
     companies: 'Companies', companiesLabel: 'Explore solar energy companies',
     categories: 'Categories', howItWorks: 'How it works', content: 'Content',
@@ -78,7 +78,7 @@ export const NAVIGATION_MESSAGES: Record<Locale, NavigationMessages> = {
     unread: '{count} unread messages', openMessages: 'Open messages and support',
   },
   es: {
-    language: 'Idioma (vista previa de navegación)',
+    language: 'Idioma',
     home: 'Inicio', homeLabel: 'Ir a la página de inicio',
     companies: 'Empresas', companiesLabel: 'Explorar empresas de energía solar',
     categories: 'Categorías', howItWorks: 'Cómo funciona', content: 'Contenido',
@@ -93,7 +93,7 @@ export const NAVIGATION_MESSAGES: Record<Locale, NavigationMessages> = {
     unread: '{count} mensajes sin leer', openMessages: 'Abrir mensajes y asistencia',
   },
   'pt-PT': {
-    language: 'Idioma (pré-visualização da navegação)',
+    language: 'Idioma',
     home: 'Início', homeLabel: 'Ir para a página inicial',
     companies: 'Empresas', companiesLabel: 'Explorar empresas de energia solar',
     categories: 'Categorias', howItWorks: 'Como funciona', content: 'Conteúdo',
@@ -108,7 +108,7 @@ export const NAVIGATION_MESSAGES: Record<Locale, NavigationMessages> = {
     unread: '{count} mensagens por ler', openMessages: 'Abrir mensagens e apoio',
   },
   'zh-CN': {
-    language: '语言（仅导航预览）',
+    language: '语言',
     home: '首页', homeLabel: '前往首页',
     companies: '企业', companiesLabel: '浏览太阳能企业',
     categories: '分类', howItWorks: '使用指南', content: '资讯',

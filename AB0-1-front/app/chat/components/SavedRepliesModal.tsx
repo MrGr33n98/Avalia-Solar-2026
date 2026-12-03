@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useState } from 'react';
 import { MessageSquareQuote, Check, Search, Sparkles } from 'lucide-react';
 import {
@@ -57,6 +58,7 @@ export function SavedRepliesModal({
   onOpenChange,
   onSelectReply,
 }: SavedRepliesModalProps) {
+  const { t } = useReviewsFlowCopy();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -82,10 +84,10 @@ export function SavedRepliesModal({
         <DialogHeader className="space-y-1 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900">
             <MessageSquareQuote className="h-5 w-5 text-blue-600" />
-            <span>Respostas Rápidas</span>
+            <span>{t('Respostas Rápidas')}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-500">
-            Selecione um modelo pré-definido para responder rapidamente aos clientes.
+            {t('Selecione um modelo pré-definido para responder rapidamente aos clientes.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -94,7 +96,7 @@ export function SavedRepliesModal({
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar modelo de resposta..."
+            placeholder={t('Buscar modelo de resposta...')}
             className="pl-9 text-xs rounded-xl border-slate-200"
           />
         </div>

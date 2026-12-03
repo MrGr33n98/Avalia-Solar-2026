@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { Bell, Search, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function DashboardHeader() {
+  const { t } = useDashboardCopy();
   return (
     <header className="clay-header sticky top-0 z-40 px-6 py-4">
       <div className="flex items-center justify-between gap-4">
@@ -40,7 +42,7 @@ export default function DashboardHeader() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80 clay-card">
-              <DropdownMenuLabel>Notificações</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('Notificações')}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem>
                 <div className="flex flex-col gap-1">
@@ -74,12 +76,12 @@ export default function DashboardHeader() {
               <DropdownMenuSeparator />
               <DropdownMenuItem>
                 <User className="mr-2 h-4 w-4" />
-                Perfil
+                {t('Perfil')}
               </DropdownMenuItem>
-              <DropdownMenuItem>Configurações</DropdownMenuItem>
+              <DropdownMenuItem>{t('Configurações')}</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem className="text-destructive">
-                Sair
+                {t('Sair')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

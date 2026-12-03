@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -48,6 +49,7 @@ export function ProposalCompleted({
   onReview,
   onConversation,
 }: ProposalCompletedProps) {
+  const { t } = useDashboardCopy();
   const power = getProposalRawTerm(proposal, [
     'system_power',
     'power_kwp',
@@ -183,7 +185,7 @@ export function ProposalCompleted({
               variant="outline"
               size="icon"
               className="h-9 w-9 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-50 shadow-2xs"
-              title="Mais opções"
+              title={t('Mais opções')}
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/carousel';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { useScrollDrivenFrames } from '@/hooks/useScrollDrivenFrames';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 // Os frames atuais são WebP VP8 sem canal alpha. As máscaras dissolvem somente o
 // campo claro nas bordas, mantendo painel, pedestal, reflexos e glow sem blur.
@@ -39,40 +40,8 @@ const SCENE_VERTICAL_FEATHER = {
   maskSize: '100% 100%',
 };
 
-const FEATURES = [
-  {
-    title: 'Energia limpa e inteligente',
-    description: 'Conectamos você às melhores empresas de energia solar e mobilidade elétrica.',
-    image: '/assets/energia-limpa-inteligente.png',
-  },
-  {
-    title: 'Empresas verificadas',
-    description: 'Compare fornecedores com dados, reputação e área de atendimento validados.',
-    image: '/assets/empresas-verificadas.png',
-  },
-  {
-    title: 'Mobilidade elétrica na prática',
-    description: 'Encontre empresas para wallbox, carregadores, frotas e infraestrutura de recarga.',
-    image: '/assets/mobilidade-eletrica-na-pratica.png',
-  },
-  {
-    title: 'Energia solar para sua casa',
-    description: 'Veja instaladores, avaliações e soluções solares para reduzir sua conta de luz.',
-    image: '/assets/energia-solar-para-sua-casa.png',
-  },
-  {
-    title: 'Soluções para empresas',
-    description: 'Compare projetos comerciais, industriais, baterias, manutenção e atendimento especializado.',
-    image: '/assets/solucoes-para-empresas.png',
-  },
-  {
-    title: 'Decisão com mais segurança',
-    description: 'Use avaliações reais, critérios claros e comparações para escolher melhor antes de contratar.',
-    image: '/assets/decisao-com-mais-seguranca.png',
-  },
-];
-
 export default function DecisionTransparency() {
+  const { t, features } = useHomeCopy();
   const prefersReducedMotion = usePrefersReducedMotion();
   const canvasEnabled = !prefersReducedMotion;
   const sceneTravelRef = React.useRef<HTMLElement>(null);
@@ -128,13 +97,13 @@ export default function DecisionTransparency() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center mb-12">
           <div className="lg:col-span-7 space-y-4">
             <span className="text-[11px] font-extrabold tracking-[0.2em] text-blue-700 uppercase">
-              Decisão com transparência
+              {t('Decisão com transparência')}
             </span>
             <h2 className="text-3xl md:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-slate-900 leading-[1.1]">
-              Encontre as melhores empresas para energia solar e mobilidade elétrica
+              {t('Encontre as melhores empresas para energia solar e mobilidade elétrica')}
             </h2>
             <p className="text-sm md:text-base text-slate-500 font-medium max-w-2xl leading-relaxed">
-              Compare empresas, veja avaliações reais e escolha com segurança a solução ideal para o seu projeto ou veículo.
+              {t('Compare empresas, veja avaliações reais e escolha com segurança a solução ideal para o seu projeto ou veículo.')}
             </p>
           </div>
 
@@ -155,7 +124,7 @@ export default function DecisionTransparency() {
                       loop
                       autoPlay
                       preload="auto"
-                      aria-label="Animação expositor flutuante"
+                      aria-label={t('Animação expositor flutuante')}
                       className="absolute inset-0 h-full w-full object-cover mix-blend-multiply"
                     >
                       <source src="/videos/O_Conceito_O_Expositor_Flutu.mp4" type="video/mp4" />
@@ -164,7 +133,7 @@ export default function DecisionTransparency() {
                     <>
                       <Image
                         src="/images/decision-transparency-fallback.webp"
-                        alt="Encontre as melhores empresas de energia solar e mobilidade elétrica no Brasil"
+                        alt={t('Encontre as melhores empresas de energia solar e mobilidade elétrica no Brasil')}
                         fill
                         sizes="(max-width: 768px) 100vw, 40vw"
                         priority
@@ -193,8 +162,8 @@ export default function DecisionTransparency() {
         </div>
 
         <div
-          aria-roledescription="carrossel"
-          aria-label="Benefícios da plataforma"
+          aria-roledescription={t('carrossel')}
+          aria-label={t('Benefícios da plataforma')}
         >
           <Carousel
             plugins={prefersReducedMotion ? undefined : [plugin.current]}
@@ -202,8 +171,8 @@ export default function DecisionTransparency() {
             className="overflow-hidden rounded-none border border-slate-200 bg-white"
           >
             <CarouselContent className="ml-0">
-              {FEATURES.map((feature, index) => (
-                <CarouselItem key={feature.title} className="pl-0 basis-full">
+              {features.map((feature, index) => (
+                <CarouselItem key={feature.image} className="pl-0 basis-full">
                   <article className="grid min-h-[190px] sm:grid-cols-[46%_1fr] lg:min-h-[300px] lg:grid-cols-[55%_1fr]">
                     <div className="relative min-h-[180px] border-b border-slate-200 sm:min-h-full sm:border-b-0 sm:border-r">
                       <Image
@@ -219,7 +188,7 @@ export default function DecisionTransparency() {
                       <div>
                         <div className="flex items-start justify-between gap-3">
                           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-600 sm:text-xs">
-                            Benefício {index + 1} de {FEATURES.length}
+                            {t('Benefício {index} de {total}', { index: index + 1, total: features.length })}
                           </p>
                           <div className="flex shrink-0 gap-2">
                             <CarouselPrevious className="relative left-0 top-0 translate-y-0 h-9 w-9 rounded-md border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-blue-600" />

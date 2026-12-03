@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import { 
   Megaphone, 
@@ -30,6 +31,7 @@ interface CampaignsMarketingProps {
 }
 
 export default function CampaignsMarketing({ companyId }: CampaignsMarketingProps) {
+  const { t } = useDashboardCopy();
   const [campaigns] = useState([
     { 
       id: '1', 
@@ -171,7 +173,7 @@ export default function CampaignsMarketing({ companyId }: CampaignsMarketingProp
                         
                         <div className="mt-8 flex gap-2">
                           <Button variant="outline" size="sm" className="h-9 rounded-lg border-slate-200 dark:border-white/10 text-[9px] font-black uppercase tracking-wider">
-                            Configurações
+                            {t('Configurações')}
                           </Button>
                           <Button size="sm" className="h-9 rounded-lg bg-brand-blue/10 text-brand-blue hover:bg-brand-blue/20 text-[9px] font-black uppercase tracking-wider transition-all">
                             Dashboard Full <ArrowUpRight className="ml-1 h-3 w-3" />

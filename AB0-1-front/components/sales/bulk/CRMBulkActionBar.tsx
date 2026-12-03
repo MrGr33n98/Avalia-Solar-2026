@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import { UserCheck, Tag, CheckCircle2, Layers, Trash2, X, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ export default function CRMBulkActionBar({
   onClearSelection,
   onSuccess,
 }: CRMBulkActionBarProps) {
+  const { t } = useDashboardCopy();
   const [activeModal, setActiveModal] = useState<
     'owner' | 'tag' | 'status' | 'segment' | 'delete' | null
   >(null);
@@ -108,7 +110,7 @@ export default function CRMBulkActionBar({
             className="text-xs text-slate-200 hover:bg-slate-800 hover:text-white min-h-[44px] px-2.5"
           >
             <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
-            Status
+            {t('Status')}
           </Button>
 
           <Button

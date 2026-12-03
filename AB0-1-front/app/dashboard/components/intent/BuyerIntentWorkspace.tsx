@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import {
@@ -60,6 +61,7 @@ type TabType =
   | 'method';
 
 export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntentWorkspaceProps) {
+  const { t } = useDashboardCopy();
   const { activeCompany } = useCompanyContext();
   const { user } = useAuth();
   const effectiveCompanyId = companyId ?? activeCompany?.id ?? user?.company_id;
@@ -343,7 +345,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
             Inteligência de demanda · Estado da consulta
           </p>
           <h1 className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">
-            Intenção de Compra
+            {t('Intenção de Compra')}
           </h1>
         </div>
         <section role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-slate-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-white">
@@ -368,7 +370,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               params.set('subtab', 'prospects');
               router.push(`${pathname}?${params.toString()}`);
             }} className="h-8 text-xs">
-              Track Your Prospects
+              {t('Track Your Prospects')}
             </Button>
           </div>
         </section>
@@ -386,7 +388,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
             Inteligência de Demanda
           </div>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-            Intenção de Compra
+            {t('Intenção de Compra')}
           </h1>
           <p className="mt-1 max-w-3xl text-xs sm:text-sm text-slate-600 dark:text-slate-400">
             Entenda o interesse na sua empresa dentro do marketplace — visitas ao perfil,
@@ -426,7 +428,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
             className="h-9 gap-1.5 text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50 dark:border-blue-900 dark:hover:bg-blue-950/40"
           >
             <Link2 className="h-3.5 w-3.5 text-blue-600" />
-            Track Your Prospects
+            {t('Track Your Prospects')}
           </Button>
         </div>
       </div>
@@ -521,7 +523,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               className="h-7 px-2 text-[11px]"
             >
               <RefreshCw className={cn('h-3 w-3 mr-1', refreshing && 'animate-spin')} />
-              Atualizar
+              {t('Atualizar')}
             </Button>
           </div>
         </div>
@@ -670,7 +672,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                       className="h-7 text-xs"
                     >
                       <RefreshCw className="h-3 w-3 mr-1" />
-                      Atualizar
+                      {t('Atualizar')}
                     </Button>
                   </div>
 
@@ -1470,7 +1472,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                     Sinais internos de Intenção de Compra
                   </h3>
                   <p>
-                    O módulo de <strong>Intenção de Compra</strong> analisa interações comportamentais
+                    O módulo de <strong>{t('Intenção de Compra')}</strong> analisa interações comportamentais
                     realizadas estritamente dentro da plataforma Avalia Solar:
                   </p>
                   <ul className="list-disc pl-4 space-y-1 text-[11px]">

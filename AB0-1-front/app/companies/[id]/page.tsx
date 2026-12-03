@@ -1,4 +1,3 @@
-import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -120,7 +119,6 @@ export default async function CompanyDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
-      <LocalizedContentPreview resource="companies" id={company.id} />
       <CompanyDetailClient company={company} />
     </>
   );

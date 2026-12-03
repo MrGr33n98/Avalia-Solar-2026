@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { ReactNode, useMemo, useState } from 'react';
 import { AchievementsStrip } from '@/components/achievements/AchievementsStrip';
 import Link from 'next/link';
@@ -323,6 +324,7 @@ export function ReputationDashboard({
   onDeleteReview,
   onEditReview,
 }: ReputationDashboardProps) {
+  const { t } = useDashboardCopy();
   const [replyDialogRow, setReplyDialogRow] = useState<CompanyRow | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('todos');
@@ -539,7 +541,7 @@ export function ReputationDashboard({
                     <ClipboardList className="h-6 w-6" />
                   </div>
                   <span className="mt-3 text-xs font-semibold text-slate-800">
-                    Minhas avaliações
+                    {t('Minhas avaliações')}
                   </span>
                 </Link>
 
@@ -591,7 +593,7 @@ export function ReputationDashboard({
                 <div className="flex items-center justify-between py-2 border-b border-slate-100">
                   <span className="flex items-center gap-2 text-sm text-slate-600">
                     <Star className="h-4 w-4 text-slate-400" />
-                    Avaliações
+                    {t('Avaliações')}
                   </span>
                   <span className="font-bold text-slate-900">{reviews.length}</span>
                 </div>
@@ -766,6 +768,7 @@ function CompaniesTable({
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const { t } = useDashboardCopy();
   const mobileFilters = [
     { label: 'Todas', value: 'todos' },
     { label: 'Respondidas', value: 'Respondeu' },
@@ -814,7 +817,7 @@ function CompaniesTable({
             <PopoverContent align="end" className="w-80 rounded-2xl border-slate-200">
               <div className="space-y-4">
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase text-slate-500">Status</p>
+                  <p className="mb-2 text-xs font-semibold uppercase text-slate-500">{t('Status')}</p>
                   <div className="flex flex-wrap gap-2">
                     {[
                       'todos',
@@ -885,10 +888,10 @@ function CompaniesTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Empresa</TableHead>
+                <TableHead>{t('Empresa')}</TableHead>
                 <TableHead>Categoria</TableHead>
                 <TableHead>Nota</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>{t('Status')}</TableHead>
                 <TableHead>Visualizações</TableHead>
                 <TableHead>Solicitações</TableHead>
                 <TableHead>Conversões</TableHead>
@@ -1095,6 +1098,7 @@ function ReviewsPanel({
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const { t } = useDashboardCopy();
   const [filter, setFilter] = useState<'todas' | 'comentario' | 'resposta' | 'pendente'>('todas');
   const rowByReviewId = useMemo(() => new Map(rows.map((row) => [row.reviewId, row])), [rows]);
   const filteredReviews = reviews.filter((review) => {
@@ -1120,7 +1124,7 @@ function ReviewsPanel({
     >
       <CardHeader className="space-y-3 p-4 md:p-6">
         <CardTitle className="text-base font-semibold text-slate-950 md:text-lg">
-          Minhas avaliações
+          {t('Minhas avaliações')}
         </CardTitle>
         <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[

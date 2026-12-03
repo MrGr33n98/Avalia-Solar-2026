@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -35,6 +36,7 @@ export default function AttributionOverview({
   premium,
   onTabChange,
 }: Props) {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const [model, setModel] = useState<AttributionModel>('last_touch');
   const [isExpanded, setIsExpanded] = useState(true);
@@ -261,7 +263,7 @@ export default function AttributionOverview({
                       <th className="font-medium">WhatsApp</th>
                       <th className="font-medium">Orçamento</th>
                       <th className="font-medium">CTAs</th>
-                      <th className="font-medium">Leads</th>
+                      <th className="font-medium">{t('Leads')}</th>
                     </tr>
                   </thead>
                   <tbody>

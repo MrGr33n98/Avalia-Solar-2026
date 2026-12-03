@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -30,6 +31,7 @@ interface AvaliaBadgesWorkspaceProps {
 }
 
 export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadgesWorkspaceProps) {
+  const { t } = useDashboardCopy();
   const [awards, setAwards] = useState<Badge[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -175,13 +177,13 @@ export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadg
           <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600">
             Categoria
             <select aria-label="Filtrar especialidade" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800" value={segment} onChange={(e) => setSegment(e.target.value as typeof segment)}>
-              <option value="all">Todas</option>
+              <option value="all">{t('Todas')}</option>
               <option value="comercial">Comercial</option>
               <option value="residencial">Residencial</option>
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600">
-            Conquistas
+            {t('Conquistas')}
             <select aria-label="Filtrar conquistas" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800" value={status} onChange={(e) => setStatus(e.target.value as FilterState)}>
               <option value="all">Todos</option>
               <option value="earned">Conquistados</option>

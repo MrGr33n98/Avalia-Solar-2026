@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
@@ -33,6 +34,7 @@ function fmtBRL(cents: number): string {
 }
 
 export default function FunnelReportCanvas() {
+  const { t } = useDashboardCopy();
   const [filters, setFilters] = useState<FunnelFilterState>({
     period: 'this_month',
     measure: 'quantity',
@@ -368,7 +370,7 @@ export default function FunnelReportCanvas() {
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800 text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3">Estágio</th>
-                    <th className="py-2.5 px-3 text-right">Oportunidades</th>
+                    <th className="py-2.5 px-3 text-right">{t('Oportunidades')}</th>
                     <th className="py-2.5 px-3 text-right">Valor (R$)</th>
                     <th className="py-2.5 px-3 text-right">Tempo Médio</th>
                     <th className="py-2.5 px-3 text-right">Avançaram</th>
@@ -430,7 +432,7 @@ export default function FunnelReportCanvas() {
                       <th className="py-2.5 px-3">Empresa / Conta</th>
                       <th className="py-2.5 px-3">Estágio</th>
                       <th className="py-2.5 px-3 text-right">Valor Estimado</th>
-                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">{t('Status')}</th>
                       <th className="py-2.5 px-3 text-right">Ação</th>
                     </tr>
                   </thead>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import {
   Table,
   TableBody,
@@ -79,6 +80,7 @@ export default function DataTable({
   data = defaultData,
   className
 }: DataTableProps) {
+  const { t } = useDashboardCopy();
   return (
     <div className={cn("clay-card", className)}>
       <div className="p-6 border-b border-[hsl(var(--clay-shadow-light))]">
@@ -88,9 +90,9 @@ export default function DataTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Empresa</TableHead>
+            <TableHead>{t('Empresa')}</TableHead>
             <TableHead>Valor</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>{t('Status')}</TableHead>
             <TableHead>Data</TableHead>
             <TableHead className="text-right">Ações</TableHead>
           </TableRow>

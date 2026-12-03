@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import Image from 'next/image';
 import {
@@ -44,6 +45,7 @@ export function ProposalReview({
   onViewProposal,
   onConversation,
 }: ProposalReviewProps) {
+  const { t } = useDashboardCopy();
   // Spec 034 (G-REV-01): nenhuma nota pré-selecionada; 0 = não avaliado.
   const [overallRating, setOverallRating] = useState(0);
   const [equipmentRating, setEquipmentRating] = useState(0);
@@ -262,7 +264,7 @@ export function ProposalReview({
               variant="outline"
               size="icon"
               className="h-9 w-9 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-50 shadow-2xs"
-              title="Mais opções"
+              title={t('Mais opções')}
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>

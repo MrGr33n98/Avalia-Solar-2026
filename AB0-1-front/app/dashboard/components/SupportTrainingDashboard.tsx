@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Phone,
@@ -99,6 +100,7 @@ export default function SupportTrainingDashboard({
   company,
   stats,
 }: SupportTrainingDashboardProps) {
+  const { t } = useDashboardCopy();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -724,13 +726,13 @@ export default function SupportTrainingDashboard({
                     {form.phone ? (
                       <PreviewItem
                         icon={<Phone className="h-3.5 w-3.5 text-blue-600" />}
-                        label="Telefone"
+                        label={t('Telefone')}
                         value={form.phone}
                       />
                     ) : (
                       <PreviewItem
                         icon={<Phone className="h-3.5 w-3.5 text-slate-300" />}
-                        label="Telefone"
+                        label={t('Telefone')}
                         value="Não informado"
                         muted
                       />

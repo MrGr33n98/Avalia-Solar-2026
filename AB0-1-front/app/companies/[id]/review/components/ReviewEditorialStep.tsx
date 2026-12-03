@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, X } from 'lucide-react';
@@ -21,6 +22,7 @@ interface ReviewEditorialStepProps {
 }
 
 export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps) {
+  const { t } = useReviewsFlowCopy();
   const [newPro, setNewPro] = useState('');
   const [newCon, setNewCon] = useState('');
 
@@ -53,15 +55,15 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
   return (
     <div className="space-y-3">
       <div className="space-y-3 border-b border-slate-200 pb-4">
-        <h3 className="text-lg font-semibold text-[#0B1F4B]">Sua experiência em detalhes</h3>
+        <h3 className="text-lg font-semibold text-[#0B1F4B]">{t('Sua experiência em detalhes')}</h3>
 
         <div className="space-y-2">
           <Label htmlFor="headline" className="text-sm font-bold text-slate-900">
-            Título da sua Avaliação
+            {t('Título da sua Avaliação')}
           </Label>
           <input
             id="headline"
-            placeholder="Ex: Instalação rápida e suporte excelente"
+            placeholder={t('Ex: Instalação rápida e suporte excelente')}
             className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0B1F4B] focus:ring-2 focus:ring-[#2970FF]/20"
             value={data.headline}
             onChange={(e) => onChange({ ...data, headline: e.target.value })}
@@ -76,7 +78,7 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
             htmlFor="pro-input"
             className="text-xs font-bold uppercase tracking-widest text-[#0B1F4B]"
           >
-            O que foi bom?
+            {t('O que foi bom?')}
           </Label>
           <div className="space-y-2">
             {data.pros.map((pro, i) => (
@@ -97,18 +99,18 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
             ))}
             <div className="flex gap-2">
               <label htmlFor="pro-input" className="sr-only">
-                Adicionar ponto positivo
+                {t('Adicionar ponto positivo')}
               </label>
               <input
                 id="pro-input"
-                placeholder="Adicionar ponto positivo..."
+                placeholder={t('Adicionar ponto positivo...')}
                 className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2970FF]"
                 value={newPro}
                 onChange={(e) => setNewPro(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddPro())}
               />
               <Button
-                aria-label="Adicionar ponto positivo"
+                aria-label={t('Adicionar ponto positivo')}
                 type="button"
                 size="icon"
                 variant="outline"
@@ -127,7 +129,7 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
             htmlFor="con-input"
             className="text-xs font-bold uppercase tracking-widest text-[#0B1F4B]"
           >
-            O que pode melhorar?
+            {t('O que pode melhorar?')}
           </Label>
           <div className="space-y-2">
             {data.cons.map((con, i) => (
@@ -148,18 +150,18 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
             ))}
             <div className="flex gap-2">
               <label htmlFor="con-input" className="sr-only">
-                Adicionar ponto negativo
+                {t('Adicionar ponto negativo')}
               </label>
               <input
                 id="con-input"
-                placeholder="Adicionar ponto negativo..."
+                placeholder={t('Adicionar ponto negativo...')}
                 className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2970FF]"
                 value={newCon}
                 onChange={(e) => setNewCon(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddCon())}
               />
               <Button
-                aria-label="Adicionar ponto de melhoria"
+                aria-label={t('Adicionar ponto de melhoria')}
                 type="button"
                 size="icon"
                 variant="outline"
@@ -175,25 +177,25 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
 
       <div className="space-y-2">
         <Label htmlFor="comment" className="text-sm font-bold text-slate-900">
-          Relato detalhado da experiência
+          {t('Relato detalhado da experiência')}
         </Label>
         <Textarea
           id="comment"
-          placeholder="Conte-nos os detalhes da sua experiência (ex: atendimento, qualidade, pós-venda)..."
+          placeholder={t('Conte-nos os detalhes da sua experiência (ex: atendimento, qualidade, pós-venda)...')}
           value={data.comment}
           onChange={(e) => onChange({ ...data, comment: e.target.value })}
           aria-describedby="comment-requirement"
           className="min-h-[84px] rounded-lg border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-[#2970FF]"
         />
         <p id="comment-requirement" className="text-right text-[11px] text-slate-500">
-          Mínimo de 10 caracteres
+          {t('Mínimo de 10 caracteres')}
         </p>
       </div>
 
       <div className="space-y-2 rounded-xl border border-[#D0D5DD] bg-[#F8FAFC] p-3 sm:p-4">
         <div className="flex justify-between items-center">
           <Label htmlFor="buyerTip" className="text-sm font-bold text-[#0B1F4B]">
-            Dica do comprador (opcional)
+            {t('Dica do comprador (opcional)')}
           </Label>
           <span
             className={cn(
@@ -206,7 +208,7 @@ export function ReviewEditorialStep({ data, onChange }: ReviewEditorialStepProps
         </div>
         <Textarea
           id="buyerTip"
-          placeholder="Ex: Peça o cronograma detalhado antes de assinar o contrato."
+          placeholder={t('Ex: Peça o cronograma detalhado antes de assinar o contrato.')}
           className="h-16 resize-none rounded-lg border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:ring-2 focus:ring-[#2970FF]"
           value={data.buyerTip}
           maxLength={500}
