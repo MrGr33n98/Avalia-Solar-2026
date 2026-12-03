@@ -94,6 +94,7 @@ RSpec.describe 'Doorkeeper Authorization Server', type: :request do
     expect(body['token_type']).to eq('Bearer')
     expect(body['access_token']).to be_present
     expect(body['refresh_token']).to be_present
+    expect(body['expires_in']).to be >= 180.days.to_i
     expect(body['scope']).to eq('mcp:public:read')
     expect(Doorkeeper::AccessToken.last.resource_owner_id).to eq(user.id)
     expect(Doorkeeper::AccessToken.last.resource).to eq('https://mcp.example.test/mcp')

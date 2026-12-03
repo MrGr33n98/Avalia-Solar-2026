@@ -40,7 +40,8 @@ Doorkeeper.configure do
   # custom_access_token_attributes. O controller OAuth exige correspondência
   # exata com MCP_OAUTH_RESOURCE antes de o Doorkeeper emitir qualquer token.
   custom_access_token_attributes [:resource]
-  access_token_expires_in 10.minutes
+  mcp_access_token_ttl_days = ENV.fetch('MCP_OAUTH_ACCESS_TOKEN_TTL_DAYS', '180').to_i
+  access_token_expires_in [mcp_access_token_ttl_days, 1].max.days
 
   # If you didn't skip applications controller from Doorkeeper routes in your application routes.rb
   # file then you need to declare this block in order to restrict access to the web interface for
