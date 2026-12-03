@@ -31,6 +31,14 @@ describe('Identidade da empresa nos widgets', () => {
     expect(container.querySelector('img')?.getAttribute('alt')).toBe('Logotipo de Solar Alfa');
   });
 
+  it('carrega logos de identidade imediatamente e permite lazy explícito', () => {
+    const logo = 'https://cdn.avaliasolar.com.br/logo.png';
+    const { container, rerender } = render(<CompanyAvatar name="Solar Alfa" logoUrl={logo} />);
+    expect(container.querySelector('img')).toHaveAttribute('loading', 'eager');
+    rerender(<CompanyAvatar name="Solar Alfa" logoUrl={logo} loading="lazy" />);
+    expect(container.querySelector('img')).toHaveAttribute('loading', 'lazy');
+  });
+
   it('cai nas iniciais com cor de marca quando a logo falha', () => {
     const { container } = render(
       <CompanyAvatar name="Helios Energia" logoUrl="https://cdn.avaliasolar.com.br/quebrada.png" />
