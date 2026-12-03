@@ -45,7 +45,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     const page = Number(searchParams.get('page'));
     return Number.isSafeInteger(page) && page > 0 ? page : 1;
   });
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list'); // Lista como padrão
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Grade compacta como padrão; lista continua disponível
   const itemsPerPage = 12;
 
   // Filter States — initialised from URL for shareability / back-navigation
@@ -303,7 +303,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       )}
       <ProductsHeader />
       {catalogLocale ? (
-        <p lang={catalogLocale} className="mx-auto max-w-7xl px-4 pt-3 text-xs text-slate-600">
+        <p lang={catalogLocale} className="mx-auto max-w-7xl px-3 py-1.5 text-xs leading-4 text-slate-600 sm:px-6">
           {PREVIEW_MESSAGES[catalogLocale].partial}
         </p>
       ) : null}
@@ -328,19 +328,19 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />
 
-      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
-        <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/50 pb-5">
-          <div className="text-left">
-            <span className="text-sm font-bold text-slate-500">
+      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 sm:py-4">
+        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-[390px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] sm:flex sm:justify-between sm:gap-3">
+          <div className="col-span-2 min-w-0 text-left min-[390px]:col-span-1 sm:mr-auto" role="status" aria-live="polite">
+            <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
               {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
             </span>
           </div>
 
-          <div className="flex w-full flex-wrap items-center justify-end gap-2 self-end sm:w-auto sm:gap-3 sm:self-auto">
-            <div className="flex items-center gap-2">
+          <div className="contents sm:flex sm:items-center sm:gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
               <Select value={filters.sort} onValueChange={(val) => handleFilterChange('sort', val)}>
-                <SelectTrigger className="h-10 w-36 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold shadow-sm sm:w-44">
+                <SelectTrigger aria-label={labels.sort} className="min-h-11 h-auto min-w-0 w-full gap-1 rounded-lg border-slate-200 bg-white px-1.5 py-1.5 text-left text-xs font-semibold leading-4 shadow-none [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:whitespace-normal [&>svg]:shrink-0 sm:w-44 sm:px-3">
                   <SelectValue placeholder={labels.relevance} />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,12 +357,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </div>
         </div>
 
-        <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
-          <div className="lg:hidden mb-4">
+          <div className="lg:hidden">
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 border-slate-200">
+                <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 !min-h-11 rounded-lg border-slate-200 bg-white text-xs font-semibold shadow-none">
                   <Filter className="w-4 h-4" />
                   {labels.orderFilter}
                 </Button>
@@ -391,7 +391,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
           {/* Desktop Sidebar Filters */}
           <aside className="hidden w-64 flex-shrink-0 lg:block">
-            <div className="sticky top-24 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="sticky top-24 rounded-lg border border-slate-200 bg-white p-3 shadow-none">
               <ProductsFilters 
                 filters={filters}
                 onFilterChange={handleFilterChange}
@@ -411,20 +411,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </aside>
 
           {/* Product Grid / Main content */}
-          <main className="flex-1">
+          <main className="min-w-0 flex-1">
             {loading ? (
-              <div className={cn(
-                "gap-5",
+              <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
+                "gap-2 sm:gap-3",
                 viewMode === 'grid'
-                  ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+                  ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
                   : "flex flex-col w-full"
               )}>
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className={cn(
-                    "flex bg-white rounded-2xl border border-slate-200 p-5",
-                    viewMode === 'grid' ? "flex-col space-y-3" : "flex-row gap-5"
+                    "flex min-w-0 bg-white rounded-lg border border-slate-200 p-2",
+                    viewMode === 'grid' ? "flex-col space-y-2" : "flex-col gap-2 sm:flex-row sm:gap-3"
                   )}>
-                    <Skeleton className={cn("bg-slate-100 rounded-xl", viewMode === 'grid' ? "h-[190px] w-full" : "h-36 w-48 shrink-0")} />
+                    <Skeleton className={cn("bg-slate-100 rounded-xl", viewMode === 'grid' ? "h-32 w-full sm:h-40" : "h-32 w-full shrink-0 sm:w-48")} />
                     <div className="flex-1 space-y-3 py-1">
                       <Skeleton className="h-4 w-3/4 bg-slate-100" />
                       <Skeleton className="h-4 w-1/2 bg-slate-100" />
@@ -434,11 +434,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 ))}
               </div>
             ) : paginatedProducts.length > 0 ? (
-              <div className="space-y-8">
-                <div className={cn(
-                  "mb-8 gap-5",
+              <div className="space-y-3">
+                <div data-testid="products-results-grid" data-view={viewMode} className={cn(
+                  "gap-2 sm:gap-3",
                   viewMode === 'grid'
-                    ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+                    ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
@@ -446,6 +446,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                       key={product.id}
                       product={product}
                       layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
+                      density="compact"
                     />
                   ))}
                 </div>

@@ -65,7 +65,7 @@ export function ProductCategoryRail({
       data-testid="product-category-rail"
       className="w-full border-y border-slate-200/70 bg-white"
     >
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 lg:px-8">
         <Carousel
           setApi={setApi}
           opts={{
@@ -80,16 +80,18 @@ export function ProductCategoryRail({
             {items.map((category) => (
               <CarouselItem
                 key={category.key}
-                className="basis-[116px] pl-2 md:basis-[134px] md:pl-[10px] lg:basis-1/6 lg:pl-3"
+                className="basis-[124px] pl-2 md:basis-[148px] md:pl-[10px] lg:basis-1/6 lg:pl-3"
               >
                 {isLoading ? (
                   <div
                     aria-hidden="true"
-                    className="flex h-[108px] flex-col items-center rounded-xl border border-slate-200 px-2 py-2 sm:h-[112px] lg:h-[116px]"
+                    className="flex min-h-[64px] items-center gap-1.5 rounded-lg border border-slate-200 p-1.5 md:min-h-[72px] lg:min-h-[76px]"
                   >
-                    <Skeleton className="h-10 w-10 rounded-lg" />
-                    <Skeleton className="mt-2 h-3 w-16" />
-                    <Skeleton className="mt-auto h-2.5 w-14" />
+                    <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Skeleton className="h-3 w-full" />
+                      <Skeleton className="h-2.5 w-3/4" />
+                    </div>
                   </div>
                 ) : (
                   <ProductCategoryCard
@@ -129,7 +131,7 @@ export function ProductCategoryRail({
 
         {snapCount > 1 && (
           <div
-            className="mt-1 flex min-h-6 items-center justify-center gap-0.5"
+            className="flex min-h-6 items-center justify-center gap-0.5"
             role="group"
             aria-label="Páginas de categorias"
           >
