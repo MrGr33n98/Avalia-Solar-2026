@@ -16,6 +16,7 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
     expect(reviewerNavItems.map((item) => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'favorites',
       'chat',
       'solutions',
       'achievements',
@@ -30,6 +31,11 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
         analyticsKey: 'reviewer_nav_achievements',
       })
     );
+  });
+
+  it('keeps Favorites in the drawer and outside the bottom bar', () => {
+    expect(mobileDrawerItems.some(item => item.id === 'favorites')).toBe(true);
+    expect(mobileBottomNavItems.some(item => item.id === 'favorites')).toBe(false);
   });
 
   it('keeps Chat and Perfil in the PWA bottom bar in reviews-only mode', () => {
