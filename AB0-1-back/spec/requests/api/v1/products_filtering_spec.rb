@@ -296,6 +296,30 @@ RSpec.describe 'Api::V1::Products', type: :request do
       expect(json['meta']['total']).to eq(1)
     end
 
+    it 'returns self-excluding numeric bounds and the selected total' do
+      get '/api/v1/products/filters', params: { product_type: 'solar.painel', specs: { potencia_wp: { min: 550 } } }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      facet = json.fetch('filters').find { |item| item['key'] == 'potencia_wp' }
+      expect(json['total']).to eq(1)
+      expect(facet.fetch('options').transform_values(&:to_f)).to eq('min' => 400.0, 'max' => 600.0)
+      expect(facet['available_count']).to eq(2)
+    end
+
+    it 'restricts technical facets to the commercial context' do
+      get '/api/v1/products/filters', params: { product_type: 'solar.painel', price_max: 1000 }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      facet = json.fetch('filters').find { |item| item['key'] == 'potencia_wp' }
+      expect(json['total']).to eq(1)
+      expect(facet['available_count']).to eq(1)
+    end
+
+    it 'rejects invalid facet expressions' do
+      get '/api/v1/products/filters', params: { product_type: 'solar.painel', specs: { unknown: { min: 1 } } }
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
     it 'rejects unknown filters' do
       get '/api/v1/products', params: { product_type: 'solar.painel', specs: { unknown: { min: 1 } } }
       expect(response).to have_http_status(:unprocessable_entity)
