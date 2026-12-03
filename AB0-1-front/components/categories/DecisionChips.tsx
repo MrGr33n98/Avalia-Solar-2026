@@ -40,9 +40,9 @@ export default function DecisionChips({
   moreFiltersOpen = false,
 }: DecisionChipsProps) {
   return (
-    <section className="bg-white py-1.5 md:py-3">
+    <section className="bg-white py-1 md:py-3">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-        <div className="mb-1.5 flex min-h-11 items-center justify-between gap-2 md:mb-2 md:min-h-0 md:gap-3">
+        <div className="mb-0.5 flex min-h-11 items-center justify-between gap-2 md:mb-2 md:min-h-0 md:gap-3">
           <h2 className="whitespace-nowrap text-[15px] font-bold tracking-tight text-slate-900 md:text-base">
             Filtros rápidos
           </h2>
@@ -63,7 +63,7 @@ export default function DecisionChips({
           aria-label="Filtros rápidos"
           tabIndex={0}
           data-testid="category-quick-filters"
-          className="flex w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain px-0.5 pb-2 pt-1 touch-pan-x [scrollbar-width:thin] md:gap-2.5"
+          className="flex w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain px-0.5 pb-1 pt-0.5 touch-pan-x [scrollbar-width:thin] md:gap-2.5"
         >
           <Select
             value={filters.verified ? 'true' : 'false'}
