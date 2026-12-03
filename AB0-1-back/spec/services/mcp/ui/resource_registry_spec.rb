@@ -150,6 +150,19 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     expect(resource.dig('_meta', 'ui', 'csp', 'connectDomains')).to eq([])
   end
 
+  it 'publishes the same restricted CSP for standard and legacy profile hosts' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    resource = described_class.read('ui://avalia-solar/profile/v1.html')
+    standard = resource.dig('_meta', 'ui', 'csp')
+    legacy = resource.dig('_meta', 'openai/widgetCSP')
+    expect(legacy).to eq(
+      'connect_domains' => [],
+      'resource_domains' => standard.fetch('resourceDomains'),
+      'frame_domains' => []
+    )
+    expect(legacy.fetch('resource_domains')).to include('https://avalia-backups.nyc3.digitaloceanspaces.com')
+  end
+
   it 'includes configured Spaces bucket origins in resourceDomains so company logos render in ChatGPT' do
     allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
     allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')
