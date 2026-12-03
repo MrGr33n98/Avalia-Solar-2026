@@ -167,13 +167,14 @@ const fullReviewerNavItems: ReviewerNavItem[] = [
 // Achievements remains part of the core reviewer identity, even in reviews-only mode.
 // Chat (conversas com empresas) fica na barra inferior do PWA mesmo sem a capability
 // comercial: /chat atende o avaliador (role `review`) sem depender de Propostas.
-const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'chat', 'solutions', 'achievements', 'profile'];
+const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'favorites', 'chat', 'solutions', 'achievements', 'profile'];
 // Capability comercial (Spec 034): Propostas e Chat entram sem reativar Creator/Social.
 const BUYER_COMMERCE_MVP_ORDER = [
   'dashboard',
   'proposals',
   'chat',
   'reviews',
+  'favorites',
   'solutions',
   'achievements',
   'profile',
