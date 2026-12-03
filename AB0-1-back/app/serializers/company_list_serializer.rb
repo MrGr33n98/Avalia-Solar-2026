@@ -6,7 +6,7 @@ class CompanyListSerializer < ActiveModel::Serializer
 
   # Campos escalares diretos do model
   attributes :id, :name, :description, :website,
-             :slug, :state, :city, :address, :phone,
+             :slug, :state, :city, :country_code, :address, :phone,
              :featured, :verified, :sponsored,
              :rating_avg, :rating_count,
              :banner_url, :logo_url, :verified_badge_image_url, :verified_badge_url,

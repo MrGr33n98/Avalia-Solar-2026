@@ -78,7 +78,7 @@ module Mcp
           id: company.id, name: company.name.to_s.first(160),
           slug: company.slug, profile_url: "#{PROFILE_ORIGIN}/companies/#{company.slug}",
           logo_url: safe_logo_url(company),
-          headquarters: { city: company.city, state: company.state },
+          headquarters: { city: company.city, state: company.state, country_code: company.country_code },
           geo_metadata: company_geo_metadata(company),
           declared_coverage: {
             states: company.coverage_state_list.first(27),

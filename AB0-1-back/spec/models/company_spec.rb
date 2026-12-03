@@ -126,4 +126,30 @@ RSpec.describe Company, type: :model do
       expect(company).to be_valid
     end
   end
+
+  describe 'country_code validations and serializers' do
+    it 'exige UF brasileira valida quando country_code == BR' do
+      company = build(:company, country_code: 'BR', state: nil, city: nil)
+
+      expect(company).not_to be_valid
+      expect(company.errors[:state]).to be_present
+    end
+
+    it 'permite state em branco para empresa internacional e rejeita UF brasileira' do
+      intl = build(:company, country_code: 'NL', state: nil, city: 'Amsterdã')
+      expect(intl).to be_valid
+
+      invalid_intl = build(:company, country_code: 'NL', state: 'SP', city: 'Amsterdã')
+      expect(invalid_intl).not_to be_valid
+      expect(invalid_intl.errors[:state]).to be_present
+    end
+
+    it 'expoe country_code nos serializers publicos' do
+      company = build(:company, id: 99, country_code: 'DE', state: nil, city: 'Munique')
+
+      expect(CompanySerializer.new(company).as_json[:country_code]).to eq('DE')
+      expect(CompanyCardSerializer.new(company).as_json[:country_code]).to eq('DE')
+      expect(CompanyListSerializer.new(company).as_json[:country_code]).to eq('DE')
+    end
+  end
 end
