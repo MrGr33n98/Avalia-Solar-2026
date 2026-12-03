@@ -510,7 +510,7 @@ jobs:
           MCP_UI_REPUTATION_ENABLED: ${{ vars.MCP_UI_REPUTATION_ENABLED || 'true' }}
           MCP_UI_COMPARE_ENABLED: ${{ vars.MCP_UI_COMPARE_ENABLED || 'true' }}
           MCP_UI_CATEGORIES_ENABLED: ${{ vars.MCP_UI_CATEGORIES_ENABLED || 'true' }}
-          MCP_UI_RESOURCE_DOMAINS: ${{ vars.MCP_UI_RESOURCE_DOMAINS || 'https://www.avaliasolar.com.br,https://api.avaliasolar.com.br,https://nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com' }}
+          MCP_UI_RESOURCE_DOMAINS: ${{ vars.MCP_UI_RESOURCE_DOMAINS || 'https://www.avaliasolar.com.br,https://api.avaliasolar.com.br,https://nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com,https://avalia-backups.nyc3.digitaloceanspaces.com,https://avalia-backups.nyc3.cdn.digitaloceanspaces.com' }}
           MCP_UI_ORIGIN: ${{ vars.MCP_UI_ORIGIN || '' }}
         with:
           host: ${{ secrets.SSH_HOST }}

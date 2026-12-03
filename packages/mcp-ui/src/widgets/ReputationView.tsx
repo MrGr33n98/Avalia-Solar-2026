@@ -36,30 +36,22 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
   onBack,
 }) => {
   const { t } = useWidgetCopy();
-  if (loading && !payload) {
-    return (
-      <AppFrame label={t("Reputação pública")} busy>
-        <SectionHeader title={companyName ?? t('Reputação Pública')} subtitle={t("Carregando avaliações aprovadas...")} />
-        <SkeletonList count={1} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Reputação pública")}>
-        <ErrorState message={errorMessage} onRetry={onRetry} />
-      </AppFrame>
-    );
-  }
-
   if (!payload) {
     return (
-      <AppFrame label={t("Reputação pública")}>
-        <EmptyState
+      <AppFrame label={t("Reputação pública")} busy={loading}>
+        {loading ? (
+          <>
+            <SectionHeader title={companyName ?? t('Reputação Pública')} subtitle={t("Carregando avaliações aprovadas...")} />
+            <SkeletonList count={1} />
+          </>
+        ) : errorMessage ? (
+          <ErrorState message={errorMessage} onRetry={onRetry} />
+        ) : (
+          <EmptyState
           title={t("Reputação indisponível")}
           description={t("Nenhuma empresa selecionada para exibir reputação pública.")}
         />
+        )}
       </AppFrame>
     );
   }

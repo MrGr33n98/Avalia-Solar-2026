@@ -170,9 +170,19 @@
   hyphens: auto;
 }
 
+.as-table[data-count="2"] {
+  min-width: 0;
+  table-layout: fixed;
+}
+.as-table[data-count="2"] :is(th,td) {
+  min-width: 0;
+  padding: 6px;
+}
+.as-table[data-count="2"] th:first-child {
+  width: 25%;
+}
 .as-table th[scope="row"] {
   width: 132px;
-  min-width: 112px;
   font-weight: 600;
   color: var(--as-text-muted);
   background: var(--as-bg-subtle);

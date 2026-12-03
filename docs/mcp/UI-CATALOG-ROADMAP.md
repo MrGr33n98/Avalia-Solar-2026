@@ -60,3 +60,8 @@ W2: orçamento de bundle e testes de host; filtros completos, cursor/estado inic
 - W6: indicadores da seleção carregada, evidências de cadastro sem score numérico e recomendações por categoria sem ranking. Não são inteligência de mercado nacional nem Trust Score oficial.
 - W7: registry e playground estendidos com 12 blocos; matriz Playwright/axe em 17 blocos × 2 temas × 8 larguras; novo job de browser paralelo aos contratos Rails. Execução e aprovação ainda pendentes.
 - Todas as novas prévias estão isoladas do build de produção, com fixtures explícitas; nenhum novo tool MCP publicado. Não habilitar flags, merge ou deploy até CI verde, análise de segurança e teste real do host. Os blocos não representam a implementação integral das waves.
+
+## Decisão de orçamento — superfícies v1 (PR #314, 2026-12-03)
+- Categories chegou a 122998 B gzip (118 B acima de 122880) com as correções de logo/avatar e comparação de 2 empresas; na main já estava a ~50 B do limite porque embute todo o fluxo busca → perfil → reputação → comparação.
+- Cortes sem perda de função feitos antes (CSS morto `.as-expand-panel`, avatar em grid sem camada absoluta) recuperaram ~30 B; o restante é React + ext-apps + Zod.
+- Decisão do mantenedor: orçamento de 124 KiB gzip só para as superfícies v1 (`/v1.html`); superfícies v2 seguem em 120 KiB. Reavaliar com entry mais leve antes de novo aumento.

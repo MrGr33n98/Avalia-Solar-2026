@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+// Reuse immutable Zod validators across the v1 envelopes to avoid duplicating
+// construction code in the self-contained widgets. Validation is unchanged.
+const positiveId = z.number().int().positive();
+const requiredString = z.string().min(1);
+const optionalText = z.string().nullable().optional();
+const url = z.string().url();
+const optionalUrl = url.nullable().optional();
+const verificationState = z.enum(['platform_verified', 'unverified']);
+const nonnegativeInt = z.number().int().min(0);
+const strings = z.array(z.string());
+
 export const CONTRACT_VERSION = '1.0.0' as const;
 
 export const SourceTypeSchema = z.enum([
@@ -13,64 +24,64 @@ export const SourceTypeSchema = z.enum([
 export function createEnvelopeSchema<T extends z.ZodTypeAny>(dataSchema: T) {
   return z.object({
     schema_version: z.literal(CONTRACT_VERSION),
-    data_as_of: z.string().min(1),
+    data_as_of: requiredString,
     source_type: SourceTypeSchema,
     data: dataSchema,
-    limitations: z.array(z.string()),
+    limitations: strings,
   });
 }
 
 export const TranslationSchema = z.object({
   requested_locale: z.enum(['pt-BR', 'en', 'es', 'pt-PT', 'zh-CN']),
   source_locale: z.literal('pt-BR'),
-  translated_fields: z.array(z.string()),
-  fallback_fields: z.array(z.string()),
+  translated_fields: strings,
+  fallback_fields: strings,
 });
 export const CategoryTagSchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string().min(1),
-  slug: z.string().min(1),
+  id: positiveId,
+  name: requiredString,
+  slug: requiredString,
   translation: TranslationSchema.optional(),
 });
 
 export const SolarCategorySchema = CategoryTagSchema.extend({
-  description: z.string().nullable().optional(),
+  description: optionalText,
   parent_id: z.number().int().nullable().optional(),
-  vertical: z.string().nullable().optional(),
+  vertical: optionalText,
 });
 
 export const IntegratorSchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string().min(1),
-  slug: z.string().min(1),
-  profile_url: z.string().url(),
-  logo_url: z.string().url().nullable().optional(),
+  id: positiveId,
+  name: requiredString,
+  slug: requiredString,
+  profile_url: url,
+  logo_url: optionalUrl,
   headquarters: z.object({
-    city: z.string().nullable().optional(),
-    state: z.string().nullable().optional(),
+    city: optionalText,
+    state: optionalText,
     country_code: z.string().length(2).nullable().optional(),
   }),
   declared_coverage: z.object({
-    states: z.array(z.string()),
-    cities: z.array(z.string()),
+    states: strings,
+    cities: strings,
   }),
-  verification_state: z.enum(['platform_verified', 'unverified']),
+  verification_state: verificationState,
   rating_average: z.number().nullable(),
-  rating_count: z.number().int().min(0),
+  rating_count: nonnegativeInt,
   categories: z.array(CategoryTagSchema),
   description: z.string().optional(),
   translation: TranslationSchema.optional(),
-  services: z.array(z.string()).optional(),
+  services: strings.optional(),
   hero_carousel: z.object({
-    version: z.number().int().positive(),
+    version: positiveId,
     enabled: z.boolean(),
     slides: z.array(z.object({
-      id: z.number().int().positive(),
+      id: positiveId,
       slot: z.number().int().min(1).max(3),
       position: z.number().int(),
       image_url: z.string(),
-      width: z.number().int().positive().nullable().optional(),
-      height: z.number().int().positive().nullable().optional(),
+      width: positiveId.nullable().optional(),
+      height: positiveId.nullable().optional(),
       alt_text: z.string(),
     })).max(3),
   }).optional(),
@@ -79,7 +90,7 @@ export const IntegratorSchema = z.object({
 export const ListIntegratorsPayloadSchema = createEnvelopeSchema(
   z.object({
     integrators: z.array(IntegratorSchema),
-    next_cursor: z.string().nullable().optional(),
+    next_cursor: optionalText,
   })
 );
 
@@ -92,48 +103,48 @@ export const ShowIntegratorProfilePayloadSchema = createEnvelopeSchema(
 export const ListSolarCategoriesPayloadSchema = createEnvelopeSchema(
   z.object({
     categories: z.array(SolarCategorySchema),
-    next_cursor: z.string().nullable().optional(),
+    next_cursor: optionalText,
   })
 );
 
 /** Identidade pública da empresa nos payloads v1 (mesmo formato do SDK v2). */
 export const PublicCompanyIdentitySchema = z.object({
-  company_id: z.number().int().positive(),
-  name: z.string().min(1),
-  slug: z.string().min(1),
-  logo_url: z.string().url().nullable().optional(),
-  image_version: z.string().nullable().optional(),
-  profile_url: z.string().url().optional(),
-  verification_state: z.enum(['platform_verified', 'unverified']),
+  company_id: positiveId,
+  name: requiredString,
+  slug: requiredString,
+  logo_url: optionalUrl,
+  image_version: optionalText,
+  profile_url: url.optional(),
+  verification_state: verificationState,
 });
 
 export const GetIntegratorReputationPayloadSchema = createEnvelopeSchema(
   z.object({
     company: PublicCompanyIdentitySchema.optional(),
-    total_approved: z.number().int().min(0),
+    total_approved: nonnegativeInt,
     average_rating: z.number().min(1).max(5).nullable(),
-    rating_distribution: z.record(z.string(), z.number().int().min(0)),
-    verified_total: z.number().int().min(0),
-    replied_total: z.number().int().min(0),
-    sample_size: z.number().int().min(0),
+    rating_distribution: z.record(z.string(), nonnegativeInt),
+    verified_total: nonnegativeInt,
+    replied_total: nonnegativeInt,
+    sample_size: nonnegativeInt,
   })
 );
 
 export const ComparisonCompanySchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string().min(1),
-  slug: z.string().min(1),
-  profile_url: z.string().url(),
-  logo_url: z.string().url().nullable().optional(),
-  verification_state: z.enum(['platform_verified', 'unverified']),
+  id: positiveId,
+  name: requiredString,
+  slug: requiredString,
+  profile_url: url,
+  logo_url: optionalUrl,
+  verification_state: verificationState,
 });
 
 export const CompareIntegratorsPayloadSchema = createEnvelopeSchema(
   z.object({
     companies: z.array(ComparisonCompanySchema).min(2).max(3),
     comparison_matrix: z.record(z.string(), z.record(z.string(), z.unknown())),
-    unknown_fields: z.array(z.string()),
-    criteria_used: z.array(z.string()),
+    unknown_fields: strings,
+    criteria_used: strings,
   })
 );
 

@@ -1,5 +1,5 @@
 import { useWidgetCopy } from '../bridge/localization';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
 import { EvidenceCard } from '../blocks/EvidenceCard';
@@ -94,11 +94,8 @@ export const SectionHeader: React.FC<{
 );
 
 export function initialsForName(name: string): string {
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return 'AS';
+  const parts = name.trim().split(/\s+/);
+  if (!parts[0]) return 'AS';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
@@ -136,16 +133,15 @@ export const CompanyAvatar: React.FC<{
   size?: number;
   decorative?: boolean;
   companyId?: number;
-}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId }) => {
-  const [failed, setFailed] = useState(false);
+  loading?: 'eager' | 'lazy';
+}> = ({ name, logoUrl, imageVersion, size, decorative = false, companyId, loading = 'lazy' }) => {
   const src = versionedLogoSrc(sanitizeExternalHttpsUrl(logoUrl), imageVersion);
+  const [image, setImage] = useState({ src, status: 0 });
+  // React resets state before committing a changed image; old events cannot reveal it.
+  if (image.src !== src) setImage({ src, status: 0 });
+  const status = image.src === src ? image.status : 0;
   const px = normalizeAvatarSize(size);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-
-  const showImage = Boolean(src) && !failed;
+  const showImage = Boolean(src) && status === 1;
 
   return (
     <span
@@ -157,18 +153,20 @@ export const CompanyAvatar: React.FC<{
       style={{ '--as-avatar-size': `${px}px` } as React.CSSProperties}
       aria-hidden={decorative || !showImage ? 'true' : undefined}
     >
-      {showImage ? (
+      {!showImage ? <span className="as-avatar-initials" aria-hidden="true">{initialsForName(name)}</span> : null}
+      {src && status !== 2 ? (
         <img
-          src={src as string}
+          key={src}
+          src={src}
           alt={decorative ? '' : `Logotipo de ${name}`}
-          loading="lazy"
+          loading={loading}
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          className={showImage ? undefined : 'as-avatar-image-pending'}
+          onLoad={() => setImage({ src, status: 1 })}
+          onError={() => setImage({ src, status: 2 })}
         />
-      ) : (
-        initialsForName(name)
-      )}
+      ) : null}
     </span>
   );
 };
@@ -179,8 +177,9 @@ export const LogoAvatar: React.FC<{
   logoUrl?: string | null;
   imageVersion?: string | null;
   size?: number;
-}> = ({ name, logoUrl, imageVersion, size = 40 }) => (
-  <CompanyAvatar name={name} logoUrl={logoUrl} imageVersion={imageVersion} size={size} />
+  loading?: 'eager' | 'lazy';
+}> = ({ name, logoUrl, imageVersion, size = 40, loading }) => (
+  <CompanyAvatar name={name} logoUrl={logoUrl} imageVersion={imageVersion} size={size} loading={loading} />
 );
 
 export const VerificationBadge: React.FC<{

@@ -341,7 +341,16 @@ module Mcp
             safe_https_origin(raw)
           end
           derived = derived_storage_resource_domains
-          (configured + derived).uniq
+          (configured + derived + public_logo_resource_domains).uniq
+        end
+
+        # Explicit public asset origins returned by the live company catalog, even when
+        # a deployment still supplies an older MCP_UI_RESOURCE_DOMAINS value.
+        def public_logo_resource_domains
+          %w[
+            https://avalia-backups.nyc3.digitaloceanspaces.com
+            https://avalia-backups.nyc3.cdn.digitaloceanspaces.com
+          ]
         end
 
         def derived_storage_resource_domains

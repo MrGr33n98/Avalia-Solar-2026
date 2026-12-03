@@ -352,7 +352,7 @@
 .as-sdk-btn[aria-selected="true"] {
   background: var(--as-brand-primary-soft);
   border-color: var(--as-brand-primary);
-  color: var(--as-brand-link);
+  color: var(--as-text);
 }
 
 /* Botão de conteúdo (legendas, sugestões): texto à esquerda e quebra natural. */

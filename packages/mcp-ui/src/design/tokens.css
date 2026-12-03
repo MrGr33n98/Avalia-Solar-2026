@@ -174,9 +174,10 @@ a:focus-visible {
   border: 1px solid var(--as-border);
   background: #ffffff;
   color: var(--as-brand-navy);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  /* Iniciais e logo empilhadas na mesma célula: a <img> pendente mantém caixa real
+     para o lazy loading enquanto as iniciais ficam visíveis por cima. */
+  display: inline-grid;
+  place-items: center;
   overflow: hidden;
   font-weight: 700;
   font-size: calc(var(--as-avatar-size) * 0.36);
@@ -186,9 +187,18 @@ a:focus-visible {
 }
 
 .as-company-avatar[data-fallback='true'] {
-  background: var(--as-brand-primary-soft);
-  color: var(--as-brand-link);
+  background: #e8efff;
+  color: #1e40af;
   border-color: transparent;
+}
+
+[data-theme="dark"] .as-company-avatar[data-fallback='true'] {
+  background: #233657;
+  color: #bfdbfe;
+}
+
+.as-company-avatar > * {
+  grid-area: 1 / 1;
 }
 
 .as-company-avatar img {
@@ -196,6 +206,10 @@ a:focus-visible {
   height: 100%;
   object-fit: contain;
   display: block;
+}
+
+.as-avatar-image-pending {
+  opacity: 0;
 }
 
 .as-sr-only {
