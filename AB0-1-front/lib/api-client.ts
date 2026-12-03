@@ -1115,13 +1115,17 @@ export const productsApiSafe = {
     per_page?: number;
     locale?: string;
     signal?: AbortSignal;
+    product_type?: string;
+    technicalQuery?: string;
   }): Promise<{
     data: Product[];
     meta: { total: number; page: number; per_page: number; total_pages: number };
   }> => {
     try {
-      const { signal, ...queryParams } = params || {};
-      const url = `products${buildQueryParams(queryParams)}`;
+      const { signal, technicalQuery, ...queryParams } = params || {};
+      const query = new URLSearchParams(buildQueryParams(queryParams));
+      if (technicalQuery) new URLSearchParams(technicalQuery).forEach((value, key) => { if (key.startsWith('specs[')) query.append(key, value); });
+      const url = `products${query.size ? '?' + query.toString() : ''}`;
       const response = await fetchApiSafe<any>(url, { signal, ...(queryParams.locale ? { noCache: true, cache: 'no-store' } : {}) });
       if (response && Array.isArray(response.data)) {
         return {
@@ -1142,7 +1146,7 @@ export const productsApiSafe = {
       }
       return { data: [], meta: { total: 0, page: 1, per_page: 12, total_pages: 0 } };
     } catch (error) {
-      if (isAbortError(error) || params?.signal?.aborted) throw error;
+      if (isAbortError(error) || params?.signal?.aborted || params?.product_type || params?.technicalQuery) throw error;
       console.error('Error fetching products paginated:', error);
       return { data: [], meta: { total: 0, page: 1, per_page: 12, total_pages: 0 } };
     }
@@ -1188,10 +1192,11 @@ export const productsApiSafe = {
       return [];
     }
   },
-  getFilters: async (): Promise<any> => {
+  getFilters: async (query?: string, signal?: AbortSignal): Promise<any> => {
     try {
-      return await fetchApiSafe<any>('products/filters');
+      return await fetchApiSafe<any>(`products/filters${query ? '?' + query : ''}`, { signal, ...(query ? { noCache: true, cache: 'no-store' } : {}) });
     } catch (error) {
+      if (query || signal?.aborted) throw error;
       console.error('Error fetching product filters:', error);
       return { filters: [] };
     }

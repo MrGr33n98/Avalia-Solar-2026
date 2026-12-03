@@ -7,25 +7,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
             .preload(:brand, :company, :categories, company_products: :product_offers, images_attachments: :blob)
             .where(status: ::Product.statuses[:active])
 
-    if params[:company_id].present?
-      company_id = params[:company_id].to_i
-      scope = scope.left_joins(:company_products)
-                   .where('(company_products.company_id = :company_id AND company_products.status = :cp_active) OR products.company_id = :company_id',
-                          company_id: company_id, cp_active: 'active')
-                   .distinct
-    end
-    scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
-    scope = scope.where(featured: ActiveModel::Type::Boolean.new.cast(params[:featured])) if params.key?(:featured)
-    scope = scope.where('products.price >= ?', params[:price_min].to_d) if params[:price_min].present?
-    scope = scope.where('products.price <= ?', params[:price_max].to_d) if params[:price_max].present?
-
-    if params[:q].present?
-      scope = LocalizedContent::ProductSearch.apply(scope, query: params[:q], locale: params[:locale])
-    end
-
-    if params[:category_id].present?
-      scope = scope.joins(:categories).where(categories: { id: params[:category_id] }).distinct
-    end
+    scope = apply_catalog_filters(scope)
 
     if ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
       scope = ProductSpecifications::FilterQuery.call(scope, family: params[:product_type], filters: params[:specs])
@@ -113,6 +95,20 @@ class Api::V1::ProductsController < Api::V1::BaseController
   def filters
     active_products = Product.where(status: Product.statuses[:active])
     templates = SpecTemplate.filterable.order(product_type: :asc, seo_weight: :desc)
+    if ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true' && params[:product_type].present?
+      context = apply_catalog_filters(active_products)
+      selected = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
+      facets = ProductSpecifications::FacetQuery.call(context, family: params[:product_type], filters: params[:specs])
+      response.headers['Cache-Control'] = 'no-store'
+      return render json: {
+        filters: facets,
+        categories: product_categories_payload(active_products),
+        companies: product_companies_payload(active_products),
+        brands: product_brands_payload(active_products),
+        price_range: { min: selected.minimum(:price), max: selected.maximum(:price) },
+        total: selected.distinct.count(:id)
+      }
+    end
     payload = templates.map do |tmpl|
       specs_scope = ProductSpecification
                     .joins(:product)
@@ -150,6 +146,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
         max: active_products.maximum(:price)&.to_f || 0
       }
     }
+  rescue ProductSpecifications::FilterQuery::InvalidFilter => e
+    render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
   rescue StandardError => e
     Rails.logger.error("[Products#filters] #{e.message}")
     track_catalog_error(e, action: 'filters')
@@ -207,6 +205,30 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   private
+
+  def apply_catalog_filters(scope)
+    if params[:company_id].present?
+      company_id = params[:company_id].to_i
+      scope = scope.left_joins(:company_products)
+                   .where('(company_products.company_id = :company_id AND company_products.status = :cp_active) OR products.company_id = :company_id',
+                          company_id: company_id, cp_active: 'active')
+                   .distinct
+    end
+    scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
+    scope = scope.where(featured: ActiveModel::Type::Boolean.new.cast(params[:featured])) if params.key?(:featured)
+    scope = scope.where('products.price >= ?', params[:price_min].to_d) if params[:price_min].present?
+    scope = scope.where('products.price <= ?', params[:price_max].to_d) if params[:price_max].present?
+
+    if params[:q].present?
+      scope = LocalizedContent::ProductSearch.apply(scope, query: params[:q], locale: params[:locale])
+    end
+
+    if params[:category_id].present?
+      scope = scope.joins(:categories).where(categories: { id: params[:category_id] }).distinct
+    end
+
+    scope
+  end
 
   def prevent_localized_product_cache
     return unless ENV['LOCALIZED_CONTENT_PRODUCT_API_ENABLED'] == 'true' &&

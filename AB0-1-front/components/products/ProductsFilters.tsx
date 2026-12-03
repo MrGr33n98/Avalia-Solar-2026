@@ -140,6 +140,7 @@ export function ProductsFilters({
     }
 
     if (spec.type === 'enum' || spec.type === 'string') {
+      if (!Array.isArray(spec.options) || spec.options.length === 0) return null
       return (
         <div key={spec.key} className="space-y-1.5">
           <Label className="text-sm text-slate-700 font-medium">{label}</Label>
@@ -163,8 +164,11 @@ export function ProductsFilters({
 
     if (spec.type === 'decimal' || spec.type === 'integer') {
       const numericOptions = !Array.isArray(spec.options) && typeof spec.options === 'object' ? spec.options : null
-      const min = Number(numericOptions?.min ?? 0)
-      const max = Number(numericOptions?.max ?? 100)
+      if (numericOptions?.min == null || numericOptions?.max == null) return null
+      const min = Number(numericOptions.min)
+      const max = Number(numericOptions.max)
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return null
+      const step = spec.type === 'integer' ? 1 : Math.min(0.01, (max - min) / 100)
       const currentRange = Array.isArray(current) ? current : [min, max]
 
       return (
@@ -179,8 +183,8 @@ export function ProductsFilters({
             value={currentRange as [number, number]}
             min={min}
             max={max}
-            step={1}
-            minStepsBetweenThumbs={1}
+            step={step}
+            minStepsBetweenThumbs={0}
             onValueChange={(val) => handleSpecCheckbox(spec.key, val as [number, number])}
             className="py-1"
           />
