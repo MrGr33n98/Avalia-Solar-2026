@@ -339,7 +339,7 @@ module Api
             return rpc_error(id, -32602, 'Unsupported resources/list parameters.', :bad_request)
           end
 
-          rpc_result(id, { resources: ::Mcp::Ui::ResourceRegistry.list })
+          rpc_result(id, { resources: ::Mcp::Ui::ResourceRegistry.public_list })
         end
 
         def handle_resources_read(id, params)
@@ -348,7 +348,7 @@ module Api
           uri = params['uri']
           return rpc_error(id, -32602, 'Resource URI is required.', :bad_request) unless uri.is_a?(String) && uri.present?
 
-          content = ::Mcp::Ui::ResourceRegistry.read(uri)
+          content = ::Mcp::Ui::ResourceRegistry.public_read(uri)
           return rpc_error(id, -32602, 'Resource not found.', :not_found) unless content
 
           rpc_result(id, { contents: [content] })
