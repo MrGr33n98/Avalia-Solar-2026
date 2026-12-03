@@ -1,0 +1,51 @@
+/* Motion is scoped to the trigger. The sphere and equator never move. */
+.meridian {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.trailing {
+  transform: scaleX(-0.4);
+}
+
+.leading {
+  transform: scaleX(0.4);
+}
+
+.incoming {
+  opacity: 0;
+  transform: scaleX(-0.98);
+}
+
+/* Radix supplies data-state; no React state, timers or animation listeners. */
+@media (prefers-reduced-motion: no-preference) {
+  .trigger[data-state='open'] .trailing {
+    animation: globe-trailing 720ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+
+  .trigger[data-state='open'] .leading {
+    animation: globe-leading 720ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+
+  .trigger[data-state='open'] .incoming {
+    animation: globe-incoming 720ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+}
+
+/* The visible meridians exchange positions at the end, matching idle exactly. */
+@keyframes globe-trailing {
+  from { transform: scaleX(-0.4); }
+  to { transform: scaleX(0.4); }
+}
+
+@keyframes globe-leading {
+  0% { opacity: 1; transform: scaleX(0.4); }
+  70% { opacity: 0; transform: scaleX(0.98); }
+  100% { opacity: 0; transform: scaleX(0.98); }
+}
+
+@keyframes globe-incoming {
+  0% { opacity: 0; transform: scaleX(-0.98); }
+  30% { opacity: 0; transform: scaleX(-0.98); }
+  100% { opacity: 1; transform: scaleX(-0.4); }
+}
