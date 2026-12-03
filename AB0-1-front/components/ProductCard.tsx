@@ -15,9 +15,11 @@ import { FavoriteButton } from '@/components/favorites/FavoriteButton';
 interface ProductCardProps {
   product: Product;
   layout?: 'vertical' | 'horizontal';
+  density?: 'default' | 'compact';
 }
 
-export default function ProductCard({ product, layout = 'vertical' }: ProductCardProps) {
+export default function ProductCard({ product, layout = 'vertical', density = 'default' }: ProductCardProps) {
+  const compact = density === 'compact';
   const [imageError, setImageError] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const brandContext = resolveBrandContext(product);
@@ -232,7 +234,7 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
                     <div className="text-2xl font-black text-slate-900 leading-none">
                       R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </div>
-                    {installments && (
+                    {!compact && installments && (
                       <div className="text-[10px] font-semibold text-slate-400">
                         10x de R$ {installments} sem juros
                       </div>
@@ -292,11 +294,11 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
       <article
         itemScope
         itemType="https://schema.org/Product"
-        className="group relative h-full text-left"
+        className="group relative h-full min-w-0 text-left"
       >
         <Card
           ref={cardRef}
-          className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+          className={cn("flex h-full min-w-0 flex-col overflow-hidden border border-slate-200 bg-white", compact ? "rounded-lg shadow-none transition-colors hover:border-blue-300" : "rounded-2xl shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg")}
         >
           {/* Image Section */}
           <div className="relative cursor-pointer">
@@ -305,15 +307,15 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
               aria-label={`Ver detalhes de ${product.name}`}
               className="block"
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-white">
+              <div className={cn("relative w-full overflow-hidden bg-white", compact ? "h-36 sm:h-40 lg:h-44" : "aspect-[4/3]")}>
                 {displayImage ? (
                   <Image
                     src={displayImage}
                     alt={product.name}
                     fill
-                    className="object-contain p-6 transition-transform duration-500 group-hover:scale-105"
+                    className={cn("object-contain", compact ? "px-2 pb-1 pt-10" : "p-6 transition-transform duration-500 group-hover:scale-105")}
                     onError={() => setImageError(true)}
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    sizes={compact ? "(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw" : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"}
                     loading="lazy"
                   />
                 ) : (
@@ -325,37 +327,37 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
             </Link>
 
             {/* Badges Overlay */}
-            <div className="absolute left-3 top-3 z-10 flex flex-col gap-1.5">
+            <div className={cn("absolute z-10 flex flex-col", compact ? "left-1.5 top-1.5 gap-0.5" : "left-3 top-3 gap-1.5")}>
               {product.featured && (
-                <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-700 shadow-sm">
+                <span className={cn("inline-flex items-center rounded-md border border-blue-200 bg-blue-50 py-0.5 text-[9px] font-semibold uppercase text-blue-700", compact ? "px-1 leading-3" : "px-2 tracking-wider shadow-sm")}>
                   Destaque
                 </span>
               )}
               {product.company?.verified && (
-                <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-700 shadow-sm">
+                <span title="Fornecedor verificado" className={cn("inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 py-0.5 text-[9px] font-semibold uppercase text-emerald-700", compact ? "px-1 leading-3" : "px-2 tracking-wider shadow-sm")}>
                   Verificado
                 </span>
               )}
             </div>
 
             {/* Favorite Icon (Coração) */}
-            <div className="absolute right-3 top-3 z-10">
+            <div className={cn("absolute z-10", compact ? "right-1 top-1" : "right-3 top-3")}>
               <FavoriteButton
                 favoritableType="Product"
                 favoritableId={product.id}
                 source="product_card"
-                className="h-8 w-8 bg-white/95 text-slate-400 shadow-sm hover:text-red-500"
+                className={cn("bg-white/95 text-slate-400 hover:text-red-500", compact ? "h-11 w-11" : "h-8 w-8 shadow-sm")}
               />
             </div>
           </div>
 
           {/* Content Section */}
-          <CardContent className="flex flex-grow flex-col gap-2 p-4 pt-3">
+          <CardContent className={cn("flex min-w-0 flex-grow flex-col", compact ? "gap-1 p-2 pt-1.5 sm:p-3" : "gap-2 p-4 pt-3")}>
             {/* Category & Rating */}
-            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              <span>{categoryName}</span>
+            <div className={cn("flex min-w-0 items-start justify-between gap-1 text-[10px] text-slate-500", compact ? "font-medium leading-3.5" : "font-bold uppercase tracking-widest")}>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{categoryName}</span>
               {ratingAvg !== undefined && ratingAvg !== null ? (
-                <div className="flex items-center gap-0.5 normal-case font-extrabold text-slate-700">
+                <div title="Avaliação do fornecedor" className="flex shrink-0 items-center gap-0.5 normal-case font-semibold text-slate-700">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                   <span>{ratingAvg.toFixed(1)}</span>
                 </div>
@@ -366,27 +368,27 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
             <Link href={friendlyUrl} className="block transition-colors group-hover:text-blue-700">
               <h2
                 itemProp="name"
-                className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-slate-900"
+                className={cn("text-sm font-bold leading-snug text-slate-900", compact ? "[overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
               >
                 {product.name}
               </h2>
             </Link>
 
             {/* Brand / Fornecedor */}
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 mt-0.5">
-              <span>{companyName}</span>
-              <button
+            <div className="flex min-w-0 items-center gap-1 text-[11px] font-semibold text-slate-500 mt-0.5">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
+              {!compact && <button
                 type="button"
                 aria-label="Mais informações sobre a marca"
                 className="text-slate-400 hover:text-slate-600"
               >
                 <Info className="h-3 w-3" />
-              </button>
+              </button>}
             </div>
 
             {/* Price block */}
             <div
-              className="mt-auto flex flex-col pt-3"
+              className={cn("mt-auto flex min-w-0 flex-col", compact ? "pt-1" : "pt-3")}
               itemProp="offers"
               itemScope
               itemType="https://schema.org/Offer"
@@ -395,18 +397,18 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
                 <>
                   <div className="flex items-baseline gap-1">
                     <meta itemProp="priceCurrency" content="BRL" />
-                    <span itemProp="price" className="text-lg font-black text-slate-900">
+                    <span itemProp="price" className={cn("font-bold text-slate-900 tabular-nums", compact ? "text-sm [overflow-wrap:anywhere] sm:text-base" : "text-lg font-black")}>
                       R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
-                  {installments && (
+                  {!compact && installments && (
                     <span className="text-[10px] font-medium text-slate-500 text-left mt-0.5">
                       10x de R$ {installments} sem juros
                     </span>
                   )}
                 </>
               ) : (
-                <span className="text-sm font-bold text-blue-600 bg-blue-50/50 border border-blue-100 rounded-lg px-2.5 py-1 w-fit">
+                <span className={cn("font-semibold text-blue-700", compact ? "text-xs" : "text-sm bg-blue-50/50 border border-blue-100 rounded-lg px-2.5 py-1 w-fit")}>
                   {canRequestQuote ? 'Consultar Preço e Orçamento' : 'Ver detalhes do produto'}
                 </span>
               )}
@@ -414,10 +416,10 @@ export default function ProductCard({ product, layout = 'vertical' }: ProductCar
           </CardContent>
 
           {/* Footer Section - CTA */}
-          <CardFooter className="mt-auto p-4 pt-0">
+          <CardFooter className={cn("mt-auto pt-0", compact ? "px-2 pb-2 sm:px-3 sm:pb-3" : "p-4 pt-0")}>
             <Button
               asChild
-              className="h-10 w-full rounded-xl border-2 border-slate-900 bg-white text-xs font-extrabold text-slate-900 hover:bg-slate-900 hover:text-white transition-all shadow-sm"
+              className={cn("w-full border-slate-900 bg-white text-xs font-semibold text-slate-900 hover:bg-slate-900 hover:text-white", compact ? "min-h-11 h-auto whitespace-normal rounded-lg border px-1.5 py-1 text-center leading-4 transition-colors" : "h-10 rounded-xl border-2 font-extrabold transition-all shadow-sm")}
             >
               <Link
                 href={friendlyUrl}
