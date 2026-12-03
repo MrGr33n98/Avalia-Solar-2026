@@ -290,6 +290,10 @@ end
     errors.add(:status, 'não pode ser ativo antes da aprovação da titularidade e confirmação do e-mail') unless has_verified_owner
   end
 
+  before_validation :normalize_country_code
+
+  validates :country_code, presence: true, format: { with: /\A[A-Z]{2}\z/, message: 'deve ser código ISO alpha-2' }
+
   validate :validate_state_in_dataset
   validate :validate_city_in_dataset
   validate :validate_ticket_range
@@ -554,8 +558,16 @@ end
   def ready_for_activation?
     return false if name.blank? || name.length < 2
     return false if email.blank? || !SIMPLE_EMAIL_REGEX.match?(email)
-    return false unless Locations::BrLocations.valid_state?(state)
-    return false unless Locations::BrLocations.valid_city?(state, city)
+    return false unless (country_code.to_s.strip.upcase.presence || 'BR').match?(/\A[A-Z]{2}\z/)
+
+    if brazilian?
+      return false unless Locations::BrLocations.valid_state?(state)
+      return false unless Locations::BrLocations.valid_city?(state, city)
+    else
+      return false if city.blank?
+      return false if state.present? && Locations::BrLocations.valid_state?(state)
+    end
+
     return false unless categories.any?
     return false unless phone.present? || whatsapp.present? || email_public.present?
 
@@ -573,10 +585,12 @@ end
                  'inválido ou ausente para ativação')
     end
 
-    errors.add(:state, 'inválido ou ausente para ativação') unless Locations::BrLocations.valid_state?(state)
-
-    errors.add(:city, 'inválida ou ausente para ativação') unless Locations::BrLocations.valid_city?(state,
-                                                                                                              city)
+    if brazilian?
+      errors.add(:state, 'inválido ou ausente para ativação') unless Locations::BrLocations.valid_state?(state)
+      errors.add(:city, 'inválida ou ausente para ativação') unless Locations::BrLocations.valid_city?(state, city)
+    elsif city.blank?
+      errors.add(:city, 'inválida ou ausente para ativação')
+    end
 
     errors.add(:categories, 'pelo menos uma categoria é necessária para ativação') unless categories.any?
 
@@ -887,15 +901,31 @@ end
     errors.add(:cnpj, 'inválido')
   end
 
-  def validate_state_in_dataset
-    return if state.blank?
-    return if Locations::BrLocations.valid_state?(state)
+  def brazilian?
+    country_code.blank? || country_code.to_s.strip.upcase == 'BR'
+  end
 
-    errors.add(:state, 'inválido')
+  def normalize_country_code
+    self.country_code = country_code.to_s.strip.upcase.presence || 'BR'
+  end
+
+  def validate_state_in_dataset
+    # A preliminary record may omit its location. Activation enforces presence
+    # separately; supplied values must still pass country-specific validation.
+    return if state.blank?
+
+    if brazilian?
+      errors.add(:state, 'inválido') unless Locations::BrLocations.valid_state?(state)
+      return
+    end
+
+    return unless Locations::BrLocations.valid_state?(state)
+
+    errors.add(:state, 'não pode ser UF brasileira para empresa internacional')
   end
 
   def validate_city_in_dataset
-    return if city.blank?
+    return if city.blank? || !brazilian?
 
     if state.blank?
       errors.add(:city, 'requer um estado válido')

@@ -41,6 +41,7 @@ module Mcp
         logo_url: company.logo_url,
         city: company.city,
         state: company.state,
+        country_code: company.country_code,
         verified: !!company.verified,
         rating: company.rating_avg.to_f,
         reviews_count: (company.rating_count.presence || company.reviews_count).to_i,

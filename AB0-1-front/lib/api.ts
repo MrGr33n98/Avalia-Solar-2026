@@ -236,6 +236,7 @@ export interface Company {
   warranty_confirmed?: boolean | null;
 
   state: string;
+  country_code?: string | null;
   status: string;
   verified: boolean;
   claimed?: boolean;

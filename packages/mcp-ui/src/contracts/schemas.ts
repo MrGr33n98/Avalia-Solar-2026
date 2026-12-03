@@ -48,6 +48,7 @@ export const IntegratorSchema = z.object({
   headquarters: z.object({
     city: z.string().nullable().optional(),
     state: z.string().nullable().optional(),
+    country_code: z.string().length(2).nullable().optional(),
   }),
   declared_coverage: z.object({
     states: z.array(z.string()),

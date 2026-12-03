@@ -11,6 +11,7 @@ import { CreatorFollowList } from '@/components/creator/CreatorFollowList';
 import { getPublicationTypeLabel } from '@/lib/publications/publicationTypes';
 import { CreatorBrandsSection, type PublicCreatorBrand } from '@/components/creator/CreatorBrandsSection';
 import { CreatorProjectsSection, type PublicCreatorProject } from '@/components/creator/CreatorProjectsSection';
+import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 
 type CreatorData = {
   creator: {
@@ -113,9 +114,9 @@ export default async function CreatorPage({ params }: { params: { slug: string }
       'jobTitle': creator.public_headline || 'Especialista Solar',
       'address': {
         '@type': 'PostalAddress',
-        'addressLocality': creator.city,
-        'addressRegion': creator.state,
-        'addressCountry': 'BR'
+        'addressLocality': cleanCityName(creator.city),
+        'addressRegion': creator.state || undefined,
+        'addressCountry': resolveCompanyCountryCode({ city: creator.city, state: creator.state })
       },
       'knowsAbout': data.brands?.map((b) => b.brand_name) || undefined,
       'url': canonical
