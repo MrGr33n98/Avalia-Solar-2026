@@ -121,23 +121,23 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
   const metricsUnavailable = Boolean(solutionsError) && solutions.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 pb-8 text-[#161616] sm:space-y-5">
+    <div className="mx-auto w-full max-w-6xl space-y-4 pb-8 text-foreground sm:space-y-5">
       <AddUserSolutionModal open={modalOpen} onOpenChange={setModalOpen} onAdd={addSolution} />
 
-      <header className="border-l-[3px] border-[#0F62FE] bg-white px-4 py-4 sm:px-6 sm:py-5">
+      <header className="border-l-[3px] border-primary bg-card px-4 py-4 sm:px-6 sm:py-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#525252]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-muted-foreground">
               Central do avaliador
             </p>
-            <h1 className="mt-1.5 text-[22px] font-semibold leading-[1.2] tracking-tight text-[#0F2F64] sm:text-2xl">
+            <h1 className="mt-1.5 text-[22px] font-semibold leading-[1.2] tracking-tight text-foreground sm:text-2xl">
               {hubTab === 'brands'
                 ? 'Marcas com que trabalho'
                 : hubTab === 'experience'
                   ? 'Minha experiência e projetos'
                   : 'Soluções que uso'}
             </h1>
-            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[#525252] sm:text-sm">
+            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
               {hubTab === 'brands'
                 ? 'Indique os fabricantes de equipamentos solares com quem você atua em projetos, instalações ou uso pessoal.'
                 : hubTab === 'experience'
@@ -150,7 +150,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0F62FE] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0043CE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F62FE] sm:min-h-[36px] sm:text-sm"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px] sm:text-sm"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Adicionar solução</span>
@@ -163,7 +163,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
       <div
         role="tablist"
         aria-label="Seções da Central do avaliador"
-        className="flex items-center gap-1 border-b border-[#E0E0E0] bg-white px-4 sm:px-6"
+        className="flex items-center gap-1 border-b border-border/60 bg-card px-4 sm:px-6"
       >
         <button
           type="button"
@@ -173,13 +173,13 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
           className={cn(
             'inline-flex min-h-[44px] items-center gap-2 border-b-2 px-4 text-xs font-semibold transition-colors sm:text-sm',
             hubTab === 'solutions'
-              ? 'border-[#0F62FE] text-[#0F62FE]'
-              : 'border-transparent text-[#525252] hover:text-[#161616]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
           )}
         >
           <span>Equipamentos e soluções</span>
           {solutions.length > 0 && (
-            <span className="rounded bg-[#F4F7FB] px-1.5 py-0.5 text-[11px] tabular-nums text-[#525252]">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
               {solutions.length}
             </span>
           )}
@@ -193,8 +193,8 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
           className={cn(
             'inline-flex min-h-[44px] items-center gap-2 border-b-2 px-4 text-xs font-semibold transition-colors sm:text-sm',
             hubTab === 'brands'
-              ? 'border-[#0F62FE] text-[#0F62FE]'
-              : 'border-transparent text-[#525252] hover:text-[#161616]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
           )}
         >
           <span>Marcas com que trabalho</span>
@@ -208,8 +208,8 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
           className={cn(
             'inline-flex min-h-[44px] items-center gap-2 border-b-2 px-4 text-xs font-semibold transition-colors sm:text-sm',
             hubTab === 'experience'
-              ? 'border-[#0F62FE] text-[#0F62FE]'
-              : 'border-transparent text-[#525252] hover:text-[#161616]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
           )}
         >
           <span>Minha experiência e projetos</span>
@@ -234,7 +234,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
           {solutionsError && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 border-l-[3px] border-[#DA1E28] bg-[#FFF1F1] px-4 py-3 text-xs text-[#A2191F]"
+              className="flex flex-wrap items-center justify-between gap-2 border-l-[3px] border-danger bg-danger/10 px-4 py-3 text-xs text-danger"
             >
               <span className="flex items-center gap-2 font-medium">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -243,7 +243,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
               <button
                 type="button"
                 onClick={onRefresh}
-                className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold underline underline-offset-2 hover:text-[#750E13]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold underline underline-offset-2 hover:text-danger"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Tentar novamente</span>
@@ -256,7 +256,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
               <div
                 role="tablist"
                 aria-label="Filtrar soluções por categoria"
-                className="flex items-center gap-1 overflow-x-auto border-b border-[#E0E0E0]"
+                className="flex items-center gap-1 overflow-x-auto border-b border-border/60"
               >
                 {CATEGORY_TABS.map((tab) => {
                   const isSelected = activeTab === tab.id;
@@ -268,15 +268,15 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                       aria-selected={isSelected}
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        'inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0F62FE] sm:min-h-[36px] sm:text-sm',
+                        'inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:min-h-[36px] sm:text-sm',
                         isSelected
-                          ? 'border-[#0F62FE] text-[#0F62FE]'
-                          : 'border-transparent text-[#525252] hover:text-[#161616]'
+                          ? 'border-primary text-primary'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
                       )}
                     >
                       <span>{tab.label}</span>
                       {tab.id === 'all' && !solutionsLoading && !metricsUnavailable && (
-                        <span className="rounded bg-[#F4F7FB] px-1.5 py-0.5 text-[11px] tabular-nums text-[#525252]">
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
                           {solutions.length}
                         </span>
                       )}
@@ -290,18 +290,18 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                   {[0, 1, 2].map((item) => (
                     <div
                       key={item}
-                      className="h-16 animate-pulse rounded-lg border border-[#DDE5EF] bg-[#F4F7FB]"
+                      className="h-16 animate-pulse rounded-lg border border-border/70 bg-muted"
                     />
                   ))}
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#C6C6C6] bg-white px-6 py-10 text-center">
-                  <p className="text-sm font-semibold text-[#161616]">
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center">
+                  <p className="text-sm font-semibold text-foreground">
                     {solutions.length === 0
                       ? 'Nenhuma solução cadastrada.'
                       : 'Nenhuma solução encontrada nesta categoria.'}
                   </p>
-                  <p className="mt-1 max-w-sm text-xs leading-5 text-[#525252]">
+                  <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
                     {solutions.length === 0
                       ? 'Adicione equipamentos ou serviços que você utiliza de fato.'
                       : 'Selecione outra categoria acima ou cadastre um novo item.'}
@@ -310,7 +310,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                     <button
                       type="button"
                       onClick={() => setModalOpen(true)}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F62FE] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0043CE] sm:min-h-[36px]"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary/90 sm:min-h-[36px]"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Adicionar primeira solução</span>
@@ -319,7 +319,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                       <button
                         type="button"
                         onClick={() => setActiveTab('all')}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#C6C6C6] bg-white px-4 text-xs font-semibold text-[#0F2F64] transition-colors hover:bg-[#EDF5FF] sm:min-h-[36px]"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:bg-primary/10 sm:min-h-[36px]"
                       >
                         Ver todas
                       </button>
@@ -337,7 +337,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                     return (
                       <li
                         key={solution.id}
-                        className="flex min-h-[64px] flex-wrap items-center justify-between gap-3 rounded-lg border border-[#DDE5EF] bg-white px-4 py-3 transition-colors hover:border-[#A6C8FF]"
+                        className="flex min-h-[64px] flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-card px-4 py-3 transition-colors hover:border-primary/30"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <SolutionIdentityAvatar
@@ -347,16 +347,16 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="truncate text-sm font-semibold text-[#161616]">
+                              <h2 className="truncate text-sm font-semibold text-foreground">
                                 {solution.name || 'Solução sem nome'}
                               </h2>
                               {solution.category && (
-                                <span className="inline-flex items-center rounded border border-[#DDE5EF] bg-[#F4F7FB] px-2 py-0.5 text-[11px] font-medium text-[#525252]">
+                                <span className="inline-flex items-center rounded border border-border/70 bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                                   {solution.category}
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-[#6F6F6F]">
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {typeLabel}
                               {formattedDate ? ` · Adicionado em ${formattedDate}` : ''}
                             </p>
@@ -368,8 +368,8 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                             className={cn(
                               'inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold',
                               isVerified
-                                ? 'border-[#A7F0BA] bg-[#DEFBE6] text-[#0E6027]'
-                                : 'border-[#D0E2FF] bg-[#EDF5FF] text-[#0043CE]'
+                                ? 'border-success/30 bg-success/10 text-success'
+                                : 'border-primary/20 bg-primary/10 text-primary'
                             )}
                           >
                             {isVerified ? 'Verificada' : 'Uso declarado'}
@@ -384,7 +384,7 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
                             }}
                             disabled={isRemoving}
                             aria-label={`Remover ${solution.name || 'solução'}`}
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded px-2 text-xs font-medium text-[#525252] transition-colors hover:bg-[#FFF1F1] hover:text-[#DA1E28] disabled:opacity-50 sm:min-h-[32px]"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-50 sm:min-h-[32px]"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{isRemoving ? 'Removendo...' : 'Remover'}</span>
@@ -398,31 +398,31 @@ export function SolutionsWorkspace({ initialHubTab = 'solutions' }: SolutionsWor
             </section>
 
             <aside className="space-y-4">
-              <div className="rounded-lg border border-[#DDE5EF] border-l-[3px] border-l-[#0F62FE] bg-white p-4">
-                <h2 className="text-sm font-semibold text-[#0F2F64]">
+              <div className="rounded-lg border border-border/70 border-l-[3px] border-l-primary bg-card p-4">
+                <h2 className="text-sm font-semibold text-foreground">
                   Como funciona o registro
                 </h2>
-                <p className="mt-1.5 text-xs leading-5 text-[#525252]">
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
                   As soluções cadastradas registram equipamentos, marcas e serviços autodeclarados por
                   você e não concedem selo oficial automaticamente.
                 </p>
-                <p className="mt-2 text-xs leading-5 text-[#525252]">
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
                   O cálculo do Green Score considera exclusivamente avaliações aprovadas, votos úteis
                   recebidos e preenchimento do perfil.
                 </p>
               </div>
 
-              <div className="rounded-lg border border-[#DDE5EF] bg-white p-4">
-                <h2 className="text-sm font-semibold text-[#0F2F64]">Categorias atendidas</h2>
-                <ul className="mt-2.5 space-y-1.5 text-xs text-[#525252]">
+              <div className="rounded-lg border border-border/70 bg-card p-4">
+                <h2 className="text-sm font-semibold text-foreground">Categorias atendidas</h2>
+                <ul className="mt-2.5 space-y-1.5 text-xs text-muted-foreground">
                   {SUPPORTED_CATEGORIES.map((category) => (
                     <li
                       key={category}
-                      className="flex items-center gap-2 border-b border-[#F4F7FB] pb-1.5 last:border-0 last:pb-0"
+                      className="flex items-center gap-2 border-b border-muted pb-1.5 last:border-0 last:pb-0"
                     >
                       <span
                         aria-hidden="true"
-                        className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#0F62FE]"
+                        className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-primary"
                       />
                       <span>{category}</span>
                     </li>

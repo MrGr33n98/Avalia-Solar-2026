@@ -16,6 +16,7 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
     expect(reviewerNavItems.map((item) => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'chat',
       'solutions',
       'achievements',
       'profile',
@@ -29,6 +30,15 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
         analyticsKey: 'reviewer_nav_achievements',
       })
     );
+  });
+
+  it('keeps Chat and Perfil in the PWA bottom bar in reviews-only mode', () => {
+    expect(mobileBottomNavItems.map((item) => item.id)).toEqual([
+      'dashboard',
+      'reviews',
+      'chat',
+      'profile',
+    ]);
   });
 
   it('places Conquistas in mobile Mais without expanding the bottom bar', () => {

@@ -26,7 +26,7 @@ export function ReviewerMobileNav() {
       {/* Bottom navigation bar */}
       <nav
         className={cn(
-          'fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 lg:hidden',
+          'fixed bottom-0 left-0 right-0 z-50 border-t border-border/70 bg-card/95 backdrop-blur-md lg:hidden',
           'pb-[max(0px,env(safe-area-inset-bottom,0px))]'
         )}
         aria-label={t("Navegação do painel")}
@@ -47,14 +47,14 @@ export function ReviewerMobileNav() {
                 className={cn(
                   'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[44px] min-h-[44px] transition-colors group',
                   active
-                    ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium'
+                    ? 'text-primary font-semibold'
+                    : 'text-muted-foreground hover:text-foreground font-medium'
                 )}
               >
                 {/* Indicador de aba ativa no topo */}
                 {active && (
                   <span
-                    className="absolute top-0 h-0.5 w-6 rounded-full bg-blue-600 dark:bg-blue-400"
+                    className="absolute top-0 h-0.5 w-6 rounded-full bg-primary"
                     aria-hidden="true"
                   />
                 )}
@@ -69,15 +69,9 @@ export function ReviewerMobileNav() {
                         : 'stroke-[1.6] group-hover:scale-105'
                     )}
                   />
-                  {item.id === 'chat' && (
-                    <span
-                      className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
-                      aria-hidden="true"
-                    />
-                  )}
                 </div>
 
-                <span className="text-[10px] leading-tight tracking-tight whitespace-nowrap truncate max-w-[60px]">
+                <span className="mt-0.5 max-w-[64px] truncate whitespace-nowrap text-[11px] leading-tight">
                   {labelText}
                 </span>
               </Link>
@@ -88,16 +82,18 @@ export function ReviewerMobileNav() {
           {mobileDrawerItems.length > 0 && <button
             type="button"
             onClick={() => setDrawerOpen(true)}
+            aria-expanded={drawerOpen}
+            aria-haspopup="dialog"
             className={cn(
               'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[48px] min-h-[44px] transition-colors group',
               drawerOpen
-                ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium'
+                ? 'text-primary font-semibold'
+                : 'text-muted-foreground hover:text-foreground font-medium'
             )}
           >
             {drawerOpen && (
               <span
-                className="absolute top-0 h-0.5 w-6 rounded-full bg-blue-600 dark:bg-blue-400"
+                className="absolute top-0 h-0.5 w-6 rounded-full bg-primary"
                 aria-hidden="true"
               />
             )}
@@ -110,7 +106,7 @@ export function ReviewerMobileNav() {
                 )}
               />
             </div>
-            <span className="text-[10px] leading-tight tracking-tight whitespace-nowrap">
+            <span className="mt-0.5 whitespace-nowrap text-[11px] leading-tight">
               {t("Mais")}
             </span>
           </button>}
@@ -120,6 +116,7 @@ export function ReviewerMobileNav() {
       {/* Drawer overlay */}
       {drawerOpen && (
         <div
+          aria-hidden="true"
           className="fixed inset-0 z-[60] bg-black/40 lg:hidden"
           onClick={() => setDrawerOpen(false)}
         />
@@ -127,20 +124,23 @@ export function ReviewerMobileNav() {
 
       {/* Drawer */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Mais opções")}
         className={cn(
-          'fixed bottom-0 left-0 right-0 z-[70] bg-white rounded-t-2xl transition-transform duration-300 lg:hidden',
+          'fixed bottom-0 left-0 right-0 z-[70] rounded-t-2xl border-t border-border/70 bg-card transition-[transform,visibility] duration-300 motion-reduce:transition-none lg:hidden',
           'pb-[var(--safe-area-inset-bottom)]',
-          drawerOpen ? 'translate-y-0' : 'translate-y-full'
+          drawerOpen ? 'visible translate-y-0' : 'invisible translate-y-full'
         )}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-          <span className="text-base font-semibold text-slate-900">{t("Mais opções")}</span>
+        <div className="flex items-center justify-between border-b border-border/60 px-5 py-3">
+          <span className="text-sm font-semibold text-foreground">{t("Mais opções")}</span>
           <button
             onClick={() => setDrawerOpen(false)}
-            className="min-h-11 min-w-11 rounded-lg p-2 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            className="min-h-11 min-w-11 rounded-lg p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             aria-label={t("Fechar menu")}
           >
-            <X className="h-5 w-5 text-slate-500" />
+            <X className="h-5 w-5 text-muted-foreground" />
           </button>
         </div>
 
@@ -155,14 +155,14 @@ export function ReviewerMobileNav() {
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors',
-                      active ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-50'
+                      'flex min-h-11 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors',
+                      active ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted'
                     )}
                   >
-                    <Icon className={cn('h-5 w-5', active ? 'text-blue-600' : 'text-slate-400')} />
+                    <Icon className={cn('h-5 w-5', active ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
                     <span>{t(item.label)}</span>
                     {item.badge === 'dot' && (
-                      <span className="ml-auto h-2 w-2 rounded-full bg-blue-600" />
+                      <span className="ml-auto h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
                     )}
                   </Link>
                 </li>

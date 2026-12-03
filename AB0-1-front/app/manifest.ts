@@ -3,9 +3,11 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: 'avalia-solar-dashboard',
-    name: 'Avalia Solar — Dashboard Empresarial',
+    // start_url /dashboard já leva o avaliador (sem empresa) para /review-dashboard.
+    name: 'Avalia Solar',
     short_name: 'Avalia Solar',
-    description: 'Painel empresarial do Avalia Solar: avaliações, leads, ranking e performance.',
+    description:
+      'Avalia Solar: painel da empresa e do avaliador — avaliações, conversas, ranking e performance.',
     start_url: '/dashboard',
     scope: '/',
     display: 'standalone',

@@ -165,7 +165,9 @@ const fullReviewerNavItems: ReviewerNavItem[] = [
  * Single source for desktop sidebar, mobile bar/drawer and reviewer avatar menu.
  */
 // Achievements remains part of the core reviewer identity, even in reviews-only mode.
-const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'solutions', 'achievements', 'profile'];
+// Chat (conversas com empresas) fica na barra inferior do PWA mesmo sem a capability
+// comercial: /chat atende o avaliador (role `review`) sem depender de Propostas.
+const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'chat', 'solutions', 'achievements', 'profile'];
 // Capability comercial (Spec 034): Propostas e Chat entram sem reativar Creator/Social.
 const BUYER_COMMERCE_MVP_ORDER = [
   'dashboard',
@@ -222,8 +224,10 @@ export function resolveActiveNavId(
   const ids = new Set(items.map((item) => item.id));
   const inProposals = pathname === PROPOSALS_PATH || pathname.startsWith(`${PROPOSALS_PATH}/`);
   if (inProposals) {
+    // Sem a capability comercial, nenhuma aba representa Propostas (nem a conversa dela).
+    if (!ids.has('proposals')) return null;
     if (searchParams?.get('view') === 'conversation' && ids.has('chat')) return 'chat';
-    if (ids.has('proposals')) return 'proposals';
+    return 'proposals';
   }
   if (pathname === '/chat' || pathname.startsWith('/chat/')) return ids.has('chat') ? 'chat' : null;
   if (pathname === '/review-dashboard' || pathname === '/review-dashboard/') {
