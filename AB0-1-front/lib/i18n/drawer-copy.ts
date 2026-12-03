@@ -2,6 +2,11 @@ import type { Locale } from './navigation';
 
 export const DRAWER_COPY = {
   "pt-BR": {
+    "explore": "Explorar",
+    "advertisePlans": "Anunciar e planos",
+    "advertiseHint": "Apareça para quem está comparando",
+    "helpAbout": "Ajuda e sobre",
+    "viewPanel": "Ver meu painel",
     "backCategories": "Voltar para categorias",
     "backMain": "Voltar ao menu principal",
     "searchCategories": "Buscar categorias",
@@ -33,6 +38,11 @@ export const DRAWER_COPY = {
     "viewIn": "Ver tudo em {name}"
   },
   "en": {
+    "explore": "Explore",
+    "advertisePlans": "Advertise and plans",
+    "advertiseHint": "Get seen by people comparing options",
+    "helpAbout": "Help and about",
+    "viewPanel": "View my dashboard",
     "backCategories": "Back to categories",
     "backMain": "Back to main menu",
     "searchCategories": "Search categories",
@@ -64,6 +74,11 @@ export const DRAWER_COPY = {
     "viewIn": "View all in {name}"
   },
   "es": {
+    "explore": "Explorar",
+    "advertisePlans": "Anunciar y planes",
+    "advertiseHint": "Aparece ante quien está comparando",
+    "helpAbout": "Ayuda y acerca de",
+    "viewPanel": "Ver mi panel",
     "backCategories": "Volver a categorías",
     "backMain": "Volver al menú principal",
     "searchCategories": "Buscar categorías",
@@ -95,6 +110,11 @@ export const DRAWER_COPY = {
     "viewIn": "Ver todo en {name}"
   },
   "pt-PT": {
+    "explore": "Explorar",
+    "advertisePlans": "Anunciar e planos",
+    "advertiseHint": "Apareça a quem está a comparar",
+    "helpAbout": "Ajuda e sobre",
+    "viewPanel": "Ver o meu painel",
     "backCategories": "Voltar às categorias",
     "backMain": "Voltar ao menu principal",
     "searchCategories": "Pesquisar categorias",
@@ -126,6 +146,11 @@ export const DRAWER_COPY = {
     "viewIn": "Ver tudo em {name}"
   },
   "zh-CN": {
+    "explore": "探索",
+    "advertisePlans": "投放广告与套餐",
+    "advertiseHint": "让正在比较的用户看到您",
+    "helpAbout": "帮助与关于",
+    "viewPanel": "查看我的面板",
     "backCategories": "返回分类",
     "backMain": "返回主菜单",
     "searchCategories": "搜索分类",
@@ -156,4 +181,4 @@ export const DRAWER_COPY = {
     "searchIn": "在 {name} 中搜索",
     "viewIn": "查看 {name} 中的全部内容"
   }
-} satisfies Record<Locale, Record<"backCategories" | "backMain" | "searchCategories" | "viewAll" | "signInCategories" | "compareCompanies" | "dashboard" | "saved" | "reviews" | "proposals" | "settings" | "guestIntro" | "signIn" | "register" | "marketplace" | "marketplaceNav" | "account" | "discover" | "advertise" | "plans" | "institutional" | "help" | "about" | "logout" | "maintenance" | "maintenanceBody" | "reload" | "searchIn" | "viewIn", string>>;
+} satisfies Record<Locale, Record<"explore" | "advertisePlans" | "advertiseHint" | "helpAbout" | "viewPanel" | "backCategories" | "backMain" | "searchCategories" | "viewAll" | "signInCategories" | "compareCompanies" | "dashboard" | "saved" | "reviews" | "proposals" | "settings" | "guestIntro" | "signIn" | "register" | "marketplace" | "marketplaceNav" | "account" | "discover" | "advertise" | "plans" | "institutional" | "help" | "about" | "logout" | "maintenance" | "maintenanceBody" | "reload" | "searchIn" | "viewIn", string>>;

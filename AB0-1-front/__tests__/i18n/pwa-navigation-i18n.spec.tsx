@@ -135,16 +135,15 @@ describe('PWA navigation, mega menu, account menu, and company cards i18n', () =
     ).toBeInTheDocument();
     expect(screen.getByText('Sign in')).toBeInTheDocument();
     expect(screen.getByText('Create account')).toBeInTheDocument();
-    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(screen.getByText('Explore')).toBeInTheDocument();
     expect(screen.getByText('Companies')).toBeInTheDocument();
-    expect(screen.getByText('Compare companies')).toBeInTheDocument();
+    expect(screen.getByText('Products')).toBeInTheDocument();
     expect(screen.getByText('Categories')).toBeInTheDocument();
-    expect(screen.getByText('Discover')).toBeInTheDocument();
+    expect(screen.getByText('Help and about')).toBeInTheDocument();
     expect(screen.getByText('How it works')).toBeInTheDocument();
     expect(screen.getByText('Content')).toBeInTheDocument();
     expect(screen.getByText('For businesses')).toBeInTheDocument();
-    expect(screen.getByText('Advertise on Avalia Solar')).toBeInTheDocument();
-    expect(screen.getByText('Plans and benefits')).toBeInTheDocument();
+    expect(screen.getByText('Advertise and plans')).toBeInTheDocument();
     expect(screen.getByText('Help and support')).toBeInTheDocument();
     expect(screen.getByText('About Avalia Solar')).toBeInTheDocument();
 
@@ -166,13 +165,13 @@ describe('PWA navigation, mega menu, account menu, and company cards i18n', () =
     mockLocaleState = { enabled: true, locale: 'es' };
     const { rerender } = render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
     expect(screen.getByText('Iniciar sesión')).toBeInTheDocument();
-    expect(screen.getByText('Anunciar en Avalia Solar')).toBeInTheDocument();
+    expect(screen.getByText('Anunciar y planes')).toBeInTheDocument();
     expect(screen.getByText('Ayuda y soporte')).toBeInTheDocument();
 
     mockLocaleState = { enabled: true, locale: 'zh-CN' };
     rerender(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
     expect(screen.getByText('登录账户')).toBeInTheDocument();
-    expect(screen.getByText('在 Avalia Solar 投放广告')).toBeInTheDocument();
+    expect(screen.getByText('投放广告与套餐')).toBeInTheDocument();
     expect(screen.getByText('帮助与支持')).toBeInTheDocument();
   });
 

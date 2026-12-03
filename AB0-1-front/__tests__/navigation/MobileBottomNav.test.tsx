@@ -79,8 +79,8 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
     mockUnreadMessagesCount = 0;
   });
 
-  describe('Renderização e Estrutura dos 6 Itens conforme Autenticação', () => {
-    it('renderiza os 6 itens com a aba "Entrar" para usuário não autenticado', () => {
+  describe('Renderização e Estrutura dos 4 Itens conforme Autenticação', () => {
+    it('renderiza os 4 itens com a aba "Entrar" para usuário não autenticado', () => {
       mockIsAuthenticated = false;
       render(<MobileBottomNav />);
 
@@ -90,23 +90,24 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       expect(nav).toHaveAttribute('aria-label', 'Navegação principal');
 
       expect(screen.getByTestId('mobile-nav-home')).toBeInTheDocument();
-      expect(screen.getByTestId('mobile-nav-companies')).toBeInTheDocument();
-      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('href', '/products');
-      expect(screen.getByTestId('mobile-nav-search')).toBeInTheDocument();
+      expect(screen.getByTestId('mobile-nav-explore')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-compare')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-login')).toBeInTheDocument();
       expect(screen.queryByTestId('mobile-nav-messages')).not.toBeInTheDocument();
 
+      // Empresas, Produtos e Buscar foram consolidados em Explorar (/search com abas) e no menu ☰.
+      expect(screen.queryByTestId('mobile-nav-companies')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mobile-nav-products')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mobile-nav-search')).not.toBeInTheDocument();
+
       expect(screen.getByText('Início')).toBeInTheDocument();
-      expect(screen.getByText('Empresas')).toBeInTheDocument();
-      expect(screen.getByText('Produtos')).toBeInTheDocument();
-      expect(screen.getByText('Buscar')).toBeInTheDocument();
+      expect(screen.getByText('Explorar')).toBeInTheDocument();
       expect(screen.getByText('Comparar')).toBeInTheDocument();
       expect(screen.getByText('Entrar')).toBeInTheDocument();
       expect(screen.queryByText('Mensagens')).not.toBeInTheDocument();
     });
 
-    it('renderiza os 6 itens com a aba "Mensagens" para usuário autenticado', () => {
+    it('renderiza os 4 itens com a aba "Mensagens" para usuário autenticado', () => {
       mockIsAuthenticated = true;
       render(<MobileBottomNav />);
 
@@ -122,30 +123,26 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       mockPathname = '/';
       const { rerender } = render(<MobileBottomNav />);
       expect(screen.getByTestId('mobile-nav-home')).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByTestId('mobile-nav-companies')).not.toHaveAttribute('aria-current');
+      expect(screen.getByTestId('mobile-nav-explore')).not.toHaveAttribute('aria-current');
 
-      mockPathname = '/companies';
-      rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-companies')).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByTestId('mobile-nav-home')).not.toHaveAttribute('aria-current');
-
-      mockPathname = '/products/example-product';
-      rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('aria-current', 'page');
-
-      mockPathname = '/en/products/example-product';
-      rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('href', '/en/products');
-      expect(screen.getByTestId('mobile-nav-products')).toHaveAttribute('aria-current', 'page');
+      // Explorar representa empresas, produtos e a busca
+      for (const path of [
+        '/companies',
+        '/companies/solar-prime',
+        '/products/example-product',
+        '/en/products/example-product',
+        '/search',
+      ]) {
+        mockPathname = path;
+        rerender(<MobileBottomNav />);
+        expect(screen.getByTestId('mobile-nav-explore')).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByTestId('mobile-nav-home')).not.toHaveAttribute('aria-current');
+      }
 
       mockPathname = '/en/products/compare';
       rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-products')).not.toHaveAttribute('aria-current');
+      expect(screen.getByTestId('mobile-nav-explore')).not.toHaveAttribute('aria-current');
       expect(screen.getByTestId('mobile-nav-compare')).toHaveAttribute('aria-current', 'page');
-
-      mockPathname = '/search';
-      rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-search')).toHaveAttribute('aria-current', 'page');
 
       mockPathname = '/compare';
       rerender(<MobileBottomNav />);
@@ -159,6 +156,20 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       mockPathname = '/login';
       rerender(<MobileBottomNav />);
       expect(screen.getByTestId('mobile-nav-login')).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('posiciona a lente de vidro no item ativo e a oculta quando nenhum item está ativo', () => {
+      mockPathname = '/companies';
+      const { rerender } = render(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-lens')).toHaveStyle({ left: '25%' });
+
+      mockPathname = '/compare';
+      rerender(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-lens')).toHaveStyle({ left: '50%' });
+
+      mockPathname = '/about';
+      rerender(<MobileBottomNav />);
+      expect(screen.queryByTestId('mobile-nav-lens')).not.toBeInTheDocument();
     });
   });
 
@@ -206,12 +217,12 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
   });
 
   describe('Zero Dead Actions (Tratamento de Cliques)', () => {
-    it('ao clicar em Buscar fora de /search, navega para /search', () => {
+    it('ao clicar em Explorar fora de /search, navega para /search (abas Empresas, Produtos e Avaliações)', () => {
       mockPathname = '/';
       render(<MobileBottomNav />);
 
-      const searchButton = screen.getByTestId('mobile-nav-search');
-      fireEvent.click(searchButton);
+      const exploreButton = screen.getByTestId('mobile-nav-explore');
+      fireEvent.click(exploreButton);
 
       expect(mockPush).toHaveBeenCalledWith('/search');
     });

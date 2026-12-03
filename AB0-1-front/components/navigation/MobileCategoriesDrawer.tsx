@@ -6,21 +6,18 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
-  ArrowRightLeft,
   BookOpen,
   Building2,
   ChevronRight,
   Grid2X2,
   HelpCircle,
-  Home,
   Info,
   LogOut,
   Megaphone,
   Package,
+  PlayCircle,
   RefreshCw,
   Search,
-  Settings,
-  Star,
   X,
   Zap,
 } from 'lucide-react';
@@ -39,15 +36,19 @@ import { DRAWER_COPY } from '@/lib/i18n/drawer-copy';
 import { localizeCategoryContent } from '@/lib/i18n/home-copy';
 import { NAVIGATION_MESSAGES, type Locale } from '@/lib/i18n/navigation';
 import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
+import { dashboardText } from '@/lib/i18n/dashboard-copy';
+import { canAccessReviewDashboard } from '@/lib/auth/role-access';
+import { reviewerNavItems } from '@/components/review-dashboard/reviewerNavigation';
+import { cn } from '@/lib/utils';
 
 type MobileMenuView = 'main' | 'categories';
 
-const MOBILE_NAV_ICON_SIZE = 26;
-const MOBILE_NAV_ICON_WRAPPER_CLASS = 'flex h-8 w-8 shrink-0 items-center justify-center';
-const MOBILE_NAV_ICON_CLASS = 'h-[26px] w-[26px] shrink-0 text-slate-950';
-const MOBILE_NAV_CHEVRON_CLASS = 'h-5 w-5 shrink-0 text-slate-400';
+const MOBILE_NAV_ICON_SIZE = 20;
+const MOBILE_NAV_ICON_WRAPPER_CLASS = 'flex h-6 w-6 shrink-0 items-center justify-center';
+const MOBILE_NAV_ICON_CLASS = 'h-5 w-5 shrink-0';
+const MOBILE_NAV_CHEVRON_CLASS = 'h-[18px] w-[18px] shrink-0 text-slate-400';
 const MOBILE_NAV_ITEM_CLASS =
-  'flex min-h-[50px] items-center gap-3.5 border-b border-slate-100 px-2';
+  'flex min-h-11 items-center gap-3 rounded-xl px-2 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 interface MobileCategoriesDrawerProps {
   isOpen: boolean;
@@ -116,7 +117,8 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
   const activeLocale: Locale = enabled ? locale : 'pt-BR';
   const copy = DRAWER_COPY[activeLocale];
   const messages = NAVIGATION_MESSAGES[activeLocale];
-  const currentLocale = localeFromPath(usePathname());
+  const pathname = usePathname();
+  const currentLocale = localeFromPath(pathname);
   const publicPath = (path: string) => publicNavigationPath(path, currentLocale);
   const { categories, loading, error } = useCategoriesTree();
   const [view, setView] = useState<MobileMenuView>('main');
@@ -179,9 +181,10 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
       <SheetContent
         id={id}
         side="left"
-        className="bottom-0 top-0 flex h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] flex-col gap-0 rounded-r-2xl border-r border-neutral-200 bg-[#fafafa] p-0 shadow-[8px_0_24px_rgba(0,0,0,0.08)] sm:w-[320px] [&>button]:hidden"
+        overlayClassName="glass-scrim bg-slate-950/30 backdrop-blur-[8px] backdrop-saturate-[1.4]"
+        className="bottom-0 top-0 flex h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] flex-col gap-0 rounded-r-2xl border-r border-border/70 bg-card p-0 shadow-[8px_0_24px_rgba(15,23,42,0.12)] sm:w-[320px] [&>button]:hidden"
       >
-        <header className="shrink-0 border-b border-slate-200 px-4 pb-4 pt-[max(1rem,var(--safe-area-inset-top))]">
+        <header className="shrink-0 border-b border-border/70 px-4 pb-3 pt-[max(0.75rem,var(--safe-area-inset-top))]">
           <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {view === 'categories' && (
@@ -245,6 +248,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
               onLogout={handleLogout}
               publicPath={publicPath}
               locale={activeLocale}
+              pathname={pathname}
             />
           ) : loading ? (
             <LoadingList />
@@ -290,35 +294,50 @@ function initialsFromName(name: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function isPathActive(pathname: string, href: string) {
+  const clean = href.split('#')[0].split('?')[0];
+  if (!clean || clean === '/') return false;
+  return pathname === clean || pathname.startsWith(`${clean}/`);
+}
+
 function DrawerLink({
   href,
   label,
   icon: Icon,
   onClose,
+  active = false,
 }: {
   href: string;
   label: string;
   icon: React.ElementType;
   onClose: () => void;
+  active?: boolean;
 }) {
   return (
     <Link
       href={href}
       onClick={onClose}
-      className={`${MOBILE_NAV_ITEM_CLASS} text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500`}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        MOBILE_NAV_ITEM_CLASS,
+        active ? 'bg-primary/10 font-semibold text-primary' : 'text-slate-900 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800'
+      )}
     >
       <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
-        <Icon className={MOBILE_NAV_ICON_CLASS} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
+        <Icon
+          className={cn(MOBILE_NAV_ICON_CLASS, active ? 'text-primary' : 'text-slate-600 dark:text-slate-300')}
+          size={MOBILE_NAV_ICON_SIZE}
+          strokeWidth={active ? 2.1 : 1.8}
+        />
       </span>
-      <span className="min-w-0 flex-1">{label}</span>
-      <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} strokeWidth={1.75} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </Link>
   );
 }
 
 function DrawerSectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-2 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+    <p className="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
       {children}
     </p>
   );
@@ -332,6 +351,7 @@ function MainMenu({
   onLogout,
   publicPath,
   locale,
+  pathname,
 }: {
   user: ReturnType<typeof useAuth>['user'];
   isAuthenticated: boolean;
@@ -340,58 +360,74 @@ function MainMenu({
   onLogout: () => Promise<void>;
   publicPath: (path: string) => string;
   locale: Locale;
+  pathname: string;
 }) {
   const copy = DRAWER_COPY[locale];
   const messages = NAVIGATION_MESSAGES[locale];
+  const current = pathname || '/';
 
-  const marketplaceLinks = [
-    { href: publicPath('/'), label: messages.home, icon: Home },
+  // Início e Comparar ficam na barra inferior; o menu leva ao restante.
+  const exploreLinks = [
     { href: publicPath('/companies'), label: messages.companies, icon: Building2 },
     { href: publicPath('/products'), label: messages.products, icon: Package },
-    { href: '/compare', label: copy.compareCompanies, icon: ArrowRightLeft },
   ];
 
-  const accountLinks = [
-    { href: '/review-dashboard', label: copy.dashboard, icon: Home },
-    { href: '/review-dashboard/favorites', label: copy.saved, icon: Building2 },
-    { href: '/review-dashboard/reviews', label: copy.reviews, icon: Star },
-    { href: '/review-dashboard/proposals', label: copy.proposals, icon: Megaphone },
-    { href: '/review-dashboard/settings', label: copy.settings, icon: Settings },
+  // Mesma fonte de verdade do sidebar do painel do avaliador.
+  const isReviewerArea = !!user && canAccessReviewDashboard(user.role);
+  const accountLinks = isReviewerArea
+    ? reviewerNavItems.map((item) => ({
+        href: item.href,
+        label: dashboardText(locale, item.label),
+        icon: item.icon,
+      }))
+    : user?.role === 'company'
+      ? [{ href: '/dashboard', label: copy.dashboard, icon: Zap }]
+      : [];
+  const panelHref = user?.role === 'company' ? '/dashboard' : '/review-dashboard';
+
+  const helpLinks = [
+    { href: '/#como-funciona', label: messages.howItWorks, icon: PlayCircle },
+    { href: publicPath('/blog'), label: messages.content, icon: BookOpen },
+    { href: '/help', label: copy.help, icon: HelpCircle },
+    { href: '/about', label: copy.about, icon: Info },
   ];
 
   return (
     <div data-testid="mobile-main-menu" className="pb-4">
       {isAuthenticated && user ? (
-        <div className="mb-2 flex items-center gap-3 border-b border-slate-200 px-1 pb-4">
+        <Link
+          href={panelHref}
+          onClick={onClose}
+          data-testid="mobile-drawer-user"
+          className="mb-1 flex items-center gap-3 rounded-xl border border-border/70 p-2.5 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-slate-800"
+        >
           {user.avatar_url ? (
             <Image
               src={getFullImageUrl(user.avatar_url)}
-              alt={user.name}
+              alt=""
               width={40}
               height={40}
               unoptimized
-              className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+              className="h-10 w-10 rounded-full border border-border object-cover"
             />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-950">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
               {initialsFromName(user.name)}
-            </div>
+            </span>
           )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-950">{user.name}</p>
-            <p className="truncate text-xs text-slate-500">{user.email}</p>
-          </div>
-          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-        </div>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-semibold text-slate-950 dark:text-white">{user.name}</span>
+            <span className="block truncate text-[13px] font-medium text-primary">{copy.viewPanel}</span>
+          </span>
+          <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} aria-hidden="true" />
+        </Link>
       ) : (
-        <div className="mb-3 border-b border-slate-200 pb-4">
-          <p className="max-w-[270px] text-sm leading-relaxed text-slate-600">
-            {copy.guestIntro}
-          </p>
-          <div className="mt-3 grid gap-2">
+        <div className="mb-1">
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{copy.guestIntro}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <Button
               asChild
-              className="h-11 bg-blue-600 text-sm font-semibold text-white shadow-none hover:bg-blue-700"
+              className="h-11 rounded-xl bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-none hover:bg-primary/90"
             >
               <Link href="/login" onClick={onClose}>
                 {copy.signIn}
@@ -400,7 +436,7 @@ function MainMenu({
             <Button
               asChild
               variant="outline"
-              className="h-11 border-slate-300 bg-white text-sm font-semibold text-slate-900 shadow-none hover:bg-slate-50"
+              className="h-11 rounded-xl border-slate-300 bg-white px-2 text-sm font-semibold text-slate-900 shadow-none hover:bg-slate-50"
             >
               <Link href="/register" onClick={onClose}>
                 {copy.register}
@@ -410,82 +446,67 @@ function MainMenu({
         </div>
       )}
 
-      <DrawerSectionLabel>{copy.marketplace}</DrawerSectionLabel>
-      <nav aria-label={copy.marketplaceNav}>
-        {marketplaceLinks.map((link) => (
-          <DrawerLink key={link.href} {...link} onClose={onClose} />
+      <DrawerSectionLabel>{copy.explore}</DrawerSectionLabel>
+      <nav aria-label={copy.explore}>
+        {exploreLinks.map((link) => (
+          <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
         ))}
         <button
           type="button"
           onClick={onOpenCategories}
+          aria-haspopup="true"
           data-testid="mobile-drawer-categories"
-          className={`${MOBILE_NAV_ITEM_CLASS} w-full text-left text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500`}
+          className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-slate-900 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800')}
         >
           <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
-            <Grid2X2
-              className={MOBILE_NAV_ICON_CLASS}
-              size={MOBILE_NAV_ICON_SIZE}
-              strokeWidth={1.8}
-            />
+            <Grid2X2 className={cn(MOBILE_NAV_ICON_CLASS, 'text-slate-600 dark:text-slate-300')} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
           </span>
           <span className="min-w-0 flex-1">{messages.categories}</span>
-          <ChevronRight
-            className={MOBILE_NAV_CHEVRON_CLASS}
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
+          <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </nav>
 
-      {isAuthenticated && user?.role === 'review' && (
+      {isAuthenticated && (
         <>
           <DrawerSectionLabel>{copy.account}</DrawerSectionLabel>
           <nav aria-label={copy.account}>
             {accountLinks.map((link) => (
-              <DrawerLink key={link.href} {...link} onClose={onClose} />
+              <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
             ))}
+            <button
+              type="button"
+              onClick={() => void onLogout()}
+              data-testid="mobile-drawer-logout"
+              className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-danger hover:bg-danger/10')}
+            >
+              <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
+                <LogOut className={MOBILE_NAV_ICON_CLASS} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 flex-1">{copy.logout}</span>
+            </button>
           </nav>
         </>
       )}
 
-      <DrawerSectionLabel>{copy.discover}</DrawerSectionLabel>
-      <nav aria-label={copy.discover}>
-        <DrawerLink href="/#como-funciona" label={messages.howItWorks} icon={Info} onClose={onClose} />
-        <DrawerLink href={publicPath('/blog')} label={messages.content} icon={BookOpen} onClose={onClose} />
-      </nav>
-
       <DrawerSectionLabel>{messages.forCompanies}</DrawerSectionLabel>
-      <nav aria-label={messages.forCompanies}>
-        <DrawerLink
-          href="/register"
-          label={copy.advertise}
-          icon={Megaphone}
-          onClose={onClose}
-        />
-        <DrawerLink href="/pricing" label={copy.plans} icon={Settings} onClose={onClose} />
-      </nav>
+      <Link
+        href="/pricing"
+        onClick={onClose}
+        data-testid="mobile-drawer-advertise"
+        className="flex items-center gap-3 rounded-xl border border-highlight/40 bg-highlight/10 p-3 transition-colors hover:bg-highlight/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Megaphone className="h-5 w-5 shrink-0 text-warning" strokeWidth={1.8} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-slate-950 dark:text-white">{copy.advertisePlans}</span>
+          <span className="block text-[13px] text-slate-600 dark:text-slate-300">{copy.advertiseHint}</span>
+        </span>
+      </Link>
 
-      <DrawerSectionLabel>{copy.institutional}</DrawerSectionLabel>
-      <nav aria-label={copy.institutional}>
-        <DrawerLink href="/help" label={copy.help} icon={HelpCircle} onClose={onClose} />
-        <DrawerLink href="/about" label={copy.about} icon={Info} onClose={onClose} />
-        {isAuthenticated && (
-          <button
-            type="button"
-            onClick={() => void onLogout()}
-            data-testid="mobile-drawer-logout"
-            className={`${MOBILE_NAV_ITEM_CLASS} w-full text-left text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500`}
-          >
-            <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
-              <LogOut
-                className={MOBILE_NAV_ICON_CLASS}
-                size={MOBILE_NAV_ICON_SIZE}
-                strokeWidth={1.8}
-              />
-            </span>
-            <span className="min-w-0 flex-1">{copy.logout}</span>
-          </button>
-        )}
+      <DrawerSectionLabel>{copy.helpAbout}</DrawerSectionLabel>
+      <nav aria-label={copy.helpAbout}>
+        {helpLinks.map((link) => (
+          <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
+        ))}
       </nav>
     </div>
   );
