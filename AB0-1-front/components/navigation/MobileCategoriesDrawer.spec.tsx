@@ -88,7 +88,18 @@ describe('MobileCategoriesDrawer Component', () => {
   it('exibe acesso direto ao catálogo de produtos no menu lateral', () => {
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
 
+    expect(screen.getByRole('link', { name: 'Empresas' })).toHaveAttribute('href', '/companies');
     expect(screen.getByRole('link', { name: 'Produtos' })).toHaveAttribute('href', '/products');
+  });
+
+  it('não repete os destinos da barra inferior e unifica anúncio e planos', () => {
+    render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
+
+    expect(screen.queryByRole('link', { name: 'Início' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Comparar empresas' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-drawer-advertise')).toHaveAttribute('href', '/pricing');
+    expect(screen.getByText('Anunciar e planos')).toBeInTheDocument();
+    expect(screen.getByText('Ajuda e sobre')).toBeInTheDocument();
   });
 
   it('renderiza categorias no drawer com os novos ícones 3D', () => {
