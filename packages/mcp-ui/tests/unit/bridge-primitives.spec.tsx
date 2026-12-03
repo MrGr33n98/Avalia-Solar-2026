@@ -38,7 +38,10 @@ describe('MCP Bridge & Design Primitives', () => {
     expect(screen.getByText('WE')).toBeInTheDocument();
     const img = container.querySelector('img')!;
     expect(img).toHaveAttribute('loading', 'eager');
+    expect(img).toHaveClass('as-avatar-image-pending');
+    expect(img).not.toHaveClass('as-sr-only');
     fireEvent.load(img);
+    expect(img).not.toHaveClass('as-avatar-image-pending');
     expect(screen.queryByText('WE')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Logotipo de WEG' })).toBeInTheDocument();
     rerender(<LogoAvatar name="GoodWe Brasil" logoUrl={url + '-new'} />);
