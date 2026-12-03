@@ -15,7 +15,7 @@ import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { Button } from '@/components/ui/button';
 import { Filter, Building2, ChevronRight, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -56,7 +56,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     brand: searchParams.get('brand_id') || 'all',
     priceRange: [
       Number(searchParams.get('price_min') || 0),
-      Number(searchParams.get('price_max') || 50000)
+      Number(searchParams.get('price_max') || 0)
     ] as [number, number],
     sort: searchParams.get('sort') || 'relevance',
     specs: {} as Record<string, ProductSpecFilterValue>,
@@ -84,7 +84,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
     brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
     price_min: debouncedPriceRange[0] > 0 ? debouncedPriceRange[0] : undefined,
-    price_max: debouncedPriceRange[1] > 0 && debouncedPriceRange[1] !== 50000 ? debouncedPriceRange[1] : undefined,
+    price_max: debouncedPriceRange[1] > 0 ? debouncedPriceRange[1] : undefined,
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
@@ -122,14 +122,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       ? 'Todas as categorias'
       : categoriesMeta.find((category) => String(category.id) === filters.category)?.name || 'Categoria selecionada';
 
-  // Update max price in filters when data loads
-  useEffect(() => {
-    if (maxPrice > 0 && filters.priceRange[1] === 50000) {
-      setFilters(prev => ({ ...prev, priceRange: [0, maxPrice] }));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxPrice]);
-
   // Sync filters to URL for shareability / back-navigation
   useEffect(() => {
     // On browser back/forward, the URL is authoritative. Never rewrite a
@@ -143,7 +135,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (filters.sort !== 'relevance') params.set('sort', filters.sort);
     if (currentPage > 1) params.set('page', String(currentPage));
     if (debouncedPriceRange[0] > 0) params.set('price_min', String(debouncedPriceRange[0]));
-    if (debouncedPriceRange[1] < maxPrice && debouncedPriceRange[1] !== 50000) params.set('price_max', String(debouncedPriceRange[1]));
+    if (debouncedPriceRange[1] > 0) params.set('price_max', String(debouncedPriceRange[1]));
     const nextUrl = `/products${params.toString() ? `?${params.toString()}` : ''}`;
     if (nextUrl !== `/products${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
       startTransition(() => router.replace(nextUrl, { scroll: false }));
@@ -169,10 +161,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       const nextBrand = searchParams.get('brand_id') || 'all';
       const nextSort = searchParams.get('sort') || 'relevance';
       const min = Number(searchParams.get('price_min') || 0);
-      const max = Number(searchParams.get('price_max') || (maxPrice > 0 ? maxPrice : 50000));
+      const max = Number(searchParams.get('price_max') || 0);
       const nextPriceRange: [number, number] = [
         Number.isFinite(min) && min >= 0 ? min : 0,
-        Number.isFinite(max) && max > 0 ? max : (maxPrice > 0 ? maxPrice : 50000),
+        Number.isFinite(max) && max > 0 ? max : 0,
       ];
       if (current.category === nextCategory && current.company === nextCompany &&
           current.brand === nextBrand && current.sort === nextSort &&
@@ -268,7 +260,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       category: 'all',
       company: 'all',
       brand: 'all',
-      priceRange: [0, maxPrice],
+      priceRange: [0, 0],
       sort: 'relevance',
       specs: {},
       minRating: 'all',
@@ -367,9 +359,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                   {labels.orderFilter}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-[300px] sm:w-[400px] overflow-y-auto bg-white p-6">
-                <div className="py-4">
-                  <ProductsFilters 
+              <SheetContent side="left" className="flex h-[100dvh] w-[90vw] max-w-[400px] flex-col gap-0 overflow-hidden bg-white p-0" aria-describedby={undefined}>
+                <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] pr-16">
+                  <SheetTitle className="text-base font-semibold">{labels.filters}</SheetTitle>
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+                  <ProductsFilters hideHeading 
                     filters={filters}
                     onFilterChange={handleFilterChange}
                     activeSpecFilters={filters.specs}
@@ -385,6 +380,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     companiesCount={0}
                   />
                 </div>
+                <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <Button variant="outline" className="min-h-11 flex-1" onClick={clearFilters}>{labels.clear}</Button>
+                  <SheetClose asChild><Button className="min-h-11 flex-1">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</Button></SheetClose>
+                </footer>
               </SheetContent>
             </Sheet>
           </div>
