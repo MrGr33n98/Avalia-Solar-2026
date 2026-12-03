@@ -23,12 +23,17 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   end
 
   def failure
-    message = CGI.escape(params[:message].to_s.presence || 'oauth_failed')
+    error_code = resolve_failure_code
+    Rails.logger.warn(
+      "[OmniAuth] failure host=#{request.host} " \
+      "strategy=#{request.env['omniauth.error.strategy']&.name || params[:strategy]} " \
+      "type=#{error_code} raw_type=#{request.env['omniauth.error.type']} " \
+      "detail=#{request.env['omniauth.error']&.message}"
+    )
+    message = CGI.escape(error_code)
     redirect_to "#{frontend_url}/auth/callback?status=error&message=#{message}",
                 allow_other_host: true
   end
-
-  private
 
   ALLOWED_OAUTH_ORIGINS = %w[
     https://www.avaliasolar.com.br
@@ -36,6 +41,9 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     https://app.avaliasolar.com.br
     https://crm.avaliasolar.com.br
   ].freeze
+  private_constant :ALLOWED_OAUTH_ORIGINS
+
+  private
 
   def default_frontend_url
     ENV.fetch('FRONTEND_ORIGIN', ENV.fetch('FRONTEND_URL', Rails.env.production? ? 'https://www.avaliasolar.com.br' : 'http://localhost:3000'))
@@ -47,24 +55,21 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   end
 
   def allowed_origin(raw_url)
-    return nil if raw_url.blank?
+    normalized = normalize_origin(raw_url)
+    return nil unless normalized
 
-    uri = URI.parse(raw_url.to_s.strip)
-    return nil unless %w[http https].include?(uri.scheme) && uri.host.present?
+    allowed_oauth_origins.include?(normalized) ? normalized : nil
+  end
 
-    normalized = "#{uri.scheme}://#{uri.host.downcase}"
-    normalized = "#{normalized}:#{uri.port}" if uri.port && ![80, 443].include?(uri.port)
-
-    allowed = ALLOWED_OAUTH_ORIGINS.dup
-    allowed << normalize_origin(default_frontend_url)
-    allowed.concat(%w[http://localhost:3000 http://127.0.0.1:3000]) unless Rails.env.production?
-
-    allowed.compact.include?(normalized) ? normalized : nil
-  rescue URI::InvalidURIError
-    nil
+  def allowed_oauth_origins
+    allowed = ALLOWED_OAUTH_ORIGINS + [normalize_origin(default_frontend_url)]
+    allowed.push('http://localhost:3000', 'http://127.0.0.1:3000') unless Rails.env.production?
+    allowed.compact
   end
 
   def normalize_origin(raw_url)
+    return nil if raw_url.blank?
+
     uri = URI.parse(raw_url.to_s.strip)
     return nil unless %w[http https].include?(uri.scheme) && uri.host.present?
 
@@ -83,10 +88,48 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     return_to = stored_location_for(:user)
     if oauth_authorize_return_to?(return_to)
       sign_in(:user, @user)
-      return redirect_to(return_to, allow_other_host: false)
+      redirect_target = mcp_authorize_return_url(return_to)
+      return redirect_to(redirect_target, allow_other_host: redirect_target != return_to)
     end
 
     redirect_to "#{frontend_url}/auth/callback?status=success", allow_other_host: true
+  end
+
+  def resolve_failure_code
+    raw_type = request.env['omniauth.error.type'].to_s.presence || params[:message].to_s.presence
+    error = request.env['omniauth.error']
+
+    return 'csrf_detected' if error.is_a?(NoMethodError) && raw_type&.include?('bytesize')
+    return raw_type if raw_type&.match?(/\A[a-z0-9_]{1,64}\z/i)
+
+    'oauth_failed'
+  end
+
+  def mcp_authorize_return_url(return_to)
+    uri = parsed_mcp_issuer_uri
+    return return_to unless uri
+
+    issuer_host = uri.host.downcase
+    return return_to if issuer_host == request.host.downcase || !trusted_mcp_issuer_host?(issuer_host)
+
+    base = "#{uri.scheme}://#{issuer_host}"
+    base = "#{base}:#{uri.port}" if uri.port && uri.port != 443
+    "#{base}#{return_to}"
+  end
+
+  def parsed_mcp_issuer_uri
+    raw_issuer = ENV['MCP_OAUTH_ISSUER'].to_s.strip
+    return nil if raw_issuer.blank?
+
+    uri = URI.parse(raw_issuer)
+    uri.is_a?(URI::HTTPS) && uri.host.present? ? uri : nil
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def trusted_mcp_issuer_host?(host)
+    host == 'avaliasolar.com.br' || host.end_with?('.avaliasolar.com.br') ||
+      allowed_origin("https://#{host}").present?
   end
 
   def blocked_oauth_redirect_url(user, provider_name)
