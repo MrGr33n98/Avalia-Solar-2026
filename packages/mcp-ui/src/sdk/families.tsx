@@ -320,7 +320,7 @@ export const MatrixPlotView: React.FC<{
               type="button"
               className="as-sdk-btn as-sdk-btn-content"
               aria-pressed={selected?.id === pt.id}
-              aria-label={pt.summary ? `${pt.label} — ${pt.summary}` : pt.label}
+              title={pt.summary || undefined}
               onClick={() => setSelectedId(pt.id)}
             >
               {pt.company ? <ASCompanyAvatar company={pt.company} size={32} decorative /> : null}
