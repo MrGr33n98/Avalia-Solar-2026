@@ -375,8 +375,8 @@ function MainMenu({
   // Mesma fonte de verdade do sidebar do painel do avaliador.
   const isReviewerArea = !!user && canAccessReviewDashboard(user.role);
   const accountLinks = isReviewerArea
-    ? reviewerNavItems.map((item) => ({
-        href: item.href,
+    ? reviewerNavItems.filter((item) => item.id !== 'chat').map((item) => ({
+        href: item.id === 'favorites' ? '/favorites' : item.href,
         label: dashboardText(locale, item.label),
         icon: item.icon,
       }))
