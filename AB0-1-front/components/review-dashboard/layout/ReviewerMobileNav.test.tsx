@@ -32,6 +32,15 @@ describe('ReviewerMobileNav', () => {
     expect(screen.getByRole('link', { name: /Propostas/ })).not.toHaveAttribute('aria-current');
   });
 
+  it('preserva o glass e a lente ativa na lista de mensagens', () => {
+    mockPathname = '/chat';
+    mockSearch = new URLSearchParams('');
+    render(<ReviewerMobileNav />);
+    expect(screen.getByTestId('reviewer-glass-nav')).toHaveClass('glass-surface', 'rounded-full');
+    expect(screen.getByTestId('reviewer-nav-lens')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Chat/ })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('usa /chat quando não há proposta aberta', () => {
     mockPathname = '/review-dashboard';
     mockSearch = new URLSearchParams('');
