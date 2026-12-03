@@ -58,7 +58,7 @@ export function ProposalStatusSummary({
   return (
     <section
       aria-label="Resumo de status"
-      className="grid w-full grid-cols-3 gap-2 sm:gap-3"
+      className="grid w-full grid-cols-3 gap-1.5 sm:gap-2"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -70,7 +70,7 @@ export function ProposalStatusSummary({
             aria-label={item.accessibleLabel}
             aria-pressed={item.isActive}
             className={cn(
-              'flex min-h-[64px] min-w-0 flex-col justify-center rounded-xl border bg-white p-2 text-left shadow-none transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-[72px] sm:p-3',
+              'flex min-h-[52px] min-w-0 flex-col justify-center rounded-lg border bg-white px-2 py-1.5 text-left shadow-none transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-[56px] sm:px-3 sm:py-2',
               item.isActive ? item.activeRing : 'border-slate-200/90'
             )}
           >
@@ -84,12 +84,12 @@ export function ProposalStatusSummary({
               >
                 <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
-              <div className="flex min-w-0 flex-col justify-center gap-0.5">
+              <div className="flex min-w-0 flex-col justify-center gap-0">
                 <span className="text-[11px] font-medium leading-4 text-slate-600 sm:text-xs">
                   {item.label}
                   {item.desktopSuffix && <span className="hidden lg:inline">{item.desktopSuffix}</span>}
                 </span>
-                <strong className="text-xl font-bold leading-6 tabular-nums text-slate-900 sm:text-2xl">
+                <strong className="text-xl font-bold leading-6 tabular-nums text-slate-900">
                   {item.count}
                 </strong>
               </div>
