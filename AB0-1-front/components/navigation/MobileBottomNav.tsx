@@ -3,7 +3,7 @@
 import React, { useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowRightLeft, Building2, Home, MessageCircle, Search, User } from 'lucide-react';
+import { ArrowRightLeft, Building2, Home, MessageCircle, Package, Search, User } from 'lucide-react';
 
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { formatNavigationCount } from '@/lib/i18n/navigation';
@@ -40,11 +40,14 @@ export default function MobileBottomNav() {
   const isCompaniesActive =
     (originalPath === '/companies' || originalPath?.startsWith('/companies/')) &&
     !originalPath?.startsWith('/companies/compare');
+  const isProductsActive =
+    (originalPath === '/products' || originalPath?.startsWith('/products/')) &&
+    !originalPath?.startsWith('/products/compare');
   const isSearchActive = pathname === '/search' || pathname?.startsWith('/search/');
   const isCompareActive =
-    pathname === '/compare' ||
-    pathname?.startsWith('/compare/') ||
-    pathname?.startsWith('/products/compare');
+    originalPath === '/compare' ||
+    originalPath?.startsWith('/compare/') ||
+    originalPath?.startsWith('/products/compare');
   const isMessagesActive = pathname === '/messages' || pathname?.startsWith('/messages/');
   const isLoginActive = pathname === '/login' || pathname?.startsWith('/login');
 
@@ -110,9 +113,9 @@ export default function MobileBottomNav() {
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-700 to-transparent"
       />
 
-      {/* Grid de 5 colunas com altura fixa e compacta */}
+      {/* Grid de 6 colunas com altura fixa e compacta */}
       <div
-        className="relative mx-auto grid max-w-md grid-cols-5 items-center px-1"
+        className="relative mx-auto grid max-w-md grid-cols-6 items-center px-1"
         style={{ height: `${MOBILE_NAV_HEIGHT}px` }}
       >
         {/* ======================================================
@@ -193,7 +196,46 @@ export default function MobileBottomNav() {
         </Link>
 
         {/* ======================================================
-            3. BUSCAR
+            3. PRODUTOS
+        ====================================================== */}
+        <Link
+          href={publicNavigationPath('/products', routeLocale)}
+          prefetch={true}
+          aria-current={isProductsActive ? 'page' : undefined}
+          aria-label={messages.productsLabel}
+          data-testid="mobile-nav-products"
+          className={commonItemClass}
+        >
+          <Package
+            className={cn(
+              'h-5 w-5 transition-transform duration-150 group-active:scale-90',
+              isProductsActive
+                ? 'text-blue-600 dark:text-blue-400 stroke-[2.25]'
+                : 'text-slate-500 dark:text-slate-400 stroke-[1.75] group-hover:text-slate-800 dark:group-hover:text-slate-200'
+            )}
+          />
+
+          <span
+            className={cn(
+              'truncate text-[11px] leading-tight transition-colors',
+              isProductsActive
+                ? 'font-semibold text-blue-600 dark:text-blue-400'
+                : 'font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+            )}
+          >
+            {messages.products}
+          </span>
+
+          {isProductsActive && (
+            <span
+              aria-hidden="true"
+              className="absolute bottom-1 h-[2.5px] w-4 rounded-full bg-blue-600 dark:bg-blue-400"
+            />
+          )}
+        </Link>
+
+        {/* ======================================================
+            4. BUSCAR
         ====================================================== */}
         <button
           type="button"
@@ -232,7 +274,7 @@ export default function MobileBottomNav() {
         </button>
 
         {/* ======================================================
-            4. COMPARAR
+            5. COMPARAR
         ====================================================== */}
         <button
           type="button"
@@ -288,7 +330,7 @@ export default function MobileBottomNav() {
         </button>
 
         {/* ======================================================
-            5. ENTRAR (DESLOGADO) / MENSAGENS (LOGADO)
+            6. ENTRAR (DESLOGADO) / MENSAGENS (LOGADO)
         ====================================================== */}
         {isAuthenticated ? (
           <button

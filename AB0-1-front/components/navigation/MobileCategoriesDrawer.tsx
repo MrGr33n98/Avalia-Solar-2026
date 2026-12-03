@@ -16,6 +16,7 @@ import {
   Info,
   LogOut,
   Megaphone,
+  Package,
   RefreshCw,
   Search,
   Settings,
@@ -346,6 +347,7 @@ function MainMenu({
   const marketplaceLinks = [
     { href: publicPath('/'), label: messages.home, icon: Home },
     { href: publicPath('/companies'), label: messages.companies, icon: Building2 },
+    { href: publicPath('/products'), label: messages.products, icon: Package },
     { href: '/compare', label: copy.compareCompanies, icon: ArrowRightLeft },
   ];
 
