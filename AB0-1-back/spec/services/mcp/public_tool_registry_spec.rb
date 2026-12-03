@@ -10,20 +10,10 @@ RSpec.describe Mcp::PublicToolRegistry do
       list_solar_categories
       get_integrator_reputation
       compare_integrators
-      compare_battlecard
-      get_market_radar
-      get_reputation_intelligence
-      get_company_copilot
-      get_company_operations
-      get_enterprise_analytics
-      get_enterprise_simulator
-      get_enterprise_review
-      smart_company_match
-      analyze_solar_quote
     ]
   end
 
-  it 'lists all public, read-only tools without exposing internal dispatcher names' do
+  it 'lists exactly five public, read-only tools without exposing internal dispatcher names' do
     expect(described_class.names).to match_array(public_names)
     expect(described_class.list.map { |tool| tool.fetch('name') }).to eq(public_names)
     expect(described_class.names).not_to include(
@@ -32,6 +22,31 @@ RSpec.describe Mcp::PublicToolRegistry do
     )
     expect(described_class.find('bulk_lead_export')).to be_nil
     expect(described_class.find('revenue_search_accounts')).to be_nil
+  end
+
+  context 'superfícies v2 (spec-032)' do
+    before { allow(ENV).to receive(:[]).and_call_original }
+
+    it 'ficam fora do catálogo enquanto MCP_PUBLIC_SDK_V2_ENABLED estiver desligada' do
+      expect(described_class.names).not_to include(*described_class::SDK_V2_PUBLIC_NAMES)
+      expect(described_class.find('get_market_radar')).to be_nil
+    end
+
+    it 'listam somente as cinco públicas quando a flag está ligada' do
+      allow(ENV).to receive(:[]).with(described_class::SDK_V2_FLAG).and_return('true')
+
+      expect(described_class.names).to eq(public_names + described_class::SDK_V2_PUBLIC_NAMES)
+      expect(described_class.list.map { |tool| tool.fetch('name') }).to eq(described_class.names)
+    end
+
+    it 'nunca expõem superfícies com dados do tenant, mesmo com a flag ligada' do
+      allow(ENV).to receive(:[]).with(described_class::SDK_V2_FLAG).and_return('true')
+
+      described_class::TENANT_SCOPED_NAMES.each do |name|
+        expect(described_class.names).not_to include(name)
+        expect(described_class.find(name)).to be_nil
+      end
+    end
   end
 
   it 'marks all public tools as read-only and declares strictly scoped JSON object inputs' do

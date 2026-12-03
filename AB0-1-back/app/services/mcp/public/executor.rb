@@ -18,11 +18,6 @@ module Mcp
         compare_battlecard
         get_market_radar
         get_reputation_intelligence
-        get_company_copilot
-        get_company_operations
-        get_enterprise_analytics
-        get_enterprise_simulator
-        get_enterprise_review
         smart_company_match
         analyze_solar_quote
       ].freeze
@@ -30,11 +25,6 @@ module Mcp
       SDK_V2_TOOLS = %w[
         get_market_radar
         get_reputation_intelligence
-        get_company_copilot
-        get_company_operations
-        get_enterprise_analytics
-        get_enterprise_simulator
-        get_enterprise_review
         smart_company_match
         analyze_solar_quote
       ].freeze

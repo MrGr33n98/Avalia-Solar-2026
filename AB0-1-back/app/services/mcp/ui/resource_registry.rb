@@ -162,7 +162,20 @@ module Mcp
       ).freeze
       URI_INDEX = SURFACES.values.index_by { |entry| entry[:uri] }.freeze
 
-      CANARY_FLAGS = %w[MCP_UI_STOREFRONT_ENABLED].freeze
+      # Superfícies novas ficam desligadas até o canary (ENV == 'true').
+      CANARY_FLAGS = %w[
+        MCP_UI_STOREFRONT_ENABLED
+        MCP_UI_BATTLECARD_ENABLED
+        MCP_UI_MARKET_RADAR_ENABLED
+        MCP_UI_REPUTATION_INTELLIGENCE_ENABLED
+        MCP_UI_COMPANY_COPILOT_ENABLED
+        MCP_UI_COMPANY_OPERATIONS_ENABLED
+        MCP_UI_ENTERPRISE_ANALYTICS_ENABLED
+        MCP_UI_ENTERPRISE_SIMULATOR_ENABLED
+        MCP_UI_ENTERPRISE_REVIEW_ENABLED
+        MCP_UI_COMMERCE_MATCH_ENABLED
+        MCP_UI_QUOTE_ANALYZER_ENABLED
+      ].freeze
 
       class << self
         def enabled?

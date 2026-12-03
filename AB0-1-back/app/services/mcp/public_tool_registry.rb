@@ -9,22 +9,32 @@ module Mcp
     MAX_LIMIT = 20
     SERVICES_FLAG = 'MCP_PUBLIC_COMPANY_SERVICES_ENABLED'
     STOREFRONT_FLAG = 'MCP_PUBLIC_STOREFRONT_ENABLED'
+    SDK_V2_FLAG = 'MCP_PUBLIC_SDK_V2_ENABLED'
     PUBLIC_NAMES = %w[
       list_integrators
       show_integrator_profile
       list_solar_categories
       get_integrator_reputation
       compare_integrators
+    ].freeze
+    # Superfícies v2 (spec-032) com dados públicos: atrás de flag, desligada por padrão,
+    # como a vitrine. Ativar só após canary em staging.
+    SDK_V2_PUBLIC_NAMES = %w[
       compare_battlecard
       get_market_radar
       get_reputation_intelligence
+      smart_company_match
+      analyze_solar_quote
+    ].freeze
+    # Superfícies com dados privados do tenant (ex.: volume de leads). NUNCA entram no
+    # catálogo público, com ou sem flag: exigem o transporte autenticado com contexto
+    # da empresa (OAuth + Mcp::Private::CompanyContext).
+    TENANT_SCOPED_NAMES = %w[
       get_company_copilot
       get_company_operations
       get_enterprise_analytics
       get_enterprise_simulator
       get_enterprise_review
-      smart_company_match
-      analyze_solar_quote
     ].freeze
 
     STRING_FILTER = { 'type' => 'string', 'minLength' => 1, 'maxLength' => 120 }.freeze
@@ -40,6 +50,8 @@ module Mcp
       def find(name)
         return nil if name.to_s == 'get_company_services' && !services_enabled?
         return nil if name.to_s == 'show_storefront_profile' && !storefront_enabled?
+        return nil if TENANT_SCOPED_NAMES.include?(name.to_s)
+        return nil if SDK_V2_PUBLIC_NAMES.include?(name.to_s) && !sdk_v2_enabled?
 
         entry = CATALOG[name.to_s]
         return nil unless entry
@@ -65,7 +77,12 @@ module Mcp
         PUBLIC_NAMES.dup.tap do |names|
           names << 'get_company_services' if services_enabled?
           names << 'show_storefront_profile' if storefront_enabled?
+          names.concat(SDK_V2_PUBLIC_NAMES) if sdk_v2_enabled?
         end
+      end
+
+      def sdk_v2_enabled?
+        ENV[SDK_V2_FLAG] == 'true'
       end
 
       def services_enabled?
