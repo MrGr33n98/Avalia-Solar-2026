@@ -324,7 +324,9 @@ module Mcp
         end
 
         def derived_storage_resource_domains
-          candidates = [ENV.fetch('SPACES_ENDPOINT', nil), ENV.fetch('ACTIVE_STORAGE_HOST', nil)]
+          # SPACES_CDN_HOST é o host que Company#direct_public_spaces_url usa nas logos; fora
+          # do CSP o host MCP bloqueia o <img> e o widget mostra só as iniciais.
+          candidates = [ENV.fetch('SPACES_ENDPOINT', nil), ENV.fetch('ACTIVE_STORAGE_HOST', nil), cdn_origin]
           bucket = ENV['SPACES_BUCKET'].to_s.strip
           region = ENV['SPACES_REGION'].to_s.strip.presence || 'nyc3'
           if bucket.present? && region.present?
@@ -332,6 +334,13 @@ module Mcp
             candidates << "https://#{bucket}.#{region}.cdn.digitaloceanspaces.com"
           end
           candidates.filter_map { |raw| safe_https_origin(raw) }
+        end
+
+        def cdn_origin
+          host = ENV['SPACES_CDN_HOST'].to_s.strip
+          return nil if host.empty?
+
+          host.match?(%r{\Ahttps?://}i) ? host : "https://#{host}"
         end
 
         def safe_https_origin(raw)
