@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 import EnterpriseSidebar from './EnterpriseSidebar';
 import DashboardToolbar from './DashboardToolbar';
 import MobileDashboardQuickAccess from './MobileDashboardQuickAccess';
+import MobileBottomNavigation from './MobileBottomNavigation';
 
 import { DashboardTabPanel, DashboardTabPanels } from './DashboardTabPanels';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -554,7 +555,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
 
       <div className="flex min-h-dvh flex-col pl-[var(--enterprise-sidebar-width,64px)] transition-[padding] duration-200">
         {/* Main Content */}
-        <main className="flex-1 overflow-y-auto pb-[max(16px,var(--safe-area-inset-bottom))] pt-0 md:pt-4 dashboard:pb-0 dashboard:pt-6">
+        <main className="flex-1 overflow-y-auto pb-[calc(var(--mobile-nav-height)+var(--safe-area-inset-bottom)+16px)] pt-0 md:pb-[max(16px,var(--safe-area-inset-bottom))] md:pt-4 dashboard:pb-0 dashboard:pt-6">
           <div className="mx-auto w-full max-w-[1400px] min-w-0 p-2 sm:p-4 md:p-5 dashboard:p-6 dashboard:pt-0">
             <DashboardToolbar
               company={company}
@@ -973,6 +974,18 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
           </div>
         </main>
       </div>
+
+      {!sidebarOpen && !upgradeModalOpen && (
+        <MobileBottomNavigation
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          onOpenNavigation={() => setSidebarOpen(true)}
+          pendingReviewsCount={stats?.pendingReviewsCount || 0}
+          visibleTabIds={visibleTabIds}
+          lockedTabIds={lockedTabIds}
+          onLockedTabClick={() => setUpgradeModalOpen(true)}
+        />
+      )}
 
       <PlansPricingModal
         open={upgradeModalOpen}
