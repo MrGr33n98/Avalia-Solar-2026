@@ -30,7 +30,6 @@ interface FilterState {
   specs?: Record<string, ProductSpecFilterValue>
   minRating?: string
   onlyVerified?: boolean
-  onlyTested?: boolean
 }
 
 interface ProductsFiltersProps {
@@ -107,7 +106,6 @@ export function ProductsFilters({
     filters.priceRange[1] > 0 ||
     filters.minRating !== undefined && filters.minRating !== 'all' ||
     filters.onlyVerified === true ||
-    filters.onlyTested === true ||
     Object.values(activeSpecFilters || {}).some(v => v !== undefined && v !== null && v !== '' && v !== 'all')
 
   const handleSpecCheckbox = (key: string, value: ProductSpecFilterValue) => {
@@ -247,11 +245,6 @@ export function ProductsFilters({
           {filters.onlyVerified && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('onlyVerified', false)}>
               {labels.verified} <X className="h-3 w-3" />
-            </Badge>
-          )}
-          {filters.onlyTested && (
-            <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('onlyTested', false)}>
-              {labels.tested} <X className="h-3 w-3" />
             </Badge>
           )}
           {Object.entries(activeSpecFilters || {}).map(([key, value]) => (
@@ -447,7 +440,7 @@ export function ProductsFilters({
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <Label htmlFor={`${instanceId}-verified`} className="flex min-h-11 cursor-pointer items-center text-xs font-medium text-slate-800">
+            <Label htmlFor={`${instanceId}-verified`} className="flex min-h-11 flex-1 cursor-pointer items-center text-xs font-medium text-slate-800">
               {labels.verifiedOnly}
             </Label>
           </div>
@@ -459,25 +452,14 @@ export function ProductsFilters({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <Label htmlFor={`${instanceId}-tested`} className="flex min-h-11 cursor-pointer items-center text-xs font-medium text-slate-800">
-              {labels.testedOnly}
-            </Label>
-          </div>
-          <Switch
-            id={`${instanceId}-tested`}
-            checked={!!filters.onlyTested}
-            onCheckedChange={(checked) => onFilterChange('onlyTested', checked)}
-            className="!min-h-0 !min-w-0 data-[state=checked]:bg-blue-600"
-          />
-        </div>
       </div>
 
       <Separator />
 
       <div className="space-y-2">
         <button
+          type="button"
+          aria-expanded={techOpen}
           onClick={() => setTechOpen(!techOpen)}
           className="flex w-full items-center justify-between py-2 text-sm font-semibold text-slate-950 transition-colors hover:text-blue-700"
         >
