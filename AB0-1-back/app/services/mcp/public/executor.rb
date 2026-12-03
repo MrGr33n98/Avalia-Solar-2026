@@ -15,6 +15,28 @@ module Mcp
         compare_integrators
         get_company_services
         show_storefront_profile
+        compare_battlecard
+        get_market_radar
+        get_reputation_intelligence
+        get_company_copilot
+        get_company_operations
+        get_enterprise_analytics
+        get_enterprise_simulator
+        get_enterprise_review
+        smart_company_match
+        analyze_solar_quote
+      ].freeze
+
+      SDK_V2_TOOLS = %w[
+        get_market_radar
+        get_reputation_intelligence
+        get_company_copilot
+        get_company_operations
+        get_enterprise_analytics
+        get_enterprise_simulator
+        get_enterprise_review
+        smart_company_match
+        analyze_solar_quote
       ].freeze
 
       class << self
@@ -27,10 +49,12 @@ module Mcp
             ReputationService.new.call(arguments: arguments)
           when 'get_company_services'
             ServicesService.new.call(arguments: arguments)
-          when 'compare_integrators'
+          when 'compare_integrators', 'compare_battlecard'
             ComparisonService.new.call(arguments: arguments)
           when 'show_storefront_profile'
             StorefrontAdapter.call(arguments)
+          when *SDK_V2_TOOLS
+            SdkV2Service.new.call(name: name, arguments: arguments)
           else
             DirectoryService.new(principal: principal).call(name: name, arguments: arguments)
           end

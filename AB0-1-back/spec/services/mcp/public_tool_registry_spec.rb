@@ -10,10 +10,20 @@ RSpec.describe Mcp::PublicToolRegistry do
       list_solar_categories
       get_integrator_reputation
       compare_integrators
+      compare_battlecard
+      get_market_radar
+      get_reputation_intelligence
+      get_company_copilot
+      get_company_operations
+      get_enterprise_analytics
+      get_enterprise_simulator
+      get_enterprise_review
+      smart_company_match
+      analyze_solar_quote
     ]
   end
 
-  it 'lists exactly five public, read-only tools without exposing internal dispatcher names' do
+  it 'lists all public, read-only tools without exposing internal dispatcher names' do
     expect(described_class.names).to match_array(public_names)
     expect(described_class.list.map { |tool| tool.fetch('name') }).to eq(public_names)
     expect(described_class.names).not_to include(

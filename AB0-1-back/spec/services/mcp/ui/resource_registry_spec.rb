@@ -23,13 +23,23 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     )
 
     resources = described_class.list
-    expect(resources.length).to eq(5)
+    expect(resources.length).to eq(15)
     expect(resources.map { |r| r.fetch('uri') }).to contain_exactly(
       'ui://avalia-solar/search/v1.html',
       'ui://avalia-solar/profile/v1.html',
       'ui://avalia-solar/reputation/v1.html',
       'ui://avalia-solar/compare/v1.html',
-      'ui://avalia-solar/categories/v1.html'
+      'ui://avalia-solar/categories/v1.html',
+      'ui://avalia-solar/battlecard/v2.html',
+      'ui://avalia-solar/market-radar/v2.html',
+      'ui://avalia-solar/reputation-intelligence/v2.html',
+      'ui://avalia-solar/company-copilot/v2.html',
+      'ui://avalia-solar/company-operations/v2.html',
+      'ui://avalia-solar/enterprise-analytics/v2.html',
+      'ui://avalia-solar/enterprise-simulator/v2.html',
+      'ui://avalia-solar/enterprise-review/v2.html',
+      'ui://avalia-solar/public-commerce-match/v2.html',
+      'ui://avalia-solar/public-quote-analyzer/v2.html'
     )
 
     search = resources.find { |r| r['uri'] == 'ui://avalia-solar/search/v1.html' }

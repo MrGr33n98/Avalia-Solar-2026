@@ -15,6 +15,16 @@ module Mcp
       list_solar_categories
       get_integrator_reputation
       compare_integrators
+      compare_battlecard
+      get_market_radar
+      get_reputation_intelligence
+      get_company_copilot
+      get_company_operations
+      get_enterprise_analytics
+      get_enterprise_simulator
+      get_enterprise_review
+      smart_company_match
+      analyze_solar_quote
     ].freeze
 
     STRING_FILTER = { 'type' => 'string', 'minLength' => 1, 'maxLength' => 120 }.freeze
@@ -292,6 +302,182 @@ module Mcp
             'curated_products' => { 'type' => 'array', 'items' => { 'type' => 'object' } }
           },
           %w[company settings projects curated_products]
+        )
+      ),
+      'compare_battlecard' => tool(
+        'compare_battlecard',
+        title: 'Battlecard comparativo v2',
+        description: 'Gera battlecard comparativo v2 de 2 a 3 empresas ativas com critérios públicos verificados.',
+        source: 'Mcp::CompareCompaniesService',
+        input: schema(
+          properties: {
+            'company_ids' => {
+              'type' => 'array', 'minItems' => 2, 'maxItems' => 3,
+              'items' => { 'oneOf' => [PUBLIC_ID, STRING_FILTER] }
+            },
+            'criteria' => {
+              'type' => 'array', 'minItems' => 1, 'maxItems' => 5,
+              'items' => { 'type' => 'string', 'enum' => %w[reputation categories headquarters declared_coverage services] }
+            }
+          },
+          required: %w[company_ids]
+        ),
+        output: envelope(
+          {
+            'companies' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'comparison_matrix' => { 'type' => 'object' },
+            'unknown_fields' => { 'type' => 'array', 'items' => { 'type' => 'string' } },
+            'criteria_used' => { 'type' => 'array', 'items' => { 'type' => 'string' } }
+          },
+          %w[companies comparison_matrix unknown_fields criteria_used]
+        )
+      ),
+      'get_market_radar' => tool(
+        'get_market_radar',
+        title: 'Radar competitivo solar',
+        description: 'Retorna quadrante competitivo do mercado solar com reputação e volume de avaliações.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: {
+            'query' => STRING_FILTER,
+            'category_slug' => STRING_FILTER,
+            'headquarters_city' => STRING_FILTER,
+            'state' => { 'type' => 'string', 'minLength' => 2, 'maxLength' => 2 },
+            'limit' => PAGE_LIMIT
+          }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'get_reputation_intelligence' => tool(
+        'get_reputation_intelligence',
+        title: 'Inteligência de reputação',
+        description: 'Benchmark de reputação e confiança da marca solar frente à coorte da categoria.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: { 'company_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['company_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'get_company_copilot' => tool(
+        'get_company_copilot',
+        title: 'Copiloto da empresa',
+        description: 'Resumo executivo e plano de ação público para a empresa solar selecionada.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: { 'company_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['company_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'get_company_operations' => tool(
+        'get_company_operations',
+        title: 'Operações da empresa',
+        description: 'Painel operacional de leads agregados, catálogo e avaliações da empresa.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: { 'company_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['company_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'get_enterprise_analytics' => tool(
+        'get_enterprise_analytics',
+        title: 'Analytics enterprise',
+        description: 'Análise competitiva de lacunas da empresa frente aos pares da categoria.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: { 'company_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['company_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'get_enterprise_simulator' => tool(
+        'get_enterprise_simulator',
+        title: 'Simulador de receita enterprise',
+        description: 'Simulador interativo de funil e conversão para integradores solares.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: { 'company_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['company_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'get_enterprise_review' => tool(
+        'get_enterprise_review',
+        title: 'Revisão executiva enterprise',
+        description: 'Relatório executivo de KPIs públicos e tendência histórica da marca.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: { 'company_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['company_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'smart_company_match' => tool(
+        'smart_company_match',
+        title: 'Match inteligente de empresas',
+        description: 'Encontra integradores e marcas solares compatíveis com critérios de busca e região.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: {
+            'query' => STRING_FILTER,
+            'category_slug' => STRING_FILTER,
+            'headquarters_city' => STRING_FILTER,
+            'state' => { 'type' => 'string', 'minLength' => 2, 'maxLength' => 2 },
+            'limit' => PAGE_LIMIT
+          },
+          conditions: {
+            'anyOf' => [
+              { 'required' => ['query'] },
+              { 'required' => ['category_slug'] },
+              { 'required' => ['headquarters_city'] },
+              { 'required' => ['state'] }
+            ]
+          }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
+        )
+      ),
+      'analyze_solar_quote' => tool(
+        'analyze_solar_quote',
+        title: 'Analisador de orçamento solar',
+        description: 'Analisa dados de orçamento solar e valida marcas no catálogo público.',
+        source: 'Mcp::Public::SdkV2Service',
+        input: schema(
+          properties: {
+            'query' => STRING_FILTER,
+            'total_value_brl' => { 'type' => 'number', 'minimum' => 0 },
+            'power_kwp' => { 'type' => 'number', 'minimum' => 0 },
+            'raw_notes' => { 'type' => 'string', 'maxLength' => 2000 }
+          }
+        ),
+        output: envelope(
+          { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
+          %w[widget meta props]
         )
       )
     }.freeze
