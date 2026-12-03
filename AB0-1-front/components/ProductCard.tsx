@@ -6,6 +6,7 @@ import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Star, Info, ShieldCheck } from 'lucide-react';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
+import { hasVerifiedProductCertification, hasVerifiedSupplier } from '@/lib/products/trust-badges';
 import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
 import { track } from '@/lib/analytics/lazy';
@@ -78,15 +79,8 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
   }, [product.id, product.name]);
 
   const companyName = product.company?.name || 'Fornecedor não informado';
-  const supplierVerified = product.company?.verified === true;
-  // Technical certification is independent from supplier verification and featured placement.
-  const certification = product.certification;
-  const certified = certification?.status === 'verified' &&
-    certification.product_id === product.id &&
-    Boolean(certification.issuer?.trim() && certification.reference?.trim() && certification.verified_at?.trim()) &&
-    Number.isFinite(Date.parse(certification.verified_at)) &&
-    Date.parse(certification.verified_at) <= Date.now() &&
-    (certification.expires_at == null || Date.parse(certification.expires_at) > Date.now());
+  const supplierVerified = hasVerifiedSupplier(product);
+  const certified = hasVerifiedProductCertification(product);
   const certificationBadge = certified ? (
     <span role="img" aria-label="Produto certificado" title="Produto certificado — certificação técnica validada" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-blue-200 bg-white text-blue-700">
       <ShieldCheck aria-hidden="true" className="h-4 w-4" />
