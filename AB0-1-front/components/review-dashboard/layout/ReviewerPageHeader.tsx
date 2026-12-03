@@ -5,6 +5,8 @@ import { useReviewerDashboardCopy } from '@/components/i18n/useReviewerDashboard
 interface ReviewerPageHeaderProps {
   title: React.ReactNode;
   description?: string;
+  /** Linha curta acima do título (padrão "page-pretitle" do Tabler). */
+  eyebrow?: string;
   breadcrumbs?: Array<{ label: string; href?: string }>;
   action?: React.ReactNode;
 }
@@ -12,6 +14,7 @@ interface ReviewerPageHeaderProps {
 export function ReviewerPageHeader({
   title,
   description,
+  eyebrow,
   breadcrumbs,
   action,
 }: ReviewerPageHeaderProps) {
@@ -20,40 +23,47 @@ export function ReviewerPageHeader({
   const displayDescription = description ? t(description) : undefined;
 
   return (
-    <div className="mb-6">
-      {/* Breadcrumbs */}
+    <div className="mb-5">
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav className="mb-1 flex items-center gap-1.5 text-sm text-slate-500">
+        <nav
+          aria-label={t('Trilha de navegação')}
+          className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"
+        >
           {breadcrumbs.map((crumb, index) => (
             <span key={index} className="flex items-center gap-1.5">
-              {index > 0 && <span className="text-slate-300">›</span>}
+              {index > 0 && (
+                <span aria-hidden="true" className="text-border">
+                  ›
+                </span>
+              )}
               {crumb.href ? (
-                <a
-                  href={crumb.href}
-                  className="hover:text-blue-600 transition-colors"
-                >
+                <a href={crumb.href} className="transition-colors hover:text-primary">
                   {t(crumb.label)}
                 </a>
               ) : (
-                <span className="text-slate-700">{t(crumb.label)}</span>
+                <span className="text-foreground">{t(crumb.label)}</span>
               )}
             </span>
           ))}
         </nav>
       )}
 
-      {/* Title row */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-black leading-9 tracking-[-0.03em] text-slate-950">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          {eyebrow && (
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              {t(eyebrow)}
+            </p>
+          )}
+          <h1 className="mt-0.5 text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl">
             {displayTitle}
           </h1>
           {displayDescription && (
-            <p className="mt-1 text-sm text-slate-500">{displayDescription}</p>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{displayDescription}</p>
           )}
         </div>
 
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
       </div>
     </div>
   );

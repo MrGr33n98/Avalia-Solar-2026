@@ -273,6 +273,16 @@
     --border-radius-md: 0.875rem;
     --border-radius-lg: 1rem;
 
+    /* === STATUS + BRAND TOKENS (Review Dashboard A+++) === */
+    --success: 142 72% 29%; /* #15803D */
+    --success-foreground: 0 0% 100%;
+    --warning: 26 90% 37%; /* #B45309 */
+    --warning-foreground: 0 0% 100%;
+    --danger: 0 72% 42%; /* #B91C1C */
+    --danger-foreground: 0 0% 100%;
+    --highlight: 43 96% 56%; /* Amarelo Avalia #FBBF24 */
+    --highlight-foreground: 222 47% 11%;
+
     /* === DASHBOARD SEMANTIC TOKENS (PWA-TASK-008) === */
     --dashboard-ink: 222 47% 11%;
     --dashboard-panel: 0 0% 100%;
@@ -293,6 +303,14 @@
   }
 
   .dark {
+    --success: 142 69% 58%; /* #4ADE80 */
+    --success-foreground: 222 47% 11%;
+    --warning: 43 96% 56%; /* #FBBF24 */
+    --warning-foreground: 222 47% 11%;
+    --danger: 0 91% 71%; /* #F87171 */
+    --danger-foreground: 222 47% 11%;
+    --highlight: 43 96% 56%;
+    --highlight-foreground: 222 47% 11%;
     --background: 222 47% 7%;
     --foreground: 210 40% 98%;
 
