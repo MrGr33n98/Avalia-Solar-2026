@@ -300,4 +300,48 @@ describe('Spec 032 — Fórmulas Puras, Guardrails Antialucinação e Privacidad
     );
     expect(container.textContent).toContain('Desconhecido (firmware/doc ausente)');
   });
+
+  it('renderiza img no ASCompanyAvatar, preserva URLs assinadas e recupera estado após mudança de logo_url', () => {
+    const baseCompany = {
+      company_id: 1202,
+      name: 'SecPower',
+      logo_url: 'https://avalia-backups.nyc3.digitaloceanspaces.com/logo-1.jpg',
+      image_version: 'v1',
+    };
+    const { container, rerender } = render(
+      <HostProvider appName="avalia-solar-test">
+        <ASCompanyAvatar company={baseCompany} size={40} />
+      </HostProvider>
+    );
+
+    const img1 = container.querySelector('img');
+    expect(img1).not.toBeNull();
+    expect(img1?.getAttribute('src')).toBe(
+      'https://avalia-backups.nyc3.digitaloceanspaces.com/logo-1.jpg?v=v1'
+    );
+    expect(img1?.getAttribute('referrerpolicy')).toBe('no-referrer');
+
+    fireEvent.error(img1!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).toBe('SE');
+
+    rerender(
+      <HostProvider appName="avalia-solar-test">
+        <ASCompanyAvatar
+          company={{
+            ...baseCompany,
+            logo_url:
+              'https://avalia-backups.nyc3.digitaloceanspaces.com/logo-2.jpg?X-Amz-Signature=abc123',
+          }}
+          size={40}
+        />
+      </HostProvider>
+    );
+
+    const img2 = container.querySelector('img');
+    expect(img2).not.toBeNull();
+    expect(img2?.getAttribute('src')).toBe(
+      'https://avalia-backups.nyc3.digitaloceanspaces.com/logo-2.jpg?X-Amz-Signature=abc123'
+    );
+  });
 });
