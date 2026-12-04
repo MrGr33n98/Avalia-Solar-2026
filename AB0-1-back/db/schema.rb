@@ -6156,6 +6156,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_02_050600) do
     t.string "event_uuid"
     t.index ["account_id"], name: "index_sales_tracking_events_on_account_id"
     t.index ["company_id", "session_id", "event_uuid"], name: "index_sales_tracking_events_on_public_event_idempotency", unique: true, where: "(event_uuid IS NOT NULL)"
+    t.index ["company_id", "occurred_at"], name: "index_sales_tracking_events_on_company_id_and_occurred_at"
     t.index ["company_id"], name: "index_sales_tracking_events_on_company_id"
     t.index ["contact_id"], name: "index_sales_tracking_events_on_contact_id"
     t.index ["session_id", "occurred_at"], name: "index_sales_tracking_events_on_session_id_and_occurred_at"
