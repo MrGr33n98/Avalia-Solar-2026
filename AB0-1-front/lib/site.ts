@@ -62,7 +62,6 @@ export const FOOTER_COMPANY_LINKS = [
   { href: '/about', label: 'Sobre a Avalia Solar' },
   { href: '/careers', label: 'Carreiras' },
   { href: '/blog', label: 'Blog' },
-  { href: '/mcp', label: 'Integração MCP para IA' },
 ] as const;
 
 export const FOOTER_TRUST_LINKS = [
@@ -148,6 +147,7 @@ export const FOOTER_DISCOVERY_SECTIONS = {
     { href: '/dados-do-setor', label: 'Dados do setor' },
   ],
   support: [
+    { href: '/mcp', label: 'Integração MCP para IA' },
     { href: '/help', label: 'Central de ajuda' },
     { href: '/contact', label: 'Fale conosco' },
     { href: '/terms', label: 'Termos de uso' },
