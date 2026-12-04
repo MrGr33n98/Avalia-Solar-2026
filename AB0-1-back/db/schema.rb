@@ -4830,6 +4830,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_02_050600) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "expires_at"
     t.index ["company_id"], name: "index_sales_api_keys_on_company_id"
     t.index ["key_digest"], name: "index_sales_api_keys_on_key_digest", unique: true
     t.index ["user_id"], name: "index_sales_api_keys_on_user_id"
