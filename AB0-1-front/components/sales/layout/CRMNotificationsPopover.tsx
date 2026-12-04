@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useRouter } from 'next/navigation';
 import {
   Bell,
@@ -145,9 +146,8 @@ export default function CRMNotificationsPopover() {
 
   useEffect(() => {
     loadNotifications();
-    const timer = setInterval(loadNotifications, 60000);
-    return () => clearInterval(timer);
   }, [loadNotifications]);
+  useVisibleInterval(loadNotifications, 60000);
 
   useEffect(() => {
     if (open) {

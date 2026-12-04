@@ -250,7 +250,7 @@ export default function SalesAnalyticsReport() {
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              Padrão Nutshell (Vendas / Forecast / Novos Leads)
+              Visão padrão (Vendas / Forecast / Novos Leads)
             </button>
             <button
               onClick={() => setViewMode('executive')}
