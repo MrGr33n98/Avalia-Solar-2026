@@ -1,34 +1,36 @@
 'use client';
-
 import Image from 'next/image';
 import Link from 'next/link';
+import { useProductImage } from '@/hooks/useProductImage';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { favoritesText } from '@/lib/i18n/favorites-copy';
 import { FavoriteButton } from './FavoriteButton';
 import { buildProductPath } from '@/lib/slug';
+import { cn } from '@/lib/utils';
 import type { Favorite, FavoriteProduct } from '@/lib/api/favorites';
 
-export function FavoriteProductCard({
-  favorite,
-  onRemoved,
-}: {
-  favorite: Favorite & { item: FavoriteProduct };
-  onRemoved?: () => void;
+export function FavoriteProductCard({ favorite, onRemoved, layout = 'grid' }: {
+  favorite: Favorite & { item: FavoriteProduct }; onRemoved?: () => void; layout?: 'grid' | 'list';
 }) {
   const item = favorite?.item;
-  if (!item || !item.name) return null;
-
+  const { src, direct, onError } = useProductImage(item || { id: 0 });
+  const { locale, enabled } = useLocale();
+  const t = (s: string) => favoritesText(enabled ? locale : 'pt-BR', s);
+  if (!item?.name) return null;
   const href = buildProductPath(item.id, item.name);
-  return (
-    <article className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="relative aspect-[5/3] bg-slate-50">
-        <Image src={item.image_url || '/images/product-placeholder.svg'} alt={item.name} fill sizes="(max-width: 640px) 50vw, 25vw" className="object-contain p-3" />
-        <div className="absolute right-2 top-2 rounded-full bg-white shadow-sm"><FavoriteButton favoritableType="Product" favoritableId={item.id} initialFavorited source="favorites_page" onChange={(next) => { if (!next) onRemoved?.(); }} /></div>
-      </div>
-      <div className="min-w-0 p-3">
-        {item.category && <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500">{item.category.name}</p>}
-        <Link href={href} className="mt-1 block min-w-0"><h2 className="line-clamp-2 break-words text-sm font-semibold leading-5 text-slate-950 hover:text-blue-700">{item.name}</h2></Link>
-        {item.company && <p className="mt-1 truncate text-xs text-slate-500">{item.company.name}</p>}
-        <Link href={href} className="mt-3 flex min-h-[36px] items-center justify-center rounded-lg border border-slate-300 px-2 text-xs font-semibold text-slate-700 hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700">Ver produto</Link>
-      </div>
-    </article>
-  );
+  const price = Number(item.price);
+  const amount = Number.isFinite(price) && price > 0 && ['fixed','starting_at'].includes(item.price_mode || '') ? new Intl.NumberFormat(enabled ? locale : 'pt-BR', { style: 'currency', currency: 'BRL' }).format(price) : null;
+  return <article className={cn('relative min-w-0 rounded-lg border border-slate-200 bg-white p-2', layout === 'list' && 'flex items-center gap-2')}>
+    <div className={cn('relative shrink-0 bg-slate-50 rounded-md', layout === 'list' ? 'h-16 w-16' : 'aspect-[5/3]')}>
+      {src ? <Image src={src} alt={item.name} fill sizes={layout === 'list' ? '64px' : '(max-width: 640px) 50vw, 25vw'} className="object-contain p-1" unoptimized={direct || undefined} onError={onError}/> : <div className="flex h-full items-center justify-center text-center text-[10px] text-slate-500">{t('Imagem indisponível')}</div>}
+    </div>
+    <div className="min-w-0 flex-1 pr-8">
+      {item.category && <p className="text-[10px] text-slate-500">{item.category.name}</p>}
+      <Link href={href} className="block min-h-11 content-center"><h2 className="break-words text-sm font-semibold text-slate-950">{item.name}</h2></Link>
+      {item.company && <p className="text-xs text-slate-500">{item.company.name}</p>}
+      {amount && <p className="text-xs font-semibold">{item.price_mode === 'starting_at' ? t('A partir de') + ' ' : ''}{amount}</p>}
+      {item.price_mode === 'on_request' && <p className="text-xs">{t('Sob consulta')}</p>}
+    </div>
+    <div className="absolute right-1 top-1"><FavoriteButton favoritableType="Product" favoritableId={item.id} initialFavorited source="favorites_page" loadStatusOnMount={false} onChange={next => { if (!next) onRemoved?.(); }}/></div>
+  </article>;
 }

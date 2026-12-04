@@ -88,6 +88,12 @@ jest.mock('@/hooks/useCategoriesTree', () => ({
 
 describe('MobileCategoriesDrawer Component', () => {
   beforeEach(() => { mockUser = null; });
+  it('exibe Favoritos no menu do avaliador sem duplicar Chat', () => {
+    mockUser = { name: 'Avaliador Teste', role: 'review' };
+    render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
+    expect(screen.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/favorites');
+    expect(screen.getByTestId('mobile-main-menu').querySelector('a[href="/chat"]')).toBeNull();
+  });
 
   it('oculta Chat no menu lateral autenticado sem remover a rota do registry', () => {
     mockUser = { name: 'Avaliador Teste', role: 'review' };

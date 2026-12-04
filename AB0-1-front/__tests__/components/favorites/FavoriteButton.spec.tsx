@@ -65,8 +65,21 @@ describe('FavoriteButton', () => {
     );
 
     const button = await screen.findByRole('button', { name: 'Adicionar aos favoritos' });
+    await waitFor(() => expect(button).not.toBeDisabled());
     fireEvent.click(button);
 
     await waitFor(() => expect(favoritesApi.create).toHaveBeenCalledWith('Product', 42));
+  });
+  it('não remove o card se a API falhar', async () => {
+    (favoritesApi.status as jest.Mock).mockResolvedValue({ favorites: { '42': true } });
+    (favoritesApi.removeByItem as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    const onChange = jest.fn();
+    render(<FavoriteButton favoritableType="Product" favoritableId={42} initialFavorited onChange={onChange} />);
+    const button = screen.getByRole('button', { name: 'Remover dos favoritos' });
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(favoritesApi.removeByItem).toHaveBeenCalledWith('Product', 42));
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

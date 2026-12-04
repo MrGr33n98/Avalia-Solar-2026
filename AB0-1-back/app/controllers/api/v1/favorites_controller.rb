@@ -3,17 +3,22 @@ module Api
     class FavoritesController < BaseController
       before_action :authenticate_api_user
       before_action :set_favorite, only: :destroy
+      before_action :prevent_favorites_cache
 
       def index
         authorize Favorite, :index?
-        scope = current_user.favorites.order(created_at: :desc)
+        scope = visible_favorites(params[:q].to_s.strip.first(120))
+        counts = scope.group(:favoritable_type).count
         type = params[:type].to_s
         if type.present?
           return unless validate_type!(type)
 
           scope = scope.where(favoritable_type: type)
         end
-        favorites = scope.page(page_param).per(per_page_param)
+        sort = params[:sort].presence || 'recent'
+        return render_error('Ordenação inválida.', :unprocessable_entity, code: 'favorite_invalid_sort') unless %w[recent oldest].include?(sort)
+        direction = sort == 'oldest' ? :asc : :desc
+        favorites = scope.order(created_at: direction, id: direction).page(page_param).per(per_page_param).preload(:favoritable)
         preload_favorite_items(favorites)
         render json: {
           data: favorites.map { |favorite| FavoriteSerializer.render(favorite) },
@@ -21,7 +26,8 @@ module Api
             total: scope.count,
             page: favorites.current_page,
             per_page: favorites.limit_value,
-            by_type: current_user.favorites.group(:favoritable_type).count
+            total_pages: favorites.total_pages,
+            by_type: counts
           }
         }
       end
@@ -60,7 +66,7 @@ module Api
         ids = Array(params[:ids]).map(&:to_i).reject(&:zero?).uniq
         return render_error('Máximo de 100 IDs por consulta.', :unprocessable_entity, code: 'favorite_batch_too_large') if ids.size > 100
 
-        favorites = current_user.favorites.where(favoritable_type: type, favoritable_id: ids).pluck(:favoritable_id)
+        favorites = visible_favorites.where(favoritable_type: type, favoritable_id: ids).pluck(:favoritable_id)
         render json: { favorites: ids.index_with { |id| favorites.include?(id) } }
       end
 
@@ -74,8 +80,8 @@ module Api
         return unless validate_type!(type)
 
         case type
-        when 'Company' then ::Company.find(id)
-        when 'Product' then ::Product.find(id)
+        when 'Company' then public_companies.find(id)
+        when 'Product' then public_products.find(id)
         end
       end
 
@@ -86,11 +92,37 @@ module Api
         false
       end
 
+      def prevent_favorites_cache
+        response.headers['Cache-Control'] = 'private, no-store'
+      end
+
+      def public_companies
+        ::Company.active
+      end
+
+      def public_products
+        active = ::Product.active_status
+        active.where(company_id: nil).or(active.where(company_id: public_companies.select(:id)))
+      end
+
+      def visible_favorites(query = '')
+        companies = public_companies
+        products = public_products
+        if query.present?
+          pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query)}%"
+          companies = companies.where('companies.name ILIKE ?', pattern)
+          products = products.where('products.name ILIKE ?', pattern)
+        end
+        owner = current_user.favorites
+        owner.where(favoritable_type: 'Company', favoritable_id: companies.select(:id))
+             .or(owner.where(favoritable_type: 'Product', favoritable_id: products.select(:id)))
+      end
+
       def preload_favorite_items(favorites)
-        products = favorites.select { |favorite| favorite.favoritable_type == 'Product' }.map(&:favoritable)
+        products = favorites.select { |favorite| favorite.favoritable_type == 'Product' }.map(&:favoritable).compact
         ActiveRecord::Associations::Preloader.new(
           records: products,
-          associations: %i[company categories]
+          associations: [:company, :categories, { images_attachments: :blob }]
         ).call if products.any?
       end
     end

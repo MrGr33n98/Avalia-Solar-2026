@@ -17,6 +17,7 @@ describe('Buyer commerce capability (Spec 034)', () => {
     expect(nav.reviewerNavItems.map((item) => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'favorites',
       'chat',
       'solutions',
       'achievements',
@@ -32,6 +33,7 @@ describe('Buyer commerce capability (Spec 034)', () => {
       'proposals',
       'chat',
       'reviews',
+      'favorites',
       'solutions',
       'achievements',
       'profile',
@@ -43,6 +45,7 @@ describe('Buyer commerce capability (Spec 034)', () => {
       'reviews',
     ]);
     expect(nav.mobileDrawerItems.map((item) => item.id)).toEqual([
+      'favorites',
       'solutions',
       'achievements',
       'profile',

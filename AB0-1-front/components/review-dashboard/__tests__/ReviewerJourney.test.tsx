@@ -25,6 +25,7 @@ describe('Reviewer Dashboard — navegação integrada (MVP)', () => {
     expect(reviewerNavItems.map(item => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'favorites',
       'chat',
       'solutions',
       'achievements',
@@ -33,6 +34,7 @@ describe('Reviewer Dashboard — navegação integrada (MVP)', () => {
     expect(reviewerNavItems.map(item => item.href)).toEqual([
       '/review-dashboard',
       '/review-dashboard/reviews',
+      '/review-dashboard/favorites',
       '/chat',
       '/review-dashboard/solutions',
       '/review-dashboard/achievements',
@@ -47,7 +49,7 @@ describe('Reviewer Dashboard — navegação integrada (MVP)', () => {
       'chat',
       'profile',
     ]);
-    expect(mobileDrawerItems.map(item => item.id)).toEqual(['solutions', 'achievements']);
+    expect(mobileDrawerItems.map(item => item.id)).toEqual(['favorites', 'solutions', 'achievements']);
   });
 
   it('destaca a página ativa sem tratar páginas filhas como overview', () => {

@@ -376,7 +376,7 @@ function MainMenu({
   const isReviewerArea = !!user && canAccessReviewDashboard(user.role);
   const accountLinks = isReviewerArea
     ? reviewerNavItems.filter((item) => item.id !== 'chat').map((item) => ({
-        href: item.href,
+        href: item.id === 'favorites' ? '/favorites' : item.href,
         label: dashboardText(locale, item.label),
         icon: item.icon,
       }))

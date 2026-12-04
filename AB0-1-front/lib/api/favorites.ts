@@ -19,6 +19,9 @@ export type FavoriteProduct = {
   slug?: string | null;
   name: string;
   image_url?: string | null;
+  image_urls?: string[];
+  price?: number | string | null;
+  price_mode?: 'fixed' | 'starting_at' | 'on_request' | 'hidden';
   company?: { id: number; slug?: string | null; name: string; logo_url?: string | null } | null;
   category?: { id: number; name: string; seo_url?: string | null } | null;
 };
@@ -37,13 +40,14 @@ export type FavoritesResponse = {
     page: number;
     per_page: number;
     by_type: Record<string, number>;
+    total_pages?: number;
   };
 };
 
 const encodeType = (type: FavoritableType) => encodeURIComponent(type);
 
 export const favoritesApi = {
-  list: (params: { type?: FavoritableType; page?: number; per_page?: number } = {}) =>
+  list: (params: { type?: FavoritableType; page?: number; per_page?: number; q?: string; sort?: 'recent' | 'oldest' } = {}) =>
     fetchApi<FavoritesResponse>('/favorites', {
       params: { ...params, type: params.type },
     }),
