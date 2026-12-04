@@ -12,6 +12,8 @@ module Mcp
     HEADER_MISMATCH = -32_020
     UNSUPPORTED_VERSION = -32_022
     MAX_HEADER_LENGTH = 512
+    INSTRUCTIONS = 'Avalia Solar public directory (read-only). Tools query public data about Brazilian solar ' \
+                   'integrators, categories and reviews. Requires OAuth authorization with scope mcp:public:read.'
 
     def initialize(headers:, message:, auth_context: nil)
       @headers = headers
@@ -69,7 +71,7 @@ module Mcp
           supportedVersions: [VERSION, LEGACY_VERSION],
           capabilities: capabilities,
           _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'avalia-solar-mcp-preview', version: '0.2.0' } },
-          instructions: 'Private preview only. Tool execution is disabled until OAuth authorization is implemented.',
+          instructions: INSTRUCTIONS,
           ttlMs: 0, cacheScope: 'private'
         })
       when 'tools/list'
