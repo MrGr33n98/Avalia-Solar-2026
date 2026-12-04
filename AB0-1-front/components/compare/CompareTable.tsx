@@ -331,15 +331,16 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                 >
                   {t('Critério')}
                 </th>
-                {companies.map((company) => (
+                {companies.map((company, index) => (
                   <th
                     key={company.id}
                     scope="col"
-                    className={`min-w-0 border-r border-slate-200 bg-white p-3 align-top max-md:w-full max-md:border-r-0 max-md:p-2.5 ${
+                    data-testid="compare-company-header"
+                    className={`min-w-0 border-r border-slate-200 bg-white p-3 align-top max-md:w-full max-md:p-2.5 ${index === companies.length - 1 ? 'max-md:border-r-0' : 'max-md:border-r'} ${
                       isFluid ? 'min-w-0' : 'min-w-[180px]'
                     }`}
                   >
-                    <div className="grid content-start gap-1 min-w-0 w-full text-left">
+                    <div className="grid min-w-0 w-full content-start gap-1 text-left">
                       {/* Linha superior: Logo à esquerda, X à direita */}
                       <div className="flex items-center justify-between gap-1 w-full">
                         <CompanyLogo
@@ -361,7 +362,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
 
                       {/* Nome da empresa */}
                       <div className="min-w-0 w-full">
-                        <div className="flex min-h-8 items-start gap-1 min-w-0">
+                        <div data-testid="compare-company-name-row" className="flex h-8 min-w-0 items-start gap-1 sm:h-8">
                           <Link
                             href={`/companies/${company.slug || company.id}`}
                             className="min-w-0 text-xs sm:text-[13px] font-semibold text-slate-900 hover:text-blue-700 leading-4 line-clamp-2 break-words"
@@ -370,12 +371,12 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                             {company.name}
                           </Link>
                           {(company.verified || company.verificationStatus === 'verified') && (
-                            <span className="inline-flex shrink-0">
+                            <span className="inline-flex shrink-0 items-center leading-4">
                               <CompanyVerifiedBadge size="sm" />
                             </span>
                           )}
                         </div>
-                        <span className="block truncate text-xs text-slate-500 mt-0.5">
+                        <span data-testid="compare-company-location" className="mt-0.5 block truncate text-xs font-normal leading-4 text-slate-500">
                           {[company.city, company.state].filter(Boolean).join(', ') ||
                             t('Local não informado')}
                         </span>
@@ -383,7 +384,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
 
                       {/* Nota real com estrelas */}
                       {company.rating > 0 && company.reviewsCount > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1 text-xs font-semibold text-slate-700 mt-0.5">
+                        <div data-testid="compare-company-rating" className="flex min-h-4 flex-wrap items-center gap-1 text-xs font-semibold leading-4 text-slate-700">
                           <Star
                             className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0"
                             aria-hidden="true"
@@ -392,7 +393,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                           <span className="font-normal text-slate-500">({number(company.reviewsCount)})</span>
                         </div>
                       ) : (
-                        <span className="text-xs font-normal text-slate-500">{t('Sem avaliações')}</span>
+                        <span data-testid="compare-company-rating" className="min-h-4 text-xs font-normal leading-4 text-slate-500">{t('Sem avaliações')}</span>
                       )}
                     </div>
                   </th>
@@ -402,7 +403,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
             <tbody className="max-md:block">
               <tr className="max-md:block">
                 <td colSpan={companies.length + 1} className="p-2.5 max-md:block">
-                  <div role="group" aria-label={t('Modo de comparação')} className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+                  <div role="group" aria-label={t('Modo de comparação')} className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-0.5 sm:p-1">
                     {modes.map((item) => (
                       <button key={item.id} type="button" aria-pressed={mode === item.id}
                         onClick={() => switchMode(item.id)}
@@ -412,10 +413,10 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                     ))}
                   </div>
                   {mode === 'comparison' && (
-                    <div className="mt-3 space-y-1.5">
+                    <div className="mt-2.5 space-y-1 sm:mt-3 sm:space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-sm font-semibold text-slate-900">{t('Explore os critérios')}</h3>
-                        <span role="status" className="text-xs tabular-nums text-slate-600">{t('{count} de {max}', { count: seenGroups.length, max: groups.length })}</span>
+                        <span role="status" className="shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">{t('{count} de {max}', { count: seenGroups.length, max: groups.length })}</span>
                       </div>
                       <p className="text-xs text-slate-600">{t('Toque em um critério para ver os detalhes.')}</p>
                       <div role="progressbar" aria-label={t('Critérios explorados')} aria-valuenow={seenGroups.length} aria-valuemin={0} aria-valuemax={groups.length} className="h-1 overflow-hidden rounded-full bg-slate-100">
