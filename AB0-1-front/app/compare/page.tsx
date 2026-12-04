@@ -367,28 +367,41 @@ function ComparePageContent() {
               <div className={`min-w-0 space-y-3 md:space-y-5 ${companies.length < 2 ? 'order-2 md:order-1' : 'order-1'}`}>
                 {companies.length > 0 ? (
                   <section aria-labelledby="side-by-side-title" className={companies.length === 1 ? 'hidden' : 'space-y-2'}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h2 id="side-by-side-title" className="text-base sm:text-lg font-semibold tracking-tight text-slate-950">
+                    <div
+                      data-testid="compare-active-toolbar"
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                    >
+                      <div className="min-w-0">
+                        <h2 id="side-by-side-title" className="break-words text-sm font-semibold leading-tight tracking-tight text-slate-950 sm:text-lg">
                           {t('Comparação lado a lado')}
                         </h2>
-                        <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+                        <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 sm:text-sm">
                           {t('{count} de {max} empresas selecionadas', { count: companies.length, max: maxComparison })}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1">
-                      <Button size="sm" variant="ghost" onClick={clearComparison} className="min-h-11 px-2 text-xs text-slate-600">
-                        {t('Limpar comparação')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleShare}
-                        aria-label={t('Compartilhar comparação')}
-                        className="min-h-11 rounded-lg border-slate-200 px-2 text-slate-700 hover:bg-slate-50 font-medium"
-                      >
-                        <Share2 className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">{t('Compartilhar')}</span>
-                      </Button>
+                      <div data-testid="compare-active-actions" className="flex shrink-0 flex-nowrap items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={clearComparison}
+                          aria-label={t('Limpar comparação')}
+                          className="h-11 min-w-11 shrink-0 rounded-lg px-2 text-xs text-slate-600"
+                        >
+                          <span className="md:hidden">{t('Limpar')}</span>
+                          <span className="hidden md:inline">{t('Limpar comparação')}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          onClick={handleShare}
+                          aria-label={t('Compartilhar comparação')}
+                          className="h-11 w-11 shrink-0 rounded-lg border-slate-200 p-0 text-slate-700 shadow-none hover:bg-slate-50 md:w-auto md:gap-1.5 md:px-2.5"
+                        >
+                          <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="hidden md:inline">{t('Compartilhar')}</span>
+                        </Button>
                       </div>
                     </div>
                     <CompareTable
