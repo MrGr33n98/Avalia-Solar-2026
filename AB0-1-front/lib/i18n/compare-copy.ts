@@ -136,6 +136,7 @@ export const COMPARE_COPY: Record<string, readonly string[]> = {
     "Empresas selecionadas",
     "已选企业"
   ],
+  "Limpar": ["Clear", "Limpiar", "Limpar", "清空"],
   "Limpar comparação": [
     "Clear comparison",
     "Limpiar comparación",
