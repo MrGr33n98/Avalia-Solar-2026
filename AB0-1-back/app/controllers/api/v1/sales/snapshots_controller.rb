@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class SnapshotsController < BaseController
+        sales_access_policy
         def index
           from_param = params[:from]
           to_param = params[:to]

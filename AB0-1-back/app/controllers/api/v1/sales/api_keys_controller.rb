@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class ApiKeysController < BaseController
+        sales_access_policy
         def index
           keys = ::Sales::ApiKey.where(user: current_user, revoked_at: nil).order(created_at: :desc)
           render json: { api_keys: keys.map { |key| serialize(key) } }

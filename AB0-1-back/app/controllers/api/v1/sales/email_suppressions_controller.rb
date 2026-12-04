@@ -2,8 +2,7 @@ module Api
   module V1
     module Sales
       class EmailSuppressionsController < BaseController
-        before_action :authenticate_api_user
-        before_action :require_internal_sales
+        sales_access_policy admin_only: %i[destroy]
 
         def index
           render json: { suppressions: scoped.order(created_at: :desc).map { |item| serialize(item) } }
@@ -17,7 +16,11 @@ module Api
         end
 
         def destroy
-          scoped.find(params[:id]).destroy!
+          suppression = scoped.find(params[:id])
+          suppression.destroy!
+          # Remover um descadastro volta a liberar envio para o contato: fica registrado.
+          ::Sales::AuditRecorder.call(record: suppression, action: 'email_suppression.removed', actor: current_user,
+                                      request_id: request.request_id, ip: request.remote_ip)
           head :no_content
         end
 

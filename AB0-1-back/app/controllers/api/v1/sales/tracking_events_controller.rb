@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class TrackingEventsController < BaseController
+        sales_access_policy
         MAX_PAYLOAD_BYTES = 16.kilobytes
         ALLOWED_EVENTS = %w[
           page_view company_view cta_click quote_request_started quote_request_submitted

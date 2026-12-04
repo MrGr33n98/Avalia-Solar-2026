@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class LeadsController < BaseController
+        sales_access_policy
         def index
           scope = ::Sales::LeadsQuery.call(params, scoped_opportunities)
           page = [params[:page].to_i, 1].max

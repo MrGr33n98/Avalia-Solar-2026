@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class SavedViewsController < BaseController
+        sales_access_policy
         def index
           views = ::Sales::SavedView.for_tenant_user(current_user)
                                    .where(resource_type: params[:resource_type].presence || 'account')

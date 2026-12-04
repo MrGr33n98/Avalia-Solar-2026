@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class EmailAssetsController < BaseController
+        sales_access_policy
         def index
           scope = scoped_assets
                   .by_kind(params[:kind])

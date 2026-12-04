@@ -5,6 +5,7 @@ module Api
     module Sales
       # Read-only metadata endpoint; no phone numbers or conversation bodies.
       class WhatsappThreadsController < BaseController
+        sales_access_policy
         before_action :require_read_permission!
 
         def index
