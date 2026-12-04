@@ -6,6 +6,7 @@ RSpec.describe ReviewerSolution, type: :model do
   describe 'associations' do
     it { should belong_to(:user) }
     it { should belong_to(:brand).optional }
+    it { should belong_to(:company).optional }
     it { should belong_to(:product).optional }
     it { should have_many(:events).class_name('ReviewerSolutionEvent').dependent(:restrict_with_exception) }
   end
@@ -62,6 +63,18 @@ RSpec.describe ReviewerSolution, type: :model do
              brand: brand,
              product: product,
              usage_context: 'integrator_install')
+    end
+
+    it 'returns the linked company logo for a company solution' do
+      company = create(:company)
+      item = build(:reviewer_solution, company: company, solution_type: 'company', brand: nil)
+      allow(company).to receive(:logo_url).and_return('https://example.com/company-logo.png')
+      expect(item.as_json[:logo_url]).to eq('https://example.com/company-logo.png')
+    end
+
+    it 'returns the linked brand logo for a product solution' do
+      allow(solution.brand).to receive(:logo_url).and_return('https://example.com/brand-logo.png')
+      expect(solution.as_json[:logo_url]).to eq('https://example.com/brand-logo.png')
     end
 
     it 'returns correctly formatted hash with brand and product metadata' do
