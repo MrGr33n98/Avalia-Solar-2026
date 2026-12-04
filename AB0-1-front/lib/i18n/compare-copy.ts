@@ -2,6 +2,20 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Comparação": ["Comparison","Comparación","Comparação","比较"],
+  "Resumo": ["Summary","Resumen","Resumo","摘要"],
+  "Diferenças": ["Differences","Diferencias","Diferenças","差异"],
+  "Modo de comparação": ["Comparison mode","Modo de comparación","Modo de comparação","比较模式"],
+  "Explore os critérios": ["Explore the criteria","Explora los criterios","Explore os critérios","探索比较标准"],
+  "Toque em um critério para ver os detalhes.": ["Select a criterion to see details.","Selecciona un criterio para ver los detalles.","Selecione um critério para ver os detalhes.","选择标准查看详情。"],
+  "Critérios explorados": ["Criteria explored","Criterios explorados","Critérios explorados","已查看标准"],
+  "Resumo da comparação": ["Comparison summary","Resumen de la comparación","Resumo da comparação","比较摘要"],
+  "Sem avaliações": ["No reviews","Sin reseñas","Sem avaliações","暂无评价"],
+  "Apenas diferenças entre valores informados. Dados ausentes não contam como diferença.": ["Only differences between reported values. Missing data does not count as a difference.","Solo diferencias entre valores informados. Los datos ausentes no cuentan como diferencia.","Apenas diferenças entre valores comunicados. Os dados em falta não contam como diferença.","仅显示已提供数值之间的差异，缺失数据不计为差异。"],
+  "Diferenças identificadas nos dados disponíveis, sem ranking automático.": ["Differences identified in available data, without automatic ranking.","Diferencias identificadas en los datos disponibles, sin clasificación automática.","Diferenças identificadas nos dados disponíveis, sem classificação automática.","基于可用数据识别的差异，不进行自动排名。"],
+  "Nenhuma diferença identificada entre os valores informados.": ["No differences identified between reported values.","No se identificaron diferencias entre los valores informados.","Não foram identificadas diferenças entre os valores comunicados.","已提供的数值之间未发现差异。"],
+  "Diferenças identificadas": ["Differences identified","Diferencias identificadas","Diferenças identificadas","已识别差异"],
+  "Dados ausentes não contam como diferença.": ["Missing data does not count as a difference.","Los datos ausentes no cuentan como diferencia.","Os dados em falta não contam como diferença.","缺失数据不计为差异。"],
   "Comparador": [
     "Comparison",
     "Comparador",

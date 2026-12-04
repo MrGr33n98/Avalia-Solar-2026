@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { compareWarrantyLabel } from '@/lib/i18n/compare-copy';
-import { CheckCircle2, ChevronDown, MinusCircle, Star, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, MinusCircle, Star, X, ShieldCheck, Headphones, MapPin, Layers, LayoutGrid } from 'lucide-react';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
@@ -30,12 +30,11 @@ interface Group {
   criteria: Criterion[];
 }
 
-const booleanValue = (value: boolean | null) => value;
 const yearsInMarket = (company: CompareCompany) =>
   company.founded_year ? Math.max(0, new Date().getFullYear() - company.founded_year) : null;
 const coverageLabel = (company: CompareCompany) => {
-  if (company.coverageCities.length > 0) return company.coverageCities.join(', ');
-  if (company.coverageStates.length > 0) return company.coverageStates.join(', ');
+  if (company.coverageCities.length > 0) return [...company.coverageCities].sort().join(', ');
+  if (company.coverageStates.length > 0) return [...company.coverageStates].sort().join(', ');
   return null;
 };
 
@@ -44,7 +43,7 @@ const groups: Group[] = [
     id: 'rating',
     label: 'Avaliação geral',
     criteria: [
-      { label: 'Nota geral', value: (company) => company.rating > 0 ? company.rating : null },
+      { label: 'Nota geral', value: (company) => company.rating > 0 && company.reviewsCount > 0 ? company.rating : null },
       { label: 'Total de avaliações', value: (company) => company.reviewsCount },
       { label: 'Recomendação', value: (company) => company.recommendationRate, suffix: '%' },
     ],
@@ -53,7 +52,7 @@ const groups: Group[] = [
     id: 'trust',
     label: 'Confiança',
     criteria: [
-      { label: 'Empresa verificada', value: (company) => booleanValue(company.verified) },
+      { label: 'Empresa verificada', value: (company) => company.verified || company.verificationStatus === 'verified' },
       { label: 'CNPJ verificado', value: (company) => company.cnpjVerified },
       { label: 'Documentos verificados', value: (company) => company.documentsVerified },
       { label: 'Endereço verificado', value: (company) => company.addressVerified },
@@ -119,7 +118,7 @@ const groups: Group[] = [
       },
       {
         label: 'Formas de pagamento',
-        value: (company) => company.paymentMethods.join(', ') || null,
+        value: (company) => [...company.paymentMethods].sort().join(', ') || null,
       },
       {
         label: 'Instalação no pacote',
@@ -235,6 +234,17 @@ function DisplayValue({ value, suffix = '', localizedValue = false, warranty = f
   );
 }
 
+const groupIcons = { rating: Star, trust: ShieldCheck, service: Headphones, coverage: MapPin, commercial: Layers, specialties: LayoutGrid };
+
+function hasKnownDifference(criterion: Criterion, companies: CompareCompany[]): boolean {
+  const known = companies.map(criterion.value).filter((value): value is Exclude<Value, null> =>
+    value !== null && value !== undefined && value !== ''
+  );
+  return new Set(known).size > 1;
+}
+
+type CompareMode = 'comparison' | 'summary' | 'differences';
+
 interface CompareTableProps {
   companies: CompareCompany[];
   onRemove: (id: number) => void;
@@ -244,6 +254,17 @@ interface CompareTableProps {
 export default function CompareTable({ companies, onRemove, onQuote }: CompareTableProps) {
   const { t, number } = useCompareCopy();
   const isFluid = companies.length <= 2;
+  const instanceId = useId();
+  const [mode, setMode] = useState<CompareMode>('comparison');
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [seenGroups, setSeenGroups] = useState<string[]>([]);
+  const toggleGroup = (id: string) => {
+    if (openGroup === id) { setOpenGroup(null); return; }
+    setOpenGroup(id);
+    setSeenGroups((current) => current.includes(id) ? current : [...current, id]);
+  };
+  const switchMode = (next: CompareMode) => { setMode(next); setOpenGroup(null); };
+  const modes = [{ id: 'comparison', label: 'Comparação' }, { id: 'summary', label: 'Resumo' }, { id: 'differences', label: 'Diferenças' }] as const;
 
   return (
     <section aria-label={t('Tabela de comparação lado a lado')}>
@@ -252,11 +273,11 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
           {t('Arraste para o lado para ver mais empresas')} <span aria-hidden="true">→</span>
         </p>
       )}
-      <div className="relative min-w-0 overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-none md:rounded-xl md:shadow-sm">
+      <div className="relative min-w-0 rounded-xl border border-slate-200/90 bg-white shadow-none">
         <div
           className={
             isFluid
-              ? 'w-full overflow-hidden'
+              ? 'w-full'
               : 'w-full touch-auto snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth'
           }
         >
@@ -298,7 +319,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                 />
               ))}
             </colgroup>
-            <thead className="max-md:block">
+            <thead className={`max-md:block ${isFluid ? 'sticky top-[calc(57px+var(--safe-area-inset-top,0px))] z-20 bg-white xl:top-[calc(61px+var(--safe-area-inset-top,0px))]' : ''}`}>
               <tr className={`border-b border-slate-200 align-top max-md:grid ${companies.length > 1 ? 'max-md:grid-cols-2' : 'max-md:grid-cols-1'}`}>
                 <th
                   scope="col"
@@ -318,7 +339,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                       isFluid ? 'min-w-0' : 'min-w-[180px]'
                     }`}
                   >
-                    <div className="flex flex-col gap-1.5 min-w-0 w-full">
+                    <div className="grid content-start gap-1 min-w-0 w-full text-left">
                       {/* Linha superior: Logo à esquerda, X à direita */}
                       <div className="flex items-center justify-between gap-1 w-full">
                         <CompanyLogo
@@ -332,23 +353,23 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                           type="button"
                           onClick={() => onRemove(company.id)}
                           aria-label={t('Remover {name} da comparação', { name: company.name })}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 transition-colors -mr-1 -mt-1"
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 transition-colors -mr-1 -mt-1"
                         >
                           <X className="h-4 w-4 text-slate-500" aria-hidden="true" />
                         </button>
                       </div>
 
                       {/* Nome da empresa */}
-                      <div className="min-w-0 w-full mt-1">
-                        <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                      <div className="min-w-0 w-full">
+                        <div className="flex min-h-8 items-start gap-1 min-w-0">
                           <Link
                             href={`/companies/${company.slug || company.id}`}
-                            className="text-xs sm:text-[13px] font-bold text-slate-900 hover:text-blue-700 leading-snug break-words"
+                            className="min-w-0 text-xs sm:text-[13px] font-semibold text-slate-900 hover:text-blue-700 leading-4 line-clamp-2 break-words"
                             title={company.name}
                           >
                             {company.name}
                           </Link>
-                          {company.verified && (
+                          {(company.verified || company.verificationStatus === 'verified') && (
                             <span className="inline-flex shrink-0">
                               <CompanyVerifiedBadge size="sm" />
                             </span>
@@ -361,28 +382,86 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                       </div>
 
                       {/* Nota real com estrelas */}
-                      {company.rating > 0 && (
-                        <div className="flex items-center gap-1 text-xs font-bold text-slate-700 mt-0.5">
+                      {company.rating > 0 && company.reviewsCount > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1 text-xs font-semibold text-slate-700 mt-0.5">
                           <Star
                             className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0"
                             aria-hidden="true"
                           />
-                          <span>{number(company.rating, 1)}</span>
+                          <span>{number(company.rating, 1)}/5</span>
+                          <span className="font-normal text-slate-500">({number(company.reviewsCount)})</span>
                         </div>
+                      ) : (
+                        <span className="text-xs font-normal text-slate-500">{t('Sem avaliações')}</span>
                       )}
                     </div>
                   </th>
                 ))}
               </tr>
             </thead>
-            {groups.map((group) => (
-              <TableGroup
+            <tbody className="max-md:block">
+              <tr className="max-md:block">
+                <td colSpan={companies.length + 1} className="p-2.5 max-md:block">
+                  <div role="group" aria-label={t('Modo de comparação')} className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+                    {modes.map((item) => (
+                      <button key={item.id} type="button" aria-pressed={mode === item.id}
+                        onClick={() => switchMode(item.id)}
+                        className={`min-h-11 min-w-0 rounded-lg px-1 text-xs font-medium break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${mode === item.id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
+                        {t(item.label)}
+                      </button>
+                    ))}
+                  </div>
+                  {mode === 'comparison' && (
+                    <div className="mt-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-slate-900">{t('Explore os critérios')}</h3>
+                        <span role="status" className="text-xs tabular-nums text-slate-600">{t('{count} de {max}', { count: seenGroups.length, max: groups.length })}</span>
+                      </div>
+                      <p className="text-xs text-slate-600">{t('Toque em um critério para ver os detalhes.')}</p>
+                      <div role="progressbar" aria-label={t('Critérios explorados')} aria-valuenow={seenGroups.length} aria-valuemin={0} aria-valuemax={groups.length} className="h-1 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-full rounded-full bg-blue-600 motion-safe:transition-all" style={{ width: `${seenGroups.length / groups.length * 100}%` }} />
+                      </div>
+                    </div>
+                  )}
+                  {mode === 'differences' && <p className="mt-2 text-xs text-slate-600">{t('Apenas diferenças entre valores informados. Dados ausentes não contam como diferença.')}</p>}
+                  {mode === 'summary' && (
+                    <div className="mt-3 space-y-2">
+                      <h3 className="text-sm font-semibold text-slate-900">{t('Resumo da comparação')}</h3>
+                      <p className="text-xs text-slate-600">{t('Diferenças identificadas nos dados disponíveis, sem ranking automático.')}</p>
+                      {groups.map((group) => {
+                        const count = group.criteria.filter((criterion) => hasKnownDifference(criterion, companies)).length;
+                        return (
+                          <button key={group.id} type="button" onClick={() => { setMode('comparison'); setOpenGroup(group.id); setSeenGroups((current) => current.includes(group.id) ? current : [...current, group.id]); }}
+                            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 text-left text-xs font-medium text-slate-800 focus-visible:ring-2 focus-visible:ring-blue-600">
+                            <span>{t(group.label)}</span>
+                            <span className="shrink-0 tabular-nums text-slate-600">{t('{count} de {max}', { count, max: group.criteria.length })} <ChevronDown className="inline h-3.5 w-3.5 -rotate-90" aria-hidden="true" /></span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            </tbody>
+            {mode !== 'summary' && groups.map((group) => {
+              const differences = group.criteria.filter((criterion) => hasKnownDifference(criterion, companies));
+              const criteria = mode === 'differences' ? differences : group.criteria;
+              if (criteria.length === 0) return null;
+              return <TableGroup
                 key={group.id}
-                group={group}
+                group={{ ...group, criteria }}
                 companies={companies}
                 isFluid={isFluid}
-              />
-            ))}
+                isOpen={openGroup === group.id}
+                onToggle={() => toggleGroup(group.id)}
+                contentId={`${instanceId}-comparison-group-${group.id}`}
+                explored={seenGroups.includes(group.id)}
+                differenceCount={differences.length}
+              />;
+            })}
+            {mode === 'differences' && !groups.some((group) => group.criteria.some((criterion) => hasKnownDifference(criterion, companies))) && (
+              <tbody className="max-md:block"><tr className="max-md:block"><td colSpan={companies.length + 1} className="p-3 text-xs text-slate-600 max-md:block">{t('Nenhuma diferença identificada entre os valores informados.')}</td></tr></tbody>
+            )}
             <tbody className="max-md:block">
               <tr className={`border-t border-slate-200 bg-slate-50/50 align-top max-md:grid ${companies.length > 1 ? 'max-md:grid-cols-2' : 'max-md:grid-cols-1'}`}>
                 <th
@@ -406,6 +485,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                         {eligible && (
                           <QuoteCTA
                             context="comparison"
+                            className="min-h-11"
                             onRequest={() => onQuote(company)}
                           />
                         )}
@@ -438,30 +518,42 @@ function TableGroup({
   group,
   companies,
   isFluid,
+  isOpen,
+  onToggle,
+  contentId,
+  explored,
+  differenceCount,
 }: {
   group: Group;
   companies: CompareCompany[];
   isFluid: boolean;
+  isOpen: boolean;
+  onToggle: () => void;
+  contentId: string;
+  explored: boolean;
+  differenceCount: number;
 }) {
-  const { t } = useCompareCopy();
-  const [isOpen, setIsOpen] = useState(true);
-  const contentId = `comparison-group-${group.id}`;
+  const { t, number } = useCompareCopy();
+  const Icon = groupIcons[group.id as keyof typeof groupIcons];
 
   return (
     <>
       <tbody className="max-md:block">
-        <tr className="border-y border-slate-200/90 bg-slate-100/75 max-md:block">
-          <th colSpan={companies.length + 1} className="p-0 text-left">
+        <tr className={`border-t border-slate-200/90 max-md:block ${isOpen ? 'bg-blue-50/80' : 'bg-white'}`}>
+          <th colSpan={companies.length + 1} className="p-0 text-left max-md:block">
             <button
               type="button"
               aria-expanded={isOpen}
               aria-controls={contentId}
-              onClick={() => setIsOpen((current) => !current)}
-              className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 text-left text-xs sm:text-[13px] font-bold uppercase tracking-wider text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+              onClick={onToggle}
+              className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs sm:text-[13px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
             >
-              <span>{t(group.label)}</span>
+              <Icon className="h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{t(group.label)}</span>
+              {explored && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />}
+              <span className="shrink-0 text-[11px] font-normal tabular-nums text-slate-500">{number(group.criteria.length)}</span>
               <ChevronDown
-                className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                className={`h-4 w-4 shrink-0 text-slate-500 motion-safe:transition-transform duration-200 ${
                   isOpen ? 'rotate-180' : ''
                 }`}
                 aria-hidden="true"
@@ -471,7 +563,7 @@ function TableGroup({
         </tr>
       </tbody>
       <tbody id={contentId} hidden={!isOpen} className="max-md:block [&[hidden]]:hidden">
-        {group.criteria.map((criterion) => (
+        {isOpen && group.criteria.map((criterion) => (
           <tr key={criterion.label} className={`border-b border-slate-100 last:border-b-0 max-md:grid ${companies.length > 1 ? 'max-md:grid-cols-2' : 'max-md:grid-cols-1'}`}>
             <th
               scope="row"
@@ -493,6 +585,15 @@ function TableGroup({
             ))}
           </tr>
         ))}
+        {isOpen && (
+          <tr className="max-md:block">
+            <td colSpan={companies.length + 1} className="p-2.5 max-md:block">
+              <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                {t('Diferenças identificadas')}: {number(differenceCount)}. {t('Dados ausentes não contam como diferença.')}
+              </p>
+            </td>
+          </tr>
+        )}
       </tbody>
     </>
   );

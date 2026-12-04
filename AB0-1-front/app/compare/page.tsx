@@ -32,8 +32,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { CampaignTopBanner } from '@/components/banners/CampaignTopBanner';
-import BestMatchCard from '@/components/compare/BestMatchCard';
-import CompareSummary from '@/components/compare/CompareSummary';
 import CompareTable from '@/components/compare/CompareTable';
 import ComparisonTableSkeleton from '@/components/compare/ComparisonTableSkeleton';
 import RecommendedCompanies from '@/components/compare/RecommendedCompanies';
@@ -355,44 +353,46 @@ function ComparePageContent() {
           <PageErrorState onRetry={() => setRetryVersion((version) => version + 1)} />
         ) : (
           <div className="space-y-3.5 md:space-y-6">
-            <SelectedCompaniesPanel
-              companies={companies}
-              maxComparison={maxComparison}
-              onRemove={removeFromComparison}
-              onClear={clearComparison}
-            />
+            {companies.length < 2 && (
+              <SelectedCompaniesPanel
+                companies={companies}
+                maxComparison={maxComparison}
+                onRemove={removeFromComparison}
+                onClear={clearComparison}
+              />
+            )}
 
             <div className="grid items-start gap-3 md:gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-              {/* Coluna Principal: Best Match -> Resumo -> Tabela Detalhada -> Banner Inline */}
+              {/* One company identity surface for active comparisons. */}
               <div className={`min-w-0 space-y-3 md:space-y-5 ${companies.length < 2 ? 'order-2 md:order-1' : 'order-1'}`}>
-                {companies.length > 1 && (
-                  <BestMatchCard companies={companies} city={contextCity} onQuote={handleQuote} />
-                )}
-
-                {companies.length > 0 && <div className="hidden md:block"><CompareSummary companies={companies} /></div>}
-
                 {companies.length > 0 ? (
-                  <section aria-labelledby="side-by-side-title" className={companies.length === 1 ? 'hidden space-y-3.5 md:block' : 'space-y-3.5'}>
-                    <div className="flex items-end justify-between gap-3">
+                  <section aria-labelledby="side-by-side-title" className={companies.length === 1 ? 'hidden' : 'space-y-2'}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 id="side-by-side-title" className="text-lg sm:text-xl font-bold tracking-tight text-slate-950">
+                        <h2 id="side-by-side-title" className="text-base sm:text-lg font-semibold tracking-tight text-slate-950">
                           {t('Comparação lado a lado')}
                         </h2>
                         <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
                           {t('{count} de {max} empresas selecionadas', { count: companies.length, max: maxComparison })}
                         </p>
                       </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                      <Button size="sm" variant="ghost" onClick={clearComparison} className="min-h-11 px-2 text-xs text-slate-600">
+                        {t('Limpar comparação')}
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={handleShare}
                         aria-label={t('Compartilhar comparação')}
-                        className="rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold"
+                        className="min-h-11 rounded-lg border-slate-200 px-2 text-slate-700 hover:bg-slate-50 font-medium"
                       >
-                        <Share2 className="mr-2 h-4 w-4" aria-hidden="true" /> {t('Compartilhar')}
+                        <Share2 className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">{t('Compartilhar')}</span>
                       </Button>
+                      </div>
                     </div>
                     <CompareTable
+                      key={comparedSelectionKey}
                       companies={companies}
                       onRemove={removeFromComparison}
                       onQuote={handleQuote}
