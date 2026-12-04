@@ -30,12 +30,11 @@ interface Group {
   criteria: Criterion[];
 }
 
-const booleanValue = (value: boolean | null) => value;
 const yearsInMarket = (company: CompareCompany) =>
   company.founded_year ? Math.max(0, new Date().getFullYear() - company.founded_year) : null;
 const coverageLabel = (company: CompareCompany) => {
-  if (company.coverageCities.length > 0) return company.coverageCities.join(', ');
-  if (company.coverageStates.length > 0) return company.coverageStates.join(', ');
+  if (company.coverageCities.length > 0) return [...company.coverageCities].sort().join(', ');
+  if (company.coverageStates.length > 0) return [...company.coverageStates].sort().join(', ');
   return null;
 };
 
@@ -44,7 +43,7 @@ const groups: Group[] = [
     id: 'rating',
     label: 'Avaliação geral',
     criteria: [
-      { label: 'Nota geral', value: (company) => company.rating > 0 ? company.rating : null },
+      { label: 'Nota geral', value: (company) => company.rating > 0 && company.reviewsCount > 0 ? company.rating : null },
       { label: 'Total de avaliações', value: (company) => company.reviewsCount },
       { label: 'Recomendação', value: (company) => company.recommendationRate, suffix: '%' },
     ],
@@ -53,7 +52,7 @@ const groups: Group[] = [
     id: 'trust',
     label: 'Confiança',
     criteria: [
-      { label: 'Empresa verificada', value: (company) => booleanValue(company.verified) },
+      { label: 'Empresa verificada', value: (company) => company.verified || company.verificationStatus === 'verified' },
       { label: 'CNPJ verificado', value: (company) => company.cnpjVerified },
       { label: 'Documentos verificados', value: (company) => company.documentsVerified },
       { label: 'Endereço verificado', value: (company) => company.addressVerified },
@@ -119,7 +118,7 @@ const groups: Group[] = [
       },
       {
         label: 'Formas de pagamento',
-        value: (company) => company.paymentMethods.join(', ') || null,
+        value: (company) => [...company.paymentMethods].sort().join(', ') || null,
       },
       {
         label: 'Instalação no pacote',
@@ -320,7 +319,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                 />
               ))}
             </colgroup>
-            <thead className="max-md:block">
+            <thead className={`max-md:block ${isFluid ? 'sticky top-[calc(57px+var(--safe-area-inset-top,0px))] z-20 bg-white xl:top-[calc(61px+var(--safe-area-inset-top,0px))]' : ''}`}>
               <tr className={`border-b border-slate-200 align-top max-md:grid ${companies.length > 1 ? 'max-md:grid-cols-2' : 'max-md:grid-cols-1'}`}>
                 <th
                   scope="col"
@@ -370,7 +369,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                           >
                             {company.name}
                           </Link>
-                          {company.verified && (
+                          {(company.verified || company.verificationStatus === 'verified') && (
                             <span className="inline-flex shrink-0">
                               <CompanyVerifiedBadge size="sm" />
                             </span>
