@@ -139,7 +139,7 @@ export default async function BlogIndexPage({
             lg:px-8
           "
         >
-          <div className="rounded-xl border border-[#E8EAED] bg-white p-4 sm:p-6">
+          <div data-testid="blog-editorial-hero" className="rounded-xl border border-[#E8EAED] bg-white p-4 sm:p-6">
             <BlogHero />
           </div>
 
