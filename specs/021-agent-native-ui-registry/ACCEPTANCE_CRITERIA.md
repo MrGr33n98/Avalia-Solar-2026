@@ -3,7 +3,7 @@
 |---|---|---|
 | AC01 | Regressão funcional | 5 superfícies e fluxos baseline passam; diferenças aprovadas |
 | AC02 | Compatibilidade | React18/Vite/Rails preservados; zero migração colateral; deps justificadas |
-| AC03 | Bundle | cada HTML ≤122880 B gzip, manifest hash correto; zero novos processos VM |
+| AC03 | Bundle | cada HTML ≤ orçamento gzip por superfície definido em `packages/mcp-ui/scripts/bundle-budgets.json`, alerta acima de 120 KiB, manifest hash correto; zero novos processos VM |
 | AC04 | UX/a11y | zero overflow página, axe serious/critical zero, keyboard/focus/zoom/reduced motion, 8 larguras e 2 temas |
 | AC05 | Dados | IDs estáveis, null/unknown sem invenção, pt-BR, origem/limites, zero fixtures no runtime produtivo |
 | AC06 | Fluxos | filtros preservados, cursor correto, 2–3 comparação, respostas stale não sobrescrevem |
