@@ -1,6 +1,6 @@
 /* Estilos só dos widgets v1 (search, profile, compare, reputation, categories, storefront).
    Ficam fora de tokens.css para não pesar nos bundles do SDK v2, que não usam estas classes
-   e já estavam no limite de 120 KB gzip por entrada. */
+   e devem manter o alvo de otimização de 120 KiB gzip por entrada. */
 .as-row {
   display: flex;
   align-items: center;
