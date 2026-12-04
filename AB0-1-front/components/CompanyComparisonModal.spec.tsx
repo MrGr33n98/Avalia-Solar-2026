@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import CompanyComparisonModal from './CompanyComparisonModal';
 import type { ComparisonCompany } from './CompanyComparisonModal';
 
@@ -391,6 +391,23 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
     expect(screen.getAllByText('Serviços oferecidos').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('button', { name: /mostrar menos critérios/i })[0]);
     expect(screen.queryByText('Serviços oferecidos')).not.toBeInTheDocument();
+  });
+
+  test('identifica empresas sem duplicar localização nos cabeçalhos mobile e desktop', () => {
+    render(<CompanyComparisonModal {...defaultProps} />);
+
+    for (const testId of ['comparison-mobile-header', 'comparison-desktop-header']) {
+      const header = within(screen.getByTestId(testId));
+      expect(header.getByText('WEG Solar').closest('a')).toHaveAttribute('href', '/companies/weg-solar');
+      expect(header.getByText('Empresa Solar Básica')).toBeInTheDocument();
+      expect(header.queryByText(/Florianópolis|Curitiba|📍|Localização/)).not.toBeInTheDocument();
+      expect(header.getByRole('button', { name: /remover weg solar da comparação/i, hidden: true })).toBeInTheDocument();
+    }
+
+    // A localização e a cobertura continuam nas linhas de critérios de ambos os layouts.
+    expect(screen.getAllByText('Florianópolis, SC', { exact: true })).toHaveLength(2);
+    expect(screen.getAllByText('Curitiba, PR', { exact: true })).toHaveLength(2);
+    expect(screen.getAllByText('2 cidades atendidas', { exact: true })).toHaveLength(2);
   });
 
   test('duas empresas no desktop não reservam uma terceira coluna vazia', () => {
