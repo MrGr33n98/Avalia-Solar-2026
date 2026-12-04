@@ -1,44 +1,30 @@
 # Avalia Solar
 
-> O ecossistema de referência, marketplace independente e diretório empresarial de energia solar fotovoltaica no Brasil.
+> Marketplace e diretório empresarial independente de energia solar, armazenamento de energia e mobilidade elétrica. Independent Brazilian energy marketplace and company directory.
 
-## Sobre a Plataforma
-O **Avalia Solar** conecta consumidores residenciais, rurais e empresariais às melhores empresas instaladoras, distribuidoras e fabricantes de energia solar em todos os 26 estados brasileiros e no Distrito Federal.
+## Public knowledge
+- [Empresas / Companies](https://www.avaliasolar.com.br/companies): perfis públicos e informações declaradas.
+- [Categorias / Categories](https://www.avaliasolar.com.br/categories): taxonomia de soluções.
+- [Produtos / Products](https://www.avaliasolar.com.br/products): catálogo público.
+- [Metodologia / Methodology](https://www.avaliasolar.com.br/metodologia): critérios da plataforma.
+- [Blog](https://www.avaliasolar.com.br/blog): conteúdo editorial.
 
-Nossa missão é garantir transparência, confiança e governança técnica na contratação de sistemas solares, combinando avaliações auditadas, pontuações de reputação (Trust Score) e integridade de mercado.
+## MCP and agent integration
+- [MCP documentation](https://www.avaliasolar.com.br/mcp): conexão remota, autorização e limites.
+- [Developer portal](https://www.avaliasolar.com.br/developers): recursos para integração.
+- [Public baseline tool catalog](https://www.avaliasolar.com.br/developers/mcp/tools): ferramentas básicas de consulta.
+- [Machine-readable catalog](https://www.avaliasolar.com.br/mcp-tools.json): referência, não uma verificação de disponibilidade.
+- [Registry manifest candidate](https://www.avaliasolar.com.br/mcp-server.json): manifesto de referência.
+- [Extended agent documentation](https://www.avaliasolar.com.br/llms-full.txt): capacidades e regras de interpretação.
 
-## Estrutura Principal e Rotas Canônicas
+Endpoint de referência / reference endpoint: https://api.avaliasolar.com.br/mcp
+Transport: Streamable HTTP. OAuth 2.1; scope mcp:public:read.
+Disponibilidade depende de homologação, implantação e autorização. Use tools/list autenticado como fonte de verdade para ferramentas e schemas habilitados. A documentação não comprova publicação em diretórios externos.
 
-### Diretório e Perfil de Empresas (Brand Pages)
-- Catálogo Geral de Empresas: https://www.avaliasolar.com.br/companies
-- Padrão de URL de Marcas: https://www.avaliasolar.com.br/companies/[slug]
-- Exemplos de Empresas Auditadas:
-  - WEG Solar: https://www.avaliasolar.com.br/companies/weg-solar
-  - Aldo Solar: https://www.avaliasolar.com.br/companies/aldo-solar
-  - NeoSolar: https://www.avaliasolar.com.br/companies/neosolar
-
-### Categorias de Soluções e Produtos
-- Catálogo de Categorias: https://www.avaliasolar.com.br/companies/categorias
-- Inversores Solares: https://www.avaliasolar.com.br/companies/categorias/inversores
-- Módulos / Painéis Fotovoltaicos: https://www.avaliasolar.com.br/companies/categorias/modulos-fotovoltaicos
-- Estruturas de Fixação: https://www.avaliasolar.com.br/companies/categorias/estruturas
-- Baterias e Armazenamento: https://www.avaliasolar.com.br/companies/categorias/baterias
-
-### Cobertura Geográfica e Rankings Locais
-- Páginas de Energia Solar por Estado: https://www.avaliasolar.com.br/energia-solar/[uf]
-- Exemplo São Paulo: https://www.avaliasolar.com.br/energia-solar/sp
-- Exemplo Minas Gerais: https://www.avaliasolar.com.br/energia-solar/mg
-
-### Ferramentas de Decisão do Consumidor
-- Comparador Independente de Empresas: https://www.avaliasolar.com.br/compare
-- Simulador de Economia Solar: https://www.avaliasolar.com.br/calculadora
-
-### Conteúdo Editorial e Educacional
-- Blog e Guias Técnicos: https://www.avaliasolar.com.br/blog
-
-## Interface Agêntica e Automação (MCP)
-O Avalia Solar disponibiliza interfaces compatíveis com o Model Context Protocol (MCP) para consulta estruturada de empresas verificadas, serviços e reputação comercial.
-
-- Contato Institucional: https://www.avaliasolar.com.br/contact
-- Política de Privacidade e LGPD: https://www.avaliasolar.com.br/privacy
-- Termos de Uso: https://www.avaliasolar.com.br/terms
+## Reliability and policies
+- Distinguish declared information, platform verification and approved reviews.
+- Missing ratings are unknown, not zero. Headquarters does not prove service coverage.
+- Cite canonical company profile URLs; respect data_as_of and limitations.
+- [Privacy](https://www.avaliasolar.com.br/privacy)
+- [Terms](https://www.avaliasolar.com.br/terms)
+- [Contact](https://www.avaliasolar.com.br/contact)

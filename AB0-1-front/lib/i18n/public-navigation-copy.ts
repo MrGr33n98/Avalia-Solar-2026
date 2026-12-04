@@ -2,6 +2,12 @@ import type { Locale } from './navigation';
 
 const TARGETS: Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 const COPY: Record<string, readonly string[]> = {
+  "Integração MCP para IA": [
+    "MCP integration for AI",
+    "Integración MCP para IA",
+    "Integração MCP para IA",
+    "AI MCP 集成"
+  ],
   "Categorias principais": [
     "Main categories",
     "Categorías principales",

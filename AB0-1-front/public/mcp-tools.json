@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "documentation_baseline",
+  "availability": "not_a_live_availability_check",
+  "endpoint": "https://api.avaliasolar.com.br/mcp",
+  "transport": "streamable-http",
+  "authentication": "OAuth 2.1",
+  "scope": "mcp:public:read",
+  "tools": [
+    {
+      "name": "list_integrators",
+      "title": "Pesquisar integradores solares",
+      "description": "Lista empresas ativas por nome, categoria ou sede; cidade da sede não implica atendimento local."
+    },
+    {
+      "name": "show_integrator_profile",
+      "title": "Consultar perfil público",
+      "description": "Exibe apenas dados públicos de empresa ativa com cobertura identificada como declarada."
+    },
+    {
+      "name": "list_solar_categories",
+      "title": "Listar categorias de energia solar",
+      "description": "Consulta a taxonomia de categorias ativas, incluindo hierarquia quando disponível."
+    },
+    {
+      "name": "get_integrator_reputation",
+      "title": "Consultar reputação pública",
+      "description": "Agrega somente avaliações aprovadas; sem avaliações a média deve ser nula, não zero."
+    },
+    {
+      "name": "compare_integrators",
+      "title": "Comparar integradores",
+      "description": "Compara 2 a 3 empresas ativas por critérios públicos, sem declarar vencedor absoluto."
+    }
+  ]
+}

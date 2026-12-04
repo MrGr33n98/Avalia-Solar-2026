@@ -1,0 +1,35 @@
+# Avalia Solar — public knowledge and MCP integration
+
+Avalia Solar is an independent Brazilian marketplace and business directory focused on solar energy, storage and electric mobility. It does not itself certify installations or promise vendor performance.
+
+## Public reference pages
+- [Companies](https://www.avaliasolar.com.br/companies)
+- [Categories](https://www.avaliasolar.com.br/categories)
+- [Products](https://www.avaliasolar.com.br/products)
+- [Methodology](https://www.avaliasolar.com.br/metodologia)
+- [Privacy](https://www.avaliasolar.com.br/privacy)
+- [Terms](https://www.avaliasolar.com.br/terms)
+- [MCP documentation](https://www.avaliasolar.com.br/mcp)
+- [Baseline tools](https://www.avaliasolar.com.br/developers/mcp/tools)
+- [Registry manifest candidate](https://www.avaliasolar.com.br/mcp-server.json)
+- [Machine-readable baseline](https://www.avaliasolar.com.br/mcp-tools.json)
+
+## Remote MCP
+Configured target: https://api.avaliasolar.com.br/mcp
+Transport: Streamable HTTP. Authentication: OAuth 2.1, scope mcp:public:read. Availability depends on deployment, release gates and client authorization. This document is not proof of registry publication or access.
+Discover OAuth metadata from the server's authorization challenge; use initialize, notifications/initialized and tools/list according to the negotiated protocol. Treat the authenticated tools/list response as the source of truth for enabled tools and schemas. Do not bypass authentication or quotas.
+
+## Baseline capabilities
+- list_integrators: Lista empresas ativas por nome, categoria ou sede; cidade da sede não implica atendimento local.
+- show_integrator_profile: Exibe apenas dados públicos de empresa ativa com cobertura identificada como declarada.
+- list_solar_categories: Consulta a taxonomia de categorias ativas, incluindo hierarquia quando disponível.
+- get_integrator_reputation: Agrega somente avaliações aprovadas; sem avaliações a média deve ser nula, não zero.
+- compare_integrators: Compara 2 a 3 empresas ativas por critérios públicos, sem declarar vencedor absoluto.
+
+## Data interpretation
+- Headquarters does not prove service coverage; distinguish declared coverage.
+- Distinguish company-declared data, platform verification, approved reviews and derived data.
+- A missing rating is unknown, never zero; do not invent ratings, prices, certifications or addresses.
+- Comparison is not an absolute recommendation. Cite canonical profile URLs and data_as_of where available.
+- No private CRM, buyer intent, personal leads or administration access.
+- Optional tools depend on release flags; do not infer support from documentation.
