@@ -47,6 +47,22 @@ RSpec.describe Sales::CampaignBatchProcessorJob, type: :job do
       expect(recipient_2.reload.status).to eq('pending')
     end
 
+    it 'roda na fila campaigns, separada da default' do
+      expect(described_class.new.queue_name).to eq('campaigns')
+    end
+
+    it 'pausa a campanha depois de 3 falhas seguidas de provedor' do
+      recipients = 4.times.map { |i| create(:sales_campaign_recipient, campaign: campaign, email: "falha#{i}@exemplo.com.br", status: 'pending') }
+      allow(Sales::SendEmailJob).to receive(:perform_now) do |id|
+        Sales::EmailMessage.find(id).update!(status: 'failed', metadata: { 'error' => 'SES_ERROR' })
+      end
+
+      described_class.new.perform(campaign.id, recipients.map(&:id))
+
+      expect(campaign.reload.status).to eq('paused')
+      expect(recipients.last.reload.status).to eq('pending')
+    end
+
     it 'ensures only one EmailMessage is created per recipient under concurrency' do
       expect {
         described_class.new.perform(campaign.id, [recipient.id])
