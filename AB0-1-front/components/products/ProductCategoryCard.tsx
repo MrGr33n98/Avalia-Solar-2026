@@ -1,6 +1,7 @@
 import * as React from 'react';
 import Image from 'next/image';
 
+import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { cn } from '@/lib/utils';
 import type { ResolvedQuickProductCategory } from '@/lib/products/quick-product-categories';
 
@@ -16,23 +17,34 @@ export function ProductCategoryCard({
   onSelect,
 }: ProductCategoryCardProps) {
   const [imageFailed, setImageFailed] = React.useState(false);
+  const labels = useCatalogUi();
+  const categoryLabels = {
+    inversores: [labels.railInverters, labels.railInverters],
+    baterias: [labels.railBatteries, labels.railBatteries],
+    estruturas: [labels.railMounting, labels.railMountingFull],
+    carregadores: [labels.railChargers, labels.railChargersFull],
+    cabos: [labels.railCables, labels.railCablesFull],
+    microinversores: [labels.railMicroinverters, labels.railMicroinverters],
+  } as const;
+  const [label, name] = categoryLabels[category.key];
   const available = category.categoryId !== null;
   const countLabel =
     category.count === null
-      ? 'Indisponível'
-      : `${category.count} ${category.count === 1 ? 'produto' : 'produtos'}`;
+      ? labels.railUnavailable
+      : (category.count === 1 ? labels.railCountOne : labels.railCountMany)
+          .replace('{count}', String(category.count));
 
   return (
     <button
       type="button"
-      title={category.name}
+      title={name}
       data-testid={`product-category-${category.key}`}
-      aria-label={`${category.name}: ${countLabel}`}
+      aria-label={`${name}: ${countLabel}`}
       aria-pressed={selected}
       disabled={!available}
       onClick={() => onSelect(category)}
       className={cn(
-        'flex min-h-[64px] w-full items-center gap-1.5 rounded-lg border',
+        'flex min-h-[64px] w-full items-center gap-1 rounded-lg border',
         'border-slate-200 bg-white px-1.5 py-1.5 text-left shadow-none',
         'transition-colors focus-visible:outline-none focus-visible:ring-2',
         'focus-visible:ring-blue-600 focus-visible:ring-offset-2',
@@ -47,7 +59,7 @@ export function ProductCategoryCard({
         <span
           aria-hidden="true"
           data-testid="product-category-image-fallback"
-          className="h-8 w-8 shrink-0 rounded-lg bg-slate-100 md:h-10 md:w-10"
+          className="h-7 w-7 shrink-0 rounded-lg bg-slate-100 md:h-10 md:w-10"
         />
       ) : (
         <Image
@@ -58,20 +70,20 @@ export function ProductCategoryCard({
           aria-hidden="true"
           unoptimized={category.imageSrc.endsWith('.svg')}
           onError={() => setImageFailed(true)}
-          className="h-8 w-8 shrink-0 object-contain md:h-10 md:w-10"
+          className="h-7 w-7 shrink-0 object-contain md:h-10 md:w-10"
         />
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span
         className={cn(
-          'block min-w-0 text-[11px]',
+          'block min-w-0 truncate text-[11px]',
           'font-semibold leading-[1.1] text-slate-900 md:text-xs',
           selected && 'text-blue-700'
         )}
       >
-        <span className="[overflow-wrap:anywhere]">{category.label}</span>
+        {label}
       </span>
-      <span className="text-[10px] font-medium leading-tight text-slate-500 md:text-[11px]">
+      <span className="block min-w-0 truncate text-[10px] font-medium leading-tight text-slate-500 md:text-[11px]">
         {countLabel}
       </span>
       </span>
