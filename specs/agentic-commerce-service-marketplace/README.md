@@ -16,6 +16,8 @@ Objetivo: viabilizar descoberta, solicitação, negociação, escolha, contrata�
 - [10 — Backlog, dependências e critérios](10_TASKLIST.md)
 - [11 — Testes e gates](11_TEST_RELEASE.md)
 - [12 — Fontes e decisões](12_SOURCES_ADR.md)
+- [13 — Schemas e exemplos de contrato](13_SCHEMA_EXAMPLES.md)
+- [14 — Rastreabilidade e execução por agentes](14_TRACEABILITY_EXECUTION.md)
 
 ## Ordem de implantação
 F0 auditoria e contenção financeira → F1 orçamento autenticado com aprovação → F2 propostas/negociação/seleção → F3 contrato e assinatura → F4 pagamento regulado → F5 adaptadores comerciais aprovados. Descoberta pública continua independente. Nenhum flag, rota, migration, segredo, serviço ou produção alterado por esta branch. Nenhum aceite de fornecedor, PSP ou host presumido.
