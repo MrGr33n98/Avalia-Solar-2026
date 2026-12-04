@@ -67,7 +67,7 @@ RSpec.describe ReviewerSolution, type: :model do
 
     it 'returns the linked company logo for a company solution' do
       company = create(:company)
-      item = build(:reviewer_solution, company: company, solution_type: 'company', brand: nil)
+      item = create(:reviewer_solution, company: company, solution_type: 'company', brand: nil)
       allow(company).to receive(:logo_url).and_return('https://example.com/company-logo.png')
       expect(item.as_json[:logo_url]).to eq('https://example.com/company-logo.png')
     end
