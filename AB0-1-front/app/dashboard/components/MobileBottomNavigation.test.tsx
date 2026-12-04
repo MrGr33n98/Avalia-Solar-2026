@@ -1,0 +1,50 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import MobileBottomNavigation from './MobileBottomNavigation';
+
+let mockKeyboardOpen = false;
+jest.mock('@/hooks/useVirtualKeyboard', () => ({
+  useVirtualKeyboard: () => ({ isKeyboardOpen: mockKeyboardOpen }),
+}));
+jest.mock('@/components/i18n/useDashboardCopy', () => ({
+  useDashboardCopy: () => ({ t: (value: string) => value }),
+}));
+
+describe('Enterprise mobile glass navigation', () => {
+  const onTabChange = jest.fn();
+  const onOpenNavigation = jest.fn();
+  const onLockedTabClick = jest.fn();
+  const props = { activeTab: 'overview', onTabChange, onOpenNavigation, onLockedTabClick };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockKeyboardOpen = false;
+  });
+
+  it('preserves the floating glass appearance and active lens', () => {
+    const { rerender } = render(<MobileBottomNavigation {...props} />);
+    expect(screen.getByTestId('enterprise-glass-nav')).toHaveClass('glass-surface', 'rounded-full');
+    expect(screen.getByRole('button', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(screen.getByRole('button', { name: 'Mensagens' }));
+    expect(onTabChange).toHaveBeenCalledWith('live-inbox');
+    rerender(<MobileBottomNavigation {...props} activeTab="live-inbox" />);
+    expect(screen.getByRole('button', { name: 'Mensagens' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('enterprise-nav-lens')).toHaveStyle({ left: '40%' });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todas as áreas' }));
+    expect(onOpenNavigation).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not expose hidden destinations and routes locked items to the existing upgrade action', () => {
+    render(<MobileBottomNavigation {...props} visibleTabIds={['overview', 'reviews']} lockedTabIds={new Set(['reviews'])} />);
+    expect(screen.queryByRole('button', { name: 'Mensagens' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Avaliações' }));
+    expect(onLockedTabClick).toHaveBeenCalledWith('reviews');
+    expect(onTabChange).not.toHaveBeenCalled();
+  });
+
+  it('hides navigation from interaction when the virtual keyboard is open', () => {
+    mockKeyboardOpen = true;
+    render(<MobileBottomNavigation {...props} />);
+    expect(screen.getByTestId('enterprise-glass-nav')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('enterprise-glass-nav')).toHaveClass('pointer-events-none');
+  });
+});
