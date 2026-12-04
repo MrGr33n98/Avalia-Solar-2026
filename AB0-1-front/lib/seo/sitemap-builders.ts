@@ -271,6 +271,9 @@ export function getStaticSitemapEntries(): MetadataRoute.Sitemap {
     { route: '/about', priority: 0.65, changeFrequency: 'monthly' as const },
     { route: '/contact', priority: 0.7, changeFrequency: 'monthly' as const },
     { route: '/help', priority: 0.65, changeFrequency: 'monthly' as const },
+    { route: '/mcp', priority: 0.65, changeFrequency: 'monthly' as const },
+    { route: '/developers', priority: 0.6, changeFrequency: 'monthly' as const },
+    { route: '/developers/mcp/tools', priority: 0.6, changeFrequency: 'monthly' as const },
     ...Object.values(TRUST_PAGES).map((page) => ({
       route: `/${page.slug}`,
       priority: 0.65,
