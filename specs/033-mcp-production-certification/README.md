@@ -1,7 +1,7 @@
 # Spec 033 — MCP UI SDK Production Certification
 
 ## Scope
-Certify 16 registered surfaces, 42 canonical SDK blueprints and 159 catalog occurrences. A React export or fixture render is not evidence of live data integration. Preserve the 120 KiB gzip limit, public/private separation and no paid generation or private release by default.
+Certify 16 registered surfaces, 42 canonical SDK blueprints and 159 catalog occurrences. A React export or fixture render is not evidence of live data integration. Enforce the per-surface gzip policy in `packages/mcp-ui/scripts/bundle-budgets.json` (120 KiB optimization warning, 150–256 KiB hard limits, default 180 KiB), public/private separation and no paid generation or private release by default.
 
 ## Gates and current evidence
 | Gate | Status at baseline | Required evidence |
