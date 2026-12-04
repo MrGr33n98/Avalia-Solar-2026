@@ -6,11 +6,12 @@ RSpec.describe 'Sales WhatsApp outbound', type: :request do
   let(:tenant) { create(:company) }
   let(:admin) { create(:user, role: 'admin', company: tenant) }
   let(:phone) { '+5565999998888' }
-  let(:contact) { Sales::Contact.create!(first_name: 'Ana', whatsapp: phone) }
+  let(:account) { Sales::Account.create!(company: tenant, owner: admin, name: 'Conta WhatsApp') }
+  let(:contact) { Sales::Contact.create!(first_name: 'Ana', whatsapp: phone, account: account) }
   let!(:thread) do
     Sales::WhatsappThread.create!(
       company: tenant, provider: 'waha', provider_session: 'official',
-      contact_hash: Sales::WhatsappIngestionJob.contact_hash(phone), contact: contact
+      contact_hash: Sales::WhatsappIngestionJob.contact_hash(phone), contact: contact, account: account
     )
   end
   let(:gateway) { instance_double(Sales::WhatsappOutbound::WahaGateway, send_text: 'wamid-1') }
