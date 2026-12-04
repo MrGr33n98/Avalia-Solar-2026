@@ -132,7 +132,7 @@ export default function CompaniesColumnsDialog({
       open={open}
       onClose={onClose}
       title="Configurar Colunas Exibidas"
-      description="Selecione as colunas do Nutshell CRM ativas na tabela de empresas."
+      description="Selecione as colunas visíveis na tabela de empresas."
       availableColumns={COMPANY_COLUMNS_DEFINITIONS}
       selectedColumns={columns}
       onChange={(updated) => onChange(updated as CompanyColumnConfig)}

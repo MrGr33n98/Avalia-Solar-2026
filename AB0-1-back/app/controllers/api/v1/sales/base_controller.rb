@@ -7,7 +7,19 @@ module Api
         before_action :authenticate_api_user
         alias_method :authenticate_sales_user!, :authenticate_api_user
         before_action :require_internal_sales
+        before_action :require_sales_admin_for_sensitive_actions!
         rescue_from ActiveRecord::RecordNotFound, with: :sales_resource_not_found
+
+        # Todo controller do CRM declara sua política de acesso (spec de cobertura confere).
+        # `admin_only` lista ações sensíveis que exigem settings.manage (ou admin da
+        # plataforma): exportar, apagar em massa, mesclar, mexer em supressão e webhooks.
+        class_attribute :sales_access_declared, instance_writer: false, default: false
+        class_attribute :sales_admin_action_names, instance_writer: false, default: [].freeze
+
+        def self.sales_access_policy(admin_only: [])
+          self.sales_access_declared = true
+          self.sales_admin_action_names = Array(admin_only).map(&:to_s).freeze
+        end
 
         def current_company
           @current_company ||= current_user&.company
@@ -26,6 +38,12 @@ module Api
           )
         end
         alias_method :require_internal_sales, :require_sales_surface_access!
+
+        def require_sales_admin_for_sensitive_actions!
+          return unless self.class.sales_admin_action_names.include?(action_name)
+
+          require_sales_permission!('settings', 'manage')
+        end
 
         def require_sales_permission!(resource, action)
           return if ::Sales::AuthorizationService.can?(user: current_user, resource: resource, action: action)

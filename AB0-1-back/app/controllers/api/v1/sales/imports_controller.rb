@@ -6,6 +6,7 @@ module Api
   module V1
     module Sales
       class ImportsController < BaseController
+        sales_access_policy
         before_action :set_import, only: %i[show analyze mapping validate commit rows errors_csv cancel]
 
         def index

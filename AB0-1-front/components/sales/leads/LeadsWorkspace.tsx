@@ -26,9 +26,13 @@ import Link from 'next/link';
 import SalesLayoutWrapper from '@/components/sales/layout/SalesLayoutWrapper';
 import CreateLeadModal from './create/CreateLeadModal';
 import CreatePipelineModal from '../pipeline/CreatePipelineModal';
-import SalesCommandCenter from '@/components/sales/SalesCommandCenter';
-import LeadsAnalyticsView from './views/LeadsAnalyticsView';
-import LeadsMapView from './views/LeadsMapView';
+import dynamic from 'next/dynamic';
+
+// Visões fora da aba ativa carregam sob demanda: a tabela de leads abre sem baixar
+// Command Center, analytics e mapa.
+const SalesCommandCenter = dynamic(() => import('@/components/sales/SalesCommandCenter'), { ssr: false });
+const LeadsAnalyticsView = dynamic(() => import('./views/LeadsAnalyticsView'), { ssr: false });
+const LeadsMapView = dynamic(() => import('./views/LeadsMapView'), { ssr: false });
 import { SalesLead, NutshellFilterCriteria } from '@/lib/api/sales/types';
 import { salesKeys } from '@/lib/api/sales/queryKeys';
 import { useSalesPipelines } from '@/lib/api/sales/queries';

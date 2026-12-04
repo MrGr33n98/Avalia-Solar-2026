@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class ClosuresController < BaseController
+        sales_access_policy
         LOST_REASONS = %w[lost_to_competitor price_terms project_cancelled no_response other].freeze
 
         before_action :authenticate_api_user

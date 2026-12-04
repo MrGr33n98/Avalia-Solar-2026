@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class SiteSurveysController < BaseController
+        sales_access_policy
         def create
           project = accessible_projects.find(params[:solar_project_id])
           survey = project.site_surveys.create!(survey_params.merge(inspector: current_user))

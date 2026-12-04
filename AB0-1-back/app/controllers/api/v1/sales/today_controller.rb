@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class TodayController < BaseController
+        sales_access_policy
         def index
           now = Time.current
           beginning_of_day = now.beginning_of_day
