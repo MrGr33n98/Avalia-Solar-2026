@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import CompareTable from '@/components/compare/CompareTable';
 import { mapCompanyToCompareCompany } from '@/components/compare/mapCompanyToCompareCompany';
 
@@ -24,7 +24,10 @@ describe('PWA comparison discovery layout', () => {
     expect(comparePageSource).toContain("companies.length < 2 ? 'order-1 md:order-2'");
     expect(comparePageSource).toContain("companies.length < 2 ? 'order-2 md:order-1'");
     expect(comparePageSource).toContain('className="hidden md:block"><EmptyComparisonState />');
-    expect(comparePageSource).toContain("companies.length === 1 ? 'hidden space-y-3.5 md:block'");
+    expect(comparePageSource).toContain("companies.length === 1 ? 'hidden' : 'space-y-2'");
+    expect(comparePageSource).toMatch(/companies\.length < 2 && \(\s*<SelectedCompaniesPanel/);
+    expect(comparePageSource).not.toContain('<BestMatchCard');
+    expect(comparePageSource).not.toContain('<CompareSummary');
   });
 
   it('retains desktop comparison while shortening the mobile hero', () => {
@@ -57,6 +60,7 @@ describe('Responsive comparison criteria and data integrity', () => {
       />
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Avaliação geral/i }));
     const row = screen.getByText('Total de avaliações').closest('tr');
     expect(row).not.toBeNull();
     expect(row).toHaveTextContent('0');
@@ -85,11 +89,12 @@ describe('Responsive comparison criteria and data integrity', () => {
 
     expect(screen.getByRole('button', { name: /Avaliação geral/i })).toHaveAttribute(
       'aria-expanded',
-      'true'
+      'false'
     );
+    fireEvent.click(screen.getByRole('button', { name: /Avaliação geral/i }));
     expect(container.querySelector('thead tr')).toHaveClass('max-md:grid-cols-2');
     expect(
-      container.querySelector('tbody[id="comparison-group-rating"] tr')
+      container.querySelector('tbody[id$="comparison-group-rating"] tr')
     ).toHaveClass('max-md:grid-cols-2');
   });
 });
