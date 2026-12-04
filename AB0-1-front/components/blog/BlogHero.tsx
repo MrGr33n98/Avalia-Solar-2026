@@ -21,11 +21,11 @@ export function BlogHero() {
             <p className="mb-2 text-xs font-semibold text-[#155EEF]">Blog Avalia Solar</p>
 
             <h1 className="text-[28px] sm:text-3xl lg:text-[40px] font-bold text-[#101114] leading-[1.15] tracking-tight [text-wrap:balance]">
-              Energia solar, economia e mobilidade elétrica
+              Energia solar e mobilidade elétrica
             </h1>
 
             <p className="mt-2 text-sm sm:text-base text-[#667085] max-w-lg leading-5 sm:leading-6 font-normal [text-wrap:pretty]">
-              Guias, análises e comparativos sobre energia solar, armazenamento e mobilidade elétrica.
+              Guias e análises sobre energia, economia e tecnologia.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -34,7 +34,7 @@ export function BlogHero() {
                 className="bg-[#FFD21F] hover:bg-[#F5C814] text-[#101114] font-semibold rounded-lg px-3 h-11 transition-colors border border-[#F0C51E]"
                 onClick={() => openQuoteWizard({ source: 'blog_hero' })}
               >
-                Simular Economia
+                Simular economia
                 <ArrowRight className="w-4 h-4 ml-1.5 text-[#101114]" aria-hidden="true" />
               </Button>
               <Button
@@ -43,7 +43,7 @@ export function BlogHero() {
                 className="rounded-lg border-[#E8EAED] bg-white text-[#101114] font-semibold px-3 h-11 hover:bg-slate-50 hover:border-slate-300 transition-colors"
                 asChild
               >
-                <a href="/blog?category=guias">Explorar Guias</a>
+                <a href="/blog?category=guias">Explorar guias</a>
               </Button>
             </div>
           </div>
