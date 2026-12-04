@@ -73,6 +73,8 @@ export interface EquipmentItem {
   verified: boolean;
   status: 'active' | 'rejected' | 'disabled' | string;
   companyId?: string | null;
+  logo_url?: string | null;
+  brandName?: string | null;
   created_at?: string | null;
 }
 
