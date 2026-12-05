@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 // Deterministic dashboard fixture derived from the existing dashboard smoke suite.
 // No credentials or production account required.
@@ -143,6 +144,15 @@ test.describe('Enterprise Ultra Pro Glass — browser geometry', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.addInitScript(selectedTheme => localStorage.setItem('theme', selectedTheme), theme);
       await mockDashboard(page);
+      await page.addInitScript(() => {
+        const observations: Record<string, number> = {};
+        Object.assign(window, { __enterpriseLabObservations: observations });
+        const observe = (type: string, handler: (entries: PerformanceEntry[]) => void) => {
+          try { new PerformanceObserver(list => handler(list.getEntries())).observe({type, buffered: true}); } catch { /* browser support differs */ }
+        };
+        observe('largest-contentful-paint', entries => { for (const e of entries) observations.lcpMs = e.startTime; });
+        observe('layout-shift', entries => { for (const e of entries) { const shift = e as PerformanceEntry & { value: number; hadRecentInput: boolean }; if (!shift.hadRecentInput) observations.layoutShiftSum = (observations.layoutShiftSum || 0) + shift.value; } });
+      });
       await page.goto('/dashboard?company_id=1&tab=overview', { waitUntil: 'domcontentloaded' });
       const nav = page.getByTestId('enterprise-glass-nav');
       const kpis = page.getByTestId('enterprise-executive-kpis');
@@ -159,7 +169,7 @@ test.describe('Enterprise Ultra Pro Glass — browser geometry', () => {
           await expect.poll(() => buttons.evaluateAll(elements => {
             const bounds = elements[0].closest('nav')!.getBoundingClientRect();
             const rows = elements.map(element => element.getBoundingClientRect());
-            return rows.every(rect => rect.width > 0 && rect.height >= 44 &&
+            return rows.every(rect => rect.width >= 44 && rect.height >= 44 &&
               Math.abs(rect.top - rows[0].top) <= 1 && Math.abs(rect.width - rows[0].width) <= 1 &&
               rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
               rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1);
@@ -175,8 +185,10 @@ test.describe('Enterprise Ultra Pro Glass — browser geometry', () => {
           expect(geometry.height).toBe(64);
           expect(geometry.width).toBeLessThanOrEqual(width);
           expect(geometry.blur).toContain('blur(18px)');
-          const textColor = await nav.locator('button').last().evaluate(el => getComputedStyle(el).color);
-          expect(textColor).not.toBe(geometry.background);
+          expect(await nav.locator('button').evaluateAll(elements => elements.every(element => {
+            const label = element.querySelector('span:not(.sr-only)');
+            return label ? label.scrollWidth <= label.clientWidth + 1 : false;
+          }))).toBe(true);
         } else {
           await expect(nav).not.toBeVisible();
         }
@@ -184,13 +196,15 @@ test.describe('Enterprise Ultra Pro Glass — browser geometry', () => {
         if ([390,768,1440].includes(width)) await page.screenshot({path: testInfo.outputPath(`${theme}-${width}.png`)});
       }
       await page.setViewportSize({width: 390, height: 844});
+      const accessibility = await new AxeBuilder({page}).include('[data-testid="enterprise-glass-nav"]').analyze();
+      expect(accessibility.violations.filter(v => v.impact === 'critical' || v.impact === 'serious')).toEqual([]);
       await nav.getByRole('button', {name: 'Abrir todas as áreas'}).click();
       await expect(page.getByRole('dialog', {name: 'Navegação do dashboard'})).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', {name: 'Navegação do dashboard'})).not.toBeVisible();
       const metrics = await page.evaluate(() => {
         const n = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-        return { ttfbMs: n ? n.responseStart - n.requestStart : null, resources: performance.getEntriesByType('resource').length, elements: document.getElementsByTagName('*').length };
+        return { ttfbMs: n ? n.responseStart - n.requestStart : null, resources: performance.getEntriesByType('resource').length, elements: document.getElementsByTagName('*').length, observations: (window as Window & {__enterpriseLabObservations?: Record<string,number>}).__enterpriseLabObservations || {} };
       });
       await testInfo.attach('lab-observation', {body: JSON.stringify(metrics), contentType: 'application/json'});
     });
