@@ -667,6 +667,7 @@ jobs:
           tests/e2e/home-horizontal-alignment.spec.ts
           tests/e2e/categories-native-density.spec.ts
           tests/e2e/enterprise-ultra-pro-glass.spec.ts
+          && npx playwright test --project=chromium tests/e2e/dashboard-workspace-fixtures.spec.ts --grep "company_id fora|resposta atrasada|só o painel|deep link com alias|clique na sidebar"
           && npx playwright test --project=chromium
           tests/e2e/category-seo.spec.ts --grep @critical
 
