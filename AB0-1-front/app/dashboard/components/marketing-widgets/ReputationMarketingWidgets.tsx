@@ -468,7 +468,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
             {active !== 'stars' && (['light', 'dark'] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTheme(t)} aria-pressed={theme === t}
                 className={'inline-flex h-11 items-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
-                  (theme === t ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600')}>
+                  (theme === t ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-[hsl(var(--dashboard-border))] text-[hsl(var(--dashboard-muted))]')}>
                 Tema {t === 'light' ? 'claro' : 'escuro'}
               </button>
             ))}
@@ -479,7 +479,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
                 aria-pressed={includeJsonLd}
                 onClick={() => setIncludeJsonLd((prev) => !prev)}
                 className={'inline-flex h-11 items-center rounded-lg border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
-                  (includeJsonLd ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600')}
+                  (includeJsonLd ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-[hsl(var(--dashboard-border))] text-[hsl(var(--dashboard-muted))]')}
               >
                 Incluir JSON-LD (SEO)
               </button>
@@ -487,7 +487,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
           </div>
           {active === 'stars' && (
             <fieldset className="mt-4">
-              <legend className="mb-2 text-xs font-semibold text-[#0A1F44]">Modelo do selo · 120 × 54 px</legend>
+              <legend className="mb-2 text-xs font-semibold text-[hsl(var(--dashboard-ink))]">Modelo do selo · 120 × 54 px</legend>
               <div className="flex flex-wrap gap-2" data-testid="star-variant-chooser">
                 {STAR_WIDGET_VARIANTS.map((variant) => (
                   <button
@@ -509,7 +509,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
             <WidgetIllustration kind={active} snapshot={snapshot} dense starVariant={starVariant} />
           </div>
           {active === 'ranking' && (
-            <Link href={'/dashboard?company_id=' + encodeURIComponent(id) + '&tab=ranking-performance'} className="mt-3 inline-flex h-11 items-center text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">
+            <Link href={'/dashboard?company_id=' + encodeURIComponent(id) + '&tab=ranking-performance'} className="mt-3 inline-flex h-11 items-center text-sm font-semibold text-[hsl(var(--dashboard-accent))] underline-offset-4 hover:underline">
               Consultar metodologia e posicionamento oficial →
             </Link>
           )}
@@ -535,7 +535,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
               )}
               {active === 'ranking' && rankStatus === 'loading' && <p className="mt-3 text-xs text-slate-500">Consultando posição oficial...</p>}
               <div className="mt-4 flex-1">
-                <label htmlFor="marketing-widget-snippet" className="mb-2 block text-xs font-semibold text-slate-700">HTML gerado</label>
+                <label htmlFor="marketing-widget-snippet" className="mb-2 block text-xs font-semibold text-[hsl(var(--dashboard-ink))]">HTML gerado</label>
                 <textarea
                   id="marketing-widget-snippet"
                   readOnly value={snippet || ''}
@@ -544,7 +544,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
                 />
               </div>
               {!snippet && (
-                <p className="mb-2 text-xs leading-relaxed text-slate-600">
+                <p className="mb-2 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
                   {active === 'ranking'
                     ? 'O ranking só pode ser exibido quando a API confirmar uma posição oficial, não uma prévia ou posição bloqueada.'
                     : active === 'testimonial'
@@ -562,7 +562,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
               </Button>
             </>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+          <p className="mt-3 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
             A publicação dinâmica via Shadow DOM exigirá uma etapa separada de backend, cache, segurança e medição por impressão.
           </p>
         </div>
