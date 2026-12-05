@@ -746,7 +746,7 @@ export default function LiveInbox() {
   }
 
   return (
-    <div className="dashboard-theme-shell h-screen h-[100dvh] max-h-screen overflow-hidden bg-[hsl(var(--dashboard-surface))] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div className="dashboard-theme-shell h-screen h-[100dvh] max-h-screen overflow-hidden bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Hidden file input */}
       <input
         type="file"
