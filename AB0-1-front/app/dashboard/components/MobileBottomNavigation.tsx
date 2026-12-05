@@ -72,7 +72,7 @@ export default function MobileBottomNavigation({
               aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'relative z-10 flex min-w-0 min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-                isActive ? 'font-semibold text-[hsl(var(--dashboard-accent))]' : 'font-medium text-[hsl(var(--dashboard-ink))]'
+                isActive ? 'font-semibold text-[hsl(var(--dashboard-nav-active-ink))]' : 'font-medium text-[hsl(var(--dashboard-ink))]'
               )}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
@@ -86,7 +86,7 @@ export default function MobileBottomNavigation({
           onClick={onOpenNavigation}
           aria-label={t('Abrir todas as áreas')}
           aria-describedby={pendingReviewsCount > 0 && (!visibleTabIds || visibleTabIds.includes('reviews')) ? 'enterprise-nav-pending-reviews' : undefined}
-          className={cn('relative z-10 flex min-w-0 min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-ring', currentIndex < 0 ? 'text-[hsl(var(--dashboard-accent))] font-semibold' : 'text-[hsl(var(--dashboard-ink))]')}
+          className={cn('relative z-10 flex min-w-0 min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-ring', currentIndex < 0 ? 'text-[hsl(var(--dashboard-nav-active-ink))] font-semibold' : 'text-[hsl(var(--dashboard-ink))]')}
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
           <span className="max-w-full text-center">{t('Mais')}</span>
