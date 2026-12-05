@@ -159,6 +159,11 @@ test.describe('Enterprise Ultra Pro Glass — browser geometry', () => {
       await expect(kpis).toBeVisible({ timeout: 25000 });
       const shell = page.locator('.dashboard-theme-shell').filter({ has: kpis });
       await expect(shell).toBeVisible();
+      await expect(shell.getByRole('button', {name: 'Buscar no dashboard'})).toHaveCount(1);
+      const initialPanel = shell.locator('[role="tabpanel"]');
+      await expect(initialPanel).toHaveCount(1);
+      await expect(initialPanel).toHaveAttribute('data-tab', 'overview');
+
       for (const width of [320, 360, 375, 390, 430, 640, 767, 768, 1024, 1180, 1440, 1920]) {
         await page.setViewportSize({ width, height: 844 });
         await expect(kpis).toBeVisible();
@@ -176,11 +181,15 @@ test.describe('Enterprise Ultra Pro Glass — browser geometry', () => {
           })).toBe(true);
           const lens = nav.getByTestId('enterprise-nav-lens');
           await expect(lens).toBeVisible();
+          await expect.poll(async () => {
+            const [active, indicator] = await Promise.all([nav.locator('[aria-current="page"]').boundingBox(), lens.boundingBox()]);
+            return !!active && !!indicator && Math.abs(active.x-indicator.x)<=1 && Math.abs(active.width-indicator.width)<=1;
+          }).toBe(true);
           const geometry = await nav.evaluate(element => ({
             height: element.getBoundingClientRect().height,
             width: element.getBoundingClientRect().width,
             background: getComputedStyle(element).backgroundColor,
-            blur: getComputedStyle(element).backdropFilter
+            blur: getComputedStyle(element).backdropFilter || getComputedStyle(element).getPropertyValue('-webkit-backdrop-filter')
           }));
           expect(geometry.height).toBe(64);
           expect(geometry.width).toBeLessThanOrEqual(width);
