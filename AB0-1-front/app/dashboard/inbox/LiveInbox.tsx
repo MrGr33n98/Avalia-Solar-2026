@@ -1,5 +1,7 @@
 'use client';
 
+import { DASHBOARD_TAB_FEATURE_KEYS, ALWAYS_VISIBLE_TABS } from '../lib/dashboard-access';
+
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import {
   ArrowLeft,
@@ -74,21 +76,7 @@ import {
 import { SavedRepliesModal } from '@/app/chat/components/SavedRepliesModal';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-const DASHBOARD_TAB_FEATURE_KEYS: Record<string, string> = {
-  analytics: 'advanced_analytics',
-  leads: 'leads_marketplace',
-  integrations: 'webhooks',
-  'product-banner': 'promo_banner',
-  'product-sponsored-description': 'sponsored_description',
-  'product-downloads': 'downloadable_materials',
-  'product-videos': 'media_gallery',
-  'product-images': 'media_gallery',
-  media: 'media_gallery',
-  chat: 'p2p_chat',
-  'live-inbox': 'ai_live_inbox',
-};
 
-const ALWAYS_VISIBLE_TABS = new Set<string>(['media']);
 
 const EMPTY_COUNTS: UnifiedInboxCounts = { all: 0, unread: 0, waiting_reply: 0, archived: 0 };
 
@@ -758,7 +746,7 @@ export default function LiveInbox() {
   }
 
   return (
-    <div className="h-screen h-[100dvh] max-h-screen overflow-hidden bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div className="dashboard-theme-shell h-screen h-[100dvh] max-h-screen overflow-hidden bg-[hsl(var(--dashboard-surface))] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Hidden file input */}
       <input
         type="file"
