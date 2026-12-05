@@ -21,6 +21,8 @@ describe('CategoryHeroBanner artwork', () => {
   it('uses responsive sources without requesting fallback art concurrently', () => {
     const { container } = render(<CategoryHeroBanner name="Energia Solar" slug="energia-solar" />);
     expect(screen.getByTestId('official-logo')).toBeInTheDocument();
+    expect(screen.getByTestId('category-branding-label')).toHaveTextContent('Energia Solar');
+    expect(screen.getByText('Compare. Avalie. Escolha.')).toBeInTheDocument();
     expect(screen.getByTestId('category-branding-banner')).toHaveAttribute('data-branding-family','solar');
     expect(container.querySelector('source[media="(max-width: 767px)"]')).toHaveAttribute('srcset','/images/category-branding/v1/solar/mobile.webp');
     expect(screen.queryByTestId('artwork-fallback')).not.toBeInTheDocument();

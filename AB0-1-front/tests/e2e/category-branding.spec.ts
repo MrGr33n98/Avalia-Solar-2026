@@ -14,6 +14,8 @@ test.describe('Category branding visual contract (staging)', () => {
           const banner = page.getByTestId('category-branding-banner');
           await expect(banner).toBeVisible();
           await expect(banner).toHaveAttribute('data-branding-family',family);
+          const label = banner.getByTestId('category-branding-label');
+          await expect(label).toBeVisible();
           const logo = banner.getByAltText('Avalia Solar');
           await expect(logo).toBeVisible();
           await expect.poll(() => logo.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
@@ -22,7 +24,7 @@ test.describe('Category branding visual contract (staging)', () => {
           await expect.poll(() => photo.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
           const metrics = await banner.evaluate((element) => {
             const root = element.getBoundingClientRect();
-            const copy = [...element.querySelectorAll('p')].map((p) => p.getBoundingClientRect());
+            const copy = [...element.querySelectorAll('p, [data-testid="category-branding-label"]')].filter((p) => p.getClientRects().length > 0).map((p) => p.getBoundingClientRect());
             return {height: root.height, left: root.left, right:root.right,
               viewport: document.documentElement.clientWidth,
               clipped: copy.some((p) => p.top < root.top - 1 || p.bottom > root.bottom + 1 || p.right > root.right + 1)};
