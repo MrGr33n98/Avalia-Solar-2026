@@ -32,6 +32,7 @@ describe('Widgets de Reputação (mobile-first)', () => {
   it('renders four types, with no fake 4.8 rating or 128 testimonials', async () => {
     render(<ReputationMarketingWidgets company={company} companyId={372} />);
     expect(screen.getByTestId('widgets-catalog').querySelectorAll('article')).toHaveLength(4);
+    expect(screen.getByTestId('reputation-marketing-widgets')).toHaveClass('space-y-[var(--dashboard-section-gap,8px)]');
     expect(screen.getByRole('heading', { name: 'Ranking Avalia Solar' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Resumo de Avaliações' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Widget de Estrelas' })).toBeInTheDocument();
