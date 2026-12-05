@@ -122,6 +122,27 @@ function DashboardPageContent() {
       return;
     }
 
+    // Validate tenant before handling any legacy tab or mounting enterprise children.
+    const isSystemAdmin = user.role === 'admin' || (user.role as string) === 'super_admin';
+    const requestedId = searchParams.get('company_id');
+    if (!isSystemAdmin && requestedId !== null && !companies.some(c => String(c.id) === requestedId)) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('company_id');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      toast({ title: t('Acesso não autorizado'), description: t('Você não tem permissão para gerenciar a empresa solicitada.'), variant: 'destructive' });
+      const authorizedActive = activeCompany && companies.some(c => Number(c.id) === Number(activeCompany.id));
+      if (authorizedActive) {
+        setViewMode('company_admin');
+      } else if (companies.length === 1) {
+        safeSelectCompany(companies[0]);
+        setViewMode('company_admin');
+      } else {
+        setViewMode('redirecting');
+        router.replace(companies.length === 0 && user.role === 'review' ? '/review-dashboard' : '/select-company');
+      }
+      return;
+    }
+
     // O Studio possui uma rota própria; encaminha links antigos com tab=quote-form.
     if (searchParams.get('tab') === 'quote-form') {
       const companyId = activeCompany?.id ?? searchParams.get('company_id');
@@ -260,10 +281,18 @@ function DashboardPageContent() {
 
   // COMPANY ADMIN VIEW - Canonical Enterprise Dashboard
   if (viewMode === 'company_admin') {
-    const effectiveCompanyId = activeCompany ? String(activeCompany.id) : searchParams.get('company_id');
+    const isSystemAdmin = user?.role === 'admin' || (user?.role as string) === 'super_admin';
+    const requestedId = searchParams.get('company_id');
+    const authorizedActive = activeCompany && companies.some(c => Number(c.id) === Number(activeCompany.id));
+    const effectiveCompanyId = isSystemAdmin
+      ? (activeCompany ? String(activeCompany.id) : requestedId)
+      : !companyLoading && authorizedActive && (!requestedId || requestedId === String(activeCompany.id))
+        ? String(activeCompany.id)
+        : null;
     if (effectiveCompanyId) {
       return <EnterpriseDashboard key={effectiveCompanyId} companyId={effectiveCompanyId} />;
     }
+    return <DashboardLoadingState />;
   }
 
   // SYSTEM ADMIN VIEW

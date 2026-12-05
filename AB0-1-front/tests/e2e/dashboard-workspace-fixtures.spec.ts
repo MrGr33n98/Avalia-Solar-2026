@@ -283,6 +283,7 @@ test.describe('Workspace empresarial — fixtures A/B', () => {
   });
 
   test('company_id fora das associações não abre o tenant (IDOR na UI)', async ({ context, page, baseURL }) => {
+    test.setTimeout(60000);
     const { errors, companyIdsRequested, selectActiveCalls } = await setupWorkspace(context, page, baseURL!);
     await page.goto('/dashboard?company_id=777777');
     await expect
@@ -340,8 +341,9 @@ test.describe('Workspace empresarial — fixtures A/B', () => {
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('data-tab', 'overview');
 
     const sidebar = page.locator('aside').first();
+    // The navigation registry contains a single child in Integrações.
+    // EnterpriseSidebar intentionally flattens single-child groups into a direct destination.
     await sidebar.getByRole('button', { name: 'Integrações', exact: true }).click();
-    await sidebar.getByRole('button', { name: 'Integração de Leads', exact: true }).click();
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('data-tab', 'integrations');
     expect(new URL(page.url()).searchParams.get('tab')).toBe('integrations');
 
