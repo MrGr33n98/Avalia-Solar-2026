@@ -48,7 +48,6 @@ import { conversationsApi, type DirectMessage } from '@/lib/api';
 import {
   inboxApi,
   unifiedInboxApi,
-  uploadAttachmentFile,
   type InboxActivity,
   type InboxLead,
   type InboxMessage,
@@ -346,11 +345,13 @@ function LiveInboxWorkspace() {
   const draftsRef = useRef<Record<string, string>>({});
   const shouldFollowRef = useRef(true);
   const sendingRef = useRef(false);
+  const uploadLock = useRef(false);
+  const fileKeys = useRef(new WeakMap<File, string>());
   const messageScrolls = useRef<Record<string, number>>({});
   const restoreScroll = useRef<number | null>(null);
 
   const selectThread = (id: string | null) => {
-    if (sendingRef.current || uploading || id === selectedId) return;
+    if (sendingRef.current || uploadLock.current || id === selectedId) return;
     if (selectedId) { draftsRef.current[selectedId] = draft; if (timelineRef.current) messageScrolls.current[selectedId] = timelineRef.current.scrollTop; }
     restoreScroll.current = id ? messageScrolls.current[id] ?? null : null;
     setMessageCursor(null); setLoadingEarlier(false); setNearBottom(true);
@@ -630,7 +631,7 @@ function LiveInboxWorkspace() {
   // Retry reuses the same client_message_id; ACKs reconcile.
   const handleSendMessage = async (retry?: NativeMessage) => {
     const text = retry?.body || draft.trim();
-    if (!text || !selectedItem || !companyId || sendingRef.current || uploading || isOffline) return;
+    if (!text || !selectedItem || !companyId || sendingRef.current || uploadLock.current || isOffline) return;
     sendingRef.current = true; setSending(true); setComposerError(null); shouldFollowRef.current = true;
     const clientMsgId = retry?.client_message_id || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     const optimistic: NativeMessage = { id: retry?.id || -Date.now(), client_message_id: clientMsgId, body: text, sender_type: 'Company', sender_name: 'Sua Empresa', created_at: retry?.created_at || new Date().toISOString(), status: 'sending' };
@@ -657,73 +658,26 @@ function LiveInboxWorkspace() {
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (fileInputRef.current) fileInputRef.current.value = '';
-    if (!file || !companyId || !selectedItem || uploading || sending) return;
-    if (file.size === 0 || file.size > 15 * 1024 * 1024) { setComposerError('Selecione um arquivo válido de até 15 MB.'); return; }
+    if (!file || !companyId || !selectedItem || uploadLock.current || sendingRef.current) return;
+    const maxMb = selectedItem.channel === 'p2p' ? 10 : 15;
+    if (file.size === 0 || file.size > maxMb * 1024 * 1024) { setComposerError('Selecione um arquivo válido de até ' + maxMb + ' MB.'); return; }
+    if (selectedItem.channel === 'p2p' && !['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)) { setComposerError('Neste canal, envie PDF, JPEG, PNG ou WebP.'); return; }
     setComposerError(null);
     setPendingFile(file);
   };
   const sendPendingFile = async () => {
     const file = pendingFile;
-    if (!file || !companyId || !selectedItem || uploading || sending) return;
-
-    const MAX_SIZE = 15 * 1024 * 1024; // 15MB
-    if (file.size > MAX_SIZE) {
-      setComposerError('O arquivo excede o limite máximo permitido de 15 MB.');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    setComposerError(null);
-    setUploading(true);
+    if (!file || !companyId || !selectedItem || uploadLock.current || sendingRef.current || isOffline) return;
+    uploadLock.current = true; setUploading(true); setComposerError(null);
+    const clientId = fileKeys.current.get(file) || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    fileKeys.current.set(file, clientId);
     try {
-      if (selectedItem.channel === 'p2p') {
-        // Read file as base64 DataURL for direct, rock-solid P2P ActiveStorage attachment
-        const base64Data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => reject(new Error('Erro ao ler arquivo'));
-          reader.readAsDataURL(file);
-        });
-
-        await conversationsApi.sendMessage(
-          selectedItem.raw_id,
-          `Segue proposta/anexo: ${file.name}`,
-          {
-            attachments: [
-              {
-                data: base64Data,
-                filename: file.name,
-                content_type: file.type || 'application/pdf',
-              },
-            ],
-          }
-        );
-      } else {
-        const { id: attachmentId, filename } = await uploadAttachmentFile(companyId, file);
-        const clientMsgId =
-          globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).substring(2)}`;
-        await inboxApi.send(
-          companyId,
-          selectedItem.raw_id,
-          `Arquivo anexado: ${filename}`,
-          clientMsgId,
-          [attachmentId]
-        );
-      }
-
-      setPendingFile(null);
-      shouldFollowRef.current = true;
-      await loadThreadMessages();
-    } catch (err: any) {
-      console.error('[UnifiedInbox] Falha no upload:', err);
-      const friendlyMsg = err?.message?.includes('500')
-        ? 'Erro ao processar anexo no servidor. Verifique se o arquivo PDF/imagem está legível.'
-        : err?.message || 'Falha ao enviar arquivo. Verifique o tipo e tamanho (máx 15MB).';
-      setComposerError(friendlyMsg);
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+      if (selectedItem.channel === 'p2p') await conversationsApi.sendFile(selectedItem.raw_id, file, clientId);
+      else await inboxApi.sendFile(companyId, selectedItem.raw_id, file, clientId);
+      setPendingFile(null); shouldFollowRef.current = true;
+      await loadThreadMessages(true);
+    } catch { setComposerError('Envio do arquivo não confirmado. Verifique a conexão e tente novamente.'); }
+    finally { uploadLock.current = false; setUploading(false); }
   };
 
   // Actions
@@ -816,7 +770,7 @@ function LiveInboxWorkspace() {
         ref={fileInputRef}
         onChange={handleFileUpload}
         className="hidden"
-        accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"
+        accept={selectedItem?.channel === "p2p" ? "image/jpeg,image/png,image/webp,application/pdf" : "image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"}
       />
 
       {/* Enterprise Sidebar */}
