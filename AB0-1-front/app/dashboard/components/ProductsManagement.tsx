@@ -869,11 +869,11 @@ export default function ProductsManagement({
                 </span>
 
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                     Filtros do catálogo
                   </h2>
 
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[hsl(var(--dashboard-muted))]">
                     Encontre rapidamente os produtos
                     que precisam de atenção.
                   </p>
@@ -892,7 +892,7 @@ export default function ProductsManagement({
             )}
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(250px,1.8fr)_repeat(4,minmax(135px,1fr))_auto]">
+          <div className="grid min-w-0 gap-2 md:grid-cols-2 xl:grid-cols-3 min-[1600px]:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(0,1fr))_auto]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
