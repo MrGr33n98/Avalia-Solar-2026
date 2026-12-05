@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -9,6 +9,10 @@ import {
   BookOpen,
   Building2,
   ChevronRight,
+  ChevronDown,
+  Compass,
+  UserRound,
+  BriefcaseBusiness,
   Grid2X2,
   HelpCircle,
   Info,
@@ -42,6 +46,7 @@ import { reviewerNavItems, mobileDrawerItems } from '@/components/review-dashboa
 import { cn } from '@/lib/utils';
 
 type MobileMenuView = 'main' | 'categories';
+type ReviewerMenuGroup = 'account' | 'explore' | 'business' | 'help';
 
 const MOBILE_NAV_ICON_SIZE = 20;
 const MOBILE_NAV_ICON_WRAPPER_CLASS = 'flex h-6 w-6 shrink-0 items-center justify-center';
@@ -128,6 +133,16 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
   const [view, setView] = useState<MobileMenuView>('main');
   const [selectedCategory, setSelectedCategory] = useState<CategoryTreeNode | null>(null);
   const [query, setQuery] = useState('');
+  const [expandedGroup, setExpandedGroup] = useState<ReviewerMenuGroup | null>('account');
+
+  useEffect(() => {
+    if (!isOpen) {
+      setView('main');
+      setSelectedCategory(null);
+      setQuery('');
+      setExpandedGroup('account');
+    }
+  }, [isOpen]);
 
   const handleViewAllCategories = () => {
     closeDrawer();
@@ -178,22 +193,23 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
   const handleLogout = async () => {
     await logout();
     closeDrawer();
+    if (reviewerMore) router.push('/login');
   };
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeDrawer()}>
       <SheetContent
         id={id}
-        side={reviewerMore ? "bottom" : "left"}
+        side="left"
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
         overlayClassName="glass-scrim bg-slate-950/30 backdrop-blur-[8px] backdrop-saturate-[1.4]"
-        className={cn("flex flex-col gap-0 bg-card p-0 [&>button]:hidden motion-reduce:animate-none", reviewerMore ? "max-h-[85dvh] rounded-t-2xl border-t border-border/70 pb-[var(--safe-area-inset-bottom,0px)]" : "bottom-0 top-0 h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] rounded-r-2xl border-r border-border/70 shadow-[8px_0_24px_rgba(15,23,42,0.12)] sm:w-[320px]")}
+        className={cn("bottom-0 top-0 flex h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] flex-col gap-0 rounded-r-2xl border-r border-border/70 bg-card p-0 shadow-[8px_0_24px_rgba(15,23,42,0.12)] sm:w-[320px] [&>button]:hidden motion-reduce:animate-none", reviewerMore && "data-[state=open]:duration-200 data-[state=closed]:duration-200")}
       >
         {(!reviewerMore || view !== 'main') && (
           <SheetTitle className="sr-only">{view === 'categories' ? selectedCategoryLabel || messages.categories : messages.mainNavigation}</SheetTitle>
         )}
-        <header className={cn("shrink-0 border-b border-border/70 px-4", reviewerMore ? "py-2" : "pb-3 pt-[max(0.75rem,var(--safe-area-inset-top))]")}>
+        <header className="shrink-0 border-b border-border/70 px-4 pb-2 pt-[max(0.75rem,var(--safe-area-inset-top))]">
           <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {view === 'categories' && (
@@ -207,7 +223,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 </button>
               )}
               {view === 'main' ? (
-                reviewerMore ? <SheetTitle className="text-base font-semibold">{dashboardText(process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' ? activeLocale : 'pt-BR', 'Mais opções')}</SheetTitle> : <BrandLogo className="h-7" sizes="120px" />
+                reviewerMore ? <SheetTitle className="text-base font-semibold">{dashboardText(process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' ? activeLocale : 'pt-BR', 'Menu')}</SheetTitle> : <BrandLogo className="h-7" sizes="120px" />
               ) : (
                 <h2 className="truncate text-lg font-semibold tracking-tight text-slate-950">
                   {selectedCategoryLabel || messages.categories}
@@ -247,7 +263,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
           )}
         </header>
 
-        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4", reviewerMore ? "pb-3 pt-1" : "pb-24 pt-4")}>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4", reviewerMore ? "pb-[calc(12px+var(--safe-area-inset-bottom,0px))] pt-3" : "pb-24 pt-4")}>
           {view === 'main' ? (
             <MainMenu
               user={user}
@@ -259,6 +275,8 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
               locale={activeLocale}
               pathname={pathname}
               reviewerMore={reviewerMore}
+              expandedGroup={expandedGroup}
+              onExpandGroup={setExpandedGroup}
             />
           ) : loading ? (
             <LoadingList />
@@ -340,7 +358,7 @@ function DrawerLink({
           strokeWidth={active ? 2.1 : 1.8}
         />
       </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 break-words leading-5">{label}</span>
     </Link>
   );
 }
@@ -350,6 +368,32 @@ function DrawerSectionLabel({ children }: { children: React.ReactNode }) {
     <p className="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
       {children}
     </p>
+  );
+}
+
+function ReviewerAccordionSection({ group, label, icon: Icon, expanded, onToggle, children }: {
+  group: ReviewerMenuGroup;
+  label: string;
+  icon: React.ElementType;
+  expanded: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const panelId = useId();
+  return (
+    <section className="min-w-0">
+      <h3>
+        <button type="button" data-testid={`reviewer-menu-group-${group}`} aria-expanded={expanded} aria-controls={panelId} onClick={onToggle}
+          className={cn('flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', expanded ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted')}>
+          <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 break-words">{label}</span>
+          <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none', expanded && 'rotate-180')} aria-hidden="true" />
+        </button>
+      </h3>
+      <div id={panelId} hidden={!expanded} className="ml-3 mt-1 border-l border-border/70 pl-2">
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -363,6 +407,8 @@ function MainMenu({
   locale,
   pathname,
   reviewerMore = false,
+  expandedGroup,
+  onExpandGroup,
 }: {
   user: ReturnType<typeof useAuth>['user'];
   isAuthenticated: boolean;
@@ -373,6 +419,8 @@ function MainMenu({
   locale: Locale;
   pathname: string;
   reviewerMore?: boolean;
+  expandedGroup: ReviewerMenuGroup | null;
+  onExpandGroup: (group: ReviewerMenuGroup | null) => void;
 }) {
   const copy = DRAWER_COPY[locale];
   const messages = NAVIGATION_MESSAGES[locale];
@@ -404,27 +452,65 @@ function MainMenu({
     { href: '/about', label: copy.about, icon: Info },
   ];
 
+  const logoutButton = (
+    <button type="button" onClick={() => void onLogout()} data-testid="mobile-drawer-logout"
+      className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-danger hover:bg-danger/10')}>
+      <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
+        <LogOut className={MOBILE_NAV_ICON_CLASS} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
+      </span>
+      <span className="min-w-0 flex-1">{copy.logout}</span>
+    </button>
+  );
   const accountSection = isAuthenticated ? (
     <>
-          <DrawerSectionLabel>{copy.account}</DrawerSectionLabel>
-          <nav aria-label={copy.account}>
-            {accountLinks.map((link) => (
-              <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
-            ))}
-            {!reviewerMore && <button
-              type="button"
-              onClick={() => void onLogout()}
-              data-testid="mobile-drawer-logout"
-              className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-danger hover:bg-danger/10')}
-            >
-              <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
-                <LogOut className={MOBILE_NAV_ICON_CLASS} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
-              </span>
-              <span className="min-w-0 flex-1">{copy.logout}</span>
-            </button>}
-          </nav>
-        </>
+      <DrawerSectionLabel>{copy.account}</DrawerSectionLabel>
+      <nav aria-label={copy.account}>
+        {accountLinks.map((link) => <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />)}
+        {logoutButton}
+      </nav>
+    </>
   ) : null;
+  const exploreSection = (
+    <nav aria-label={copy.explore}>
+        {exploreLinks.map((link) => (
+          <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
+        ))}
+        <button
+          type="button"
+          onClick={onOpenCategories}
+          aria-haspopup="true"
+          data-testid="mobile-drawer-categories"
+          className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-slate-900 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800')}
+        >
+          <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
+            <Grid2X2 className={cn(MOBILE_NAV_ICON_CLASS, 'text-slate-600 dark:text-slate-300')} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
+          </span>
+          <span className="min-w-0 flex-1">{messages.categories}</span>
+          <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </nav>
+  );
+  const businessSection = (
+    <Link
+        href="/pricing"
+        onClick={onClose}
+        data-testid="mobile-drawer-advertise"
+        className="flex items-center gap-3 rounded-xl border border-highlight/40 bg-highlight/10 p-3 transition-colors hover:bg-highlight/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Megaphone className="h-5 w-5 shrink-0 text-warning" strokeWidth={1.8} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-slate-950 dark:text-white">{copy.advertisePlans}</span>
+          <span className="block text-[13px] text-slate-600 dark:text-slate-300">{copy.advertiseHint}</span>
+        </span>
+      </Link>
+  );
+  const helpSection = (
+    <nav aria-label={copy.helpAbout}>
+        {helpLinks.map((link) => (
+          <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
+        ))}
+      </nav>
+  );
 
   return (
     <div data-testid="mobile-main-menu" className="pb-4">
@@ -480,49 +566,47 @@ function MainMenu({
         </div>
       )}
 
-      {reviewerMore && accountSection}
-      <DrawerSectionLabel>{copy.explore}</DrawerSectionLabel>
-      <nav aria-label={copy.explore}>
-        {exploreLinks.map((link) => (
-          <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
-        ))}
-        <button
-          type="button"
-          onClick={onOpenCategories}
-          aria-haspopup="true"
-          data-testid="mobile-drawer-categories"
-          className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-slate-900 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800')}
-        >
-          <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
-            <Grid2X2 className={cn(MOBILE_NAV_ICON_CLASS, 'text-slate-600 dark:text-slate-300')} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
-          </span>
-          <span className="min-w-0 flex-1">{messages.categories}</span>
-          <ChevronRight className={MOBILE_NAV_CHEVRON_CLASS} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-      </nav>
-
-      {!reviewerMore && accountSection}
-
-      <DrawerSectionLabel>{messages.forCompanies}</DrawerSectionLabel>
-      <Link
-        href="/pricing"
-        onClick={onClose}
-        data-testid="mobile-drawer-advertise"
-        className="flex items-center gap-3 rounded-xl border border-highlight/40 bg-highlight/10 p-3 transition-colors hover:bg-highlight/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Megaphone className="h-5 w-5 shrink-0 text-warning" strokeWidth={1.8} aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-slate-950 dark:text-white">{copy.advertisePlans}</span>
-          <span className="block text-[13px] text-slate-600 dark:text-slate-300">{copy.advertiseHint}</span>
-        </span>
-      </Link>
-
-      <DrawerSectionLabel>{copy.helpAbout}</DrawerSectionLabel>
-      <nav aria-label={copy.helpAbout}>
-        {helpLinks.map((link) => (
-          <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
-        ))}
-      </nav>
+      {reviewerMore ? (
+        <div className="space-y-1">
+          {isAuthenticated && user && (
+            <div className="mb-3 flex items-center gap-3 border-b border-border/70 pb-3">
+              {user.avatar_url ? (
+                <Image src={getFullImageUrl(user.avatar_url)} alt="" width={40} height={40} unoptimized className="h-10 w-10 shrink-0 rounded-full border border-border object-cover" />
+              ) : (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{initialsFromName(user.name)}</span>
+              )}
+              <span className="min-w-0 break-words text-sm font-semibold text-foreground">{user.name}</span>
+            </div>
+          )}
+          {isAuthenticated && (
+            <ReviewerAccordionSection group="account" label={copy.account} icon={UserRound} expanded={expandedGroup === 'account'} onToggle={() => onExpandGroup(expandedGroup === 'account' ? null : 'account')}>
+              <nav aria-label={copy.account}>
+                {accountLinks.map((link) => <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />)}
+              </nav>
+            </ReviewerAccordionSection>
+          )}
+          <ReviewerAccordionSection group="explore" label={copy.explore} icon={Compass} expanded={expandedGroup === 'explore'} onToggle={() => onExpandGroup(expandedGroup === 'explore' ? null : 'explore')}>
+            {exploreSection}
+          </ReviewerAccordionSection>
+          <ReviewerAccordionSection group="business" label={messages.forCompanies} icon={BriefcaseBusiness} expanded={expandedGroup === 'business'} onToggle={() => onExpandGroup(expandedGroup === 'business' ? null : 'business')}>
+            {businessSection}
+          </ReviewerAccordionSection>
+          <ReviewerAccordionSection group="help" label={copy.helpAbout} icon={HelpCircle} expanded={expandedGroup === 'help'} onToggle={() => onExpandGroup(expandedGroup === 'help' ? null : 'help')}>
+            {helpSection}
+          </ReviewerAccordionSection>
+          {isAuthenticated && <div className="mt-3 border-t border-border/70 pt-2">{logoutButton}</div>}
+        </div>
+      ) : (
+        <>
+          <DrawerSectionLabel>{copy.explore}</DrawerSectionLabel>
+          {exploreSection}
+          {accountSection}
+          <DrawerSectionLabel>{messages.forCompanies}</DrawerSectionLabel>
+          {businessSection}
+          <DrawerSectionLabel>{copy.helpAbout}</DrawerSectionLabel>
+          {helpSection}
+        </>
+      )}
     </div>
   );
 }

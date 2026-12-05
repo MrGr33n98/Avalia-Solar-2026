@@ -99,16 +99,20 @@ test.describe('Reviewer Dashboard Layout and Viewport Integrity', () => {
     const mobileNav = page.getByTestId('reviewer-glass-nav');
     await expect(mobileNav).toBeVisible();
     await expect(mobileNav).toHaveClass(/glass-surface/);
-    await expect(mobileNav.getByRole('link')).toHaveCount(4);
+    await expect(mobileNav.getByRole('link')).toHaveCount(2);
     await expect(page.getByTestId('reviewer-metrics')).toBeVisible();
     await expect(page.getByTestId('site-header-content').getByRole('button', { name: 'Abrir menu principal' })).toBeHidden();
-    await mobileNav.getByRole('button', { name: 'Mais' }).click();
-    const more = page.getByRole('dialog', { name: 'Mais opções' });
+    await mobileNav.getByRole('button', { name: 'Menu' }).click();
+    const more = page.getByRole('dialog', { name: 'Menu' });
     await expect(more).toBeVisible();
     await expect(more.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/review-dashboard/favorites');
+    await expect(more.getByRole('link', { name: 'Minhas avaliações' })).toBeVisible();
+    await expect(more.getByRole('link', { name: 'Detalhes do perfil' })).toBeVisible();
+    await more.getByTestId('reviewer-menu-group-explore').click();
+    await expect(more.getByTestId('reviewer-menu-group-account')).toHaveAttribute('aria-expanded', 'false');
     await expect(more.getByRole('link', { name: 'Empresas' })).toBeVisible();
     await expect(more.getByRole('link', { name: 'Produtos', exact: true })).toBeVisible();
-    await expect(more.getByTestId('mobile-drawer-logout')).toHaveCount(0);
+    await expect(more.getByTestId('mobile-drawer-logout')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(more).toBeHidden();
   });
@@ -127,14 +131,15 @@ test.describe('Reviewer Dashboard Layout and Viewport Integrity', () => {
     await expect(page.getByRole('navigation', { name: 'Seções do perfil' })).toBeVisible();
   });
 
-  test('mobile: perfil no bottom nav, sem overflow horizontal', async ({ page }) => {
+  test('mobile: perfil pelo drawer, sem overflow horizontal', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto('/review-dashboard');
 
-    await page.getByRole('link', { name: 'Perfil', exact: true }).first().click();
+    await page.getByTestId('reviewer-glass-nav').getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: 'Detalhes do perfil' }).click();
     await expect(page).toHaveURL(/review-dashboard.*profile/);
     await expect(page.getByTestId('reviewer-profile-integrated')).toBeVisible();
-    await expect(page.getByTestId('reviewer-profile-logout')).toBeAttached();
+    await expect(page.getByTestId('reviewer-glass-nav').getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-current', 'page');
 
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
-import { MoreHorizontal } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import {
   mobileBottomNavItems,
   mobileDrawerItems,
@@ -15,7 +15,7 @@ import {
   resolveNavHref,
 } from '../reviewerNavigation';
 
-const ReviewerMoreSheet = dynamic(() => import('@/components/navigation/MobileCategoriesDrawer').then((mod) => mod.MobileCategoriesDrawer), { ssr: false });
+const ReviewerNavigationDrawer = dynamic(() => import('@/components/navigation/MobileCategoriesDrawer').then((mod) => mod.MobileCategoriesDrawer), { ssr: false });
 
 export function ReviewerMobileNav() {
   const { t } = useDashboardCopy();
@@ -51,7 +51,7 @@ export function ReviewerMobileNav() {
       {/* Bottom navigation bar */}
       <nav
         className={cn(
-          'glass-surface fixed inset-x-3 bottom-[calc(12px+var(--safe-area-inset-bottom,0px))] z-50 mx-auto h-16 max-w-md rounded-full p-1.5 lg:hidden',
+          'glass-surface fixed inset-x-3 bottom-[calc(12px+var(--safe-area-inset-bottom,0px))] z-50 mx-auto h-16 max-w-[300px] rounded-full p-1.5 lg:hidden',
           'border border-white/70 bg-white/[0.72] backdrop-blur-[18px] backdrop-saturate-[1.8]',
           'shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06),0_10px_30px_rgba(15,23,42,0.16)] dark:border-white/10 dark:bg-slate-900/[0.72] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]',
           'transition-[transform,opacity] duration-200 motion-reduce:transition-none',
@@ -93,6 +93,7 @@ export function ReviewerMobileNav() {
                 {/* Caixa dimensional rígida para os ícones ficarem no mesmo centro vertical */}
                 <div className="relative flex h-6 w-6 items-center justify-center">
                   <Icon
+                    aria-hidden="true"
                     className={cn(
                       'h-5 w-5 transition-transform duration-150',
                       active
@@ -102,7 +103,7 @@ export function ReviewerMobileNav() {
                   />
                 </div>
 
-                <span className="mt-0.5 max-w-full px-0.5 break-words text-center text-[11px] leading-[12px]">
+                <span className="mt-0.5 max-w-full px-0.5 break-words text-center text-xs leading-4">
                   {labelText}
                 </span>
               </Link>
@@ -120,7 +121,7 @@ export function ReviewerMobileNav() {
             aria-expanded={drawerOpen}
             aria-current={!drawerOpen && moreActive ? "page" : undefined}
             aria-haspopup="dialog"
-            aria-controls={drawerOpen ? "reviewer-more-sheet" : undefined}
+            aria-controls={drawerOpen ? "reviewer-navigation-drawer" : undefined}
             className={cn(
               'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
               moreActive
@@ -130,23 +131,24 @@ export function ReviewerMobileNav() {
           >
 
             <div className="flex h-6 w-6 items-center justify-center">
-              <MoreHorizontal
+              <Menu
+                aria-hidden="true"
                 className={cn(
                   'h-5 w-5 transition-transform duration-150',
                   moreActive ? 'stroke-[2.2] scale-105' : 'stroke-[1.6] group-hover:scale-105'
                 )}
               />
             </div>
-            <span className="mt-0.5 whitespace-nowrap text-[11px] leading-tight">
-              {t("Mais")}
+            <span className="mt-0.5 whitespace-nowrap text-xs leading-4">
+              {t("Menu")}
             </span>
           </button>
         </div>
       </nav>
 
       {drawerMounted && (
-        <ReviewerMoreSheet
-          id="reviewer-more-sheet"
+        <ReviewerNavigationDrawer
+          id="reviewer-navigation-drawer"
           reviewerMore
           isOpen={drawerOpen}
           onClose={() => setDrawerOpen(false)}

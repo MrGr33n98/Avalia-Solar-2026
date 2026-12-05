@@ -95,21 +95,30 @@ describe('MobileCategoriesDrawer Component', () => {
     expect(screen.getByTestId('mobile-main-menu').querySelector('a[href="/chat"]')).toBeNull();
   });
 
-  it('consolida os destinos secundários e públicos em Mais sem repetir os destinos primários', () => {
+  it('consolida os destinos no drawer lateral expansível sem repetir Início e Chat', () => {
     mockUser = { name: 'Avaliador Teste', role: 'review' };
     render(<MobileCategoriesDrawer reviewerMore isOpen={true} onClose={jest.fn()} />);
-    expect(screen.getByRole('dialog', { name: 'Mais opções' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
+    expect(screen.getByTestId('reviewer-menu-group-account')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Minhas avaliações' })).toHaveAttribute('href', '/review-dashboard/reviews');
+    expect(screen.getByRole('link', { name: 'Detalhes do perfil' })).toHaveAttribute('href', '/review-dashboard/profile');
     expect(screen.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/review-dashboard/favorites');
     expect(screen.getByRole('link', { name: 'Produtos que uso' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Conquistas' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Empresas' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('reviewer-menu-group-explore'));
+    expect(screen.getByTestId('reviewer-menu-group-account')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('link', { name: 'Empresas' })).toHaveAttribute('href', '/companies');
     expect(screen.getByRole('link', { name: 'Produtos', exact: true })).toHaveAttribute('href', '/products');
+    fireEvent.click(screen.getByTestId('reviewer-menu-group-business'));
+    expect(screen.getByTestId('mobile-drawer-advertise')).toBeVisible();
     expect(screen.getByTestId('mobile-drawer-advertise')).toHaveAttribute('href', '/pricing');
-    expect(screen.queryByTestId('mobile-drawer-logout')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-drawer-logout')).toBeVisible();
     expect(screen.queryByTestId('mobile-drawer-user')).not.toBeInTheDocument();
-    for (const label of ['Visão geral', 'Minhas avaliações', 'Chat', 'Detalhes do perfil']) {
+    for (const label of ['Visão geral', 'Início', 'Chat']) {
       expect(screen.queryByRole('link', { name: label, exact: true })).not.toBeInTheDocument();
     }
+    fireEvent.click(screen.getByTestId('reviewer-menu-group-explore'));
     fireEvent.click(screen.getByTestId('mobile-drawer-categories'));
     expect(screen.getByText('Energia Solar')).toBeInTheDocument();
   });

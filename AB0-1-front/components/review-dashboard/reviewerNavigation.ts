@@ -23,7 +23,7 @@ export interface ReviewerNavItem {
   icon: LucideIcon;
   matchPath: string | string[];
   section: 'main' | 'system';
-  mobilePriority: number; // 1-5 = bottom nav, 6+ = drawer "Mais"
+  mobilePriority: number; // Metadado legado; a distribuição mobile usa primaryMobileIds.
   analyticsKey: string;
   badge?: 'dot' | number;
 }
@@ -201,8 +201,8 @@ export const reviewerNavItems: ReviewerNavItem[] = (REVIEWS_ONLY_MVP
           }
         : item);
 
-/** Quatro destinos estáveis; Propostas e demais capabilities ficam em Mais. */
-const primaryMobileIds = ['dashboard', 'reviews', 'chat', 'profile'];
+/** Dois destinos primários e o acionador Menu; demais capabilities ficam no drawer. */
+const primaryMobileIds = ['dashboard', 'chat'];
 export const mobileBottomNavItems = primaryMobileIds.flatMap((id) =>
   reviewerNavItems.filter((item) => item.id === id)
 );
