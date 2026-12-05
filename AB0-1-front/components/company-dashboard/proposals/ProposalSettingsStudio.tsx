@@ -461,17 +461,17 @@ export function ProposalSettingsStudio({
                 <button
                   type="button"
                   onClick={() => setIsModelDrawerOpen(true)}
-                  className="w-full text-left cursor-pointer rounded-2xl bg-blue-600 p-5 text-white shadow-sm hover:bg-blue-700 transition-colors flex items-center justify-between gap-4 disabled:cursor-wait disabled:opacity-70"
+                  className="flex min-h-12 min-w-0 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-left text-foreground hover:bg-muted disabled:opacity-70"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                      <FileText className="h-5 w-5 text-white" />
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                      <FileText className="h-4 w-4 text-primary" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black">Definir Modelo da Proposta</h3>
-                      <p className="text-xs text-blue-100 mt-0.5">
+                      <h3 className="text-sm font-medium">Definir Modelo da Proposta</h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Modelo ativo:{' '}
-                        <strong className="underline underline-offset-2">
+                        <strong className="font-medium">
                           {selectedModel === 'modelo_1' && 'Modelo 1 (Essencial Técnico)'}
                           {selectedModel === 'modelo_2' && 'Modelo 2 (Executivo Azul)'}
                           {selectedModel === 'modelo_3' && 'Modelo 3 (Técnico Solar)'}
@@ -479,7 +479,7 @@ export function ProposalSettingsStudio({
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-white/80 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                 </button>
 
                 {/* Linha: Cores da Proposta */}
@@ -535,7 +535,7 @@ export function ProposalSettingsStudio({
                 </div>
 
                 {/* Tabela Compacta de Seções (Switch + Label + Editar) */}
-                <div className="space-y-3 pt-2">
+                <div className="space-y-1">
                   <div className="hidden sm:grid grid-cols-[48px_minmax(0,1fr)_48px] gap-2 px-2 text-[11px] font-medium text-slate-500 uppercase tracking-wide">
                     <span>Status</span>
                     <span>Informações</span>
@@ -547,7 +547,7 @@ export function ProposalSettingsStudio({
                       <div
                         key={sec.id}
                         data-testid="proposal-settings-section-row"
-                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_48px] items-center gap-2 px-2 py-1.5 hover:bg-slate-50/50 transition-colors"
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-2 py-1 hover:bg-slate-50/50 transition-colors"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <Switch compact

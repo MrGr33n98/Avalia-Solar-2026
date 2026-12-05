@@ -404,7 +404,7 @@ export function CompanyMarketplaceProposalsWorkspace({
   return (
     <div className="flex min-w-0 flex-col h-full w-full">
       {/* Workspace Header Bar */}
-      <header className="mb-[var(--dashboard-section-gap,8px)] flex min-w-0 flex-wrap items-center justify-between gap-2 shrink-0">
+      <header className={cn("mb-[var(--dashboard-section-gap,8px)] flex min-w-0 flex-wrap items-center justify-between gap-2 shrink-0", activeWorkspaceTab === "proposals" && mobileView === "details" && "hidden lg:flex")}>
         <div className="flex min-w-0 w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
           <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
@@ -564,17 +564,17 @@ export function CompanyMarketplaceProposalsWorkspace({
           <div className="lg:hidden flex-1 flex flex-col min-h-0 w-full">
             {/* Barra de Navegação Progressiva */}
             {mobileView !== 'list' && (
-              <div className="mb-2 flex items-center justify-between border-b border-slate-200/80 bg-white px-3 py-2 rounded-xl shadow-xs shrink-0">
+              <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border bg-background px-2">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileView('list');
                     updateUrlParams({ id: null, pane: null });
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600"
+                  aria-label="Voltar para lista de propostas" className="inline-flex min-h-12 min-w-12 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  <span>Voltar para lista de propostas</span>
+                  <span>Propostas</span>
                 </button>
               </div>
             )}
