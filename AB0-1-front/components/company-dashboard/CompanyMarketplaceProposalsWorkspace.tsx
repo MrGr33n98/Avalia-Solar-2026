@@ -396,13 +396,13 @@ export function CompanyMarketplaceProposalsWorkspace({
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       {/* Workspace Header Bar */}
-      <header className="mb-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-4">
-          <div>
+      <header className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex min-w-0 w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+          <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
               Portal da empresa
             </span>
-            <h1 className="mt-0.5 text-xl font-black text-slate-950 sm:text-2xl">
+            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
               Propostas para clientes
             </h1>
           </div>
@@ -411,7 +411,7 @@ export function CompanyMarketplaceProposalsWorkspace({
           <div
             role="tablist"
             aria-label="Área de propostas"
-            className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200/80"
+            className="grid min-w-0 w-full grid-cols-[1fr_1fr] gap-1 rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 sm:w-auto"
           >
             <button
               type="button"
@@ -419,7 +419,7 @@ export function CompanyMarketplaceProposalsWorkspace({
               aria-selected={activeWorkspaceTab === 'proposals'}
               onClick={() => setActiveWorkspaceTab('proposals')}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                'min-w-0 min-h-12 rounded-lg px-2 py-1 text-xs font-medium leading-4 break-words transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 activeWorkspaceTab === 'proposals'
                   ? 'bg-white text-blue-600 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -433,7 +433,7 @@ export function CompanyMarketplaceProposalsWorkspace({
               aria-selected={activeWorkspaceTab === 'settings'}
               onClick={() => setActiveWorkspaceTab('settings')}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                'min-w-0 min-h-12 rounded-lg px-2 py-1 text-xs font-medium leading-4 break-words transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 activeWorkspaceTab === 'settings'
                   ? 'bg-white text-blue-600 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'

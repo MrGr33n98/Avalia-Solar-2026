@@ -1040,8 +1040,8 @@ export function ProposalWizardEditor({
 
             {/* Upload Area */}
             {editable && (
-              <label className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-6 text-center cursor-pointer hover:bg-blue-50/70 transition-colors">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white mb-2 shadow-sm">
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-3 text-center cursor-pointer hover:bg-blue-50/70 transition-colors">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white mb-1">
                   {busy === 'upload' ? (
                     <Loader2 className="h-6 w-6 animate-spin" />
                   ) : (

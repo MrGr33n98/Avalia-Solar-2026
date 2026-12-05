@@ -327,15 +327,15 @@ export function ProposalSettingsStudio({
   return (
     <div
       className={cn(
-        'flex flex-col h-full w-full bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-slate-800',
+        'flex min-w-0 flex-col h-full w-full bg-white rounded-xl border border-slate-200 overflow-hidden text-slate-800',
         className
       )}
     >
       {/* Top Header: Configurações & Abas Empresa / Definições de propostas */}
-      <div className="border-b border-slate-200 bg-white px-6 pt-5 pb-0 shrink-0">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Configurações</h1>
+      <div className="border-b border-slate-200 bg-white px-3 pt-2 pb-0 shrink-0 sm:px-5 sm:pt-4">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 sm:mb-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className="text-lg font-semibold text-slate-900 tracking-tight sm:text-xl">Configurações</h1>
             <span className="text-xs bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-md border border-slate-200">
               {companyName}
             </span>
@@ -384,16 +384,16 @@ export function ProposalSettingsStudio({
         </div>
 
         {/* Abas Superiores Estilo 77SOL: Empresa | Definições de propostas */}
-        <div className="flex items-center gap-8 text-sm font-bold border-b border-transparent -mb-[1px]">
+        <div className="flex min-w-0 items-center gap-3 overflow-x-auto whitespace-nowrap text-xs font-medium border-b border-transparent -mb-[1px] sm:gap-6 sm:text-sm">
           <Link
             href="/dashboard/settings"
-            className="pb-3 text-slate-500 hover:text-slate-800 transition-colors font-medium text-sm"
+            className="shrink-0 inline-flex min-h-12 items-center px-1 text-slate-500 hover:text-slate-800 transition-colors font-medium"
           >
             Empresa
           </Link>
           <span
             aria-current="page"
-            className="pb-3 text-blue-600 border-b-2 border-blue-600 font-bold text-sm"
+            className="shrink-0 inline-flex min-h-12 items-center px-1 text-blue-600 border-b-2 border-blue-600 font-semibold"
           >
             Definições de propostas
           </span>
@@ -412,10 +412,10 @@ export function ProposalSettingsStudio({
         {/* ZONA B: Canvas Central */}
         <main
           aria-busy={isLoading}
-          className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50/40"
+          className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-2.5 sm:p-4 lg:p-6 bg-slate-50/40"
         >
           {/* Mobile: seletor de seção no lugar da sidebar fixa */}
-          <div className="mb-4 md:hidden">
+          <div className="mb-2 md:hidden">
             <label htmlFor="settings-section" className="sr-only">
               Seção de configurações
             </label>
@@ -447,9 +447,9 @@ export function ProposalSettingsStudio({
           <fieldset disabled={isLoading} className="m-0 min-w-0 border-0 p-0">
             {/* SEÇÃO 1: Proposta PDF -> Configurações */}
             {activeSubSection === 'pdf_configuracoes' && (
-              <div className="max-w-3xl space-y-6">
+              <div className="max-w-3xl min-w-0 space-y-3 sm:space-y-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-base font-semibold text-slate-900 tracking-tight sm:text-lg">
                     Configurações Proposta PDF
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
@@ -483,18 +483,18 @@ export function ProposalSettingsStudio({
                 </button>
 
                 {/* Linha: Cores da Proposta */}
-                <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                  <div className="flex items-center gap-3">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+                  <div className="flex min-w-0 items-center gap-2">
                     <div
                       className="h-9 w-9 rounded-xl flex items-center justify-center text-white font-bold text-xs shadow-xs shrink-0"
                       style={{ backgroundColor: pdfColors.primary }}
                     >
                       <Palette className="h-4 w-4" />
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900">Cores da proposta PDF</h4>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs text-slate-400 font-mono">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-slate-900 break-words">Cores da proposta PDF</h4>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1 mt-1">
+                        <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs text-slate-600 font-mono">
                           {pdfColors.primary} • {pdfColors.secondary} • {pdfColors.accent}
                         </span>
                       </div>
@@ -503,20 +503,20 @@ export function ProposalSettingsStudio({
                   <button
                     type="button"
                     onClick={() => setEditingModal({ type: 'cores' })}
-                    className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                    className="min-h-12 min-w-12 shrink-0 rounded-lg px-2 text-xs font-semibold text-blue-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   >
                     Editar
                   </button>
                 </div>
 
                 {/* Linha: Imagem de Capa */}
-                <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                  <div className="flex items-center gap-3">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+                  <div className="flex min-w-0 items-center gap-2">
                     <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
                       <Upload className="h-4 w-4" />
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900">Imagem de capa</h4>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-slate-900 break-words">Imagem de capa</h4>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {coverImageOption === 'solar_ceu' && 'Céu Límpido com Painéis'}
                         {coverImageOption === 'usina_solo' && 'Usina Fotovoltaica de Solo'}
@@ -528,7 +528,7 @@ export function ProposalSettingsStudio({
                   <button
                     type="button"
                     onClick={() => setEditingModal({ type: 'capa' })}
-                    className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                    className="min-h-12 min-w-12 shrink-0 rounded-lg px-2 text-xs font-semibold text-blue-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   >
                     Editar
                   </button>
@@ -536,27 +536,27 @@ export function ProposalSettingsStudio({
 
                 {/* Tabela Compacta de Seções (Switch + Label + Editar) */}
                 <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  <div className="hidden sm:grid grid-cols-[48px_minmax(0,1fr)_48px] gap-2 px-2 text-[11px] font-medium text-slate-500 uppercase tracking-wide">
                     <span>Status</span>
                     <span>Informações</span>
                     <span className="text-right">Ação</span>
                   </div>
 
-                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
                     {pdfSections.map((sec) => (
                       <div
                         key={sec.id}
-                        className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-1.5 hover:bg-slate-50/50 transition-colors"
                       >
-                        <div className="flex items-center gap-3">
-                          <Switch
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Switch compact
                             checked={sec.enabled}
                             onCheckedChange={() => handleTogglePdfSection(sec.id)}
                             aria-label={`Ativar seção ${sec.label}`}
                           />
-                          <div>
-                            <p className="text-xs font-bold text-slate-900">{sec.label}</p>
-                            <p className="text-xs text-slate-500 mt-0.5 max-w-md truncate">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 break-words">{sec.label}</p>
+                            <p className="text-xs text-slate-600 mt-0.5 break-words [overflow-wrap:anywhere]">
                               {sec.content || 'Nenhum conteúdo configurado'}
                             </p>
                           </div>
@@ -565,7 +565,7 @@ export function ProposalSettingsStudio({
                         <button
                           type="button"
                           onClick={() => setEditingModal({ type: 'secao', item: sec })}
-                          className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
+                          className="min-h-12 min-w-12 shrink-0 rounded-lg px-2 text-xs font-semibold text-blue-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                         >
                           Editar
                         </button>
@@ -581,7 +581,7 @@ export function ProposalSettingsStudio({
               <div className="max-w-4xl space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                    <h2 className="text-base font-semibold text-slate-900 tracking-tight sm:text-lg">
                       Precificação
                     </h2>
                     <p className="text-xs text-slate-500 mt-1">
@@ -623,7 +623,7 @@ export function ProposalSettingsStudio({
                       {pricingTiers.map((tier) => (
                         <tr key={tier.id} className="hover:bg-slate-50/50">
                           <td className="p-3.5">
-                            <Switch
+                            <Switch compact
                               checked={tier.status}
                               onCheckedChange={() => handleTogglePricingTier(tier.id)}
                               aria-label={`Status do custo ${tier.costName}`}
@@ -661,9 +661,9 @@ export function ProposalSettingsStudio({
 
             {/* SEÇÃO 3: Geral -> Condições de pagamento */}
             {activeSubSection === 'geral_pagamento' && (
-              <div className="max-w-3xl space-y-6">
+              <div className="max-w-3xl min-w-0 space-y-3 sm:space-y-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-base font-semibold text-slate-900 tracking-tight sm:text-lg">
                     Condições de pagamento
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
@@ -671,20 +671,20 @@ export function ProposalSettingsStudio({
                   </p>
                 </div>
 
-                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
                   {paymentConditions.map((cond) => (
                     <div
                       key={cond.id}
-                      className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-1.5 hover:bg-slate-50/50 transition-colors"
                     >
-                      <div className="flex items-center gap-3">
-                        <Switch
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Switch compact
                           checked={cond.enabled}
                           onCheckedChange={() => handleTogglePaymentCondition(cond.id)}
                           aria-label={`Ativar forma de pagamento ${cond.name}`}
                         />
-                        <div>
-                          <p className="text-xs font-bold text-slate-900">{cond.name}</p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 break-words">{cond.name}</p>
                           <p className="text-xs text-slate-500 mt-0.5">
                             {cond.discountPercent
                               ? `${cond.discountPercent}% de desconto à vista • `
@@ -697,7 +697,7 @@ export function ProposalSettingsStudio({
                       <button
                         type="button"
                         onClick={() => setEditingModal({ type: 'condicao_pagamento', item: cond })}
-                        className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
+                        className="min-h-12 min-w-12 shrink-0 rounded-lg px-2 text-xs font-semibold text-blue-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                       >
                         Editar
                       </button>
@@ -709,9 +709,9 @@ export function ProposalSettingsStudio({
 
             {/* SEÇÃO 4: Proposta Digital */}
             {activeSubSection.startsWith('digital_') && (
-              <div className="max-w-3xl space-y-6">
+              <div className="max-w-3xl min-w-0 space-y-3 sm:space-y-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-base font-semibold text-slate-900 tracking-tight sm:text-lg">
                     Proposta Digital Interativa
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
@@ -721,14 +721,14 @@ export function ProposalSettingsStudio({
                 </div>
 
                 {activeSubSection === 'digital_configuracoes' && (
-                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
                     {digitalSections.map((sec) => (
                       <div
                         key={sec.id}
-                        className="flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors gap-3"
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-1.5 hover:bg-slate-50/50 transition-colors"
                       >
-                        <div className="flex items-center gap-3">
-                          <Switch
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Switch compact
                             checked={sec.enabled}
                             onCheckedChange={() => {
                               const previous = digitalSections;

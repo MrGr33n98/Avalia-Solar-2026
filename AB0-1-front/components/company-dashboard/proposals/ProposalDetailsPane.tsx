@@ -1450,9 +1450,9 @@ export function ProposalDetailsPane({
         {/* ============================================================== */}
         {activeTab === 'docs' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="text-xs font-semibold text-slate-600">
                   Documentos Anexados (PDF da Proposta)
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1461,7 +1461,7 @@ export function ProposalDetailsPane({
               </div>
 
               {isDraft && (
-                <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors">
+                <label className="cursor-pointer inline-flex min-h-12 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700 transition-colors">
                   <Upload className="h-4 w-4" />
                   <span>{uploadingDoc ? 'Enviando...' : 'Anexar PDF Próprio'}</span>
                   <input
