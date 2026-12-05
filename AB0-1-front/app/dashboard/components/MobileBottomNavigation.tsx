@@ -1,7 +1,7 @@
 'use client';
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
-import { BarChart3, Home, Menu, MessageCircle, Star } from 'lucide-react';
+import { BriefcaseBusiness, Home, Menu, MessageCircle } from 'lucide-react';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { cn } from '@/lib/utils';
 
@@ -17,9 +17,8 @@ interface MobileBottomNavigationProps {
 
 const items = [
   { id: 'overview', label: 'Início', icon: Home, tabs: ['overview'] },
-  { id: 'reviews', label: 'Avaliações', icon: Star, tabs: ['reviews', 'review-forms'] },
+  { id: 'leads', label: 'Leads', icon: BriefcaseBusiness, tabs: ['leads'] },
   { id: 'live-inbox', label: 'Mensagens', icon: MessageCircle, tabs: ['live-inbox'] },
-  { id: 'ranking-performance', label: 'Desempenho', icon: BarChart3, tabs: ['ranking-performance', 'analytics'] },
 ] as const;
 
 export default function MobileBottomNavigation({
@@ -75,12 +74,7 @@ export default function MobileBottomNavigation({
               )}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
-              <span className="max-w-full truncate">{t(item.label)}</span>
-              {item.id === 'reviews' && pendingReviewsCount > 0 && (
-                <span className="absolute right-1 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-bold text-white">
-                  {pendingReviewsCount > 9 ? '9+' : pendingReviewsCount}
-                </span>
-              )}
+              <span className="max-w-full text-center leading-tight">{t(item.label)}</span>
             </button>
           );
         })}
@@ -92,7 +86,10 @@ export default function MobileBottomNavigation({
           className={cn('relative z-10 flex min-w-0 min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-ring', currentIndex < 0 ? 'text-primary font-semibold' : 'text-slate-700 dark:text-slate-300')}
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
-          <span className="max-w-full truncate">{t('Mais')}</span>
+          <span className="max-w-full text-center">{t('Mais')}</span>
+          {pendingReviewsCount > 0 && (!visibleTabIds || visibleTabIds.includes('reviews')) && (
+            <span aria-hidden="true" className="absolute right-2 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[10px] font-bold text-white">{pendingReviewsCount > 9 ? '9+' : pendingReviewsCount}</span>
+          )}
         </button>
       </div>
     </nav>
