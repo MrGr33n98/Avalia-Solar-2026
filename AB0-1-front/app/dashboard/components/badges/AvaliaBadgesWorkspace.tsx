@@ -245,17 +245,17 @@ export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadg
         <div className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]" data-testid="badge-details">
           <div className="flex flex-wrap items-center gap-2">
             <UiBadge variant="outline" className="border-blue-200 text-blue-700">{selected.shortLabel}</UiBadge>
-            <UiBadge variant="outline" className="text-slate-500">2026</UiBadge>
+            <UiBadge variant="outline" className="text-[hsl(var(--dashboard-muted))]">2026</UiBadge>
             {selectedAward ? <UiBadge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Oficialmente concedido</UiBadge> :
-              <UiBadge variant="outline" className="text-slate-600">Prévia do catálogo</UiBadge>}
+              <UiBadge variant="outline" className="text-[hsl(var(--dashboard-muted))]">Prévia do catálogo</UiBadge>}
           </div>
-          <h3 className="mt-3 text-xl font-bold text-[#09172F]">{selected.title}</h3>
-          <p className="mt-3 text-sm leading-relaxed text-slate-700">{selected.criterion}</p>
+          <h3 className="mt-3 text-lg font-semibold text-[hsl(var(--dashboard-ink))]">{selected.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--dashboard-ink))]">{selected.criterion}</p>
           <div className="mt-4 rounded-xl bg-blue-50/70 p-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-blue-800">Sua próxima missão</h4>
             <p className="mt-1 text-sm text-blue-950">{selected.mission}</p>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">
+          <p className="mt-2 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
             <ShieldCheck className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
             {selected.evidence}
           </p>
