@@ -2,6 +2,7 @@
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
+import { ProposalPdfViewer, type ProposalPdfSource } from '@/components/proposals/ProposalPdfViewer';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -14,6 +15,7 @@ import {
   Clock,
   Coins,
   Download,
+  Eye,
   ExternalLink,
   FileText,
   HelpCircle,
@@ -61,6 +63,7 @@ export function ProposalProject({
   onMeeting,
 }: ProposalProjectProps) {
   const { t } = useDashboardCopy();
+  const [pdfSource, setPdfSource] = useState<ProposalPdfSource | null>(null);
   const [activeActionModal, setActiveActionModal] = useState<string | null>(null);
 
   // Dados reais da proposta extraídos via helpers da API
@@ -166,6 +169,7 @@ export function ProposalProject({
   // Documentos do Projeto derivados dos termos da versão publicada
   const projectDocs = (proposal.version?.documents || []).map((document) => ({
     name: document.filename,
+    previewUrl: marketplaceProposalsApi.documentDownloadUrl(proposal.id, proposal.version!.id, document.id, true),
     size: 'Documento PDF',
     type: 'blue',
     href: marketplaceProposalsApi.documentDownloadUrl(
@@ -662,6 +666,7 @@ export function ProposalProject({
                       <p className="text-[10px] text-slate-400">{doc.size}</p>
                     </div>
                   </div>
+                  <button type="button" aria-label={`Visualizar ${doc.name}`} onClick={() => setPdfSource({ filename: doc.name, previewUrl: doc.previewUrl, downloadUrl: doc.href })} className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-primary focus-visible:ring-2 focus-visible:ring-ring"><Eye className="h-4 w-4" aria-hidden="true" /></button>
                   <Button
                     asChild
                     variant="ghost"
@@ -746,6 +751,7 @@ export function ProposalProject({
           </div>
         </aside>
       </div>
+      <ProposalPdfViewer source={pdfSource} onClose={() => setPdfSource(null)} />
     </div>
   );
 }
