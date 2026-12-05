@@ -8,7 +8,7 @@ Public category index /categories. Reuses real category tree, featured query, ca
 - Real groups with canonical 3D artwork; collapsed by default, auto-expanded for active search/filter; full names wrap and group destination remains available.
 - Optional sponsored component returns null directly, without permanent empty wrapper; no fabricated institutional or sponsored campaign. Pending: measure CLS when a real ad arrives asynchronously.
 - Category labels and count controls localized across five locales; actual category names depend on taxonomy/API localization. Existing solution-type slug heuristic intentionally unchanged; taxonomy migration is out of scope.
-- Existing consent-gated MobiVolt launcher portals into an optional mobile navigation slot on the category index. No duplicate assistant session or new route. All other routes retain current chrome, glass lens and launcher behavior. Invite bubble suppressed on category index.
+- Existing consent-gated MobiVolt launcher portals into an optional mobile navigation slot on the category index. No duplicate assistant session or new route. The original 64px floating glass pill, 18px blur, 1.8 saturation, highlights, shadows and 380ms sliding lens are retained on the category index as well. The lens follows the four/five-column layout; empty assistant slots do not reserve space. All other routes retain current chrome, glass lens and launcher behavior. Invite bubble suppressed on category index.
 - No unsupported universal verification claim. Real ratings preserved where API provides them.
 
 ## Validation
