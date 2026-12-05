@@ -33,6 +33,14 @@ test.describe('Category discovery native density',()=>{
       }
       if(width<768){
         await expect(page.getByTestId('mobile-nav-explore')).toHaveAttribute('aria-current','page');
+        const lens=page.getByTestId('mobile-nav-lens');
+        const explore=page.getByTestId('mobile-nav-explore');
+        await expect(lens).toBeVisible();
+        await expect.poll(async()=>{
+          const [l,e]=await Promise.all([lens.boundingBox(),explore.boundingBox()]);
+          return l&&e ? Math.max(Math.abs(l.x-e.x),Math.abs(l.width-e.width)) : 100;
+        }).toBeLessThanOrEqual(1);
+        await expect(page.getByTestId('mobile-bottom-nav')).toHaveCSS('backdrop-filter',/blur\(18px\)/);
         const assistant=page.getByTestId('category-assistant-launcher');
         if(await assistant.count()){
           await expect(assistant).toBeVisible();
