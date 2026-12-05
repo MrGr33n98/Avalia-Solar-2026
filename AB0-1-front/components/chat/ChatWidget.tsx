@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { X, Minimize2, RotateCcw, Star, Search, FileText, ChevronRight } from 'lucide-react';
 import { useChatSession } from '@/hooks/useChatSession';
 import { useAppExperience } from '@/hooks/useAppExperience';
@@ -44,15 +43,6 @@ export default function ChatWidget() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const router = useRouter();
   const { isPwa, isMobile } = useAppExperience();
-  const pathname = usePathname();
-  const [assistantSlot, setAssistantSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 767px)');
-    const sync = () => setAssistantSlot(media.matches ? document.querySelector<HTMLElement>('[data-testid="category-assistant-slot"]') : null);
-    sync();
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, [pathname]);
   const { isBlocked } = useCommunicationSurface('mobivolt');
   const {
     isOpen,
@@ -1046,7 +1036,7 @@ export default function ChatWidget() {
           </div>
       )}
 
-      {!assistantSlot && !isOpen && canShowInvite && showInviteBubble && (
+      {!isOpen && canShowInvite && showInviteBubble && (
         <div className="pointer-events-auto w-[calc(100vw-32px)] sm:w-[360px] max-w-[360px] rounded-2xl border border-[#64748B] bg-[#172033] p-5 shadow-2xl shadow-slate-950/40 animate-in fade-in slide-in-from-bottom-3 duration-300 sm:mb-3 sm:block">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -1118,9 +1108,10 @@ export default function ChatWidget() {
         </div>
       )}
 
-      {!assistantSlot && !isOpen && !isBlocked && (
+      {!isOpen && !isBlocked && (
         <button
           onClick={handleToggle}
+          data-testid="floating-ai-launcher"
           className="group pointer-events-auto relative flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full p-0 shadow-lg shadow-blue-500/25 ring-2 ring-blue-500/30 transition-transform duration-200 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 bg-[#0048BD]"
           aria-label="Abrir assistente de IA (inteligência artificial)"
           aria-expanded={false}
@@ -1141,16 +1132,6 @@ export default function ChatWidget() {
             />
           </span>
         </button>
-      )}
-      {assistantSlot && !isBlocked && createPortal(
-        <button type="button" onClick={handleToggle} aria-label="MobiVolt AI" aria-expanded={isOpen} aria-haspopup="dialog"
-          data-testid="category-assistant-launcher" className="flex h-full min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[#0048BD]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/chat-widget-avalia-solar.png" alt="" className="h-full w-full object-cover"/>
-          </span>
-          <span className="text-[10px] font-semibold leading-none text-blue-700">IA</span>
-        </button>, assistantSlot
       )}
     </div>
   );

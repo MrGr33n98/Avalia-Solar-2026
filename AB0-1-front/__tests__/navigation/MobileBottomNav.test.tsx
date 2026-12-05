@@ -176,17 +176,23 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
     });
   });
 
-  it('reserves an optional assistant slot only on the category index and preserves glass navigation elsewhere', () => {
-    mockPathname = '/categories';
-    const { rerender } = render(<MobileBottomNav />);
-    expect(screen.getByTestId('category-assistant-slot')).toBeEmptyDOMElement();
-    expect(screen.getByTestId('mobile-bottom-nav')).toHaveClass('glass-surface', 'backdrop-blur-[18px]', 'backdrop-saturate-[1.8]', 'rounded-full');
-    expect(screen.getByTestId('mobile-nav-lens')).toHaveClass('transition-[left]', 'duration-[380ms]', 'motion-reduce:transition-none');
-    expect(screen.getByTestId('mobile-nav-explore')).toHaveAttribute('aria-current','page');
-    mockPathname = '/companies';
-    rerender(<MobileBottomNav />);
-    expect(screen.queryByTestId('category-assistant-slot')).not.toBeInTheDocument();
-    expect(screen.getByTestId('mobile-nav-lens')).toBeInTheDocument();
+  it.each(['/categories', '/categories/', '/en/categories', '/products', '/search', '/compare'])('keeps four glass destinations and no assistant slot on %s', (path) => {
+    mockPathname = path;
+    for (const authenticated of [false, true]) {
+      mockIsAuthenticated = authenticated;
+      const { unmount } = render(<MobileBottomNav />);
+      const nav = screen.getByTestId('mobile-bottom-nav');
+      const grid = nav.querySelector('.grid-cols-4');
+      expect(grid).not.toBeNull();
+      expect(grid!.querySelectorAll('[data-testid^="mobile-nav-"]:is(a,button)')).toHaveLength(4);
+      expect(screen.queryByTestId('category-assistant-slot')).not.toBeInTheDocument();
+      expect(screen.getByTestId(authenticated ? 'mobile-nav-messages' : 'mobile-nav-login')).toBeInTheDocument();
+      expect(nav).toHaveClass('glass-surface', 'backdrop-blur-[18px]', 'backdrop-saturate-[1.8]', 'rounded-full');
+      const lens = screen.getByTestId('mobile-nav-lens');
+      expect(lens).toHaveClass('w-1/4', 'transition-[left]', 'duration-[380ms]', 'motion-reduce:transition-none');
+      expect(lens).toHaveStyle({ left: path === '/compare' ? '50%' : '25%' });
+      unmount();
+    }
   });
 
   describe('Badges Reais e Contadores', () => {
