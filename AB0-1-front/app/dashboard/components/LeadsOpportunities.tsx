@@ -194,7 +194,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
 
   return (
     <section aria-label="Solicitações recebidas" className="overflow-hidden rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] text-[hsl(var(--dashboard-ink))] shadow-xs">
-      <div className="flex flex-wrap gap-1 border-b border-[hsl(var(--dashboard-border))] px-3 py-3 sm:gap-2 sm:px-5 bg-[hsl(var(--dashboard-surface)/0.3)]">
+      <div className="flex flex-wrap gap-1 border-b border-[hsl(var(--dashboard-border))] px-3 py-2 sm:gap-2 sm:px-5 bg-[hsl(var(--dashboard-surface)/0.3)]">
         {PERIODS.map((option) => (
           <button
             key={option.value}
@@ -202,7 +202,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
             onClick={() => { setPeriod(option.value); setPage(1); }}
             aria-pressed={period === option.value}
             className={
-              'min-h-9 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--dashboard-accent))] sm:px-3 ' +
+              'min-h-11 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--dashboard-accent))] sm:px-3 ' +
               (period === option.value
                 ? 'bg-[hsl(var(--dashboard-accent))] text-white shadow-xs'
                 : 'text-[hsl(var(--dashboard-muted))] hover:bg-[hsl(var(--dashboard-surface))] hover:text-[hsl(var(--dashboard-ink))]')
@@ -213,15 +213,15 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
         ))}
       </div>
 
-      <div className="border-b border-[hsl(var(--dashboard-border))] px-4 py-5 sm:px-6">
+      <div className="border-b border-[hsl(var(--dashboard-border))] px-[var(--dashboard-card-padding,10px)] py-3">
         <h2 className="text-sm font-bold text-[hsl(var(--dashboard-ink))]">Filtros de solicitações</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
           <label className="block min-w-0 text-xs font-semibold text-[hsl(var(--dashboard-muted))]">
             Tipo de solicitação
             <select
               value={requestType}
               onChange={(event) => { setRequestType(event.target.value as RequestType); setPage(1); }}
-              className="mt-1.5 h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-sm font-normal text-[hsl(var(--dashboard-ink))] focus:border-[hsl(var(--dashboard-accent))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--dashboard-accent))]"
+              className="mt-1 min-h-11 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-base font-normal sm:text-sm text-[hsl(var(--dashboard-ink))] focus:border-[hsl(var(--dashboard-accent))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--dashboard-accent))]"
             >
               <option value="all">{t('Todas')}</option>
               <option value="quote">Solicitou orçamento</option>
@@ -236,13 +236,13 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
               onChange={(event) => setEmailInput(event.target.value)}
               placeholder="Buscar por e-mail"
               autoComplete="off"
-              className="mt-1.5 h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-sm font-normal text-[hsl(var(--dashboard-ink))] placeholder:text-[hsl(var(--dashboard-muted))] focus:border-[hsl(var(--dashboard-accent))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--dashboard-accent))]"
+              className="mt-1 min-h-11 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-base font-normal sm:text-sm text-[hsl(var(--dashboard-ink))] placeholder:text-[hsl(var(--dashboard-muted))] focus:border-[hsl(var(--dashboard-accent))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--dashboard-accent))]"
             />
           </label>
           <button
             type="button"
             onClick={clearFilters}
-            className="min-h-10 justify-self-start px-2 text-xs font-semibold text-[hsl(var(--dashboard-accent))] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--dashboard-accent))]"
+            className="min-h-11 justify-self-start px-2 text-xs font-semibold text-[hsl(var(--dashboard-accent))] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--dashboard-accent))]"
           >
             Limpar filtros
           </button>
@@ -251,19 +251,19 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-[hsl(var(--dashboard-muted))]">
               Data inicial
-              <input type="date" value={customFrom} onChange={(event) => { setCustomFrom(event.target.value); setPage(1); }} className="mt-1.5 block h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-sm font-normal text-[hsl(var(--dashboard-ink))]" />
+              <input type="date" value={customFrom} onChange={(event) => { setCustomFrom(event.target.value); setPage(1); }} className="mt-1.5 block h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-base font-normal sm:text-sm text-[hsl(var(--dashboard-ink))]" />
             </label>
             <label className="text-xs font-semibold text-[hsl(var(--dashboard-muted))]">
               Data final
-              <input type="date" value={customTo} onChange={(event) => { setCustomTo(event.target.value); setPage(1); }} className="mt-1.5 block h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-sm font-normal text-[hsl(var(--dashboard-ink))]" />
+              <input type="date" value={customTo} onChange={(event) => { setCustomTo(event.target.value); setPage(1); }} className="mt-1.5 block h-10 w-full rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-base font-normal sm:text-sm text-[hsl(var(--dashboard-ink))]" />
             </label>
           </div>
         )}
         {!validDates && <p role="alert" className="mt-2 text-xs text-red-600">Informe um intervalo de datas válido.</p>}
       </div>
 
-      <div className="px-4 py-5 sm:px-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-[var(--dashboard-card-padding,10px)] py-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div aria-live="polite" className="text-sm font-bold text-[hsl(var(--dashboard-ink))]">
             {loading ? 'Carregando solicitações...' : total + (total === 1 ? ' solicitação encontrada' : ' solicitações encontradas')}
           </div>
@@ -290,7 +290,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
             {[0, 1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-lg bg-[hsl(var(--dashboard-surface))]" />)}
           </div>
         ) : leads.length === 0 ? (
-          <div role="status" className="rounded-xl border border-dashed border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-surface)/0.2)] p-8 text-center">
+          <div role="status" className="rounded-xl border border-dashed border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-surface)/0.2)] p-3 text-center">
             <p className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">Nenhuma solicitação neste período.</p>
             <p className="mt-2 text-xs text-[hsl(var(--dashboard-muted))]">Ajuste os filtros para consultar outros registros.</p>
           </div>
@@ -301,25 +301,25 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
                 <caption className="sr-only">Solicitações recebidas pela empresa</caption>
                 <thead>
                   <tr className="border-b border-[hsl(var(--dashboard-border))] text-[hsl(var(--dashboard-muted))]">
-                    <th scope="col" className="w-[27%] px-3 py-3 font-semibold">Contato</th>
-                    <th scope="col" className="w-[20%] px-3 py-3 font-semibold">Segmento</th>
-                    <th scope="col" className="w-[23%] px-3 py-3 font-semibold">Tipo de solicitação</th>
-                    <th scope="col" className="w-[18%] px-3 py-3 font-semibold">Data de envio</th>
+                    <th scope="col" className="w-[27%] px-3 py-2 font-semibold">Contato</th>
+                    <th scope="col" className="w-[20%] px-3 py-2 font-semibold">Segmento</th>
+                    <th scope="col" className="w-[23%] px-3 py-2 font-semibold">Tipo de solicitação</th>
+                    <th scope="col" className="w-[18%] px-3 py-2 font-semibold">Data de envio</th>
                     <th scope="col" className="w-[12%] px-2 py-3 font-semibold">Detalhes</th>
                   </tr>
                 </thead>
                 <tbody>
                   {leads.map((lead) => (
                     <tr key={lead.id} className="border-b border-[hsl(var(--dashboard-border))] last:border-b-0 hover:bg-[hsl(var(--dashboard-surface))] transition-colors">
-                      <td className="px-3 py-3 align-top">
+                      <td className="px-3 py-2 align-top">
                         <div className="truncate font-semibold text-[hsl(var(--dashboard-ink))]" title={readable(lead.name)}>{readable(lead.name)}</div>
                         <div className="mt-1 truncate text-[11px] text-[hsl(var(--dashboard-muted))]" title={lead.email ?? ''}>{readable(lead.email)}</div>
                       </td>
-                      <td className="px-3 py-3 align-middle text-[hsl(var(--dashboard-muted))]">{readable(lead.product_vertical)}</td>
-                      <td className="px-3 py-3 align-middle text-[hsl(var(--dashboard-muted))]">{requestLabel(lead.request_type)}</td>
-                      <td className="px-3 py-3 align-middle text-[hsl(var(--dashboard-muted))]">{toDate(lead.created_at)}</td>
+                      <td className="px-3 py-2 align-middle text-[hsl(var(--dashboard-muted))]">{readable(lead.product_vertical)}</td>
+                      <td className="px-3 py-2 align-middle text-[hsl(var(--dashboard-muted))]">{requestLabel(lead.request_type)}</td>
+                      <td className="px-3 py-2 align-middle text-[hsl(var(--dashboard-muted))]">{toDate(lead.created_at)}</td>
                       <td className="px-2 py-3 align-middle">
-                        <button type="button" onClick={() => setSelected(lead)} className="min-h-9 whitespace-nowrap font-semibold text-[hsl(var(--dashboard-accent))] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--dashboard-accent))]" aria-label={'Ver detalhes de ' + readable(lead.name)}>
+                        <button type="button" onClick={() => setSelected(lead)} className="min-h-11 whitespace-nowrap font-semibold text-[hsl(var(--dashboard-accent))] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--dashboard-accent))]" aria-label={'Ver detalhes de ' + readable(lead.name)}>
                           Ver detalhes
                         </button>
                       </td>
@@ -330,7 +330,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
             </div>
             <div className="divide-y divide-[hsl(var(--dashboard-border))] rounded-xl border border-[hsl(var(--dashboard-border))] lg:hidden">
               {leads.map((lead) => (
-                <article key={lead.id} className="px-3 py-3">
+                <article key={lead.id} className="px-3 py-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold text-[hsl(var(--dashboard-ink))]">{readable(lead.name)}</h3>
@@ -344,7 +344,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
                       <span aria-hidden="true"> · </span>
                       <span>{readable(lead.product_vertical)}</span>
                     </div>
-                    <button type="button" onClick={() => setSelected(lead)} className="min-h-9 whitespace-nowrap text-xs font-semibold text-[hsl(var(--dashboard-accent))] hover:underline" aria-label={'Ver detalhes de ' + readable(lead.name)}>
+                    <button type="button" onClick={() => setSelected(lead)} className="min-h-11 whitespace-nowrap text-xs font-semibold text-[hsl(var(--dashboard-accent))] hover:underline" aria-label={'Ver detalhes de ' + readable(lead.name)}>
                       Ver detalhes
                     </button>
                   </div>
@@ -355,7 +355,7 @@ export default function LeadsOpportunities({ companyId }: LeadsOpportunitiesProp
         )}
 
         {!loading && !error && totalPages > 1 && (
-          <nav aria-label="Paginação de solicitações" className="mt-5 flex items-center justify-between gap-3 border-t border-[hsl(var(--dashboard-border))] pt-4">
+          <nav aria-label="Paginação de solicitações" className="mt-3 flex items-center justify-between gap-2 border-t border-[hsl(var(--dashboard-border))] pt-4">
             <button
               type="button"
               onClick={() => setPage((value) => Math.max(1, value - 1))}
