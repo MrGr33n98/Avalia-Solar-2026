@@ -339,7 +339,9 @@ test.describe('Workspace empresarial — fixtures A/B', () => {
     await waitForShell(page, COMPANY_A.name);
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('data-tab', 'overview');
 
-    await page.locator('aside').getByRole('button', { name: 'Integrações', exact: true }).first().click();
+    const sidebar = page.locator('aside').first();
+    await sidebar.getByRole('button', { name: 'Integrações', exact: true }).click();
+    await sidebar.getByRole('button', { name: 'Integração de Leads', exact: true }).click();
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('data-tab', 'integrations');
     expect(new URL(page.url()).searchParams.get('tab')).toBe('integrations');
 
