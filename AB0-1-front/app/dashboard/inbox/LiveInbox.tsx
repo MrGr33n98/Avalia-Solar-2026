@@ -62,6 +62,9 @@ import {
 } from '@/lib/notification-sound';
 import { cn } from '@/lib/utils';
 import { useRealtimeConnection } from '@/hooks/useRealtimeConnection';
+import { getConsumer } from '@/lib/cable';
+import { mergeNativeMessages, type NativeMessage } from './native-messages';
+import { useInboxViewport } from './useInboxViewport';
 import EnterpriseSidebar from '../components/EnterpriseSidebar';
 import MobileBottomNavigation from '../components/MobileBottomNavigation';
 import DashboardToolbar from '../components/DashboardToolbar';
@@ -306,18 +309,13 @@ function LiveInboxWorkspace() {
   const [hasMore, setHasMore] = useState(false);
 
   // Messages in active thread
-  const [threadMessages, setThreadMessages] = useState<
-    Array<{
-      id: number;
-      body: string;
-      sender_type: 'Company' | 'User' | 'Bot' | 'System';
-      sender_name?: string | null;
-      created_at: string;
-      attachments?: Array<{ id: number; filename: string; url: string; content_type: string }>;
-      status?: 'sending' | 'sent' | 'read' | 'failed';
-    }>
-  >([]);
-
+  const [threadMessages, setThreadMessages] = useState<NativeMessage[]>([]);
+  const [messageCursor, setMessageCursor] = useState<string | null>(null);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [nearBottom, setNearBottom] = useState(true);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useInboxViewport(shellRef);
   const [activities, setActivities] = useState<InboxActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -347,10 +345,15 @@ function LiveInboxWorkspace() {
   const selectionRef = useRef(selectedId);
   const draftsRef = useRef<Record<string, string>>({});
   const shouldFollowRef = useRef(true);
+  const sendingRef = useRef(false);
+  const messageScrolls = useRef<Record<string, number>>({});
+  const restoreScroll = useRef<number | null>(null);
 
   const selectThread = (id: string | null) => {
-    if (sending || uploading || id === selectedId) return;
-    if (selectedId) draftsRef.current[selectedId] = draft;
+    if (sendingRef.current || uploading || id === selectedId) return;
+    if (selectedId) { draftsRef.current[selectedId] = draft; if (timelineRef.current) messageScrolls.current[selectedId] = timelineRef.current.scrollTop; }
+    restoreScroll.current = id ? messageScrolls.current[id] ?? null : null;
+    setMessageCursor(null); setLoadingEarlier(false); setNearBottom(true);
     selectionRef.current = id;
     threadRequest.current += 1;
     setThreadMessages([]);
@@ -468,14 +471,13 @@ function LiveInboxWorkspace() {
     return () => clearTimeout(timer);
   }, [loadItems, query]);
 
-  useRealtimeConnection(() => {
-    void loadItems(false);
-  });
+  const reconnectRef = useRef<() => void>(() => undefined);
+  const { isOffline, isFocused } = useRealtimeConnection(() => reconnectRef.current());
 
   // =========================================================================
   // Load real messages for selected thread
   // =========================================================================
-  const loadThreadMessages = useCallback(async () => {
+  const loadThreadMessages = useCallback(async (quiet = false) => {
     if (!companyId || !selectedItem) {
       setThreadMessages([]);
       setActivities([]);
@@ -485,7 +487,7 @@ function LiveInboxWorkspace() {
 
     const request = ++threadRequest.current;
     const isCurrent = () => request === threadRequest.current && selectionRef.current === selectedItem.id;
-    setLoadingMessages(true);
+    if (!quiet) setLoadingMessages(true);
     setMessagesError(null);
 
     try {
@@ -493,6 +495,7 @@ function LiveInboxWorkspace() {
         const rawP2PMessages = await conversationsApi.getMessages(selectedItem.raw_id);
         const mapped = (rawP2PMessages || []).map((m: DirectMessage) => ({
           id: m.id,
+          client_message_id: m.client_message_id,
           body: m.body,
           sender_type: (m.sender_type === 'Company' ? 'Company' : 'User') as 'Company' | 'User',
           sender_name: m.sender_type === 'Company' ? 'Sua Empresa' : selectedItem.participant.name,
@@ -507,7 +510,7 @@ function LiveInboxWorkspace() {
         }));
 
         if (!isCurrent()) return;
-        setThreadMessages(mapped);
+        setThreadMessages(prev => mergeNativeMessages(prev, mapped));
         setActivities([]);
 
         // Mark read
@@ -523,6 +526,7 @@ function LiveInboxWorkspace() {
         const response = await inboxApi.messages(companyId, selectedItem.raw_id);
         const mapped = (response.messages || []).map((m: InboxMessage) => ({
           id: m.id,
+          client_message_id: m.client_message_id,
           body: m.content,
           sender_type: (m.role === 'agent'
             ? 'Company'
@@ -538,7 +542,8 @@ function LiveInboxWorkspace() {
         }));
 
         if (!isCurrent()) return;
-        setThreadMessages(mapped);
+        setMessageCursor(prev => quiet ? prev : response.next_cursor || null);
+        setThreadMessages(prev => mergeNativeMessages(prev, mapped));
 
         try {
           const actRes = await inboxApi.activities(companyId, selectedItem.raw_id);
@@ -548,6 +553,7 @@ function LiveInboxWorkspace() {
         }
 
         if (selectedItem.unread_count > 0) {
+          if (!isCurrent()) return;
           await inboxApi.markRead(companyId, selectedItem.raw_id);
           setItems((current) =>
             current.map((it) => (it.id === selectedItem.id ? { ...it, unread_count: 0 } : it))
@@ -566,85 +572,85 @@ function LiveInboxWorkspace() {
   useEffect(() => {
     void loadThreadMessages();
     return () => { threadRequest.current += 1; };
-  }, [loadThreadMessages]);
+  }, [companyId, selectedId, selectedItem?.raw_id]);
 
+  const syncRef = useRef(loadThreadMessages);
+  useEffect(() => { syncRef.current = loadThreadMessages; reconnectRef.current = () => { void loadItems(false); void loadThreadMessages(true); }; }, [loadItems, loadThreadMessages]);
   useEffect(() => {
     const timeline = timelineRef.current;
-    if (timeline && shouldFollowRef.current) timeline.scrollTop = timeline.scrollHeight;
+    if (!timeline || loadingMessages) return;
+    if (restoreScroll.current !== null && threadMessages.length) { timeline.scrollTop = restoreScroll.current; restoreScroll.current = null; return; }
+    if (shouldFollowRef.current) timeline.scrollTop = timeline.scrollHeight;
   }, [threadMessages.length, loadingMessages]);
-
-  // Send message
-  const handleSendMessage = async () => {
-    const text = draft.trim();
-    if (!text || !selectedItem || !companyId || sending || uploading) return;
-    setComposerError(null);
-    shouldFollowRef.current = true;
-    setSending(true);
-    const clientMsgId =
-      globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).substring(2)}`;
-
-    const optimisticMsg = {
-      id: Date.now(),
-      body: text,
-      sender_type: 'Company' as const,
-      sender_name: 'Sua Empresa',
-      created_at: new Date().toISOString(),
-      status: 'sending' as const,
-    };
-
-    setThreadMessages((prev) => [...prev, optimisticMsg]);
-    setDraft('');
-
+  useEffect(() => {
+    setSocketConnected(false);
+    if (!selectedItem || !companyId) return;
+    const consumer = getConsumer();
+    if (!consumer) return;
+    const id = selectedItem.id;
+    const subscription = consumer.subscriptions.create(selectedItem.channel === 'p2p'
+      ? { channel: 'ConversationChannel', conversation_id: selectedItem.raw_id }
+      : { channel: 'CompanyInboxChannel', company_id: companyId, session_id: selectedItem.raw_id }, {
+      connected: () => { if (selectionRef.current === id) { setSocketConnected(true); void syncRef.current(true); } },
+      disconnected: () => setSocketConnected(false),
+      rejected: () => setSocketConnected(false),
+      received: (event: any) => {
+        if (selectionRef.current !== id) return;
+        if (selectedItem.channel === 'p2p' && ['message.created','message.read'].includes(event.event)) {
+          void syncRef.current(true);
+        } else if (selectedItem.channel === 'ai' && event.type === 'inbox.message.created' && Number(event.session?.id) === selectedItem.raw_id) {
+          void syncRef.current(true);
+        }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [companyId, selectedItem?.id]);
+  useEffect(() => {
+    if (!selectedItem || !isFocused || isOffline) return;
+    const timer = window.setInterval(() => { if (!sendingRef.current && !uploading) void syncRef.current(true); }, socketConnected ? 60000 : 15000);
+    return () => window.clearInterval(timer);
+  }, [selectedItem?.id, isFocused, isOffline, socketConnected, uploading]);
+  const loadEarlier = async () => {
+    if (!selectedItem || selectedItem.channel !== 'ai' || !companyId || !messageCursor || loadingEarlier) return;
+    const id = selectedItem.id;
+    setLoadingEarlier(true);
     try {
+      const response = await inboxApi.messages(companyId, selectedItem.raw_id, messageCursor);
+      if (selectionRef.current !== id) return;
+      const el = timelineRef.current;
+      const height = el?.scrollHeight || 0; const top = el?.scrollTop || 0;
+      shouldFollowRef.current = false;
+      setThreadMessages(prev => mergeNativeMessages(prev, (response.messages || []).map((m): NativeMessage => ({ id: m.id, client_message_id: m.client_message_id, body: m.content, sender_type: m.role === 'agent' ? 'Company' : m.role === 'assistant' ? 'Bot' : m.role === 'system' ? 'System' : 'User', sender_name: m.sender_name, created_at: m.created_at, attachments: m.attachments, status: 'sent' }))));
+      setMessageCursor(response.next_cursor || null);
+      requestAnimationFrame(() => { if (selectionRef.current === id && timelineRef.current) timelineRef.current.scrollTop = top + timelineRef.current.scrollHeight - height; });
+    } catch { if (selectionRef.current === id) setComposerError('Não foi possível carregar mensagens anteriores.'); }
+    finally { if (selectionRef.current === id) setLoadingEarlier(false); }
+  };
+
+  // Retry reuses the same client_message_id; ACKs reconcile.
+  const handleSendMessage = async (retry?: NativeMessage) => {
+    const text = retry?.body || draft.trim();
+    if (!text || !selectedItem || !companyId || sendingRef.current || uploading || isOffline) return;
+    sendingRef.current = true; setSending(true); setComposerError(null); shouldFollowRef.current = true;
+    const clientMsgId = retry?.client_message_id || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    const optimistic: NativeMessage = { id: retry?.id || -Date.now(), client_message_id: clientMsgId, body: text, sender_type: 'Company', sender_name: 'Sua Empresa', created_at: retry?.created_at || new Date().toISOString(), status: 'sending' };
+    setThreadMessages(prev => mergeNativeMessages(prev, [optimistic]));
+    if (!retry) setDraft('');
+    try {
+      let sent: NativeMessage;
       if (selectedItem.channel === 'p2p') {
-        const sent = await conversationsApi.sendMessage(selectedItem.raw_id, text, {
-          client_message_id: clientMsgId,
-        });
-
-        setThreadMessages((prev) =>
-          prev.map((m) =>
-            m.id === optimisticMsg.id
-              ? {
-                  id: sent.id,
-                  body: sent.body,
-                  sender_type: 'Company',
-                  sender_name: 'Sua Empresa',
-                  created_at: sent.created_at,
-                  status: 'sent',
-                }
-              : m
-          )
-        );
+        const result = await conversationsApi.sendMessage(selectedItem.raw_id, text, { client_message_id: clientMsgId });
+        sent = { ...optimistic, id: result.id, body: result.body, created_at: result.created_at, status: result.read_at ? 'read' : 'sent' };
       } else {
-        const sent = await inboxApi.send(companyId, selectedItem.raw_id, text, clientMsgId);
-        setThreadMessages((prev) =>
-          prev.map((m) =>
-            m.id === optimisticMsg.id
-              ? {
-                  id: sent.id,
-                  body: sent.content,
-                  sender_type: 'Company',
-                  sender_name: 'Sua Empresa',
-                  created_at: sent.created_at,
-                  status: 'sent',
-                }
-              : m
-          )
-        );
+        const result = await inboxApi.send(companyId, selectedItem.raw_id, text, clientMsgId);
+        sent = { ...optimistic, id: result.id, body: result.content, created_at: result.created_at, status: 'sent' };
       }
-
-      if (soundEnabled) {
-        playNotificationSound();
-      }
-    } catch (err) {
-      console.error('[UnifiedInbox] Falha ao enviar mensagem:', err);
-      setComposerError('Mensagem não enviada. Confira a conexão antes de tentar novamente.');
-      setThreadMessages((prev) =>
-        prev.map((m) => (m.id === optimisticMsg.id ? { ...m, status: 'failed' } : m))
-      );
-    } finally {
-      setSending(false);
-    }
+      setThreadMessages(prev => mergeNativeMessages(prev, [sent]));
+      if (soundEnabled) playNotificationSound();
+    } catch {
+      setComposerError('Envio não confirmado. Use Tentar novamente na mensagem.');
+      setThreadMessages(prev => prev.map(m => m.client_message_id === clientMsgId && m.status === 'sending' ? { ...m, status: 'failed' } : m));
+    } finally { sendingRef.current = false; setSending(false); }
   };
 
   // Upload file
@@ -803,7 +809,7 @@ function LiveInboxWorkspace() {
   }
 
   return (
-    <div className="dashboard-theme-shell h-[100dvh] min-h-0 overflow-hidden bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div ref={shellRef} className="dashboard-theme-shell h-[var(--inbox-viewport-height,100dvh)] min-h-0 overflow-hidden bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Hidden file input */}
       <input
         type="file"
@@ -1218,7 +1224,8 @@ function LiveInboxWorkspace() {
                   )}
 
                   {/* Messages Timeline */}
-                  <div ref={timelineRef} data-testid="inbox-timeline" onScroll={e => { const el = e.currentTarget; shouldFollowRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 space-y-2 bg-slate-50/20">
+                  <div ref={timelineRef} data-testid="inbox-timeline" onScroll={e => { const el = e.currentTarget; shouldFollowRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setNearBottom(shouldFollowRef.current); }} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 space-y-2 bg-slate-50/20">
+                    {messageCursor && <button type="button" onClick={() => void loadEarlier()} disabled={loadingEarlier} className="mx-auto block min-h-12 rounded-lg px-3 text-xs text-blue-700">{loadingEarlier ? "Carregando…" : "Mensagens anteriores"}</button>}
                     {loadingMessages ? (
                       <div className="flex flex-col items-center justify-center p-12 text-slate-400">
                         <Loader2 className="h-6 w-6 animate-spin text-blue-600 mb-2" />
@@ -1327,7 +1334,7 @@ function LiveInboxWorkspace() {
                                 </span>
                                 {isOwn && (
                                   <span className="ml-0.5">
-                                    {msg.status === 'failed' ? <span className="text-rose-700">Falhou</span> : msg.status === 'sending' ? <span>Enviando…</span> : msg.status === 'read' ? (
+                                    {msg.status === 'failed' ? <button type="button" disabled={isOffline || sending || uploading} onClick={() => void handleSendMessage(msg)} className="min-h-12 px-1 text-rose-700 underline">Tentar novamente</button> : msg.status === 'sending' ? <span>Enviando…</span> : msg.status === 'read' ? (
                                       <CheckCheck className="h-3.5 w-3.5 text-blue-600 inline" />
                                     ) : (
                                       <Check className="h-3.5 w-3.5 text-slate-400 inline" />
@@ -1352,17 +1359,19 @@ function LiveInboxWorkspace() {
                     <div ref={messagesEndRef} />
                   </div>
 
+                  {!nearBottom && <button type="button" className="mx-auto min-h-12 rounded-lg px-3 text-xs text-blue-700" onClick={() => { shouldFollowRef.current = true; if (timelineRef.current) timelineRef.current.scrollTop = timelineRef.current.scrollHeight; setNearBottom(true); }}>Ir para o final ↓</button>}
+                  {isOffline && <p role="status" className="shrink-0 bg-amber-50 px-3 py-1 text-xs text-amber-900">Sem conexão. Seu rascunho está nesta tela.</p>}
                   <div data-testid="inbox-composer" className="shrink-0 border-t border-slate-100 bg-white px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
                     {composerError && <p role="alert" className="mb-1 break-words text-xs text-rose-700">{composerError}</p>}
                     {pendingFile && <div className="mb-2 flex min-w-0 items-center gap-1 rounded-lg border border-slate-200 p-1">
                       <span className="min-w-0 flex-1 break-all text-xs">{pendingFile.name}</span>
                       <button type="button" disabled={uploading} onClick={() => setPendingFile(null)} className="min-h-12 min-w-12 rounded-lg text-slate-600" aria-label="Remover anexo selecionado"><X className="mx-auto h-4 w-4" /></button>
-                      <button type="button" disabled={uploading || sending} onClick={() => void sendPendingFile()} className="min-h-12 rounded-lg bg-blue-700 px-2 text-xs font-medium text-white">{uploading ? 'Enviando…' : 'Enviar arquivo'}</button>
+                      <button type="button" disabled={isOffline || uploading || sending} onClick={() => void sendPendingFile()} className="min-h-12 rounded-lg bg-blue-700 px-2 text-xs font-medium text-white">{uploading ? 'Enviando…' : 'Enviar arquivo'}</button>
                     </div>}
                     <div className="flex min-w-0 items-end gap-1 rounded-xl border border-slate-200 px-1 py-1 focus-within:ring-2 focus-within:ring-blue-600">
                       <button type="button" disabled={uploading || sending} onClick={() => fileInputRef.current?.click()} aria-label="Anexar arquivo" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-600"><Paperclip className="h-5 w-5" /></button>
                       <textarea ref={composerRef} rows={1} value={draft} onChange={e => setDraft(e.target.value)} aria-label="Mensagem" placeholder="Mensagem…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches) { e.preventDefault(); void handleSendMessage(); } }} className="min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-5 text-slate-900 outline-none" />
-                      <button type="button" disabled={sending || uploading || !draft.trim()} onClick={() => void handleSendMessage()} aria-label="Enviar mensagem" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white disabled:opacity-50">{sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</button>
+                      <button type="button" disabled={isOffline || sending || uploading || !draft.trim()} onClick={() => void handleSendMessage()} aria-label="Enviar mensagem" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white disabled:opacity-50">{sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</button>
                     </div>
                     <div className="flex items-center gap-1">
                       <button type="button" onClick={() => setSavedRepliesOpen(true)} className="flex min-h-12 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-700"><FileText className="h-4 w-4" /> Respostas prontas</button>
