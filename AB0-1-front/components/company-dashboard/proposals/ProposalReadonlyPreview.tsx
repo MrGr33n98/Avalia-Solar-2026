@@ -7,9 +7,6 @@ import {
   FileText,
   Globe,
   Building2,
-  ShieldCheck,
-  Clock,
-  Zap,
   CheckCircle2,
   Calendar,
   Layers,
@@ -148,7 +145,7 @@ export function ProposalReadonlyPreview({
           <div className={cn("min-h-0 min-w-0", previewMode === "pdf" && primaryDocumentPreviewUrl ? "flex flex-col overflow-hidden" : "overflow-y-auto p-3 sm:p-6")}>
             {previewMode === 'pdf' ? (
               primaryDocumentPreviewUrl ? (
-                <ProposalPdfFrame key={primaryDocumentPreviewUrl} source={{ filename: primaryDocument.filename, previewUrl: primaryDocumentPreviewUrl, downloadUrl: companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, primaryDocument.id, companyId) }} />
+                <ProposalPdfFrame key={primaryDocumentPreviewUrl} source={{ filename: primaryDocument.filename, previewUrl: primaryDocumentPreviewUrl, downloadUrl: companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, primaryDocument.id, companyId), proposalPath: `/dashboard/proposals?id=${proposal.id}&company_id=${encodeURIComponent(String(companyId))}` }} />
               ) : (
                 /* Simulação do PDF Gerado com o Modelo Original Selecionado */
                 <article
@@ -354,37 +351,12 @@ export function ProposalReadonlyPreview({
                   </div>
                 )}
 
-                {/* Métricas de Economia e Payback */}
+                {/* Only show documented proposal data; never infer payback or warranty. */}
                 {studioState.digitalDisplayRoi && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                      <div className="flex items-center gap-2 text-blue-600">
-                        <Zap className="h-4 w-4" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Geração Limpa</span>
-                      </div>
-                      <p className="mt-1 text-lg font-black text-slate-900">
-                        {proposal.lead?.monthly_kwh ? `Até ${proposal.lead.monthly_kwh} kWh/mês` : 'Dimensionamento ideal'}
-                      </p>
-                      <p className="text-xs text-slate-500 mt-0.5">Suprindo seu consumo atual</p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                      <div className="flex items-center gap-2 text-emerald-600">
-                        <ShieldCheck className="h-4 w-4" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Garantia</span>
-                      </div>
-                      <p className="mt-1 text-lg font-black text-slate-900">Até 25 anos</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Performance fotovoltaica</p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                      <div className="flex items-center gap-2 text-amber-600">
-                        <Clock className="h-4 w-4" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Retorno Estimado</span>
-                      </div>
-                      <p className="mt-1 text-lg font-black text-slate-900">3 a 5 anos</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Payback típico em geração solar</p>
-                    </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <h3 className="text-sm font-semibold text-slate-900">Economia, garantia e retorno</h3>
+                    <p className="mt-1 text-xs text-slate-600">Consulte as condições e estimativas documentadas nesta versão da proposta. Nenhuma garantia ou prazo de retorno foi inferido.</p>
+                    {proposal.lead?.monthly_kwh && <p className="mt-2 text-sm text-slate-800">Consumo informado: {proposal.lead.monthly_kwh} kWh/mês</p>}
                   </div>
                 )}
 

@@ -477,7 +477,7 @@ export function ProposalCompleted({
                         <span className="text-[10px] text-slate-400 block">{doc.size}</span>
                       </div>
                     </div>
-                  <button type="button" aria-label={`Visualizar ${doc.name}`} onClick={() => setPdfSource({ filename: doc.name, previewUrl: doc.previewUrl, downloadUrl: doc.href })} className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-primary focus-visible:ring-2 focus-visible:ring-ring"><Eye className="h-4 w-4" aria-hidden="true" /></button>
+                  <button type="button" aria-label={`Visualizar ${doc.name}`} onClick={() => setPdfSource({ filename: doc.name, previewUrl: doc.previewUrl, downloadUrl: doc.href, proposalPath: `/review-dashboard/proposals?proposal=${proposal.id}` })} className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-primary focus-visible:ring-2 focus-visible:ring-ring"><Eye className="h-4 w-4" aria-hidden="true" /></button>
                     <a
                       href={doc.href}
                       className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
