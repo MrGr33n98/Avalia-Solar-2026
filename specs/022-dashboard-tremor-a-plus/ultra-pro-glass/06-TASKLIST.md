@@ -1,5 +1,5 @@
 # Execution tasklist — one program, incremental PRs
-All unchecked: documentation delivered; runtime work not performed. W0 gates precede changes; branch/PR per coherent wave or stack if dependency requires. Each item has output and verification. Keep compatibility, never merge on failing required gate.
+Implementation delivered incrementally in #346/#347/#348. Checkboxes represent verified acceptance, not merely code delivery; see [11-FINAL-HARDENING.md](11-FINAL-HARDENING.md) for the per-task implementation/verification matrix. Do not mark unchecked gates complete without evidence. W0 gates precede changes; branch/PR per coherent wave or stack if dependency requires. Each item has output and verification. Keep compatibility, never merge on failing required gate.
 ## W0 — Baseline / inventory
 - [ ] T001 export actual 29 destination IDs, aliases, route/role/plan access matrix; diff in CI.
 - [ ] T002 capture before screens 320/375/390/430/768/1024/1180/1440/1920, dark/light, free/pro/locked, long labels; sanitize.
