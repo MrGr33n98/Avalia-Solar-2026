@@ -675,22 +675,12 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-pricing" className="mt-0 focus-visible:outline-none">
-                <div>
-                  <div className="mb-[var(--dashboard-section-gap,8px)]">
-                    <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
-                      {t('Plano e Assinatura')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Ajuste configurações relacionadas ao seu plano e comercialização.
-                    </p>
-                  </div>
-                  <PlanAndSubscription
+                <PlanAndSubscription
                      companyId={companyId}
                      onOpenPlans={() => setUpgradeModalOpen(true)}
                      onSelectPlan={handleSelectPlan}
                      isCheckoutLoading={isCheckoutLoading}
                    />
-                </div>
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-support" className="mt-0 focus-visible:outline-none">
@@ -698,20 +688,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-banner" className="mt-0 focus-visible:outline-none">
-                {renderGuardedTab(
-                  'product-banner',
-                  <div>
-                    <div className="mb-[var(--dashboard-section-gap,8px)]">
-                      <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
-                        Campanhas Patrocinadas
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Gerencie suas campanhas patrocinadas e opções de veiculação.
-                      </p>
-                    </div>
-                    <BannersSponsorship companyId={companyId} />
-                  </div>
-                )}
+                {renderGuardedTab('product-banner', <BannersSponsorship companyId={companyId} />)}
               </DashboardTabPanel>
 
               <DashboardTabPanel
@@ -814,20 +791,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="media" className="mt-0 focus-visible:outline-none">
-                {renderGuardedTab(
-                  'media',
-                  <div>
-                    <div className="mb-[var(--dashboard-section-gap,8px)]">
-                      <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
-                        Galeria de Mídia
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Gerencie fotos e vídeos da sua empresa
-                      </p>
-                    </div>
-                    <MediaGallery companyId={companyId} />
-                  </div>
-                )}
+                {renderGuardedTab('media', <MediaGallery companyId={companyId} />)}
               </DashboardTabPanel>
 
               <DashboardTabPanel
