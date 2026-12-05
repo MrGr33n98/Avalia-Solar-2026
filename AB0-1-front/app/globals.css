@@ -285,6 +285,9 @@
     --highlight-foreground: 222 47% 11%;
 
     /* === DASHBOARD SEMANTIC TOKENS (PWA-TASK-008) === */
+    --dashboard-section-gap: 8px;
+    --dashboard-card-padding: 10px;
+    --dashboard-card-radius: 10px;
     --dashboard-ink: 222 47% 11%;
     --dashboard-panel: 0 0% 100%;
     --dashboard-surface: 210 40% 98%;
@@ -535,6 +538,9 @@
 
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 */
 .dashboard-theme-shell {
+  --dashboard-section-gap: 8px;
+  --dashboard-card-padding: 10px;
+  --dashboard-card-radius: 10px;
   --background: 210 40% 98%; --foreground: 222 47% 11%;
   --card: 0 0% 100%; --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%; --popover-foreground: 222 47% 11%;
