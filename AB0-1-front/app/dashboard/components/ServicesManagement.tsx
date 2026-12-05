@@ -240,11 +240,11 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
       {/* ------------------------------------------------------------------ */}
       {/* KPI METRICS                                                        */}
       {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
         <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-medium text-[hsl(var(--dashboard-muted))]">
                 Total de Serviços
               </p>
               <h3 className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{stats.total}</h3>
@@ -287,9 +287,9 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
       {/* ------------------------------------------------------------------ */}
       {/* ACTIONS BAR                                                        */}
       {/* ------------------------------------------------------------------ */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">Serviços Oferecidos</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-[hsl(var(--dashboard-ink))]">Serviços Oferecidos</h2>
           <p className="text-sm text-slate-500">
             Gerencie os serviços técnicos e de engenharia apresentados na sua vitrine pública.
           </p>
@@ -297,7 +297,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
 
         <Button
           onClick={openCreateDialog}
-          className="h-10 gap-2 rounded-xl bg-blue-600 px-4 font-semibold text-white shadow-sm hover:bg-blue-700"
+          className="min-h-11 gap-2 rounded-lg bg-blue-600 px-4 font-semibold text-white shadow-sm hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" />
           Cadastrar serviço
@@ -312,7 +312,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
           <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
         </div>
       ) : services.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-12 text-center">
+        <Card className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center">
           <Wrench className="h-10 w-10 text-slate-300" />
           <h3 className="mt-3 text-base font-bold text-slate-800">
             Nenhum serviço cadastrado ainda
