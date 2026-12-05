@@ -1,0 +1,13 @@
+/* Preserve the original glass lens; only the column geometry changes when
+   the existing, consent-gated assistant is mounted in its portal slot. */
+.categoryGrid {
+  --category-nav-columns: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--category-nav-columns), minmax(0, 1fr));
+}
+.categoryGrid:has(> [data-testid="category-assistant-slot"]:not(:empty)) {
+  --category-nav-columns: 5;
+}
+.categoryGrid > [data-testid="category-assistant-slot"]:empty {
+  display: none;
+}
