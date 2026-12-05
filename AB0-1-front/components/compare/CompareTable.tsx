@@ -430,7 +430,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                   <div role="group" aria-label={t('Modo de comparação')} className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-0.5 sm:p-1">
                     {modes.map((item) => (
                       <button key={item.id} type="button" aria-pressed={mode === item.id}
-                        onClick={() => switchMode(item.id)}
+                        id={`${instanceId}-mode-${item.id}`} onClick={() => switchMode(item.id)}
                         className={`min-h-11 min-w-0 rounded-lg px-1 text-xs font-medium break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${mode === item.id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
                         {t(item.label)}
                       </button>
@@ -444,7 +444,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                       </div>
                       <p className="text-xs text-slate-600">{t('Toque em um critério para ver os detalhes.')}</p>
                       <button type="button" aria-expanded={showPriorities} aria-controls={`${instanceId}-priorities`} onClick={() => setShowPriorities(value => !value)} className="min-h-11 text-left text-xs font-semibold text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-600">{t('Personalizar prioridades')} {priorities.length > 0 && `(${priorities.length}/3)`}</button>
-                      {showPriorities && <div id={`${instanceId}-priorities`} className="space-y-1">
+                      <div id={`${instanceId}-priorities`} hidden={!showPriorities} className="space-y-1">
                         <p className="text-xs text-slate-600">{t('Escolha até três grupos. A ordem muda, não a pontuação das empresas.')}</p>
                         <div role="group" aria-label={t('Personalizar prioridades')} className="flex flex-wrap gap-1">
                           {groups.map(group => <button key={group.id} type="button" aria-pressed={priorities.includes(group.id)} disabled={priorities.length >= 3 && !priorities.includes(group.id)} onClick={() => {
@@ -453,7 +453,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                             record('comparison_priority_selected', next.join(','), { priority_ids: next });
                           }} className="min-h-11 rounded-md border border-slate-200 px-2 text-xs aria-pressed:border-blue-600 aria-pressed:bg-blue-50 aria-pressed:text-blue-700 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-blue-600">{t(group.label)}</button>)}
                         </div>
-                      </div>}
+                      </div>
                       <div role="progressbar" aria-label={t('Critérios explorados')} aria-valuenow={seenGroups.length} aria-valuemin={0} aria-valuemax={groups.length} className="h-1 overflow-hidden rounded-full bg-slate-100">
                         <div className="h-full rounded-full bg-blue-600 motion-safe:transition-all" style={{ width: `${seenGroups.length / groups.length * 100}%` }} />
                       </div>
@@ -495,7 +495,12 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                 contentId={`${instanceId}-comparison-group-${group.id}`}
                 explored={seenGroups.includes(group.id)}
                 differenceCount={differences.length}
-                onNext={() => { const next = visibleGroups[index + 1]; if (next) openSection(next.id); else switchMode('summary'); }}
+                onNext={() => {
+                  const next = visibleGroups[index + 1];
+                  if (next) openSection(next.id); else switchMode('summary');
+                  const target = next ? `${instanceId}-comparison-group-${next.id}-trigger` : `${instanceId}-mode-summary`;
+                  requestAnimationFrame(() => document.getElementById(target)?.focus());
+                }}
                 nextLabel={index < visibleGroups.length - 1 ? t('Próximo critério') : t('Ver resumo da comparação')}
               />;
             })}
@@ -588,6 +593,7 @@ function TableGroup({
             <button
               type="button"
               aria-expanded={isOpen}
+              id={`${contentId}-trigger`}
               aria-controls={contentId}
               onClick={onToggle}
               className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs sm:text-[13px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
