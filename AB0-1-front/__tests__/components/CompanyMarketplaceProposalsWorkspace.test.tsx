@@ -117,7 +117,8 @@ describe('CompanyMarketplaceProposalsWorkspace', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Propostas para clientes' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Minhas propostas' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('tab', { name: 'Modelos e configurações' })).toHaveClass('min-h-11');
+      expect(screen.getByRole('tab', { name: 'Modelos e configurações' })).toHaveClass('min-h-[48px]');
+      expect(screen.getByRole('tab', { name: 'Minhas propostas' })).toHaveClass('min-h-[48px]');
       expect(screen.getAllByText('Felipe').length).toBeGreaterThan(0);
       expect(screen.getAllByText('Rascunho').length).toBeGreaterThan(0);
       expect(screen.getByText('Editar rascunho')).toBeInTheDocument();
