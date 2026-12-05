@@ -18,3 +18,11 @@ Dry run validates all 24 WebP variants, hashes, dimensions, byte limits. Apply c
 - Playwright: all active category paths, five enabled locales as applicable, widths 320/360/390/768/1024/1440/1920; check no overflow, cropping of logo/copy, visual gap, missing images; simulate missing artwork, compare ad experience and LCP/CLS.
 - Check actual category SEO URL vs slug aliases and confirm coverage against live taxonomy.
 - No changes to Rails, ActiveAdmin, CLI, production deployment or paid image generation in this draft. Follow-up: approved artwork registry, admin publishing, audit command, visual regression CI.
+
+## Quality gate and asset patch
+- `node script/audit-category-branding.mjs` reports local coverage without writing any files.
+- `node script/audit-category-branding.mjs --require-artwork` fails for incomplete, invalid or oversized family assets.
+- The dedicated Category Branding workflow runs typecheck, targeted Jest tests and the strict artwork gate on PRs. Missing images intentionally block acceptance.
+- The supplied binary Git patch contains the 24 reviewed-family WebP files (719534 bytes total) plus the generated registry, with no recompression. Apply from the repository root on this branch using `git apply --check /path/to/avalia-solar-branding-assets-pr341.patch` then `git apply /path/to/avalia-solar-branding-assets-pr341.patch`. Review before commit.
+- Staging browser suite (200 cases across 50 slugs and 4 viewport widths): `PLAYWRIGHT_TEST_BASE_URL=https://YOUR-STAGING npx playwright test tests/e2e/category-branding.spec.ts --project=chromium`. Do not run against production by default.
+- Remaining: photo approval, exclusive category art, staging results, all enabled locale visual checks, ad review, full ActiveAdmin/Rails and Avalia CLI integration. No release authorization implied.
