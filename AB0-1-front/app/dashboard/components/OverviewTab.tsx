@@ -330,6 +330,7 @@ export default function OverviewTab({
   const { t } = useDashboardCopy();
   const { user } = useAuth();
   const [period, setPeriod] = useState<Period>(30);
+  const [showAllActions, setShowAllActions] = useState(false);
   const range = reportingRange(period);
   const rangeLabel = `${range.from.split('-').reverse().join('/')} — ${range.to.split('-').reverse().join('/')}`;
   const rangeParams = { from: range.from, to: range.to, timezone: range.timezone, preset: 'custom' as const };
@@ -419,6 +420,7 @@ export default function OverviewTab({
 
   const actions = useMemo(() => {
     const list: Array<{
+      id: string;
       title: string;
       description: string;
       icon: typeof PackageOpen;
@@ -427,6 +429,7 @@ export default function OverviewTab({
     }> = [];
     if (!company?.logo?.url && !company?.logo_url)
       list.push({
+        id: 'add_logo',
         title: 'Adicione a logo da empresa',
         description: 'Um perfil reconhecível transmite mais confiança.',
         icon: UserRound,
@@ -435,6 +438,7 @@ export default function OverviewTab({
       });
     if (!company?.description)
       list.push({
+        id: 'add_description',
         title: 'Complete as informações básicas',
         description: 'Perfis completos ajudam clientes a decidir.',
         icon: FileText,
@@ -443,6 +447,7 @@ export default function OverviewTab({
       });
     if (!company?.website && !company?.website_url && !company?.whatsapp && !company?.phone)
       list.push({
+        id: 'add_contact_info',
         title: 'Ative um canal de orçamento',
         description: 'Assim visitantes poderão entrar em contato.',
         icon: PhoneCall,
@@ -451,6 +456,7 @@ export default function OverviewTab({
       });
     if (number(company?.reviews_count) < 5)
       list.push({
+        id: 'invite_reviews',
         title: 'Convide clientes para avaliar',
         description: 'Avaliações reforçam confiança e conversão.',
         icon: Star,
@@ -459,6 +465,7 @@ export default function OverviewTab({
       });
     if (metrics.leads !== null && metrics.leads > 0)
       list.push({
+        id: 'follow_up_leads',
         title: `Faça follow-up de ${metrics.leads} lead${metrics.leads === 1 ? '' : 's'}`,
         description: 'Responder cedo aumenta a chance de conversão.',
         icon: Clock3,
@@ -467,6 +474,7 @@ export default function OverviewTab({
       });
     if (!list.length)
       list.push({
+        id: 'profile_in_good_shape',
         title: 'Seu perfil está em dia',
         description: 'Continue acompanhando seus dados e oportunidades.',
         icon: CheckCircle2,
@@ -475,6 +483,13 @@ export default function OverviewTab({
       });
     return list.slice(0, 4);
   }, [company, metrics.leads]);
+
+  const prioritizedActions = useMemo(() => {
+    const result = new Map<string, (typeof actions)[number]>();
+    for (const action of nextBestActions || []) result.set(action.id, { id: action.id, title: action.title, description: action.description, icon: getActionIcon(action.id), tab: action.action_params?.tab || 'product-general', color: getActionColor(action.severity) });
+    for (const action of actions) if (!result.has(action.id) && (action.id !== 'profile_in_good_shape' || result.size === 0)) result.set(action.id, action);
+    return [...result.values()];
+  }, [nextBestActions, actions]);
 
   const sources = useMemo(() => {
     const grouped = new Map<string, number>();
@@ -552,7 +567,7 @@ export default function OverviewTab({
   };
 
   const displayName = user?.name?.split(' ')[0] || 'você';
-  const isLoading = analyticsQuery.isLoading || seriesQuery.isLoading;
+  const isLoading = analyticsQuery.isLoading;
 
   if (isLoading) {
     return <OverviewSkeleton />;
@@ -632,6 +647,7 @@ export default function OverviewTab({
                   : 0
               ) : null}
               available={detailedAnalyticsAvailable}
+              subtitle={metrics.conversion === null ? 'Não calculável sem dados suficientes' : undefined}
               href={() => onNavigateToTab?.('analytics')}
             />
             <div className="col-span-full"><MetricCard
@@ -651,70 +667,15 @@ export default function OverviewTab({
               <h2 className="text-sm font-bold">Ações prioritárias</h2>
             </div>
             <div className="space-y-1 p-2">
-              {nextBestActions && nextBestActions.length > 0
-                ? nextBestActions.map((action) => {
-                    const Icon = getActionIcon(action.id);
-                    const colorClass = getActionColor(action.severity);
-                    return (
-                      <button
-                        key={action.id}
-                        type="button"
-                        onClick={() =>
-                          onNavigateToTab?.(action.action_params?.tab || 'product-general')
-                        }
-                        className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition hover:bg-[hsl(var(--dashboard-surface))]"
-                      >
-                        <span
-                          className={cn(
-                            'grid h-8 w-8 shrink-0 place-items-center rounded-lg',
-                            colorClass
-                          )}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <strong className="block text-xs text-[hsl(var(--dashboard-ink))]">
-                            {action.title}
-                          </strong>
-                          <small className="mt-0.5 block text-[10px] leading-snug text-[hsl(var(--dashboard-muted))]">
-                            {action.description}
-                          </small>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--dashboard-muted))]" />
-                      </button>
-                    );
-                  })
-                : actions.map((action) => {
-                    const Icon = action.icon;
-                    return (
-                      <button
-                        key={action.title}
-                        type="button"
-                        onClick={() =>
-                          onNavigateToTab?.(action.tab === 'info' ? 'product-general' : action.tab)
-                        }
-                        className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition hover:bg-[hsl(var(--dashboard-surface))]"
-                      >
-                        <span
-                          className={cn(
-                            'grid h-8 w-8 shrink-0 place-items-center rounded-lg',
-                            action.color
-                          )}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <strong className="block text-xs text-[hsl(var(--dashboard-ink))]">
-                            {action.title}
-                          </strong>
-                          <small className="mt-0.5 block text-[10px] leading-snug text-[hsl(var(--dashboard-muted))]">
-                            {action.description}
-                          </small>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--dashboard-muted))]" />
-                      </button>
-                    );
-                  })}
+              {prioritizedActions.slice(0, showAllActions ? undefined : 3).map(action => {
+                const Icon = action.icon;
+                return <button key={action.id} type="button" onClick={() => onNavigateToTab?.(action.tab)} className="flex min-h-11 w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-[hsl(var(--dashboard-surface))]">
+                  <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', action.color)}><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1"><strong className="block text-xs text-[hsl(var(--dashboard-ink))]">{action.title}</strong><small className="block text-xs leading-snug text-[hsl(var(--dashboard-muted))]">{action.description}</small></span>
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>;
+              })}
+              {prioritizedActions.length > 3 && <button type="button" aria-expanded={showAllActions} onClick={() => setShowAllActions(v => !v)} className="min-h-11 w-full text-xs font-semibold text-[hsl(var(--dashboard-accent))]">{showAllActions ? 'Mostrar menos' : 'Mostrar todas as recomendações'}</button>}
             </div>
             <button
               type="button"
@@ -754,7 +715,7 @@ export default function OverviewTab({
               <>
                 {/* Mobile cards */}
                 <div className="divide-y divide-slate-100 lg:hidden">
-                  {recentLeads.slice(0, 3).map((lead) => (
+                  {recentLeads.map((lead) => (
                     <div key={lead.id} className="flex items-start gap-2 p-2.5">
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700">
                         {(lead.name || '?').slice(0, 2).toUpperCase()}
@@ -878,7 +839,7 @@ export default function OverviewTab({
                 </div>
               </>
             ) : (
-              <div className="grid min-h-[190px] place-items-center px-5 text-center">
+              <div className="grid min-h-[100px] place-items-center p-3 text-center">
                 <div>
                   <PackageOpen className="mx-auto h-7 w-7 text-[hsl(var(--dashboard-muted))]" />
                   <p className="mt-3 text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
@@ -908,7 +869,7 @@ export default function OverviewTab({
                   {rangeLabel}
                 </span>
               </div>
-              {currentRows.length ? (
+              {seriesQuery.isLoading ? <Skeleton className="h-[180px] md:h-[220px] w-full" /> : currentRows.length ? (
                 <div className="h-[180px] md:h-[220px]">
                   <div className="sr-only">
                     <table aria-label="Histórico de desempenho de visualizações e interações">
@@ -934,7 +895,7 @@ export default function OverviewTab({
                 </div>
               ) : (
                 <EmptyChart>
-                  Os dados diários ainda estão sendo processados para este período.
+                  {seriesQuery.isError ? 'Não foi possível carregar os dados diários.' : seriesQuery.data?.data_status === 'locked' ? 'Histórico disponível em planos avançados.' : 'Nenhum dado diário disponível para este período.'}
                 </EmptyChart>
               )}
             </section>
@@ -999,6 +960,7 @@ export default function OverviewTab({
           </div>
 
       <AttributionOverview
+        key={companyId}
         companyId={companyId}
         from={range.from}
         to={range.to}
