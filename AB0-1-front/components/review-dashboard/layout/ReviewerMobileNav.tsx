@@ -1,18 +1,21 @@
 'use client';
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
-import { MoreHorizontal, X } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import {
   mobileBottomNavItems,
   mobileDrawerItems,
   resolveActiveNavId,
   resolveNavHref,
 } from '../reviewerNavigation';
+
+const ReviewerMoreSheet = dynamic(() => import('@/components/navigation/MobileCategoriesDrawer').then((mod) => mod.MobileCategoriesDrawer), { ssr: false });
 
 export function ReviewerMobileNav() {
   const { t } = useDashboardCopy();
@@ -22,9 +25,11 @@ export function ReviewerMobileNav() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const activeId = resolveActiveNavId(pathname, searchParams);
   const { isKeyboardOpen } = useVirtualKeyboard();
-  const hasMore = mobileDrawerItems.length > 0;
-  const itemCount = mobileBottomNavItems.length + Number(hasMore);
-  const activeIndex = drawerOpen ? itemCount - 1 : mobileBottomNavItems.findIndex(item => item.id === activeId);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
+  const hasMore = true;
+  const itemCount = mobileBottomNavItems.length + 1;
+  const moreActive = drawerOpen || mobileDrawerItems.some(item => item.id === activeId);
+  const activeIndex = moreActive ? itemCount - 1 : mobileBottomNavItems.findIndex(item => item.id === activeId);
 
   return (
     <>
@@ -92,13 +97,14 @@ export function ReviewerMobileNav() {
           {/* The drawer is hidden when only two review tabs are present. */}
           {hasMore && <button
             type="button"
+            ref={moreTrigger}
             onClick={() => setDrawerOpen(true)}
             tabIndex={isKeyboardOpen ? -1 : undefined}
             aria-expanded={drawerOpen}
             aria-haspopup="dialog"
             className={cn(
               'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
-              drawerOpen
+              moreActive
                 ? 'text-primary font-semibold'
                 : 'text-muted-foreground hover:text-foreground font-medium'
             )}
@@ -108,7 +114,7 @@ export function ReviewerMobileNav() {
               <MoreHorizontal
                 className={cn(
                   'h-5 w-5 transition-transform duration-150',
-                  drawerOpen ? 'stroke-[2.2] scale-105' : 'stroke-[1.6] group-hover:scale-105'
+                  moreActive ? 'stroke-[2.2] scale-105' : 'stroke-[1.6] group-hover:scale-105'
                 )}
               />
             </div>
@@ -119,64 +125,17 @@ export function ReviewerMobileNav() {
         </div>
       </nav>
 
-      {/* Drawer overlay */}
       {drawerOpen && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-[60] bg-black/40 lg:hidden"
-          onClick={() => setDrawerOpen(false)}
+        <ReviewerMoreSheet
+          id="reviewer-more-sheet"
+          reviewerMore
+          isOpen={drawerOpen}
+          onClose={() => {
+            setDrawerOpen(false);
+            moreTrigger.current?.focus();
+          }}
         />
       )}
-
-      {/* Drawer */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("Mais opções")}
-        className={cn(
-          'fixed bottom-0 left-0 right-0 z-[70] rounded-t-2xl border-t border-border/70 bg-card transition-[transform,visibility] duration-300 motion-reduce:transition-none lg:hidden',
-          'pb-[var(--safe-area-inset-bottom)]',
-          drawerOpen ? 'visible translate-y-0' : 'invisible translate-y-full'
-        )}
-      >
-        <div className="flex items-center justify-between border-b border-border/60 px-5 py-3">
-          <span className="text-sm font-semibold text-foreground">{t("Mais opções")}</span>
-          <button
-            onClick={() => setDrawerOpen(false)}
-            className="min-h-11 min-w-11 rounded-lg p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            aria-label={t("Fechar menu")}
-          >
-            <X className="h-5 w-5 text-muted-foreground" />
-          </button>
-        </div>
-
-        <nav className="px-3 py-2" aria-label={t("Mais opções do painel")}>
-          <ul className="space-y-0.5">
-            {mobileDrawerItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeId === item.id;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className={cn(
-                      'flex min-h-11 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors',
-                      active ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted'
-                    )}
-                  >
-                    <Icon className={cn('h-5 w-5', active ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
-                    <span>{t(item.label)}</span>
-                    {item.badge === 'dot' && (
-                      <span className="ml-auto h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      </div>
     </>
   );
 }

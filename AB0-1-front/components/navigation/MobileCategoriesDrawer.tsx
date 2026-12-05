@@ -22,7 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -38,7 +38,7 @@ import { NAVIGATION_MESSAGES, type Locale } from '@/lib/i18n/navigation';
 import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
 import { dashboardText } from '@/lib/i18n/dashboard-copy';
 import { canAccessReviewDashboard } from '@/lib/auth/role-access';
-import { reviewerNavItems } from '@/components/review-dashboard/reviewerNavigation';
+import { reviewerNavItems, mobileDrawerItems } from '@/components/review-dashboard/reviewerNavigation';
 import { cn } from '@/lib/utils';
 
 type MobileMenuView = 'main' | 'categories';
@@ -54,6 +54,7 @@ interface MobileCategoriesDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   id?: string;
+  reviewerMore?: boolean;
 }
 
 function getCategoryHref(category: CategoryTreeNode) {
@@ -110,6 +111,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
   isOpen,
   onClose,
   id = 'mobile-categories-drawer',
+  reviewerMore = false,
 }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const router = useRouter();
@@ -180,11 +182,13 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeDrawer()}>
       <SheetContent
         id={id}
-        side="left"
+        side={reviewerMore ? "bottom" : "left"}
+        aria-describedby={undefined}
         overlayClassName="glass-scrim bg-slate-950/30 backdrop-blur-[8px] backdrop-saturate-[1.4]"
-        className="bottom-0 top-0 flex h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] flex-col gap-0 rounded-r-2xl border-r border-border/70 bg-card p-0 shadow-[8px_0_24px_rgba(15,23,42,0.12)] sm:w-[320px] [&>button]:hidden"
+        className={cn("flex flex-col gap-0 bg-card p-0 [&>button]:hidden motion-reduce:animate-none", reviewerMore ? "max-h-[85dvh] rounded-t-2xl border-t border-border/70 pb-[var(--safe-area-inset-bottom,0px)]" : "bottom-0 top-0 h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] rounded-r-2xl border-r border-border/70 shadow-[8px_0_24px_rgba(15,23,42,0.12)] sm:w-[320px]")}
       >
-        <header className="shrink-0 border-b border-border/70 px-4 pb-3 pt-[max(0.75rem,var(--safe-area-inset-top))]">
+        <SheetTitle className="sr-only">{reviewerMore ? dashboardText(activeLocale, "Mais opções") : messages.categories}</SheetTitle>
+        <header className={cn("shrink-0 border-b border-border/70 px-4", reviewerMore ? "py-2" : "pb-3 pt-[max(0.75rem,var(--safe-area-inset-top))]")}>
           <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {view === 'categories' && (
@@ -198,7 +202,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 </button>
               )}
               {view === 'main' ? (
-                <BrandLogo className="h-7" sizes="120px" />
+                reviewerMore ? <span className="text-base font-semibold">{dashboardText(activeLocale, "Mais opções")}</span> : <BrandLogo className="h-7" sizes="120px" />
               ) : (
                 <h2 className="truncate text-lg font-semibold tracking-tight text-slate-950">
                   {selectedCategoryLabel || messages.categories}
@@ -238,7 +242,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
           )}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24 pt-4">
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4", reviewerMore ? "pb-3 pt-1" : "pb-24 pt-4")}>
           {view === 'main' ? (
             <MainMenu
               user={user}
@@ -249,6 +253,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
               publicPath={publicPath}
               locale={activeLocale}
               pathname={pathname}
+              reviewerMore={reviewerMore}
             />
           ) : loading ? (
             <LoadingList />
@@ -352,6 +357,7 @@ function MainMenu({
   publicPath,
   locale,
   pathname,
+  reviewerMore = false,
 }: {
   user: ReturnType<typeof useAuth>['user'];
   isAuthenticated: boolean;
@@ -361,6 +367,7 @@ function MainMenu({
   publicPath: (path: string) => string;
   locale: Locale;
   pathname: string;
+  reviewerMore?: boolean;
 }) {
   const copy = DRAWER_COPY[locale];
   const messages = NAVIGATION_MESSAGES[locale];
@@ -375,8 +382,8 @@ function MainMenu({
   // Reutiliza o registry, mas Mensagens pertence à barra inferior pública.
   const isReviewerArea = !!user && canAccessReviewDashboard(user.role);
   const accountLinks = isReviewerArea
-    ? reviewerNavItems.filter((item) => item.id !== 'chat').map((item) => ({
-        href: item.id === 'favorites' ? '/favorites' : item.href,
+    ? (reviewerMore ? mobileDrawerItems : reviewerNavItems.filter((item) => item.id !== 'chat')).map((item) => ({
+        href: !reviewerMore && item.id === 'favorites' ? '/favorites' : item.href,
         label: dashboardText(locale, item.label),
         icon: item.icon,
       }))
@@ -394,7 +401,7 @@ function MainMenu({
 
   return (
     <div data-testid="mobile-main-menu" className="pb-4">
-      {isAuthenticated && user ? (
+      {reviewerMore ? null : isAuthenticated && user ? (
         <Link
           href={panelHref}
           onClick={onClose}

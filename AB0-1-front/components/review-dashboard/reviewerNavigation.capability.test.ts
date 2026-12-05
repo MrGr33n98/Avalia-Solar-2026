@@ -40,15 +40,15 @@ describe('Buyer commerce capability (Spec 034)', () => {
     ]);
     expect(nav.mobileBottomNavItems.map((item) => item.id)).toEqual([
       'dashboard',
-      'proposals',
-      'chat',
       'reviews',
+      'chat',
+      'profile',
     ]);
     expect(nav.mobileDrawerItems.map((item) => item.id)).toEqual([
+      'proposals',
       'favorites',
       'solutions',
       'achievements',
-      'profile',
     ]);
   });
 

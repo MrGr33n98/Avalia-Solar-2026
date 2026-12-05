@@ -198,16 +198,15 @@ export const reviewerNavItems: ReviewerNavItem[] = (REVIEWS_ONLY_MVP
             ...item,
             label: 'Detalhes do perfil',
             shortLabel: 'Perfil',
-            // Com Propostas + Chat na barra inferior, Perfil vai para "Mais".
-            mobilePriority: REVIEWS_ONLY_MVP && BUYER_PROPOSALS_ENABLED ? 6 : item.mobilePriority,
           }
         : item);
 
-/** Items para o bottom nav mobile (mobilePriority 1-5 + "Mais") */
-export const mobileBottomNavItems = reviewerNavItems.filter((item) => item.mobilePriority <= 5);
-
-/** Items para o drawer "Mais" no mobile */
-export const mobileDrawerItems = reviewerNavItems.filter((item) => item.mobilePriority > 5);
+/** Quatro destinos estáveis; Propostas e demais capabilities ficam em Mais. */
+const primaryMobileIds = ['dashboard', 'reviews', 'chat', 'profile'];
+export const mobileBottomNavItems = primaryMobileIds.flatMap((id) =>
+  reviewerNavItems.filter((item) => item.id === id)
+);
+export const mobileDrawerItems = reviewerNavItems.filter((item) => !primaryMobileIds.includes(item.id));
 
 type SearchParamsLike = { get(name: string): string | null } | null | undefined;
 
