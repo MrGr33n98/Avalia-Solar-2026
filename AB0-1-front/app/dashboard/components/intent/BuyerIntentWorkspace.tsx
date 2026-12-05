@@ -285,7 +285,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
   // Alternar entre Buyer Intent e Track Your Prospects
   if (isProspects) {
     return (
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
         <div className="flex border-b border-[hsl(var(--dashboard-border))] pb-px">
           <div className="flex gap-2">
             <Button
@@ -379,15 +379,15 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
       {/* Topo: Kicker, Título, Subtítulo e Ações */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             <Target className="h-3.5 w-3.5 text-blue-600" />
             Inteligência de Demanda
           </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
             {t('Intenção de Compra')}
           </h1>
           <p className="mt-1 max-w-3xl text-xs sm:text-sm text-slate-600 dark:text-slate-400">
@@ -437,7 +437,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
       <div className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-white shadow-xs overflow-hidden dark:bg-slate-900">
         {/* Abas */}
         <nav
-          className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"
+          className="flex max-w-full gap-1 overflow-x-auto border-b border-[hsl(var(--dashboard-border))] px-2 bg-[hsl(var(--dashboard-surface))]"
           role="tablist"
         >
           {[
@@ -463,7 +463,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                 aria-selected={isCurrent}
                 onClick={() => setActiveTab(tab.id as TabType)}
                 className={cn(
-                  'flex items-center gap-2 border-b-2 px-3 py-3 text-xs font-semibold whitespace-nowrap transition-colors',
+                  'flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors',
                   isCurrent
                     ? 'border-blue-600 text-blue-600 dark:text-blue-400'
                     : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -545,12 +545,12 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
           {/* ABA 1: VISÃO GERAL */}
           {/* ========================================================= */}
           {activeTab === 'overview' && (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               {/* 4 Cards de Métricas (KPIs Reais) */}
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div
                   onClick={() => setActiveTab('profile_signals')}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 cursor-pointer hover:border-blue-300 dark:hover:border-blue-700 transition-colors group"
+                  className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] cursor-pointer hover:border-blue-300 dark:hover:border-blue-700 transition-colors group"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-slate-500">
@@ -573,7 +573,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
                   <div className="flex items-center gap-2 text-slate-500">
                     <div className="grid h-8 w-8 place-items-center rounded-lg bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400">
                       <GitCompare className="h-4 w-4" />
@@ -590,7 +590,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
                   <div className="flex items-center gap-2 text-slate-500">
                     <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
                       <Target className="h-4 w-4" />
@@ -607,7 +607,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
                   <div className="flex items-center gap-2 text-slate-500">
                     <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
                       <Check className="h-4 w-4" />
@@ -655,7 +655,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               {/* Grid: Gráfico de Evolução e Funil por Etapa */}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {/* Gráfico de Evolução */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -688,7 +688,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                 </div>
 
                 {/* Distribution from real score classifications, not a conversion funnel. */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] dark:border-slate-800 dark:bg-slate-900">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                       Contas por estágio de intenção
@@ -730,7 +730,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               </div>
 
               {/* Tabela de Atividades Recentes */}
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -882,7 +882,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               </div>
 
               {/* Filtros da Tabela */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="relative">
                     <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -1038,7 +1038,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
           {/* ABA 3: COMPARAÇÕES (IBM CARBON DESIGN SYSTEM) */}
           {/* ========================================================= */}
           {activeTab === 'comparisons' && (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               {/* Carbon Module Header */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div>
@@ -1307,7 +1307,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
           {/* ABA 4: SEGMENTOS */}
           {/* ========================================================= */}
           {activeTab === 'segments' && (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Segmentos de interesse
@@ -1328,7 +1328,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
           {/* ABA 5: ALERTAS */}
           {/* ========================================================= */}
           {activeTab === 'alerts' && (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Alertas de intenção de compra
@@ -1339,7 +1339,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4 dark:border-slate-800 dark:bg-slate-900">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Regras de monitoramento
                   </h3>
@@ -1404,7 +1404,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4 dark:border-slate-800 dark:bg-slate-900">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Frequência e Limiar
                   </h3>
@@ -1456,7 +1456,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
           {/* ABA 6: METODOLOGIA */}
           {/* ========================================================= */}
           {activeTab === 'method' && (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Metodologia e Transparência
@@ -1467,7 +1467,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Sinais internos de Intenção de Compra
                   </h3>
@@ -1483,7 +1483,7 @@ export default function BuyerIntentWorkspace({ companyId, company }: BuyerIntent
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Privacidade e Conformidade LGPD
                   </h3>

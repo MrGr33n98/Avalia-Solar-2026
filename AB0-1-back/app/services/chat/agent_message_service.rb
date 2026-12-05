@@ -2,8 +2,8 @@
 
 module Chat
   class AgentMessageService
-    def self.call(session:, agent:, content: '', client_message_id: nil, attachment_ids: [])
-      new(session: session, agent: agent).call(content: content, client_message_id: client_message_id, attachment_ids: attachment_ids)
+    def self.call(session:, agent:, content: '', client_message_id: nil, attachment_ids: [], uploaded_attachment: nil)
+      new(session: session, agent: agent).call(content: content, client_message_id: client_message_id, attachment_ids: attachment_ids, uploaded_attachment: uploaded_attachment)
     end
 
     def initialize(session:, agent:)
@@ -11,9 +11,9 @@ module Chat
       @agent = agent
     end
 
-    def call(content: '', client_message_id: nil, attachment_ids: [])
+    def call(content: '', client_message_id: nil, attachment_ids: [], uploaded_attachment: nil)
       clean_content = content.to_s.strip
-      raise ActiveRecord::RecordInvalid, @session if clean_content.blank? && attachment_ids.blank?
+      raise ActiveRecord::RecordInvalid, @session if clean_content.blank? && attachment_ids.blank? && uploaded_attachment.nil?
 
       message = nil
       @session.with_lock do
@@ -31,6 +31,7 @@ module Chat
           safety_status: 'clean'
         )
         message.attachments.attach(attachment_ids) if attachment_ids.present?
+        message.attachments.attach(uploaded_attachment) if uploaded_attachment
         message.save!
         @session.update!(
           last_message_at: message.created_at,

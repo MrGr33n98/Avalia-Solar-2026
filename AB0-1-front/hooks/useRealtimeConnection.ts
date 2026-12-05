@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 
 type ConnectionState = 'online' | 'offline' | 'reconnecting';
 
@@ -13,16 +13,24 @@ export function useRealtimeConnection(onReconnect?: () => void) {
     typeof document !== 'undefined' ? document.hasFocus() : true
   );
 
+  const callbackRef = useRef(onReconnect);
+  callbackRef.current = onReconnect;
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleOnline = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setConnectionState('reconnecting');
     // Allow a small delay for WebSockets/Network to actually establish
-    setTimeout(() => {
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (!navigator.onLine) return;
       setConnectionState('online');
-      if (onReconnect) onReconnect();
+      callbackRef.current?.();
     }, 1500);
-  }, [onReconnect]);
+  }, []);
 
   const handleOffline = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
     setConnectionState('offline');
   }, []);
 
@@ -52,6 +60,7 @@ export function useRealtimeConnection(onReconnect?: () => void) {
     window.addEventListener('blur', handleBlur);
 
     return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

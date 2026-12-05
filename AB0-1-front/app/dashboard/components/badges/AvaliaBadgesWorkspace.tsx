@@ -110,18 +110,18 @@ export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadg
   };
 
   return (
-    <section aria-label="Catálogo de Badges Avalia Solar 2026" className="space-y-5 pb-12" data-testid="avalia-badges-workspace">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+    <section aria-label="Catálogo de Badges Avalia Solar 2026" className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]" data-testid="avalia-badges-workspace">
+      <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
           <div className="max-w-2xl">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.13em] text-blue-700">
               <Award className="h-4 w-4" aria-hidden="true" />
               Avalia Solar / Reconhecimentos
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#09172F] sm:text-3xl">
+            <h1 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
               Sua jornada de conquistas
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
               Sete reconhecimentos de 2026 por participação, desempenho e especialidade.
               Conheça os critérios, acompanhe sua atividade e compartilhe apenas os selos
               oficialmente concedidos à sua empresa.
@@ -132,11 +132,11 @@ export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadg
           </UiBadge>
         </div>
 
-        <div className="mt-5 grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-[1fr_1.4fr]">
+        <div className="mt-3 grid gap-2 border-t border-[hsl(var(--dashboard-border))] pt-3 sm:grid-cols-[1fr_1.4fr]">
           <div className="rounded-xl bg-[#09172F] p-4 text-white">
             <span className="text-[11px] font-medium text-white/70">Selos oficialmente conquistados</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <strong className="text-3xl font-bold" data-testid="earned-count">{loading || loadError ? '—' : earned.length}</strong>
+              <strong className="text-[22px] font-semibold tabular-nums" data-testid="earned-count">{loading || loadError ? '—' : earned.length}</strong>
               <span className="text-sm text-white/65">/ 7</span>
             </div>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
@@ -170,7 +170,7 @@ export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadg
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#09172F]">Catálogo de selos</h2>
+          <h2 className="text-base font-semibold text-[hsl(var(--dashboard-ink))]">Catálogo de selos</h2>
           <p className="text-xs text-slate-500">Selecione um badge para consultar a missão, as evidências e a verificação.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -238,24 +238,24 @@ export default function AvaliaBadgesWorkspace({ company, companyId }: AvaliaBadg
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-[var(--dashboard-section-gap,8px)] lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="flex min-h-[270px] items-center justify-center rounded-2xl border border-slate-200 bg-white p-6">
           <Image src={selected.image} width={240} height={280} unoptimized alt={'Badge ' + selected.title} className="h-auto max-h-[255px] w-auto object-contain" />
         </div>
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6" data-testid="badge-details">
+        <div className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]" data-testid="badge-details">
           <div className="flex flex-wrap items-center gap-2">
             <UiBadge variant="outline" className="border-blue-200 text-blue-700">{selected.shortLabel}</UiBadge>
-            <UiBadge variant="outline" className="text-slate-500">2026</UiBadge>
+            <UiBadge variant="outline" className="text-[hsl(var(--dashboard-muted))]">2026</UiBadge>
             {selectedAward ? <UiBadge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Oficialmente concedido</UiBadge> :
-              <UiBadge variant="outline" className="text-slate-600">Prévia do catálogo</UiBadge>}
+              <UiBadge variant="outline" className="text-[hsl(var(--dashboard-muted))]">Prévia do catálogo</UiBadge>}
           </div>
-          <h3 className="mt-3 text-xl font-bold text-[#09172F]">{selected.title}</h3>
-          <p className="mt-3 text-sm leading-relaxed text-slate-700">{selected.criterion}</p>
+          <h3 className="mt-3 text-lg font-semibold text-[hsl(var(--dashboard-ink))]">{selected.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--dashboard-ink))]">{selected.criterion}</p>
           <div className="mt-4 rounded-xl bg-blue-50/70 p-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-blue-800">Sua próxima missão</h4>
             <p className="mt-1 text-sm text-blue-950">{selected.mission}</p>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">
+          <p className="mt-2 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
             <ShieldCheck className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
             {selected.evidence}
           </p>

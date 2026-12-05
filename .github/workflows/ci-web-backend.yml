@@ -629,7 +629,7 @@ jobs:
         working-directory: ./AB0-1-front
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
 
       - name: Validate authenticated Banner E2E credentials
         if: github.event_name == 'push'
@@ -666,8 +666,12 @@ jobs:
           tests/e2e/compare-recommendations-compact.spec.ts
           tests/e2e/home-horizontal-alignment.spec.ts
           tests/e2e/categories-native-density.spec.ts
+          tests/e2e/enterprise-ultra-pro-glass.spec.ts
+          && npx playwright test --project=chromium tests/e2e/dashboard-workspace-fixtures.spec.ts --grep "company_id fora|resposta atrasada|só o painel|deep link com alias|clique na sidebar"
           && npx playwright test --project=chromium
           tests/e2e/category-seo.spec.ts --grep @critical
+          && npx playwright test --project=dashboard-mobile --project=dashboard-tablet
+          tests/e2e/enterprise-ultra-pro-glass.spec.ts
 
       - name: Run extended E2E suite (scheduled or manual full)
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.test_suite == 'full' || inputs.test_suite == ''))

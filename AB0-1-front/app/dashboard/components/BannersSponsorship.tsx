@@ -1454,7 +1454,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
       {/* Top Header */}
       <div className="space-y-1">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium mb-1">
@@ -1466,10 +1466,10 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
           <span className="text-slate-900 dark:text-white font-semibold">Campanhas Patrocinadas</span>
         </nav>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
                 Campanhas Patrocinadas
               </h1>
               <TooltipProvider>
@@ -1494,10 +1494,10 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 self-start sm:self-auto">
             {/* Seletor do Período do gráfico - para E2E e alinhamento visual */}
             <Select value={chartPeriod} onValueChange={(val) => setChartPeriod(val as '7' | '30' | '90')}>
-              <SelectTrigger aria-label="Período do gráfico" className="h-9 sm:h-10 text-xs px-3 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-lg font-medium text-slate-700 dark:text-slate-300">
+              <SelectTrigger aria-label="Período do gráfico" className="min-h-11 text-xs px-3 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-lg font-medium text-slate-700 dark:text-slate-300">
                 <CalendarIcon className="h-3.5 w-3.5 mr-2 text-slate-500" />
                 <SelectValue />
               </SelectTrigger>
@@ -1515,7 +1515,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
               trigger={
                 <Button
                   disabled={quota ? !quota.canCreate : false}
-                  className="h-9 sm:h-10 px-4 rounded-lg bg-brand-blue hover:bg-blue-600 text-white font-medium text-xs sm:text-sm shadow-xs transition-all active:scale-[0.98]"
+                  className="min-h-11 px-3 rounded-lg bg-brand-blue hover:bg-blue-600 text-white font-medium text-xs sm:text-sm shadow-xs transition-all active:scale-[0.98]"
                 >
                   <Plus className="h-4 w-4 mr-1.5" />
                   Nova campanha
@@ -1528,7 +1528,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9 sm:h-10 px-3.5 rounded-lg border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs sm:text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-xs"
+                  className="min-h-11 px-3 rounded-lg border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs sm:text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-xs"
                 >
                   <BookOpen className="h-4 w-4 mr-1.5 text-slate-500" />
                   Guia rápido
@@ -1541,17 +1541,17 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
 
       {loading ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             {[1, 2, 3, 4].map((i) => (
               <Skeleton key={i} className="h-24 rounded-xl" />
             ))}
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 space-y-6">
+          <div className="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-[var(--dashboard-section-gap,8px)]">
+            <div className="lg:col-span-8 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               <Skeleton className="h-48 rounded-xl" />
               <Skeleton className="h-72 rounded-xl" />
             </div>
-            <div className="lg:col-span-4 space-y-6">
+            <div className="lg:col-span-4 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               <Skeleton className="h-32 rounded-xl" />
               <Skeleton className="h-40 rounded-xl" />
             </div>
@@ -1578,8 +1578,8 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
           )}
 
           {/* 4 Primary KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-4 sm:p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] transition-colors hover:border-slate-300 dark:hover:border-slate-700">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center text-brand-blue shrink-0">
                   <Eye className="h-5 w-5" />
@@ -1588,14 +1588,14 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
                   <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block truncate">
                     Impressões
                   </span>
-                  <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                  <span className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))] tabular-nums [overflow-wrap:anywhere]">
                     {data.summary.impressions.toLocaleString('pt-BR')}
                   </span>
                 </div>
               </div>
             </Card>
 
-            <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-4 sm:p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] transition-colors hover:border-slate-300 dark:hover:border-slate-700">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
                   <MousePointer className="h-5 w-5" />
@@ -1605,7 +1605,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
                     Cliques (CTR)
                   </span>
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))] tabular-nums [overflow-wrap:anywhere]">
                       {data.summary.clicks.toLocaleString('pt-BR')}
                     </span>
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -1616,7 +1616,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
               </div>
             </Card>
 
-            <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-4 sm:p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] transition-colors hover:border-slate-300 dark:hover:border-slate-700">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                   <Users className="h-5 w-5" />
@@ -1625,14 +1625,14 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
                   <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block truncate">
                     Leads
                   </span>
-                  <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                  <span className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))] tabular-nums [overflow-wrap:anywhere]">
                     {data.summary.leads.toLocaleString('pt-BR')}
                   </span>
                 </div>
               </div>
             </Card>
 
-            <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-4 sm:p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+            <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] transition-colors hover:border-slate-300 dark:hover:border-slate-700">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
                   <TrendingUp className="h-5 w-5" />
@@ -1641,7 +1641,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
                   <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block truncate">
                     CTR
                   </span>
-                  <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                  <span className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))] tabular-nums [overflow-wrap:anywhere]">
                     {data.summary.ctr}%
                   </span>
                 </div>
@@ -1650,9 +1650,9 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
           </div>
 
           {/* Main 2-Column Cockpit Layout (8 cols / 4 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-[var(--dashboard-section-gap,8px)] items-start">
             {/* Coluna Esquerda - 8 colunas */}
-            <div className="lg:col-span-8 space-y-6 min-w-0">
+            <div className="lg:col-span-8 min-w-0 space-y-[var(--dashboard-section-gap,8px)] min-w-0">
               {/* Card Spotlight: Campanha em Destaque */}
               <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5 overflow-hidden">
                 <div className="flex items-center justify-between mb-4">
@@ -2545,7 +2545,7 @@ export default function BannersSponsorship({ companyId }: BannersSponsorshipProp
             </div>
 
             {/* Coluna Direita - 4 colunas (Sidebar / Rail) */}
-            <div className="lg:col-span-4 space-y-6">
+            <div className="lg:col-span-4 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
               {/* Widget: Dica de Boas Práticas */}
               <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5">
                 <div className="flex items-start gap-3">

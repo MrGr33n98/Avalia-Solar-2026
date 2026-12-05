@@ -23,10 +23,15 @@ describe('Enterprise mobile glass navigation', () => {
   it('preserves the floating glass appearance and active lens', () => {
     const { rerender } = render(<MobileBottomNavigation {...props} />);
     expect(screen.getByTestId('enterprise-glass-nav')).toHaveClass('glass-surface', 'rounded-full');
+    expect(screen.getByTestId('enterprise-glass-nav')).toHaveStyle({ height: '64px' });
+    for (const button of screen.getByTestId('enterprise-glass-nav').querySelectorAll('button')) {
+      expect(button).toHaveClass('min-h-[44px]');
+    }
     expect(screen.getByTestId('enterprise-glass-nav').querySelectorAll('button')).toHaveLength(4);
     expect(screen.queryByRole('button', { name: 'Avaliações' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leads' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Início' })).toHaveClass('text-[hsl(var(--dashboard-nav-active-ink))]');
     fireEvent.click(screen.getByRole('button', { name: 'Mensagens' }));
     expect(onTabChange).toHaveBeenCalledWith('live-inbox');
     rerender(<MobileBottomNavigation {...props} activeTab="live-inbox" />);
@@ -34,6 +39,12 @@ describe('Enterprise mobile glass navigation', () => {
     expect(screen.getByTestId('enterprise-nav-lens')).toHaveStyle({ left: '50%', width: '25%' });
     fireEvent.click(screen.getByRole('button', { name: 'Abrir todas as áreas' }));
     expect(onOpenNavigation).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the same contrast-safe ink for the active menu destination', () => {
+    render(<MobileBottomNavigation {...props} activeTab="reviews" />);
+    expect(screen.getByRole('button', { name: 'Abrir todas as áreas' })).toHaveClass('text-[hsl(var(--dashboard-nav-active-ink))]');
+    expect(screen.getByTestId('enterprise-nav-lens')).toHaveStyle({ left: '75%', width: '25%' });
   });
 
   it('does not expose hidden destinations and routes locked items to the existing upgrade action', () => {

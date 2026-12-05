@@ -1,5 +1,7 @@
 'use client';
 
+import { DASHBOARD_TAB_FEATURE_KEYS, ALWAYS_VISIBLE_TABS } from '../lib/dashboard-access';
+
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect, useMemo, useCallback, type ReactNode } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -152,17 +154,17 @@ const CompanyMarketplaceProposalsWorkspace = dynamic(
 
 function DashboardTabSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-[var(--dashboard-section-gap,8px)]">
       <div className="space-y-2">
-        <Skeleton className="h-10 w-[250px]" />
-        <Skeleton className="h-4 w-[400px]" />
+        <Skeleton className="h-8 w-full max-w-[250px]" />
+        <Skeleton className="h-4 w-full max-w-[400px]" />
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Skeleton className="h-[200px] rounded-xl" />
-        <Skeleton className="h-[200px] rounded-xl" />
-        <Skeleton className="h-[200px] rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
       </div>
-      <Skeleton className="h-[400px] w-full rounded-xl" />
+      <Skeleton className="h-48 w-full rounded-xl" />
     </div>
   );
 }
@@ -171,26 +173,7 @@ interface CompanyDashboardProps {
   companyId: string;
 }
 
-const DASHBOARD_TAB_FEATURE_KEYS: Record<string, string> = {
-  analytics: 'advanced_analytics',
-  leads: 'leads_marketplace',
-  integrations: 'webhooks',
-  'product-banner': 'promo_banner',
-  'product-sponsored-description': 'sponsored_description',
-  'product-downloads': 'downloadable_materials',
-  materials: 'downloadable_materials',
-  'product-videos': 'media_gallery',
-  'product-images': 'media_gallery',
-  media: 'media_gallery',
-  chat: 'p2p_chat',
-  'live-inbox': 'ai_live_inbox',
-  'ai-assistant': 'company_ai_assistant',
-};
 
-// A galeria deve continuar descoberta no menu mesmo quando o plano não a inclui:
-// FeatureGuard informa o motivo e disponibiliza o caminho de upgrade, em vez de
-// fazer fotos e vídeos aparentemente “sumirem” do produto.
-const ALWAYS_VISIBLE_TABS = new Set<string>(['media', 'ai-assistant']);
 
 const DASHBOARD_TAB_GUARD_COPY: Record<
   string,
@@ -651,7 +634,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               <DashboardTabPanel value="benchmark" className="mt-0 focus-visible:outline-none">
                 <div className="space-y-6">
                   <div>
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
+                    <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
                       Benchmark Competitivo
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -671,36 +654,16 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-categories" className="mt-0 focus-visible:outline-none">
-                <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      {t('Categorias')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Selecione as categorias onde seu produto estará presente.
-                    </p>
-                  </div>
-                  <CategoriesManagement companyId={companyId} company={company} />
-                </div>
+                <CategoriesManagement companyId={companyId} company={company} />
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-pricing" className="mt-0 focus-visible:outline-none">
-                <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      {t('Plano e Assinatura')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Ajuste configurações relacionadas ao seu plano e comercialização.
-                    </p>
-                  </div>
-                  <PlanAndSubscription
+                <PlanAndSubscription
                      companyId={companyId}
                      onOpenPlans={() => setUpgradeModalOpen(true)}
                      onSelectPlan={handleSelectPlan}
                      isCheckoutLoading={isCheckoutLoading}
                    />
-                </div>
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-support" className="mt-0 focus-visible:outline-none">
@@ -708,20 +671,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="product-banner" className="mt-0 focus-visible:outline-none">
-                {renderGuardedTab(
-                  'product-banner',
-                  <div>
-                    <div className="mb-6">
-                      <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                        Campanhas Patrocinadas
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Gerencie suas campanhas patrocinadas e opções de veiculação.
-                      </p>
-                    </div>
-                    <BannersSponsorship companyId={companyId} />
-                  </div>
-                )}
+                {renderGuardedTab('product-banner', <BannersSponsorship companyId={companyId} />)}
               </DashboardTabPanel>
 
               <DashboardTabPanel
@@ -731,8 +681,8 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 {renderGuardedTab(
                   'product-sponsored-description',
                   <div>
-                    <div className="mb-6">
-                      <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
+                    <div className="mb-[var(--dashboard-section-gap,8px)]">
+                      <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
                         Descrição patrocinada
                       </h2>
                       <p className="text-sm text-muted-foreground">
@@ -766,8 +716,8 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
 
               <DashboardTabPanel value="product-features" className="mt-0 focus-visible:outline-none">
                 <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
+                  <div className="mb-[var(--dashboard-section-gap,8px)]">
+                    <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
                       Funcionalidades
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -790,45 +740,15 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="info" className="mt-0 focus-visible:outline-none">
-                <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      Minha Empresa
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Gerencie as informações e dados da sua empresa
-                    </p>
-                  </div>
-                  <CompanyInfo companyId={companyId} />
-                </div>
+                <CompanyInfo companyId={companyId} />
               </DashboardTabPanel>
 
               <DashboardTabPanel value="categories" className="mt-0 focus-visible:outline-none">
-                <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      {t('Categorias')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Selecione as categorias onde sua empresa estará presente
-                    </p>
-                  </div>
-                  <CategoriesManagement companyId={companyId} company={company} />
-                </div>
+                <CategoriesManagement companyId={companyId} company={company} />
               </DashboardTabPanel>
 
               <DashboardTabPanel value="products" className="mt-0 focus-visible:outline-none">
-                <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      Produtos & Serviços
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Gerencie seu catálogo de produtos e serviços
-                    </p>
-                  </div>
-                  <ProductsManagement companyId={companyId} />
-                </div>
+                <ProductsManagement companyId={companyId} />
               </DashboardTabPanel>
 
               <DashboardTabPanel
@@ -836,17 +756,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 className="mt-0 focus-visible:outline-none"
                 data-tour="reviews"
               >
-                <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                      {t('Avaliações')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Gerencie e responda às avaliações dos clientes
-                    </p>
-                  </div>
-                  <ReviewsManagement companyId={companyId} />
-                </div>
+                <ReviewsManagement companyId={companyId} />
               </DashboardTabPanel>
 
               <DashboardTabPanel
@@ -864,20 +774,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               </DashboardTabPanel>
 
               <DashboardTabPanel value="media" className="mt-0 focus-visible:outline-none">
-                {renderGuardedTab(
-                  'media',
-                  <div>
-                    <div className="mb-6">
-                      <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-                        Galeria de Mídia
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Gerencie fotos e vídeos da sua empresa
-                      </p>
-                    </div>
-                    <MediaGallery companyId={companyId} />
-                  </div>
-                )}
+                {renderGuardedTab('media', <MediaGallery companyId={companyId} />)}
               </DashboardTabPanel>
 
               <DashboardTabPanel
@@ -888,8 +785,8 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                 {renderGuardedTab(
                   'leads',
                   <div>
-                    <div className="mb-6">
-                      <h2 className="mb-1 text-xl font-bold tracking-tight text-foreground lg:text-2xl">
+                    <div className="mb-[var(--dashboard-section-gap,8px)]">
+                      <h2 className="mb-1 text-[22px] font-semibold tracking-tight text-foreground">
                         Solicitações recebidas
                       </h2>
                       <p className="text-sm text-muted-foreground">
@@ -912,7 +809,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
               <DashboardTabPanel value="approvals" className="mt-0 focus-visible:outline-none">
                 <div className="space-y-6">
                   <div>
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
+                    <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
                       Aprovações
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -925,8 +822,8 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
 
               <DashboardTabPanel value="campaigns" className="mt-0 focus-visible:outline-none">
                 <div>
-                  <div className="mb-6">
-                    <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
+                  <div className="mb-[var(--dashboard-section-gap,8px)]">
+                    <h2 className="text-[22px] font-semibold tracking-tight text-foreground mb-1">
                       Campanhas
                     </h2>
                     <p className="text-sm text-muted-foreground">
