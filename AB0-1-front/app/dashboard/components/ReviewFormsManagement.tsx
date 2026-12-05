@@ -408,14 +408,14 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-[var(--dashboard-section-gap,8px)]">
       {/* Topo / Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
             Reputação verificável
           </p>
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 lg:text-3xl">
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
             {t('Coletar Avaliações')}
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
@@ -453,10 +453,10 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {/* Formulários ativos */}
         <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
-          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-4 sm:p-5">
+          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Formulários ativos</p>
-              <p className="mt-2 truncate text-3xl font-black text-slate-950 leading-none">{totals.active}</p>
+              <p className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))] leading-tight [overflow-wrap:anywhere]">{totals.active}</p>
               <p className="mt-1.5 text-[10px] text-emerald-600 font-semibold">
                 +{summary.recent_forms_count} nos últimos 7 dias
               </p>
@@ -469,10 +469,10 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
 
         {/* Reviews coletados */}
         <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
-          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-4 sm:p-5">
+          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Reviews coletados</p>
-              <p className="mt-2 truncate text-3xl font-black text-slate-950 leading-none">{totals.submissions}</p>
+              <p className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))] leading-tight [overflow-wrap:anywhere]">{totals.submissions}</p>
               <p className="mt-1.5 text-[10px] text-amber-600 font-semibold">
                 +{summary.recent_reviews_count} nos últimos 7 dias
               </p>
@@ -485,10 +485,10 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
 
         {/* Conversão do link */}
         <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
-          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-4 sm:p-5">
+          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Conversão do link</p>
-              <p className="mt-2 truncate text-3xl font-black text-slate-950 leading-none">{totals.conversion}%</p>
+              <p className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))] leading-tight [overflow-wrap:anywhere]">{totals.conversion}%</p>
               <p className="mt-1.5 text-[10px] text-slate-500 font-medium">
                 {totals.submissions} envios • {totals.views} visitas
               </p>
@@ -501,7 +501,7 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
 
         {/* Melhor formulário */}
         <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
-          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-4 sm:p-5">
+          <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Melhor desempenho</p>
               <p className="mt-2 truncate text-xl font-black text-slate-950 leading-tight max-w-[180px]">{totals.best}</p>
@@ -519,7 +519,7 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
       {forms.length === 0 ? (
         !isHubEnabled && (
         <Card className="rounded-2xl border-dashed border-slate-300 bg-white">
-          <CardContent className="flex min-h-[340px] flex-col items-center justify-center p-8 text-center">
+          <CardContent className="flex min-h-[160px] flex-col items-center justify-center p-4 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
               <QrCode className="h-8 w-8" />
             </div>
@@ -538,7 +538,7 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
         )
       ) : (
         /* Layout Principal: 2 Colunas (Lista | Painel de Coleta) */
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_420px]">
+        <div className="grid min-w-0 gap-[var(--dashboard-section-gap,8px)] xl:grid-cols-[minmax(0,1.35fr)_minmax(0,420px)]">
           {/* Coluna Esquerda: Listagem + Ordenação + Banner */}
           <div className="space-y-4">
             {/* Header da Seção de Formulários */}
@@ -574,7 +574,7 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
                         : 'border-slate-200 hover:shadow-sm'
                     )}
                   >
-                    <CardContent className="p-5 flex flex-col md:flex-row gap-4 items-start md:items-center">
+                    <CardContent className="p-[var(--dashboard-card-padding,10px)] flex flex-col md:flex-row gap-2 items-start md:items-center">
                       {/* Ícone Redondo do Modelo */}
                       <div className={cn(
                         "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border",
@@ -815,7 +815,7 @@ function CanalColetaPanel({
         })}
       </div>
 
-      <CardContent className="p-6">
+      <CardContent className="p-[var(--dashboard-card-padding,10px)]">
         {/* Identificação do Canal Coleta */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
           <div>
@@ -1045,7 +1045,7 @@ function ReviewFormEditor({
     });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-[var(--dashboard-section-gap,8px)]">
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
           Configuração guiada
