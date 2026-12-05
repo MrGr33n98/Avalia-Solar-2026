@@ -64,9 +64,11 @@ export default function MobileBottomNav() {
     originalPath?.startsWith('/products/compare') ||
     originalPath?.startsWith('/companies/compare');
   const isSearchActive = originalPath === '/search' || originalPath?.startsWith('/search/');
+  const isCategoryIndex = originalPath === '/categories' || originalPath === '/categories/';
+  const isCategoryActive = isCategoryIndex || originalPath?.startsWith('/categories/');
   const isExploreActive =
     !isCompareActive &&
-    (isSearchActive ||
+    (isSearchActive || isCategoryActive ||
       originalPath === '/companies' ||
       originalPath?.startsWith('/companies/') ||
       originalPath === '/products' ||
@@ -196,9 +198,9 @@ export default function MobileBottomNav() {
         className="pointer-events-none absolute inset-x-5 top-px h-5 rounded-full bg-white/35 dark:bg-white/[0.06]"
       />
 
-      <div className="relative grid h-full grid-cols-4">
+      <div className={cn("relative grid h-full grid-cols-4", isCategoryIndex && "has-[[data-testid=category-assistant-slot]:not(:empty)]:grid-cols-5")}>
         {/* Lente de vidro que desliza até o item ativo */}
-        {activeIndex >= 0 && (
+        {activeIndex >= 0 && !isCategoryIndex && (
           <span
             aria-hidden="true"
             data-testid="mobile-nav-lens"
@@ -243,11 +245,11 @@ export default function MobileBottomNav() {
             'group relative z-10 flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 outline-none transition-colors duration-200',
             'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0',
             item.active
-              ? 'font-semibold text-primary'
+              ? cn('font-semibold text-primary', isCategoryIndex && 'bg-primary/[0.12]')
               : 'font-medium text-slate-700 hover:text-foreground dark:text-slate-300'
           );
 
-          return item.href ? (
+          const entry = item.href ? (
             <Link
               key={item.id}
               href={item.href}
@@ -271,6 +273,7 @@ export default function MobileBottomNav() {
               {content}
             </button>
           );
+          return <React.Fragment key={item.id}>{entry}{isCategoryIndex && item.id === 'explore' && <div data-testid="category-assistant-slot" className="relative flex min-w-0 items-center justify-center empty:hidden" />}</React.Fragment>;
         })}
       </div>
     </nav>
