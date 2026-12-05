@@ -6,7 +6,6 @@ import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Search, SlidersHorizo
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { CATEGORY_INDEX_COPY } from '@/lib/i18n/category-index-copy';
 import { DENSITY_COPY, type DensityCopy } from '@/lib/i18n/category-density-copy';
-import { publicNavigationPath } from '@/lib/i18n/routes';
 import { useCategoriesTree, type CategoryTreeNode } from '@/hooks/useCategoriesTree';
 import { useFeaturedCategoriesQuery } from '@/hooks/useCategoriesQuery';
 import CategoryVisualAsset from '@/components/categories/CategoryVisualAsset';
@@ -54,7 +53,7 @@ export default function CategoriesIndexWithSidebar() {
   const { locale } = useLocale();
   const base = CATEGORY_INDEX_COPY[locale];
   const copy = DENSITY_COPY[locale];
-  const hrefFor = (node: Pick<CategoryTreeNode,'seo_url'|'slug'>) => publicNavigationPath('/categories/' + (node.seo_url || node.slug), locale === 'pt-BR' ? null : locale);
+  const hrefFor = (node: Pick<CategoryTreeNode,'seo_url'|'slug'>) => '/categories/' + (node.seo_url || node.slug);
   const [searchTerm, setSearchTerm] =
     useState('');
 
@@ -321,7 +320,7 @@ export default function CategoriesIndexWithSidebar() {
             </select>
             <button type="button" aria-expanded={filtersOpen} aria-controls="category-extra-filters" onClick={()=>setFiltersOpen(v=>!v)} className={control+' flex items-center justify-center gap-1.5'}><SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0"/><span className="hidden min-[375px]:inline">{copy.filters}</span><span className="sr-only min-[375px]:hidden">{copy.filters}</span>{onlyReviewed && <span className="rounded bg-blue-100 px-1 text-blue-700">1</span>}</button>
           </div>
-          <div id="category-extra-filters" hidden={!filtersOpen} className="rounded-xl border border-slate-200 bg-white px-3">
+          <div id="category-extra-filters" hidden={!filtersOpen} className={filtersOpen ? "rounded-xl border border-slate-200 bg-white px-3" : "hidden"}>
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm"><span>{base.reviewed}</span><input type="checkbox" checked={onlyReviewed} onChange={e=>{setOnlyReviewed(e.target.checked);setPage(1);}} className="h-5 w-5 accent-blue-600"/></label>
           </div>
           {filtering && <button type="button" onClick={clear} className="min-h-11 text-sm font-semibold text-blue-700">{copy.clear}</button>}
