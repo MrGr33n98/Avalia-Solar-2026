@@ -96,8 +96,21 @@ test.describe('Reviewer Dashboard Layout and Viewport Integrity', () => {
     await expect(sidebar).toBeHidden();
 
     // Barra de navegação móvel inferior deve ser exibida
-    const mobileNav = page.locator('nav').last();
+    const mobileNav = page.getByTestId('reviewer-glass-nav');
     await expect(mobileNav).toBeVisible();
+    await expect(mobileNav).toHaveClass(/glass-surface/);
+    await expect(mobileNav.getByRole('link')).toHaveCount(4);
+    await expect(page.getByTestId('reviewer-metrics')).toBeVisible();
+    await expect(page.getByTestId('site-header-content').getByRole('button', { name: 'Abrir menu' })).toBeHidden();
+    await mobileNav.getByRole('button', { name: 'Mais' }).click();
+    const more = page.getByRole('dialog', { name: 'Mais opções' });
+    await expect(more).toBeVisible();
+    await expect(more.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/review-dashboard/favorites');
+    await expect(more.getByRole('link', { name: 'Empresas' })).toBeVisible();
+    await expect(more.getByRole('link', { name: 'Produtos', exact: true })).toBeVisible();
+    await expect(more.getByTestId('mobile-drawer-logout')).toBeAttached();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeHidden();
   });
   test('desktop: identidade real na sidebar e perfil dentro do mesmo shell', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

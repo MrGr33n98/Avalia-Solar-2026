@@ -101,6 +101,7 @@ export function ReviewerMobileNav() {
             onClick={() => setDrawerOpen(true)}
             tabIndex={isKeyboardOpen ? -1 : undefined}
             aria-expanded={drawerOpen}
+            aria-current={!drawerOpen && moreActive ? "page" : undefined}
             aria-haspopup="dialog"
             className={cn(
               'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',

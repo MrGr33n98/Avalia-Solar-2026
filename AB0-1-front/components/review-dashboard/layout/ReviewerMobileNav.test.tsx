@@ -18,7 +18,9 @@ jest.mock('@/lib/mvp-reviews', () => ({
 describe('ReviewerMobileNav', () => {
   it('atualiza o item ativo quando apenas a query string muda', () => {
     const { rerender } = render(<ReviewerMobileNav />);
-    expect(screen.getByRole('link', { name: /Propostas/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /Mais/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /Perfil/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Propostas/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Chat/ })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: /Chat/ })).toHaveAttribute(
       'href',
@@ -29,7 +31,7 @@ describe('ReviewerMobileNav', () => {
     rerender(<ReviewerMobileNav />);
 
     expect(screen.getByRole('link', { name: /Chat/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /Propostas/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /Mais/ })).not.toHaveAttribute('aria-current');
   });
 
   it('preserva o glass e a lente ativa na lista de mensagens', () => {

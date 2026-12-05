@@ -95,6 +95,25 @@ describe('MobileCategoriesDrawer Component', () => {
     expect(screen.getByTestId('mobile-main-menu').querySelector('a[href="/chat"]')).toBeNull();
   });
 
+  it('consolida os destinos secundários e públicos em Mais sem repetir os destinos primários', () => {
+    mockUser = { name: 'Avaliador Teste', role: 'review' };
+    render(<MobileCategoriesDrawer reviewerMore isOpen={true} onClose={jest.fn()} />);
+    expect(screen.getByRole('dialog', { name: 'Mais opções' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/review-dashboard/favorites');
+    expect(screen.getByRole('link', { name: 'Produtos que uso' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Conquistas' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Empresas' })).toHaveAttribute('href', '/companies');
+    expect(screen.getByRole('link', { name: 'Produtos', exact: true })).toHaveAttribute('href', '/products');
+    expect(screen.getByTestId('mobile-drawer-advertise')).toHaveAttribute('href', '/pricing');
+    expect(screen.getByTestId('mobile-drawer-logout')).toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-drawer-user')).not.toBeInTheDocument();
+    for (const label of ['Visão geral', 'Minhas avaliações', 'Chat', 'Detalhes do perfil']) {
+      expect(screen.queryByRole('link', { name: label, exact: true })).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByTestId('mobile-drawer-categories'));
+    expect(screen.getByText('Energia Solar')).toBeInTheDocument();
+  });
+
   it('oculta Chat no menu lateral autenticado sem remover a rota do registry', () => {
     mockUser = { name: 'Avaliador Teste', role: 'review' };
     render(<MobileCategoriesDrawer isOpen={true} onClose={jest.fn()} />);
