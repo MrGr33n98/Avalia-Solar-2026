@@ -305,7 +305,8 @@ function QuoteFormStudio({ companyId, companyLogo }: { companyId?: number | stri
                                 steps: c.steps.map((s, i) => (i === index ? { ...s, title: e.target.value } : s))
                               }))
                             }
-                            className="font-medium"
+                            aria-label={t('Nome do Passo') + ' ' + (index + 1)}
+                            className="min-h-11 text-base sm:text-sm font-medium"
                           />
                         </div>
 
