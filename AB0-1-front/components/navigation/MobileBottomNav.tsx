@@ -198,7 +198,7 @@ export default function MobileBottomNav() {
         className="pointer-events-none absolute inset-x-5 top-px h-5 rounded-full bg-white/35 dark:bg-white/[0.06]"
       />
 
-      <div className={cn("relative grid h-full grid-cols-4", isCategoryIndex && "has-[[data-testid=category-assistant-slot]:not(:empty)]:grid-cols-5")}>
+      <div className={cn("relative h-full", isCategoryIndex ? "flex" : "grid grid-cols-4")}>
         {/* Lente de vidro que desliza até o item ativo */}
         {activeIndex >= 0 && !isCategoryIndex && (
           <span
@@ -243,6 +243,7 @@ export default function MobileBottomNav() {
 
           const className = cn(
             'group relative z-10 flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 outline-none transition-colors duration-200',
+            isCategoryIndex && 'flex-1',
             'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0',
             item.active
               ? cn('font-semibold text-primary', isCategoryIndex && 'bg-primary/[0.12]')
@@ -273,7 +274,7 @@ export default function MobileBottomNav() {
               {content}
             </button>
           );
-          return <React.Fragment key={item.id}>{entry}{isCategoryIndex && item.id === 'explore' && <div data-testid="category-assistant-slot" className="relative flex min-w-0 items-center justify-center empty:hidden" />}</React.Fragment>;
+          return <React.Fragment key={item.id}>{entry}{isCategoryIndex && item.id === 'explore' && <div data-testid="category-assistant-slot" className="relative flex min-w-0 flex-1 items-center justify-center empty:hidden" />}</React.Fragment>;
         })}
       </div>
     </nav>
