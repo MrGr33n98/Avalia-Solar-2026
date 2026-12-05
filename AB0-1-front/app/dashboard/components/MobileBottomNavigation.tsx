@@ -4,6 +4,7 @@ import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { BriefcaseBusiness, Home, Menu, MessageCircle } from 'lucide-react';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { cn } from '@/lib/utils';
+import { MOBILE_NAV_HEIGHT } from '@/components/navigation/mobileNavTokens';
 
 interface MobileBottomNavigationProps {
   activeTab: string;
@@ -42,8 +43,9 @@ export default function MobileBottomNavigation({
       aria-label={t('Navegação do painel')}
       data-testid="enterprise-glass-nav"
       aria-hidden={isKeyboardOpen || undefined}
+      style={{ height: `${MOBILE_NAV_HEIGHT}px` }}
       className={cn(
-        'glass-surface fixed inset-x-3 bottom-[calc(12px+var(--safe-area-inset-bottom,0px))] z-50 mx-auto h-16 max-w-md rounded-full p-1.5 md:hidden',
+        'glass-surface fixed inset-x-3 bottom-[calc(12px+var(--safe-area-inset-bottom,0px))] z-50 mx-auto box-border max-w-md rounded-full p-1.5 md:hidden',
         'border border-[hsl(var(--dashboard-border)/0.85)] bg-[hsl(var(--dashboard-panel)/0.82)] backdrop-blur-[18px] backdrop-saturate-[1.8]',
         'shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06),0_10px_30px_rgba(15,23,42,0.16)]',
         'transition-[transform,opacity] duration-200 motion-reduce:transition-none',
@@ -69,7 +71,7 @@ export default function MobileBottomNavigation({
               onClick={() => locked ? onLockedTabClick?.(item.id) : onTabChange(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'relative z-10 flex min-w-0 min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+                'relative z-10 flex min-w-0 min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
                 isActive ? 'font-semibold text-[hsl(var(--dashboard-accent))]' : 'font-medium text-[hsl(var(--dashboard-ink))]'
               )}
             >
@@ -84,7 +86,7 @@ export default function MobileBottomNavigation({
           onClick={onOpenNavigation}
           aria-label={t('Abrir todas as áreas')}
           aria-describedby={pendingReviewsCount > 0 && (!visibleTabIds || visibleTabIds.includes('reviews')) ? 'enterprise-nav-pending-reviews' : undefined}
-          className={cn('relative z-10 flex min-w-0 min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-ring', currentIndex < 0 ? 'text-[hsl(var(--dashboard-accent))] font-semibold' : 'text-[hsl(var(--dashboard-ink))]')}
+          className={cn('relative z-10 flex min-w-0 min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-[11px] font-medium focus-visible:ring-2 focus-visible:ring-ring', currentIndex < 0 ? 'text-[hsl(var(--dashboard-accent))] font-semibold' : 'text-[hsl(var(--dashboard-ink))]')}
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
           <span className="max-w-full text-center">{t('Mais')}</span>
