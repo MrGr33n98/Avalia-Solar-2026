@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { CategoryIcon } from './CategoryIcon';
@@ -15,7 +14,7 @@ export function CategoryHeroBanner({ name, slug, parentSlug }: Props) {
   const family = resolveBannerFamily(slug, parentSlug);
   const artwork = familyArtwork[family];
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showArtwork = Boolean(artwork && failedSrc !== artwork);
+  const showArtwork = Boolean(artwork && failedSrc !== artwork?.desktop);
   const copy = bannerCopy[locale];
 
   return (
@@ -31,9 +30,15 @@ export function CategoryHeroBanner({ name, slug, parentSlug }: Props) {
           <CategoryIcon slug={slug} name={name} parentSlug={parentSlug} size="fill" sizeVariant="512" imageClassName="!p-3 sm:!p-5" />
         </div>
         {showArtwork && artwork && (
-          <Image src={artwork} alt="" fill sizes="(max-width: 767px) 35vw, 480px"
-            priority quality={80} className="object-cover"
-            onError={() => setFailedSrc(artwork)} />
+          <picture className="absolute inset-0">
+            <source media="(max-width: 767px)" srcSet={artwork.mobile} />
+            <source media="(max-width: 1023px)" srcSet={artwork.tablet} />
+            {/* Assets are pre-optimized WebP with a fixed-size wrapper. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={artwork.desktop} alt="" width={620} height={300}
+              fetchPriority="high" decoding="async" className="h-full w-full object-cover"
+              onError={() => setFailedSrc(artwork.desktop)} />
+          </picture>
         )}
         <div className="pointer-events-none absolute inset-y-0 left-0 w-[23%] bg-[#FFC400] [clip-path:polygon(0_0,100%_0,24%_100%,0_100%)]" />
         <div className="pointer-events-none absolute inset-y-0 left-0 w-[9%] bg-white [clip-path:polygon(0_0,100%_0,0_100%)]" />
