@@ -14,3 +14,8 @@ Variante compact do Switch Radix: botão 48 × 48 CSS px e trilho interno 44 × 
 
 ## Aceite e gates
 Testes Jest e Playwright adicionados: alvo 48px, trilho 44×24px, persistência, botão Editar contido e overflow zero em 320/360/375/390/430/768/1024/1440px. Executar CI, validar Safari/iOS e PWA real, temas e WCAG, preço e pagamento, edição, PDF e preview, medir densidade e performance. Não declarar homologação antes de evidências. A auditoria completa dos demais drawers, detalhes, cálculo da altura do shell e integração com Ultra Pro Glass permanece pendente de validação.
+
+## Evolução entregue nesta PR
+- Seleção do formato no diálogo Radix de oportunidade elegível; modo PDF compacto no editor existente, sem novo modelo de domínio. Título, total, validade, destinatário, upload, visualização, remoção, rascunho, revisão e confirmação de publicação. Permissões e validação final continuam no backend. Rascunho pode ser reaberto e alternado para PDF quando não há itens.
+- Cliente externo sem distribuição, importação OCR/IA, retomada de upload e progresso percentual real permanecem fora de escopo. Não inventar progresso de rede. Seleção usa input de arquivo nativo do navegador; não afirma integração nativa iOS/Android fora do PWA.
+- Gaps: teclado e safe areas reais, retorno de Arquivos/iCloud, VoiceOver, contraste em temas, persistência pós refresh, arquivos grandes e scanner indisponível, testes de upload/erro/retomada, layout das demais abas e integração com shell enterprise. Testes Jest do PDF adicionados; não homologados.

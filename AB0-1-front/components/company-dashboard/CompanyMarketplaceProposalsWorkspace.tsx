@@ -332,7 +332,7 @@ export function CompanyMarketplaceProposalsWorkspace({
 
   // Distribuições elegíveis que ainda não possuem proposta
   const eligibleDistributionsCount = distributions.filter(
-    (d) => !proposals.some((p) => p.lead_distribution_id === d.id)
+    (d) => ['sent', 'viewed', 'accepted'].includes(d.status) && !proposals.some((p) => p.lead_distribution_id === d.id)
   ).length;
 
   // Telas de carregamento e estado vazio de empresa

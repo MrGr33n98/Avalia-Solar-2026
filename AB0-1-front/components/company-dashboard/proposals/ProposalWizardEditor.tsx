@@ -305,7 +305,7 @@ export function ProposalWizardEditor({
   // Document Upload
   const handleUploadDocument = async (file?: File) => {
     if (!file || !version || busy || !editable) return;
-    if (!/\.pdf$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024) {
+    if (!/\.pdf$/i.test(file.name) || file.size === 0 || (pdfMode && file.size > 10 * 1024 * 1024)) {
       setError('Selecione um PDF válido de até 10 MB.');
       return;
     }

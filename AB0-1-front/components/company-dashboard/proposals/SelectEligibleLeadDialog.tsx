@@ -76,7 +76,7 @@ export function SelectEligibleLeadDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={open => { if (!open && !isCreating) onClose(); }}>
-      <DialogContent hideCloseButton className="flex max-w-2xl w-[calc(100%-24px)] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 pt-0 pb-0 motion-reduce:animate-none">
+      <DialogContent hideCloseButton className="flex max-w-2xl w-[calc(100%_-_24px)] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 pt-0 pb-0 motion-reduce:animate-none">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 bg-slate-50/50 sm:px-5">
           <div className="flex items-center gap-2.5">
