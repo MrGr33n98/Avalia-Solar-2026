@@ -666,6 +666,7 @@ jobs:
           tests/e2e/compare-recommendations-compact.spec.ts
           tests/e2e/home-horizontal-alignment.spec.ts
           tests/e2e/categories-native-density.spec.ts
+          tests/e2e/enterprise-ultra-pro-glass.spec.ts
           && npx playwright test --project=chromium
           tests/e2e/category-seo.spec.ts --grep @critical
 
