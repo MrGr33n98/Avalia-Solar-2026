@@ -65,7 +65,9 @@ test.describe('Category discovery native density',()=>{
     for(const width of [320,375,390,430]){
       await page.setViewportSize({width,height:844});
       for(const path of ['/categories','/en/categories']){
-        await page.goto(path,{waitUntil:'domcontentloaded'});
+        const response = await page.goto(path,{waitUntil:'domcontentloaded'});
+        expect(response?.status(), `Expected public route ${path} to be enabled in the test environment`).toBe(200);
+        await expect(page.getByTestId('categories-native-density'), `Category page must render at ${path}`).toBeVisible();
         const nav=page.getByTestId('mobile-bottom-nav');
         const fab=page.getByTestId('floating-ai-launcher');
         await expect(nav).toBeVisible();
