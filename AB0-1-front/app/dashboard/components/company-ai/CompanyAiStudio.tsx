@@ -235,37 +235,37 @@ export default function CompanyAiStudio({ companyId }: { companyId: string }) {
             </div>
             <p className="text-xs text-[hsl(var(--dashboard-muted))]">A IA pode responder fora do expediente; transferência humana depende do calendário e da assinatura.</p>
           </div>
-          <div className="rounded-xl border bg-white p-4">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
             <h3 className="font-semibold">3. Fontes de conhecimento</h3>
             <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">Somente produtos, FAQ e informações já publicados entram na consulta. PDFs não são lidos antes de revisão e extração segura.</p>
-            <a href="/dashboard?tab=materials" className="mt-2 inline-flex h-9 items-center text-sm font-medium text-blue-700 underline">
+            <a href="/dashboard?tab=materials" className="mt-2 inline-flex h-9 items-center text-sm font-medium text-[hsl(var(--dashboard-accent))] underline">
               Gerenciar materiais e catálogos
             </a>
           </div>
         </div>
         <div className="space-y-3">
-          <div className="rounded-xl border bg-white p-4">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
             <h3 className="font-semibold">Prévia do atendimento</h3>
             <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">Simulação estática; não executa IA, não cria leads e não consome cota.</p>
-            <div className="mt-3 rounded-xl bg-slate-50 p-3">
+            <div className="mt-2 rounded-xl bg-[hsl(var(--dashboard-surface))] p-3">
               <p className="mb-3 text-sm">{greeting || 'Olá!'}</p>
               <div className="space-y-1.5">
                 {buildStarterWorkflow(greeting, menu).nodes
                   .find((node) => node.id === 'intent_menu')?.options?.map((option) => (
-                    <div key={option.key} className="rounded-md border bg-white px-3 py-2 text-xs">{option.label}</div>
+                    <div key={option.key} className="rounded-md border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 py-2 text-xs">{option.label}</div>
                   ))}
               </div>
             </div>
           </div>
-          <div className="space-y-2 rounded-xl border bg-white p-4">
+          <div className="space-y-2 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
             <h3 className="font-semibold">Publicação controlada</h3>
             <p className="text-xs text-[hsl(var(--dashboard-muted))]">O gestor responsável precisa validar o workflow. O assistente público permanece desligado até a liberação global do piloto.</p>
             <button type="button" disabled={busy} onClick={save}
-              className="h-10 w-full rounded-md border border-blue-600 text-sm font-semibold text-blue-700 disabled:opacity-50">
+              className="min-h-11 w-full rounded-md border border-blue-600 text-sm font-semibold text-[hsl(var(--dashboard-accent))] disabled:opacity-50">
               Salvar configuração
             </button>
             <button type="button" disabled={busy} onClick={createDraft}
-              className="h-10 w-full rounded-md border text-sm font-semibold disabled:opacity-50">
+              className="min-h-11 w-full rounded-md border text-sm font-semibold disabled:opacity-50">
               Gerar versão de workflow
             </button>
             {draft && (
@@ -275,7 +275,7 @@ export default function CompanyAiStudio({ companyId }: { companyId: string }) {
               </p>
             )}
             <button type="button" disabled={busy || !draft || draft.validation_errors.length > 0} onClick={publish}
-              className="h-10 w-full rounded-md bg-blue-600 text-sm font-semibold text-white disabled:opacity-40">
+              className="min-h-11 w-full rounded-md bg-blue-600 text-sm font-semibold text-white disabled:opacity-40">
               Publicar versão validada
             </button>
           </div>
