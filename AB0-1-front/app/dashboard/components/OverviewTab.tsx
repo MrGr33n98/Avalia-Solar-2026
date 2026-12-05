@@ -856,8 +856,8 @@ export default function OverviewTab({
               </div>
             )}
           </section>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
-            <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="grid min-w-0 gap-[var(--dashboard-section-gap,8px)] lg:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)]">
+            <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
               <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold">Desempenho ao longo do tempo</h2>
@@ -900,7 +900,7 @@ export default function OverviewTab({
               )}
             </section>
 
-            <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold">Fontes rastreadas</h2>
                 <CircleHelp className="h-3.5 w-3.5 text-[hsl(var(--dashboard-muted))]" />
@@ -973,7 +973,7 @@ export default function OverviewTab({
         </div>
 
         <aside className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
-          <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
             <h2 className="text-sm font-bold">Status do perfil</h2>
             <div className="mt-4 flex items-center gap-4">
               <div
@@ -1056,7 +1056,9 @@ export default function OverviewTab({
                 Beta
               </span>
             </div>
-            {intentQuery.isLoading ? (
+            {!hasIntentScoresAccess ? (
+              <div className="p-3 text-xs text-[hsl(var(--dashboard-muted))]">{t('Indisponível no plano')}</div>
+            ) : intentQuery.isLoading ? (
               <div className="space-y-3 p-4">
                 <Skeleton className="h-12 w-full" />
                 <Skeleton className="h-12 w-full" />
