@@ -209,7 +209,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
         {(!reviewerMore || view !== 'main') && (
           <SheetTitle className="sr-only">{view === 'categories' ? selectedCategoryLabel || messages.categories : messages.mainNavigation}</SheetTitle>
         )}
-        <header className="shrink-0 border-b border-border/70 px-4 pb-2 pt-[max(0.75rem,var(--safe-area-inset-top))]">
+        <header className={cn("shrink-0 border-b border-border/70 px-4 pt-[max(0.75rem,var(--safe-area-inset-top))]", reviewerMore ? "pb-2" : "pb-3")}>
           <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {view === 'categories' && (
@@ -241,6 +241,13 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
             </button>
           </div>
 
+          {reviewerMore && view === 'categories' && selectedCategoryLabel && (
+            <nav aria-label={messages.mainNavigation} className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="shrink-0">{messages.categories}</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span aria-current="page" className="min-w-0 truncate">{selectedCategoryLabel}</span>
+            </nav>
+          )}
           {view === 'categories' && (
             <label className="mt-4 flex h-11 items-center gap-2.5 rounded-xl border border-neutral-300 bg-white px-3.5 text-neutral-500 focus-within:border-neutral-900 focus-within:ring-2 focus-within:ring-neutral-500/20">
               <Search className="h-[18px] w-[18px] shrink-0 text-slate-950" aria-hidden="true" />
