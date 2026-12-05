@@ -19,6 +19,8 @@ describe('Company AI studio — TDD UI contracts', () => {
   it('renders a compact editor, separates preview from real AI and defaults to no publication', async () => {
     render(<CompanyAiStudio companyId="123" />);
     expect(await screen.findByLabelText('Saudação')).toHaveValue('Olá, visitante!');
+    expect(screen.getByLabelText('Saudação')).toHaveClass('min-h-11', 'text-base');
+    expect(screen.getByRole('button', { name: 'Salvar configuração' })).toHaveClass('min-h-11');
     expect(screen.getByText(/Simulação estática/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publicar versão validada' })).toBeDisabled();
   });
