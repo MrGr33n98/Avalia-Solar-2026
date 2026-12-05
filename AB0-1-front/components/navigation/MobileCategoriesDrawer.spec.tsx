@@ -105,7 +105,7 @@ describe('MobileCategoriesDrawer Component', () => {
     expect(screen.getByRole('link', { name: 'Empresas' })).toHaveAttribute('href', '/companies');
     expect(screen.getByRole('link', { name: 'Produtos', exact: true })).toHaveAttribute('href', '/products');
     expect(screen.getByTestId('mobile-drawer-advertise')).toHaveAttribute('href', '/pricing');
-    expect(screen.getByTestId('mobile-drawer-logout')).toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-drawer-logout')).not.toBeInTheDocument();
     expect(screen.queryByTestId('mobile-drawer-user')).not.toBeInTheDocument();
     for (const label of ['Visão geral', 'Minhas avaliações', 'Chat', 'Detalhes do perfil']) {
       expect(screen.queryByRole('link', { name: label, exact: true })).not.toBeInTheDocument();

@@ -220,7 +220,7 @@ export default function ReviewerOverviewPage() {
             <Link href="/review-dashboard/reviews" className={`${secondaryLink} max-lg:hidden`}>
               {t('Minhas avaliações')}
             </Link>
-            <Link href="/companies" className={primaryLink}>
+            <Link href="/companies" className={`${primaryLink} max-lg:hidden`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('Avaliar empresa')}
             </Link>
@@ -254,6 +254,11 @@ export default function ReviewerOverviewPage() {
           <Link href={nextAction.href} className={primaryLink}>{t(nextAction.cta)}</Link>
         </Panel>
       )}
+
+      <Link href="/companies" className={`${primaryLink} w-full lg:hidden`}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        {t('Avaliar empresa')}
+      </Link>
 
       <section
         aria-label={t('Métricas')}

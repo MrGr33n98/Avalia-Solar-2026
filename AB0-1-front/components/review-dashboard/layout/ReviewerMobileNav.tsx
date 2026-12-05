@@ -1,7 +1,7 @@
 'use client';
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -23,13 +23,28 @@ export function ReviewerMobileNav() {
   // useSearchParams reage a mudanças só de query (G-NAV-03); window.location não reagia.
   const searchParams = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const activeId = resolveActiveNavId(pathname, searchParams);
   const { isKeyboardOpen } = useVirtualKeyboard();
   const moreTrigger = useRef<HTMLButtonElement>(null);
-  const hasMore = true;
   const itemCount = mobileBottomNavItems.length + 1;
   const moreActive = drawerOpen || mobileDrawerItems.some(item => item.id === activeId);
   const activeIndex = moreActive ? itemCount - 1 : mobileBottomNavItems.findIndex(item => item.id === activeId);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen || typeof window.matchMedia !== 'function') return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setDrawerOpen(false);
+    };
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [drawerOpen]);
 
   return (
     <>
@@ -87,22 +102,25 @@ export function ReviewerMobileNav() {
                   />
                 </div>
 
-                <span className="mt-0.5 max-w-full px-0.5 truncate whitespace-nowrap text-[11px] leading-tight">
+                <span className="mt-0.5 max-w-full px-0.5 break-words text-center text-[11px] leading-[12px]">
                   {labelText}
                 </span>
               </Link>
             );
           })}
 
-          {/* The drawer is hidden when only two review tabs are present. */}
-          {hasMore && <button
+          <button
             type="button"
             ref={moreTrigger}
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => {
+              setDrawerMounted(true);
+              setDrawerOpen(true);
+            }}
             tabIndex={isKeyboardOpen ? -1 : undefined}
             aria-expanded={drawerOpen}
             aria-current={!drawerOpen && moreActive ? "page" : undefined}
             aria-haspopup="dialog"
+            aria-controls={drawerOpen ? "reviewer-more-sheet" : undefined}
             className={cn(
               'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
               moreActive
@@ -122,17 +140,18 @@ export function ReviewerMobileNav() {
             <span className="mt-0.5 whitespace-nowrap text-[11px] leading-tight">
               {t("Mais")}
             </span>
-          </button>}
+          </button>
         </div>
       </nav>
 
-      {drawerOpen && (
+      {drawerMounted && (
         <ReviewerMoreSheet
           id="reviewer-more-sheet"
           reviewerMore
           isOpen={drawerOpen}
-          onClose={() => {
-            setDrawerOpen(false);
+          onClose={() => setDrawerOpen(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
             moreTrigger.current?.focus();
           }}
         />

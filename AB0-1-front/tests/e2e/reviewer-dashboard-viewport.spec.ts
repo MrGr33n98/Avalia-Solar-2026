@@ -101,14 +101,14 @@ test.describe('Reviewer Dashboard Layout and Viewport Integrity', () => {
     await expect(mobileNav).toHaveClass(/glass-surface/);
     await expect(mobileNav.getByRole('link')).toHaveCount(4);
     await expect(page.getByTestId('reviewer-metrics')).toBeVisible();
-    await expect(page.getByTestId('site-header-content').getByRole('button', { name: 'Abrir menu' })).toBeHidden();
+    await expect(page.getByTestId('site-header-content').getByRole('button', { name: 'Abrir menu principal' })).toBeHidden();
     await mobileNav.getByRole('button', { name: 'Mais' }).click();
     const more = page.getByRole('dialog', { name: 'Mais opções' });
     await expect(more).toBeVisible();
     await expect(more.getByRole('link', { name: 'Favoritos' })).toHaveAttribute('href', '/review-dashboard/favorites');
     await expect(more.getByRole('link', { name: 'Empresas' })).toBeVisible();
     await expect(more.getByRole('link', { name: 'Produtos', exact: true })).toBeVisible();
-    await expect(more.getByTestId('mobile-drawer-logout')).toBeAttached();
+    await expect(more.getByTestId('mobile-drawer-logout')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(more).toBeHidden();
   });
@@ -134,6 +134,7 @@ test.describe('Reviewer Dashboard Layout and Viewport Integrity', () => {
     await page.getByRole('link', { name: 'Perfil', exact: true }).first().click();
     await expect(page).toHaveURL(/review-dashboard.*profile/);
     await expect(page.getByTestId('reviewer-profile-integrated')).toBeVisible();
+    await expect(page.getByTestId('reviewer-profile-logout')).toBeAttached();
 
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1

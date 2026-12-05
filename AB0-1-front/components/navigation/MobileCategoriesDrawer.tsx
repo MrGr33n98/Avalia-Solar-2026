@@ -55,6 +55,7 @@ interface MobileCategoriesDrawerProps {
   onClose: () => void;
   id?: string;
   reviewerMore?: boolean;
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 function getCategoryHref(category: CategoryTreeNode) {
@@ -112,6 +113,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
   onClose,
   id = 'mobile-categories-drawer',
   reviewerMore = false,
+  onCloseAutoFocus,
 }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const router = useRouter();
@@ -184,10 +186,13 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
         id={id}
         side={reviewerMore ? "bottom" : "left"}
         aria-describedby={undefined}
+        onCloseAutoFocus={onCloseAutoFocus}
         overlayClassName="glass-scrim bg-slate-950/30 backdrop-blur-[8px] backdrop-saturate-[1.4]"
         className={cn("flex flex-col gap-0 bg-card p-0 [&>button]:hidden motion-reduce:animate-none", reviewerMore ? "max-h-[85dvh] rounded-t-2xl border-t border-border/70 pb-[var(--safe-area-inset-bottom,0px)]" : "bottom-0 top-0 h-dvh max-h-dvh w-[min(320px,84vw)] max-w-[calc(100vw-48px)] rounded-r-2xl border-r border-border/70 shadow-[8px_0_24px_rgba(15,23,42,0.12)] sm:w-[320px]")}
       >
-        <SheetTitle className="sr-only">{reviewerMore ? dashboardText(activeLocale, "Mais opções") : messages.categories}</SheetTitle>
+        {(!reviewerMore || view !== 'main') && (
+          <SheetTitle className="sr-only">{view === 'categories' ? selectedCategoryLabel || messages.categories : messages.mainNavigation}</SheetTitle>
+        )}
         <header className={cn("shrink-0 border-b border-border/70 px-4", reviewerMore ? "py-2" : "pb-3 pt-[max(0.75rem,var(--safe-area-inset-top))]")}>
           <div className="flex min-h-10 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -202,7 +207,7 @@ export const MobileCategoriesDrawer: React.FC<MobileCategoriesDrawerProps> = ({
                 </button>
               )}
               {view === 'main' ? (
-                reviewerMore ? <span className="text-base font-semibold">{dashboardText(activeLocale, "Mais opções")}</span> : <BrandLogo className="h-7" sizes="120px" />
+                reviewerMore ? <SheetTitle className="text-base font-semibold">{dashboardText(process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' ? activeLocale : 'pt-BR', 'Mais opções')}</SheetTitle> : <BrandLogo className="h-7" sizes="120px" />
               ) : (
                 <h2 className="truncate text-lg font-semibold tracking-tight text-slate-950">
                   {selectedCategoryLabel || messages.categories}
@@ -384,7 +389,7 @@ function MainMenu({
   const accountLinks = isReviewerArea
     ? (reviewerMore ? mobileDrawerItems : reviewerNavItems.filter((item) => item.id !== 'chat')).map((item) => ({
         href: !reviewerMore && item.id === 'favorites' ? '/favorites' : item.href,
-        label: dashboardText(locale, item.label),
+        label: dashboardText(reviewerMore && process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW !== 'true' ? 'pt-BR' : locale, item.label),
         icon: item.icon,
       }))
     : user?.role === 'company'
@@ -398,6 +403,28 @@ function MainMenu({
     { href: '/help', label: copy.help, icon: HelpCircle },
     { href: '/about', label: copy.about, icon: Info },
   ];
+
+  const accountSection = isAuthenticated ? (
+    <>
+          <DrawerSectionLabel>{copy.account}</DrawerSectionLabel>
+          <nav aria-label={copy.account}>
+            {accountLinks.map((link) => (
+              <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
+            ))}
+            {!reviewerMore && <button
+              type="button"
+              onClick={() => void onLogout()}
+              data-testid="mobile-drawer-logout"
+              className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-danger hover:bg-danger/10')}
+            >
+              <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
+                <LogOut className={MOBILE_NAV_ICON_CLASS} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 flex-1">{copy.logout}</span>
+            </button>}
+          </nav>
+        </>
+  ) : null;
 
   return (
     <div data-testid="mobile-main-menu" className="pb-4">
@@ -453,6 +480,7 @@ function MainMenu({
         </div>
       )}
 
+      {reviewerMore && accountSection}
       <DrawerSectionLabel>{copy.explore}</DrawerSectionLabel>
       <nav aria-label={copy.explore}>
         {exploreLinks.map((link) => (
@@ -473,27 +501,7 @@ function MainMenu({
         </button>
       </nav>
 
-      {isAuthenticated && (
-        <>
-          <DrawerSectionLabel>{copy.account}</DrawerSectionLabel>
-          <nav aria-label={copy.account}>
-            {accountLinks.map((link) => (
-              <DrawerLink key={link.href} {...link} active={isPathActive(current, link.href)} onClose={onClose} />
-            ))}
-            <button
-              type="button"
-              onClick={() => void onLogout()}
-              data-testid="mobile-drawer-logout"
-              className={cn(MOBILE_NAV_ITEM_CLASS, 'w-full text-left text-danger hover:bg-danger/10')}
-            >
-              <span className={MOBILE_NAV_ICON_WRAPPER_CLASS} aria-hidden="true">
-                <LogOut className={MOBILE_NAV_ICON_CLASS} size={MOBILE_NAV_ICON_SIZE} strokeWidth={1.8} />
-              </span>
-              <span className="min-w-0 flex-1">{copy.logout}</span>
-            </button>
-          </nav>
-        </>
-      )}
+      {!reviewerMore && accountSection}
 
       <DrawerSectionLabel>{messages.forCompanies}</DrawerSectionLabel>
       <Link
