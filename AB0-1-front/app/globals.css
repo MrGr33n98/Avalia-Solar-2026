@@ -535,11 +535,20 @@
 
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 */
 .dashboard-theme-shell {
+  --dashboard-section-gap: 8px;
+  --dashboard-card-padding: 10px;
+  --dashboard-card-radius: 10px;
   --background: 210 40% 98%; --foreground: 222 47% 11%;
   --card: 0 0% 100%; --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%; --popover-foreground: 222 47% 11%;
   --muted: 210 40% 96%; --muted-foreground: 215 16% 47%;
   --border: 214 32% 91%; --input: 214 32% 91%;
+}
+@media (min-width: 768px) {
+  .dashboard-theme-shell { --dashboard-section-gap: 12px; --dashboard-card-padding: 12px; }
+}
+@media (min-width: 1180px) {
+  .dashboard-theme-shell { --dashboard-section-gap: 16px; --dashboard-card-padding: 16px; --dashboard-card-radius: 12px; }
 }
 .dark .dashboard-theme-shell {
   --background: 222 47% 7%; --foreground: 210 40% 98%;

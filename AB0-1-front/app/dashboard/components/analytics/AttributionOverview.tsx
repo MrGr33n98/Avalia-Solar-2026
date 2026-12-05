@@ -39,15 +39,14 @@ export default function AttributionOverview({
   const { t } = useDashboardCopy();
   const router = useRouter();
   const [model, setModel] = useState<AttributionModel>('last_touch');
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(`analytics-attribution-expanded:${companyId}`);
-      if (stored !== null) {
-        setIsExpanded(stored === 'true');
-      }
+      setIsExpanded(stored === 'true');
     } catch {
+      setIsExpanded(false);
       // Ignore localStorage errors (SSR safe / private browsing)
     }
   }, [companyId]);
@@ -96,7 +95,7 @@ export default function AttributionOverview({
         preset,
         timezone: 'America/Sao_Paulo',
       }),
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && premium === true,
     retry: false,
   });
 
@@ -125,10 +124,10 @@ export default function AttributionOverview({
   const isEmpty = data?.data_status === 'empty' || (!summary && data?.data_status === 'ready');
 
   return (
-    <section className="space-y-4 rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 sm:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <section className="space-y-2 rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-3 sm:p-4">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold">Origem &amp; Atribuição</h2>
+          <h2 className="text-sm font-semibold">Origem &amp; Atribuição</h2>
           <p className="text-sm text-[hsl(var(--dashboard-muted))]">
             Resumo executivo de canais e atribuição{rangeLabel ? ` · ${rangeLabel}` : ''}.
           </p>
@@ -150,7 +149,7 @@ export default function AttributionOverview({
             variant="outline"
             size="sm"
             onClick={openWorkspace}
-            className="h-8 gap-1.5 text-xs"
+            className="min-h-11 gap-1.5 text-xs"
           >
             <span className="hidden sm:inline">Abrir Tracking &amp; Atribuição</span>
             <span className="sm:hidden">Detalhes</span>
@@ -169,7 +168,7 @@ export default function AttributionOverview({
                 ? 'Recolher detalhes de origem e atribuição'
                 : 'Expandir detalhes de origem e atribuição'
             }
-            className="h-8 w-8 p-0"
+            className="h-11 w-11 p-0"
           >
             <ChevronDown
               className={`h-4 w-4 transition-transform duration-200 ${
@@ -182,9 +181,9 @@ export default function AttributionOverview({
       </header>
 
       {summary ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-4">
           {(['visits', 'cta_clicks', 'leads', 'attribution_coverage_pct'] as const).map((key) => (
-            <div key={key} className="rounded-lg bg-[hsl(var(--dashboard-surface))] p-3">
+            <div key={key} className="rounded-lg bg-[hsl(var(--dashboard-surface))] p-2">
               <div className="flex items-center gap-1">
                 <p className="text-xs text-[hsl(var(--dashboard-muted))]">{labels[key]}</p>
                 {key === 'visits' ? (
@@ -207,7 +206,7 @@ export default function AttributionOverview({
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-xl font-bold text-[hsl(var(--dashboard-ink))]">
+              <p className="mt-1 text-xl font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">
                 {key === 'attribution_coverage_pct'
                   ? summary[key] !== null && summary[key] !== undefined
                     ? `${summary[key]}%`
@@ -225,8 +224,8 @@ export default function AttributionOverview({
         </p>
       )}
 
-      {isExpanded ? (
-        <div id="attribution-overview-details" className="space-y-5 pt-2">
+      <div id="attribution-overview-details" hidden={!isExpanded} className="space-y-3 pt-2">
+      {isExpanded && <>
           <div className="grid gap-5 lg:grid-cols-2">
             <div>
               <h3 className="mb-2 text-sm font-semibold">Fontes de tráfego</h3>
@@ -339,8 +338,8 @@ export default function AttributionOverview({
               )}
             </div>
           </div>
-        </div>
-      ) : null}
+      </>}
+      </div>
     </section>
   );
 }

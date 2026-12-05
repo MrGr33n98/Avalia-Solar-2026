@@ -27,6 +27,14 @@ describe('MobileDashboardQuickAccess', () => {
     expect(screen.getByRole('button', { name: 'Conversão: 12,5%' })).toBeInTheDocument();
   });
 
+  it('preserva a reputação e métricas originais em detalhe sem repetir os cards executivos', () => {
+    render(<MobileDashboardQuickAccess {...baseProps} reputationOnly />);
+    expect(screen.getByTestId('enterprise-reputation-compact')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Visitas: 120' })).not.toBeInTheDocument();
+    expect(screen.getByText('Indicadores do perfil (resumo original)')).toBeInTheDocument();
+    expect(screen.getByText('120')).toBeInTheDocument();
+  });
+
   it('navega pelo indicador selecionado', () => {
     render(<MobileDashboardQuickAccess {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Avaliações: 14' }));
