@@ -312,7 +312,7 @@ function LiveInboxWorkspace() {
   }, [searchParams]);
 
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const nextCursor = useRef<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
 
   // Messages in active thread
@@ -321,8 +321,7 @@ function LiveInboxWorkspace() {
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [nearBottom, setNearBottom] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
-  const shellRef = useRef<HTMLDivElement>(null);
-  useInboxViewport(shellRef);
+  const shellRef = useInboxViewport();
   const [activities, setActivities] = useState<InboxActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -352,6 +351,10 @@ function LiveInboxWorkspace() {
   const threadRequest = useRef(0);
   const selectionRef = useRef(selectedId);
   const draftsRef = useRef<Record<string, string>>({});
+  const pendingFiles = useRef<Record<string, File | null>>({});
+  const failedMessages = useRef<Record<string, NativeMessage[]>>({});
+  const listRequest = useRef(0);
+  const cursorInitialized = useRef(false);
   const shouldFollowRef = useRef(true);
   const sendingRef = useRef(false);
   const uploadLock = useRef(false);
@@ -361,16 +364,17 @@ function LiveInboxWorkspace() {
 
   const selectThread = (id: string | null) => {
     if (sendingRef.current || uploadLock.current || id === selectedId) return;
-    if (selectedId) { draftsRef.current[selectedId] = draft; if (timelineRef.current) messageScrolls.current[selectedId] = timelineRef.current.scrollTop; }
+    if (selectedId) { draftsRef.current[selectedId] = draft; pendingFiles.current[selectedId] = pendingFile; failedMessages.current[selectedId] = threadMessages.filter(m => m.status === 'failed'); if (timelineRef.current) messageScrolls.current[selectedId] = timelineRef.current.scrollTop; }
     restoreScroll.current = id ? messageScrolls.current[id] ?? null : null;
+    cursorInitialized.current = false;
     setMessageCursor(null); setLoadingEarlier(false); setNearBottom(true); setMedia(null);
     selectionRef.current = id;
     threadRequest.current += 1;
-    setThreadMessages([]);
+    setThreadMessages(id ? failedMessages.current[id] || [] : []);
     setActivities([]);
     setMessagesError(null);
     setComposerError(null);
-    setPendingFile(null);
+    setPendingFile(id ? pendingFiles.current[id] || null : null);
     setDraft(id ? draftsRef.current[id] || '' : '');
     setDetailsOpen(false);
     setBuyerProfileOpen(false);
@@ -420,6 +424,7 @@ function LiveInboxWorkspace() {
   const loadItems = useCallback(
     async (isLoadMore = false) => {
       if (!companyId) return;
+      const request = ++listRequest.current;
 
       if (isLoadMore) {
         setLoadingMore(true);
@@ -434,10 +439,11 @@ function LiveInboxWorkspace() {
           channel,
           filter,
           q: query,
-          cursor: isLoadMore ? nextCursor || undefined : undefined,
+          cursor: isLoadMore ? nextCursor.current || undefined : undefined,
           limit: 30,
         });
 
+        if (request !== listRequest.current) return;
         if (isLoadMore) {
           setItems((prev) => {
             const map = new Map<string, UnifiedInboxItem>();
@@ -456,9 +462,10 @@ function LiveInboxWorkspace() {
           }
         }
 
-        setNextCursor(response.pagination?.next_cursor || null);
+        nextCursor.current = response.pagination?.next_cursor || null;
         setHasMore(response.pagination?.has_next_page || false);
       } catch (err: any) {
+        if (request !== listRequest.current) return;
         console.error('[UnifiedInbox] Falha ao carregar lista real:', err);
         setError(
           err?.status === 403
@@ -466,8 +473,7 @@ function LiveInboxWorkspace() {
             : 'Não foi possível carregar as conversas da empresa no momento.'
         );
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (request === listRequest.current) { setLoading(false); setLoadingMore(false); }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -552,7 +558,7 @@ function LiveInboxWorkspace() {
         }));
 
         if (!isCurrent()) return;
-        setMessageCursor(prev => quiet ? prev : response.next_cursor || null);
+        if (!cursorInitialized.current) { cursorInitialized.current = true; setMessageCursor(response.next_cursor || null); }
         setThreadMessages(prev => mergeNativeMessages(prev, mapped));
 
         try {
@@ -573,7 +579,7 @@ function LiveInboxWorkspace() {
       }
     } catch (err) {
       console.error('[UnifiedInbox] Falha ao carregar mensagens reais:', err);
-      if (isCurrent()) setMessagesError('Não foi possível carregar as mensagens desta conversa.');
+      if (isCurrent()) { if (quiet) setComposerError('Não foi possível atualizar a conversa.'); else setMessagesError('Não foi possível carregar as mensagens desta conversa.'); }
     } finally {
       if (isCurrent()) setLoadingMessages(false);
     }
@@ -1343,7 +1349,8 @@ function LiveInboxWorkspace() {
               ) : (
                 <div className="m-auto max-w-sm p-8 text-center text-slate-500">
                   <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-blue-600" />
-                  <h3 className="font-bold text-slate-900 text-base">Selecione uma conversa</h3>
+                  {selectedId && <button type="button" onClick={() => selectThread(null)} className="min-h-12 rounded-lg px-3 text-sm text-blue-700">Voltar para a lista</button>}
+                  <h3 className="font-bold text-slate-900 text-base">{selectedId ? 'Conversa não disponível na lista atual' : 'Selecione uma conversa'}</h3>
                   <p className="mt-1 text-xs text-slate-500">
                     Escolha uma conversa na lista à esquerda para responder a compradores ou gerenciar oportunidades.
                   </p>
