@@ -452,10 +452,10 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
       {/* Grid de Estatísticas (Stats Cards) */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {/* Formulários ativos */}
-        <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))]">
           <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Formulários ativos</p>
+              <p className="text-xs font-bold text-[hsl(var(--dashboard-muted))] uppercase tracking-wider">Formulários ativos</p>
               <p className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))] leading-tight [overflow-wrap:anywhere]">{totals.active}</p>
               <p className="mt-1.5 text-[10px] text-emerald-600 font-semibold">
                 +{summary.recent_forms_count} nos últimos 7 dias
@@ -468,10 +468,10 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
         </Card>
 
         {/* Reviews coletados */}
-        <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))]">
           <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Reviews coletados</p>
+              <p className="text-xs font-bold text-[hsl(var(--dashboard-muted))] uppercase tracking-wider">Reviews coletados</p>
               <p className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))] leading-tight [overflow-wrap:anywhere]">{totals.submissions}</p>
               <p className="mt-1.5 text-[10px] text-amber-600 font-semibold">
                 +{summary.recent_reviews_count} nos últimos 7 dias
@@ -484,12 +484,12 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
         </Card>
 
         {/* Conversão do link */}
-        <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))]">
           <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Conversão do link</p>
+              <p className="text-xs font-bold text-[hsl(var(--dashboard-muted))] uppercase tracking-wider">Conversão do link</p>
               <p className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))] leading-tight [overflow-wrap:anywhere]">{totals.conversion}%</p>
-              <p className="mt-1.5 text-[10px] text-slate-500 font-medium">
+              <p className="mt-1.5 text-[10px] text-[hsl(var(--dashboard-muted))] font-medium">
                 {totals.submissions} envios • {totals.views} visitas
               </p>
             </div>
@@ -500,11 +500,11 @@ export default function ReviewFormsManagement({ companyId, companyName }: { comp
         </Card>
 
         {/* Melhor formulário */}
-        <Card className="rounded-xl border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))]">
           <CardContent className="flex min-w-0 items-center justify-between gap-2 p-[var(--dashboard-card-padding,10px)]">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Melhor desempenho</p>
-              <p className="mt-2 truncate text-xl font-black text-slate-950 leading-tight max-w-[180px]">{totals.best}</p>
+              <p className="text-xs font-bold text-[hsl(var(--dashboard-muted))] uppercase tracking-wider">Melhor desempenho</p>
+              <p className="mt-2 truncate text-xl font-black text-[hsl(var(--dashboard-ink))] leading-tight max-w-[180px]">{totals.best}</p>
               <p className="mt-1 text-[10px] text-orange-600 font-semibold">
                 {totals.bestRate} de conversão
               </p>
