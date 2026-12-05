@@ -32,7 +32,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { companyDashboardApi, fetchApi, type FeatureAccessEntry } from '@/lib/api';
 import AttributionOverview from './analytics/AttributionOverview';
 import { cn } from '@/lib/utils';
-import { formatDate, formatNumber, formatRange } from '../lib/overview-format';
+import { formatDate, formatNumber } from '../lib/overview-format';
+import { reportingRange, rowsInRange, measuredNumber, conversionPercent } from '../lib/enterprise-reporting-range';
+const displayMetric = (value: number | null) => value === null ? '—' : formatNumber(value);
 
 // Lazy load dos gráficos com Recharts para evitar travar a thread de cold load (Spec 022 D2/B3)
 const OverviewPerformanceChart = dynamic(
@@ -328,22 +330,25 @@ export default function OverviewTab({
   const { t } = useDashboardCopy();
   const { user } = useAuth();
   const [period, setPeriod] = useState<Period>(30);
+  const range = reportingRange(period);
+  const rangeLabel = `${range.from.split('-').reverse().join('/')} — ${range.to.split('-').reverse().join('/')}`;
+  const rangeParams = { from: range.from, to: range.to, timezone: range.timezone, preset: 'custom' as const };
 
   const analyticsQuery = useQuery({
-    queryKey: ['overview-analytics', companyId],
-    queryFn: () => companyDashboardApi.getAnalyticsOverview(companyId),
+    queryKey: ['overview-analytics', companyId, range.from, range.to],
+    queryFn: () => companyDashboardApi.getAnalyticsOverview(companyId, rangeParams),
     enabled: Boolean(companyId),
   });
   const seriesQuery = useQuery({
-    queryKey: ['overview-series', companyId, period],
-    queryFn: () => companyDashboardApi.getAnalyticsTimeseries(companyId, Math.min(period * 2, 180)),
+    queryKey: ['overview-series', companyId, range.previousFrom, range.to],
+    queryFn: () => companyDashboardApi.getAnalyticsTimeseries(companyId, { ...rangeParams, from: range.previousFrom }),
     enabled: Boolean(companyId),
   });
   const campaignsQuery = useQuery({
-    queryKey: ['overview-campaigns', companyId],
+    queryKey: ['overview-campaigns', companyId, range.from, range.to],
     queryFn: () =>
       fetchApi<{ campaigns?: CampaignOverview[] }>('/company_dashboard/analytics/top_campaigns', {
-        params: { company_id: companyId, limit: 20 },
+        params: { company_id: companyId, limit: 20, ...rangeParams },
       }),
     enabled: Boolean(companyId),
     retry: false,
@@ -366,8 +371,8 @@ export default function OverviewTab({
   });
 
   const series = useMemo(() => normalizeSeries(seriesQuery.data), [seriesQuery.data]);
-  const currentRows = useMemo(() => series.slice(-period), [period, series]);
-  const previousRows = useMemo(() => series.slice(-period * 2, -period), [period, series]);
+  const currentRows = useMemo(() => rowsInRange(series, range.from, range.to), [series, range.from, range.to]);
+  const previousRows = useMemo(() => rowsInRange(series, range.previousFrom, range.previousTo), [series, range.previousFrom, range.previousTo]);
   const overview = analyticsQuery.data;
   const detailedAnalyticsAvailable = overview?.is_premium_analytics === true;
 
@@ -384,20 +389,19 @@ export default function OverviewTab({
   );
 
   const metrics = useMemo(() => {
-    const useOverview = period === 30 && Boolean(overview);
-    const views = useOverview ? number(overview?.views_30d) : calculated.views;
-    const clicks = useOverview ? number(overview?.cta_clicks_30d) : calculated.clicks;
-    const leads = useOverview ? number(overview?.leads_30d) : calculated.leads;
+    const views = measuredNumber(overview?.views ?? overview?.views_30d);
+    const clicks = measuredNumber(overview?.cta_clicks ?? overview?.cta_clicks_30d);
+    const leads = measuredNumber(overview?.leads ?? overview?.leads_30d);
     return {
       views,
       clicks,
       leads,
-      conversion: views ? (leads / views) * 100 : 0,
-      viewsTrend: trend(views, calculated.previousViews),
-      clicksTrend: trend(clicks, calculated.previousClicks),
-      leadsTrend: trend(leads, calculated.previousLeads),
+      conversion: conversionPercent(views, leads),
+      viewsTrend: views !== null && previousRows.length ? trend(views, calculated.previousViews) : null,
+      clicksTrend: clicks !== null && previousRows.length ? trend(clicks, calculated.previousClicks) : null,
+      leadsTrend: leads !== null && previousRows.length ? trend(leads, calculated.previousLeads) : null,
     };
-  }, [calculated, overview, period]);
+  }, [calculated, overview, previousRows.length]);
 
   const profileHealth = useMemo(() => {
     const requirements = [
@@ -453,7 +457,7 @@ export default function OverviewTab({
         tab: 'reviews',
         color: 'text-violet-600 bg-violet-50',
       });
-    if (number(metrics.leads) > 0)
+    if (metrics.leads !== null && metrics.leads > 0)
       list.push({
         title: `Faça follow-up de ${metrics.leads} lead${metrics.leads === 1 ? '' : 's'}`,
         description: 'Responder cedo aumenta a chance de conversão.',
@@ -525,16 +529,16 @@ export default function OverviewTab({
   const exportDashboard = () => {
     const rows = [
       ['Métrica', 'Valor'],
-      ['Período', formatRange(period)],
-      ['Visualizações do perfil', String(metrics.views)],
+      ['Período', rangeLabel],
+      ['Visualizações do perfil', displayMetric(metrics.views)],
       [
         'Interações (CTAs)',
-        detailedAnalyticsAvailable ? String(metrics.clicks) : 'Indisponível no plano',
+        detailedAnalyticsAvailable ? displayMetric(metrics.clicks) : 'Indisponível no plano',
       ],
-      ['Leads', detailedAnalyticsAvailable ? String(metrics.leads) : 'Indisponível no plano'],
+      ['Leads', detailedAnalyticsAvailable ? displayMetric(metrics.leads) : 'Indisponível no plano'],
       [
         'Taxa de conversão',
-        detailedAnalyticsAvailable ? (metrics.views > 0 ? `${metrics.conversion.toFixed(2)}%` : 'Não calculável') : 'Indisponível no plano',
+        detailedAnalyticsAvailable ? (metrics.conversion !== null ? `${metrics.conversion.toFixed(2)}%` : 'Não calculável') : 'Indisponível no plano',
       ],
     ];
     const csv = rows
@@ -597,14 +601,14 @@ export default function OverviewTab({
             <MetricCard
               icon={Eye}
               title="Visualizações do perfil"
-              value={formatNumber(metrics.views)}
+              value={displayMetric(metrics.views)}
               comparison={metrics.viewsTrend}
               href={() => onNavigateToTab?.('analytics')}
             />
             <MetricCard
               icon={MousePointerClick}
               title="Interações (CTAs)"
-              value={detailedAnalyticsAvailable ? formatNumber(metrics.clicks) : '—'}
+              value={detailedAnalyticsAvailable ? displayMetric(metrics.clicks) : '—'}
               comparison={metrics.clicksTrend}
               available={detailedAnalyticsAvailable}
               href={() => onNavigateToTab?.('analytics')}
@@ -612,7 +616,7 @@ export default function OverviewTab({
             <MetricCard
               icon={UsersRound}
               title={t('Leads')}
-              value={detailedAnalyticsAvailable ? formatNumber(metrics.leads) : '—'}
+              value={detailedAnalyticsAvailable ? displayMetric(metrics.leads) : '—'}
               comparison={metrics.leadsTrend}
               available={detailedAnalyticsAvailable}
               href={() => onNavigateToTab?.('leads')}
@@ -620,8 +624,8 @@ export default function OverviewTab({
             <MetricCard
               icon={TrendingUp}
               title="Taxa de conversão"
-              value={detailedAnalyticsAvailable && metrics.views > 0 ? `${metrics.conversion.toFixed(2).replace('.', ',')}%` : '—'}
-              comparison={metrics.views > 0 && calculated.previousViews > 0 ? trend(
+              value={detailedAnalyticsAvailable && metrics.conversion !== null ? `${metrics.conversion.toFixed(2).replace('.', ',')}%` : '—'}
+              comparison={metrics.conversion !== null && calculated.previousViews > 0 ? trend(
                 metrics.conversion,
                 calculated.previousViews
                   ? (calculated.previousLeads / calculated.previousViews) * 100
@@ -727,7 +731,7 @@ export default function OverviewTab({
                 <h2 className="text-sm font-bold">Oportunidades recentes</h2>
                 {recentLeads.length > 0 && (
                   <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600">
-                    {recentLeads.length} recente{recentLeads.length === 1 ? '' : 's'}
+                    {recentLeads.length} no resumo
                   </span>
                 )}
               </div>
@@ -809,7 +813,7 @@ export default function OverviewTab({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {recentLeads.slice(0, 3).map((lead) => (
+                      {recentLeads.map((lead) => (
                         <tr key={lead.id} className="text-xs">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
@@ -901,7 +905,7 @@ export default function OverviewTab({
                   </p>
                 </div>
                 <span className="rounded-md bg-[hsl(var(--dashboard-surface))] px-2 py-1 text-[11px] font-semibold text-[hsl(var(--dashboard-muted))]">
-                  {formatRange(period)}
+                  {rangeLabel}
                 </span>
               </div>
               {currentRows.length ? (
@@ -941,7 +945,7 @@ export default function OverviewTab({
                 <CircleHelp className="h-3.5 w-3.5 text-[hsl(var(--dashboard-muted))]" />
               </div>
               <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">
-                Distribuição das visitas nas campanhas UTM retornadas (até 20 campanhas; período da consulta de campanhas).
+                Visitas nas campanhas UTM retornadas (até 20) no período selecionado.
               </p>
               {sources.length ? (
                 <div className="mt-4 flex items-center gap-3">
@@ -996,6 +1000,9 @@ export default function OverviewTab({
 
       <AttributionOverview
         companyId={companyId}
+        from={range.from}
+        to={range.to}
+        rangeLabel={rangeLabel}
         days={period}
         premium={detailedAnalyticsAvailable}
         onTabChange={onNavigateToTab}
