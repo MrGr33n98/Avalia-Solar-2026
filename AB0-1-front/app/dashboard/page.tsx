@@ -262,7 +262,7 @@ function DashboardPageContent() {
   if (viewMode === 'company_admin') {
     const effectiveCompanyId = activeCompany ? String(activeCompany.id) : searchParams.get('company_id');
     if (effectiveCompanyId) {
-      return <EnterpriseDashboard companyId={effectiveCompanyId} />;
+      return <EnterpriseDashboard key={effectiveCompanyId} companyId={effectiveCompanyId} />;
     }
   }
 
