@@ -236,18 +236,18 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-[var(--dashboard-section-gap,8px)]">
       {/* ------------------------------------------------------------------ */}
       {/* KPI METRICS                                                        */}
       {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total de Serviços
               </p>
-              <h3 className="mt-1 text-2xl font-bold text-slate-900">{stats.total}</h3>
+              <h3 className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{stats.total}</h3>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
               <Wrench className="h-5 w-5" />
@@ -255,7 +255,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
           </div>
         </Card>
 
-        <Card className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -269,7 +269,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
           </div>
         </Card>
 
-        <Card className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <Card className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -329,11 +329,11 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
           </Button>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-[var(--dashboard-section-gap,8px)] sm:grid-cols-2 lg:grid-cols-3">
           {services.map((service) => (
             <Card
               key={service.id}
-              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-slate-300"
+              className="flex flex-col justify-between overflow-hidden rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] transition hover:border-slate-300"
             >
               <div>
                 <div className="relative mb-4 flex h-40 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-slate-100 to-blue-50">
