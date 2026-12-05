@@ -285,9 +285,6 @@
     --highlight-foreground: 222 47% 11%;
 
     /* === DASHBOARD SEMANTIC TOKENS (PWA-TASK-008) === */
-    --dashboard-section-gap: 8px;
-    --dashboard-card-padding: 10px;
-    --dashboard-card-radius: 10px;
     --dashboard-ink: 222 47% 11%;
     --dashboard-panel: 0 0% 100%;
     --dashboard-surface: 210 40% 98%;
@@ -546,6 +543,12 @@
   --popover: 0 0% 100%; --popover-foreground: 222 47% 11%;
   --muted: 210 40% 96%; --muted-foreground: 215 16% 47%;
   --border: 214 32% 91%; --input: 214 32% 91%;
+}
+@media (min-width: 768px) {
+  .dashboard-theme-shell { --dashboard-section-gap: 12px; --dashboard-card-padding: 12px; }
+}
+@media (min-width: 1180px) {
+  .dashboard-theme-shell { --dashboard-section-gap: 16px; --dashboard-card-padding: 16px; --dashboard-card-radius: 12px; }
 }
 .dark .dashboard-theme-shell {
   --background: 222 47% 7%; --foreground: 210 40% 98%;
