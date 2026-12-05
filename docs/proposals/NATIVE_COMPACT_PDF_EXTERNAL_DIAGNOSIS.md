@@ -1,0 +1,16 @@
+# Propostas — geometria native-like e diagnóstico de PDF externo (05/12/2026)
+
+## Escopo de apresentação
+Variante compact do Switch Radix: botão 48 × 48 CSS px e trilho interno 44 × 24. Nenhuma redução da área interativa nem mudança global. Aplicação nas configurações PDF, pagamento, precificação e digital. Header mobile em duas linhas, lista e filtros compactos, edição sem corte, upload de documentos mais compacto. Preservar rotas, estados, valores, API, backend, RBAC e contratos. Base main isolada da PR #348.
+
+## Diagnóstico PDF externo (código, não homologação em produção)
+- Wizard etapa 6 Docs e detalhes > Documentos > Anexar PDF Próprio aceitam PDF em rascunho.
+- POST /api/v1/company_dashboard/proposals/:id/versions/:version_id/documents; validação de formato, até 10 documentos por versão, 10 MB padrão configurável, scanner obrigatório em produção, storage privado e trilha de auditoria.
+- MarketplaceProposalPolicy: membro ativo pode editar; owner/manager podem publicar e criar versão. A criação parte de uma distribuição de lead elegível (sent/viewed/accepted), não de cliente avulso.
+- MarketplaceProposalVersion permite publicação documental sem itens ou condições comerciais públicas se houver PDF anexado; exige total positivo e validade não passada. Wizard valida os mesmos requisitos básicos e permite avançar à etapa 6.
+- Comprador tem área Documentos com download autorizado. PDF externo não vira automaticamente dados estruturados ou template principal.
+- Não foi comprovada uma jornada de importação independente, nem configuração efetiva do scanner/storage em produção ou app móvel nativo separado.
+- Próximo PRD opcional: escolher “Criar proposta” ou “Enviar meu PDF”; escolher lead autorizado, título/valor/validade, upload validado, revisão e publicação explícita; nenhuma extração automática ou envio não consentido. Preservar versão imutável, permissões e auditoria.
+
+## Aceite e gates
+Testes Jest e Playwright adicionados: alvo 48px, trilho 44×24px, persistência, botão Editar contido e overflow zero em 320/360/375/390/430/768/1024/1440px. Executar CI, validar Safari/iOS e PWA real, temas e WCAG, preço e pagamento, edição, PDF e preview, medir densidade e performance. Não declarar homologação antes de evidências. A auditoria completa dos demais drawers, detalhes, cálculo da altura do shell e integração com Ultra Pro Glass permanece pendente de validação.

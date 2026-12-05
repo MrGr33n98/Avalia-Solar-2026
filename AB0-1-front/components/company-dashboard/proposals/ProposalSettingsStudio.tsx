@@ -546,7 +546,8 @@ export function ProposalSettingsStudio({
                     {pdfSections.map((sec) => (
                       <div
                         key={sec.id}
-                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-1.5 hover:bg-slate-50/50 transition-colors"
+                        data-testid="proposal-settings-section-row"
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_48px] items-center gap-2 px-2 py-1.5 hover:bg-slate-50/50 transition-colors"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <Switch compact
