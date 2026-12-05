@@ -23,6 +23,10 @@ describe('Enterprise mobile glass navigation', () => {
   it('preserves the floating glass appearance and active lens', () => {
     const { rerender } = render(<MobileBottomNavigation {...props} />);
     expect(screen.getByTestId('enterprise-glass-nav')).toHaveClass('glass-surface', 'rounded-full');
+    expect(screen.getByTestId('enterprise-glass-nav')).toHaveStyle({ height: '64px' });
+    for (const button of screen.getByTestId('enterprise-glass-nav').querySelectorAll('button')) {
+      expect(button).toHaveClass('min-h-[44px]');
+    }
     expect(screen.getByTestId('enterprise-glass-nav').querySelectorAll('button')).toHaveLength(4);
     expect(screen.queryByRole('button', { name: 'Avaliações' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leads' })).toBeInTheDocument();
