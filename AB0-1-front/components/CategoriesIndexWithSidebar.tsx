@@ -2,356 +2,59 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { CATEGORY_INDEX_COPY } from '@/lib/i18n/category-index-copy';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Search,
-  SlidersHorizontal,
-  Sparkles,
-  Star,
-} from 'lucide-react';
-
-import {
-  useCategoriesTree,
-  type CategoryTreeNode,
-} from '@/hooks/useCategoriesTree';
+import { DENSITY_COPY, type DensityCopy } from '@/lib/i18n/category-density-copy';
+import { publicNavigationPath } from '@/lib/i18n/routes';
+import { useCategoriesTree, type CategoryTreeNode } from '@/hooks/useCategoriesTree';
 import { useFeaturedCategoriesQuery } from '@/hooks/useCategoriesQuery';
 import CategoryVisualAsset from '@/components/categories/CategoryVisualAsset';
 import BannerByLocation from '@/components/BannerByLocation';
 
-/* -------------------------------------------------------------------------- */
-/*                                   HELPERS                                  */
-/* -------------------------------------------------------------------------- */
-
-function getCategoryHref(
-  seo_url: string | undefined,
-  slug: string,
-) {
-  return `/categories/${seo_url || slug}`;
+const control = 'min-h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
+const heading = 'text-[18px] font-bold leading-tight tracking-tight text-slate-950 sm:text-[22px]';
+const normalizeSearch = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function useDebounce<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => { const timer = setTimeout(() => setDebounced(value), delay); return () => clearTimeout(timer); }, [value, delay]);
+  return debounced;
 }
-
-/** Letras do alfabeto para nomear grupos: A, B, C... */
-function groupLabel(index: number) {
-  return String.fromCharCode(65 + index);
-}
-
-function useDebounce<T>(
-  value: T,
-  delay: number,
-): T {
-  const [debouncedValue, setDebouncedValue] =
-    useState(value);
-
-  useEffect(() => {
-    const handler = setTimeout(
-      () => setDebouncedValue(value),
-      delay,
-    );
-
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-
-  return debouncedValue;
-}
-
-/** Determina se uma categoria possui avaliações */
-function hasEvaluations(
-  category: CategoryTreeNode,
-) {
-  return Number(category.reviews_count || 0) > 0;
-}
-
-/* -------------------------------------------------------------------------- */
-/*                                  SKELETON                                  */
-/* -------------------------------------------------------------------------- */
-
+function hasEvaluations(category: CategoryTreeNode) { return Number(category.reviews_count || 0) > 0; }
 function PageSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] animate-pulse">
-      <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-5 md:py-12">
-        <div className="rounded-[28px] border border-slate-200/70 bg-white p-6 shadow-sm sm:p-8 lg:p-10">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.45fr_.8fr]">
-            <div className="space-y-5">
-              <div className="h-3 w-32 rounded-full bg-slate-200" />
-              <div className="h-20 w-3/4 rounded-2xl bg-slate-200" />
-              <div className="h-14 w-full max-w-2xl rounded-2xl bg-slate-100" />
-            </div>
-
-            <div className="h-40 rounded-[22px] bg-slate-100" />
-          </div>
-        </div>
-
-        <div className="mt-5 h-16 rounded-2xl border border-slate-200 bg-white" />
-
-        <div className="mt-10">
-          <div className="mb-5 h-8 w-64 rounded-lg bg-slate-200" />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-[310px] rounded-[22px] border border-slate-200 bg-white"
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <div data-testid="categories-skeleton" aria-busy="true" className="mx-auto max-w-[1240px] space-y-4 px-4 py-3 motion-safe:animate-pulse">
+    <div className="h-7 w-40 rounded bg-slate-200" />
+    <div className="h-4 w-64 max-w-full rounded bg-slate-200" />
+    <div className="h-11 rounded-xl bg-slate-200" />
+    <div className="h-11 rounded-xl bg-slate-200" />
+    <div className="h-5 w-28 rounded bg-slate-200" />
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[1,2,3,4].map(i => <div key={i} className="h-[150px] rounded-xl border border-slate-200 bg-white" />)}</div>
+    {[1,2,3].map(i => <div key={i} className="h-14 rounded-xl border border-slate-200 bg-white" />)}
+  </div>;
 }
-
-/* -------------------------------------------------------------------------- */
-/*                              FEATURED CARD                                 */
-/* -------------------------------------------------------------------------- */
-
-interface FeaturedCardProps {
-  category: CategoryTreeNode;
+function CategoryRow({ category, href }: { category: CategoryTreeNode; href: string }) {
+  return <Link href={href} data-testid="category-directory-row" className="flex min-h-14 min-w-0 items-center gap-2.5 px-3 py-2 text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+    <span aria-hidden="true" className="relative h-9 w-9 shrink-0 [&_img]:!p-0.5"><CategoryVisualAsset category={category} motionMode="none" /></span>
+    <span className="min-w-0 flex-1 break-words text-[14px] font-semibold leading-snug">{category.name}</span>
+    <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+  </Link>;
 }
-
-function FeaturedCard({
-  category,
-}: FeaturedCardProps) {
-  const href = getCategoryHref(
-    category.seo_url,
-    category.slug,
-  );
-
-  const averageRating = Number(
-    category.average_rating || 0,
-  );
-
-  const reviewsCount = Number(
-    category.reviews_count || 0,
-  );
-
-  return (
-    <Link
-      href={href}
-      className="
-        group/card
-        relative
-        flex
-        h-full
-        min-h-[292px]
-        flex-col
-        overflow-hidden
-        rounded-[22px]
-        border
-        border-slate-200/80
-        bg-white
-        shadow-[0_1px_2px_rgba(15,23,42,0.02),0_8px_24px_rgba(15,23,42,0.035)]
-        outline-none
-        transition-[transform,border-color,box-shadow]
-        duration-300
-        ease-out
-        hover:-translate-y-1
-        hover:border-blue-200
-        hover:shadow-[0_18px_42px_rgba(15,23,42,0.09)]
-        focus-visible:ring-2
-        focus-visible:ring-blue-500
-        focus-visible:ring-offset-2
-      "
-    >
-      {/* VISUAL */}
-
-      <div className="relative h-[132px] shrink-0 overflow-hidden bg-gradient-to-b from-slate-50 to-slate-100/80 sm:h-[140px]">
-        <div className="absolute inset-0 transition-transform duration-500 ease-out group-hover/card:scale-[1.035]">
-          <CategoryVisualAsset
-            category={category}
-            priority
-          />
-        </div>
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-slate-950/[0.025]"
-        />
-      </div>
-
-      {/* BODY */}
-
-      <div className="flex flex-1 flex-col px-4 pb-0 pt-4 sm:px-[18px]">
-        <h3 className="line-clamp-2 text-[14px] font-bold leading-[1.25rem] tracking-[-0.015em] text-slate-950 transition-colors group-hover/card:text-blue-700">
-          {category.name}
-        </h3>
-
-        <p className="mt-1.5 line-clamp-2 min-h-[34px] text-[12px] leading-[1.08rem] text-slate-500">
-          Compare as melhores empresas de{' '}
-          {category.name.toLowerCase()} e veja
-          avaliações do mercado.
-        </p>
-
-        {/* REVIEW */}
-
-        <div className="mt-3 flex min-h-6 items-center gap-1.5 text-[11.5px] font-medium text-slate-600">
-          {reviewsCount > 0 &&
-          averageRating > 0 ? (
-            <>
-              <Star
-                className="h-3.5 w-3.5 fill-amber-400 stroke-amber-400"
-                aria-hidden="true"
-              />
-
-              <span className="font-bold text-slate-800">
-                {averageRating.toFixed(1)}
-              </span>
-
-              <span className="text-slate-300">
-                •
-              </span>
-
-              <span>
-                {reviewsCount}{' '}
-                {reviewsCount === 1
-                  ? 'avaliação'
-                  : 'avaliações'}
-              </span>
-            </>
-          ) : (
-            <span className="text-slate-400">
-              Sem avaliações ainda
-            </span>
-          )}
-        </div>
-
-        {/* FOOTER */}
-
-        <div className="mt-auto flex min-h-[50px] items-center justify-between gap-2 border-t border-slate-100">
-          <span className="inline-flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-600">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover/card:bg-blue-100">
-              <Building2
-                className="h-3.5 w-3.5"
-                aria-hidden="true"
-              />
-            </span>
-
-            <span className="truncate">Ver empresas</span>
-          </span>
-
-          <span className="inline-flex shrink-0 items-center text-[11px] font-bold text-blue-700">
-            Explorar
-
-            <ArrowRight
-              className="ml-1.5 h-3.5 w-3.5 transition-transform duration-300 group-hover/card:translate-x-1"
-              aria-hidden="true"
-            />
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
+function FeaturedCard({ category, href, copy, locale }: {category: CategoryTreeNode; href:string; copy:DensityCopy; locale:string}) {
+  const count = Number(category.reviews_count || 0);
+  const rating = Number(category.average_rating || 0);
+  return <Link href={href} data-testid="category-featured-card" className="flex h-full min-h-[144px] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white px-3 pb-2.5 pt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+    <div aria-hidden="true" className="relative mx-auto h-[64px] w-[76px] shrink-0 [&_img]:!p-0.5"><CategoryVisualAsset category={category} motionMode="none" /></div>
+    <h3 className="mt-1 break-words text-[13px] font-bold leading-snug text-slate-950 sm:text-sm">{category.name}</h3>
+    {count > 0 && rating > 0 && <span className="mt-1 flex items-center gap-1 text-xs text-slate-600"><Star aria-hidden="true" className="h-3 w-3 fill-amber-400 text-amber-500" />{rating.toLocaleString(locale,{minimumFractionDigits:1,maximumFractionDigits:1})} ({count})</span>}
+    <span className="mt-auto flex items-center gap-1 pt-2 text-[12px] font-semibold text-blue-700">{copy.explore}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></span>
+  </Link>;
 }
-
-/* -------------------------------------------------------------------------- */
-/*                                CATEGORY ROW                                */
-/* -------------------------------------------------------------------------- */
-
-function CategoryRow({
-  category,
-}: {
-  category: CategoryTreeNode;
-}) {
-  const href = getCategoryHref(
-    category.seo_url,
-    category.slug,
-  );
-
-  return (
-    <Link
-      href={href}
-      className="
-        group/row
-        flex
-        min-h-[70px]
-        items-center
-        justify-between
-        gap-3
-        px-3
-        py-3
-        outline-none
-        transition-colors
-        duration-200
-        hover:bg-blue-50/30
-        focus-visible:bg-blue-50/50
-        sm:px-4
-        md:min-h-[76px]
-      "
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-        {/* ICON */}
-
-        <div
-          className="
-            relative
-            flex
-            h-11
-            w-11
-            shrink-0
-            items-center
-            justify-center
-            overflow-hidden
-            rounded-xl
-            border
-            border-slate-100
-            bg-slate-50
-            transition-all
-            duration-200
-            group-hover/row:border-blue-100
-            group-hover/row:bg-blue-50/60
-            sm:h-12
-            sm:w-12
-            [&_img]:!p-1.5
-          "
-        >
-          <CategoryVisualAsset
-            category={category}
-          />
-        </div>
-
-        {/* TEXT */}
-
-        <div className="min-w-0">
-          <h3 className="truncate text-[13px] font-bold leading-tight tracking-[-0.01em] text-slate-900 transition-colors group-hover/row:text-blue-700 sm:text-[14px]">
-            {category.name}
-          </h3>
-
-          <p className="mt-1 line-clamp-1 text-[11.5px] leading-relaxed text-slate-500 sm:text-[12px]">
-            Compare as melhores empresas de{' '}
-            {category.name.toLowerCase()} no
-            Brasil.
-          </p>
-        </div>
-      </div>
-
-      {/* ARROW */}
-
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-300 transition-all duration-200 group-hover/row:bg-white group-hover/row:text-blue-600 group-hover/row:shadow-sm">
-        <ChevronRight
-          className="h-4 w-4 transition-transform duration-200 group-hover/row:translate-x-0.5"
-          aria-hidden="true"
-        />
-      </div>
-    </Link>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*                                  COMPONENT                                 */
-/* -------------------------------------------------------------------------- */
 
 export default function CategoriesIndexWithSidebar() {
   const { locale } = useLocale();
-  const copy = CATEGORY_INDEX_COPY[locale];
-  /* ------------------------------------------------------------------------ */
-  /* STATE — PRESERVADO                                                      */
-  /* ------------------------------------------------------------------------ */
-
+  const base = CATEGORY_INDEX_COPY[locale];
+  const copy = DENSITY_COPY[locale];
+  const hrefFor = (node: Pick<CategoryTreeNode,'seo_url'|'slug'>) => publicNavigationPath('/categories/' + (node.seo_url || node.slug), locale === 'pt-BR' ? null : locale);
   const [searchTerm, setSearchTerm] =
     useState('');
 
@@ -366,6 +69,8 @@ export default function CategoriesIndexWithSidebar() {
     useState(false);
 
   const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const PER_PAGE = 10;
 
@@ -403,19 +108,17 @@ export default function CategoriesIndexWithSidebar() {
 
     if (debouncedSearch.trim()) {
       const q =
-        debouncedSearch.toLowerCase();
+        normalizeSearch(debouncedSearch);
 
       groups = groups
         .map((g) => {
-          const gMatches = g.name
-            .toLowerCase()
+          const gMatches = normalizeSearch(g.name)
             .includes(q);
 
           const filteredChildren = (
             g.children ?? []
           ).filter((c) =>
-            c.name
-              .toLowerCase()
+            normalizeSearch(c.name)
               .includes(q),
           );
 
@@ -536,7 +239,7 @@ export default function CategoriesIndexWithSidebar() {
         (a, b) =>
           a.name.localeCompare(
             b.name,
-            'pt-BR',
+            locale,
           ),
       );
     } else {
@@ -554,6 +257,7 @@ export default function CategoriesIndexWithSidebar() {
     kindFilter,
     onlyReviewed,
     sortBy,
+    locale,
   ]);
 
   /* ------------------------------------------------------------------------ */
@@ -586,850 +290,79 @@ export default function CategoriesIndexWithSidebar() {
     [filteredGroups],
   );
 
-  if (
-    treeLoading &&
-    tree.length === 0
-  ) {
-    return <PageSkeleton />;
-  }
 
-  const showSearch =
-    debouncedSearch.trim().length > 0;
-
-  /* ------------------------------------------------------------------------ */
-  /* RENDER                                                                  */
-  /* ------------------------------------------------------------------------ */
-
+  const searching = debouncedSearch.trim().length > 0;
+  const filtering = searching || Boolean(kindFilter) || onlyReviewed;
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page,totalPages]);
+  if (treeLoading && tree.length === 0) return <PageSkeleton />;
+  const clear = () => { setSearchTerm(''); setKindFilter(''); setOnlyReviewed(false); setPage(1); };
+  const format = (n:number) => n.toLocaleString(locale);
+  const countLabel = (n:number) => format(n) + ' ' + (n === 1 ? copy.category : copy.categories);
   return (
-    <div className="min-h-screen bg-[#f8fafc] font-sans text-slate-800 antialiased">
-      {/* ================================================================== */}
-      {/* HERO                                                               */}
-      {/* ================================================================== */}
-
-      <section className="px-4 pb-4 pt-5 sm:px-5 md:pb-6 md:pt-8">
-        <div className="mx-auto max-w-[1240px]">
-          <div
-            className="
-              relative
-              overflow-hidden
-              rounded-[24px]
-              border
-              border-slate-200/70
-              bg-white
-              shadow-[0_1px_2px_rgba(15,23,42,0.02),0_12px_38px_rgba(15,23,42,0.035)]
-              sm:rounded-[28px]
-            "
-          >
-            {/* decorative glow */}
-
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-32 -top-40 h-[380px] w-[380px] rounded-full bg-blue-50/80 blur-3xl"
-            />
-
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-48 -left-40 h-[360px] w-[360px] rounded-full bg-slate-100/80 blur-3xl"
-            />
-
-            <div className="relative grid grid-cols-1 gap-6 p-5 sm:p-7 md:p-9 lg:grid-cols-[1.45fr_.8fr] lg:gap-10 lg:p-10">
-              {/* LEFT */}
-
-              <div>
-                <div className="mb-4 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:text-[11px]">
-                  <span>{copy.home}</span>
-
-                  <ChevronRight className="h-3 w-3" />
-
-                  <span>Avalia Solar</span>
-
-                  <ChevronRight className="h-3 w-3" />
-
-                  <span className="text-blue-600">
-                    Categorias
-                  </span>
-                </div>
-
-                <h1 className="max-w-[680px] text-[36px] font-black leading-[0.98] tracking-[-0.045em] text-slate-950 sm:text-[46px] md:text-[54px] lg:text-[58px]">
-                  Energia solar e
-                  <br className="hidden sm:block" />{' '}
-                  mobilidade elétrica.
-                </h1>
-
-                <p className="mt-4 max-w-[600px] text-[14px] leading-6 text-slate-500 sm:text-[15px]">
-                  Encontre soluções, compare
-                  empresas e tome decisões com
-                  mais segurança e confiança.
-                </p>
-
-                {/* SEARCH */}
-
-                <div
-                  className="
-                    mt-6
-                    flex
-                    min-h-[52px]
-                    w-full
-                    max-w-[700px]
-                    overflow-hidden
-                    rounded-2xl
-                    border
-                    border-slate-200
-                    bg-white
-                    shadow-[0_4px_18px_rgba(15,23,42,0.04)]
-                    transition-all
-                    focus-within:border-blue-400
-                    focus-within:ring-4
-                    focus-within:ring-blue-500/10
-                  "
-                >
-                  <div className="flex items-center pl-4 text-slate-400">
-                    <Search
-                      className="h-[18px] w-[18px]"
-                      aria-hidden="true"
-                    />
-                  </div>
-
-                  <input
-                    type="text"
-                    placeholder={copy.search}
-                    value={searchTerm}
-                    onChange={(e) => {
-                      setSearchTerm(
-                        e.target.value,
-                      );
-                      setPage(1);
-                    }}
-                    className="
-                      min-w-0
-                      flex-1
-                      bg-transparent
-                      px-3
-                      py-3.5
-                      text-[13px]
-                      text-slate-800
-                      outline-none
-                      placeholder:text-slate-400
-                      sm:text-[14px]
-                    "
-                  />
-
-                  <button
-                    type="button"
-                    className="
-                      m-1.5
-                      hidden
-                      shrink-0
-                      items-center
-                      justify-center
-                      rounded-xl
-                      bg-blue-600
-                      px-6
-                      text-[12px]
-                      font-bold
-                      text-white
-                      shadow-sm
-                      transition-all
-                      hover:bg-blue-700
-                      hover:shadow-md
-                      active:scale-[0.98]
-                      sm:flex
-                    "
-                  >
-                    Buscar
-                  </button>
-                </div>
-              </div>
-
-              {/* RIGHT / TRUST */}
-
-              <div className="flex h-full items-center">
-                <div
-                  className="
-                    w-full
-                    rounded-[20px]
-                    border
-                    border-slate-200/70
-                    bg-slate-50/70
-                    p-5
-                    sm:p-6
-                    lg:p-7
-                  "
-                >
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600">
-                    <Sparkles
-                      className="h-[18px] w-[18px]"
-                      aria-hidden="true"
-                    />
-                  </div>
-
-                  <p className="text-[13px] leading-6 text-slate-600 sm:text-[14px]">
-                    De painéis e inversores a
-                    wallbox, eletropostos e
-                    frotas elétricas. Compare
-                    empresas verificadas e
-                    avaliações reais em cada
-                    segmento.
-                  </p>
-
-                  <div
-                    className="
-                      mt-5
-                      inline-flex
-                      max-w-full
-                      items-center
-                      gap-2
-                      rounded-xl
-                      border
-                      border-emerald-100
-                      bg-emerald-50/80
-                      px-3
-                      py-2.5
-                      text-[11px]
-                      font-semibold
-                      leading-4
-                      text-emerald-800
-                      sm:text-[12px]
-                    "
-                  >
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100">
-                      <Check
-                        className="h-3 w-3 text-emerald-700"
-                        aria-hidden="true"
-                      />
-                    </span>
-
-                    <span>
-                      Todas as empresas passam
-                      por verificação documental
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+    <div data-testid="categories-native-density" className="min-w-0 bg-[#f8fafc] font-sans text-slate-800">
+      <div className="mx-auto max-w-[1240px] space-y-4 px-4 pb-6 pt-3 sm:px-5 md:space-y-5 md:pt-5">
+        <header className="space-y-2">
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+            <h1 className="text-[26px] font-black leading-tight tracking-tight text-slate-950 md:text-[32px]">{copy.title}</h1>
+            <span role="status" aria-live="polite" className="text-xs font-medium text-slate-600" data-testid="category-result-count">{countLabel(totalResults)}</span>
           </div>
-        </div>
-      </section>
-
-      {/* ================================================================== */}
-      {/* FILTER TOOLBAR                                                     */}
-      {/* ================================================================== */}
-
-      <section className="px-4 py-2 sm:px-5">
-        <div className="mx-auto max-w-[1240px]">
-          <div
-            className="
-              flex
-              flex-col
-              gap-3
-              rounded-2xl
-              border
-              border-slate-200/80
-              bg-white
-              p-3
-              shadow-[0_4px_18px_rgba(15,23,42,0.025)]
-              md:flex-row
-              md:items-center
-              md:justify-between
-            "
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              {/* FILTER LABEL */}
-
-              <div className="hidden h-10 items-center gap-2 px-2 text-[12px] font-bold text-slate-700 sm:flex">
-                <SlidersHorizontal
-                  className="h-4 w-4 text-blue-600"
-                  aria-hidden="true"
-                />
-
-                Filtros
-              </div>
-
-              {/* TYPE */}
-
-              <div className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 sm:flex-none">
-                <span className="hidden text-[9px] font-bold uppercase tracking-[.14em] text-slate-400 lg:inline">
-                  Tipo
-                </span>
-
-                <select
-                  value={kindFilter}
-                  onChange={(e) => {
-                    setKindFilter(
-                      e.target.value,
-                    );
-                    setPage(1);
-                  }}
-                  className="min-w-0 cursor-pointer bg-transparent text-[12px] font-bold text-slate-700 outline-none"
-                >
-                  <option value="">
-                    {copy.any}
-                  </option>
-
-                  <option value="solar">
-                    Energia solar
-                  </option>
-
-                  <option value="mobility">
-                    Mobilidade elétrica
-                  </option>
-                </select>
-              </div>
-
-              {/* SORT */}
-
-              <div className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 sm:flex-none">
-                <span className="hidden text-[9px] font-bold uppercase tracking-[.14em] text-slate-400 lg:inline">
-                  Ordenar
-                </span>
-
-                <select
-                  value={sortBy}
-                  onChange={(e) =>
-                    setSortBy(
-                      e.target
-                        .value as typeof sortBy,
-                    )
-                  }
-                  className="min-w-0 cursor-pointer bg-transparent text-[12px] font-bold text-slate-700 outline-none"
-                >
-                  <option value="companies_desc">
-                    Mais empresas
-                  </option>
-
-                  <option value="name_asc">
-                    Nome (A–Z)
-                  </option>
-                </select>
-              </div>
-
-              {/* REVIEW SWITCH */}
-
-              <label
-                className="
-                  flex
-                  min-h-10
-                  cursor-pointer
-                  select-none
-                  items-center
-                  gap-2.5
-                  rounded-xl
-                  border
-                  border-slate-200
-                  bg-slate-50/60
-                  px-3
-                "
-              >
-                <input
-                  type="checkbox"
-                  checked={onlyReviewed}
-                  onChange={(e) => {
-                    setOnlyReviewed(
-                      e.target.checked,
-                    );
-                    setPage(1);
-                  }}
-                  className="peer sr-only"
-                />
-
-                <span className="text-[10px] font-bold text-slate-600 sm:text-[11px]">
-                  {copy.reviewed}
-                </span>
-
-                <div
-                  className="
-                    relative
-                    h-[18px]
-                    w-9
-                    rounded-full
-                    bg-slate-200
-                    transition-colors
-                    after:absolute
-                    after:left-[2px]
-                    after:top-[2px]
-                    after:h-[14px]
-                    after:w-[14px]
-                    after:rounded-full
-                    after:border
-                    after:border-slate-200
-                    after:bg-white
-                    after:shadow-sm
-                    after:transition-transform
-                    after:content-['']
-                    peer-checked:bg-blue-600
-                    peer-checked:after:translate-x-[18px]
-                  "
-                />
-              </label>
-            </div>
-
-            {/* RESULTS */}
-
-            <div className="flex items-center justify-between border-t border-slate-100 px-1 pt-3 text-[12px] font-medium text-slate-500 md:border-0 md:px-3 md:pt-0">
-              <span className="md:hidden">
-                Resultados encontrados
-              </span>
-
-              <span>
-                <strong className="font-black text-blue-600">
-                  {totalResults}
-                </strong>{' '}
-                {totalResults === 1
-                  ? 'resultado'
-                  : 'resultados'}
-              </span>
-            </div>
+          <p className="text-[14px] leading-snug text-slate-600">{copy.subtitle}</p>
+          <div className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:ring-2 focus-within:ring-blue-500">
+            <Search aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500" />
+            <input type="search" name="category-query" aria-label={copy.search} placeholder={copy.search} value={searchTerm} onChange={e=>{setSearchTerm(e.target.value);setPage(1);}} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none sm:text-sm" />
+            {searchTerm && <button type="button" aria-label={copy.clear} onClick={()=>{setSearchTerm('');setPage(1);}} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-slate-500"><X className="h-4 w-4" /></button>}
           </div>
-        </div>
-      </section>
-
-      {/* ================================================================== */}
-      {/* STATIC DATA WARNING                                                */}
-      {/* ================================================================== */}
-
-      {dataSource === 'static' && (
-        <div className="mx-auto mt-3 max-w-[1240px] px-4 sm:px-5">
-          <div
-            role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-[11px] font-medium text-amber-900"
-          >
-            Não foi possível atualizar o
-            catálogo agora. Exibindo a última
-            estrutura disponível; tente
-            novamente em instantes.
+          <div data-testid="category-filter-toolbar" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 sm:flex sm:flex-wrap">
+            <select aria-label={copy.solution} className={control} value={kindFilter} onChange={e=>{setKindFilter(e.target.value);setPage(1);}}>
+              <option value="">{base.any}</option><option value="solar">{copy.solar}</option><option value="mobility">{copy.mobility}</option>
+            </select>
+            <select aria-label={copy.sort} className={control} value={sortBy} onChange={e=>{setSortBy(e.target.value as typeof sortBy);setPage(1);}}>
+              <option value="companies_desc">{copy.companies}</option><option value="name_asc">{copy.nameSort}</option>
+            </select>
+            <button type="button" aria-expanded={filtersOpen} aria-controls="category-extra-filters" onClick={()=>setFiltersOpen(v=>!v)} className={control+' flex items-center justify-center gap-1.5'}><SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0"/><span className="hidden min-[375px]:inline">{copy.filters}</span><span className="sr-only min-[375px]:hidden">{copy.filters}</span>{onlyReviewed && <span className="rounded bg-blue-100 px-1 text-blue-700">1</span>}</button>
           </div>
-        </div>
-      )}
-
-      {/* ================================================================== */}
-      {/* MAIN CONTENT                                                       */}
-      {/* ================================================================== */}
-
-      <main className="mx-auto max-w-[1240px] px-4 pb-8 sm:px-5">
-        {/* BANNER */}
-
-        <div className="pt-6">
-          <div className="overflow-hidden rounded-2xl">
-            <BannerByLocation
-              location="categories_top"
-              limit={1}
-            />
+          <div id="category-extra-filters" hidden={!filtersOpen} className="rounded-xl border border-slate-200 bg-white px-3">
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm"><span>{base.reviewed}</span><input type="checkbox" checked={onlyReviewed} onChange={e=>{setOnlyReviewed(e.target.checked);setPage(1);}} className="h-5 w-5 accent-blue-600"/></label>
           </div>
-        </div>
-
-        {/* ================================================================ */}
-        {/* FEATURED                                                        */}
-        {/* ================================================================ */}
-
-        {!showSearch &&
-          featuredCategories.length > 0 && (
-            <section className="pt-10 md:pt-12">
-              <div className="mb-5 flex flex-col gap-1 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-600">
-                    {copy.featured}
-                  </span>
-
-                  <h2 className="mt-1 text-[22px] font-black tracking-[-0.025em] text-slate-950 sm:text-[25px]">
-                    Categorias em destaque
-                  </h2>
-                </div>
-
-                <p className="text-[11.5px] text-slate-500 sm:text-[12px]">
-                  Os segmentos mais procurados
-                  da plataforma
-                </p>
-              </div>
-
-              <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 lg:gap-5">
-                {featuredLoading
-                  ? [1, 2, 3, 4].map(
-                      (i) => (
-                        <div
-                          key={i}
-                          className="h-[292px] min-w-[82vw] snap-start rounded-[22px] border border-slate-200 bg-white animate-pulse sm:min-w-0"
-                        />
-                      ),
-                    )
-                  : featuredCategories
-                      .slice(0, 4)
-                      .map((cat) => {
-                        const node: CategoryTreeNode =
-                          {
-                            id: cat.id,
-                            name: cat.name,
-                            slug:
-                              cat.seo_url ||
-                              cat.slug ||
-                              '',
-                            seo_url:
-                              cat.seo_url,
-                            parent_id: null,
-                            companies_count:
-                              cat.companies_count ??
-                              0,
-                            products_count:
-                              cat.products_count ??
-                              0,
-                            icon_url:
-                              cat.icon_url ??
-                              undefined,
-                            children: [],
-                          };
-
-                        return (
-                          <div
-                            key={cat.id}
-                            className="min-w-[82vw] snap-start sm:min-w-0"
-                          >
-                            <FeaturedCard
-                              category={
-                                node
-                              }
-                            />
-                          </div>
-                        );
-                      })}
-              </div>
-            </section>
-          )}
-
-        {/* ================================================================ */}
-        {/* SOLUTIONS                                                        */}
-        {/* ================================================================ */}
-
-        <section className="pt-10 md:pt-12">
-          <div className="mb-5 flex items-end justify-between gap-4">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-600">
-                {copy.catalog}
-              </span>
-
-              <h2 className="mt-1 text-[22px] font-black tracking-[-0.025em] text-slate-950 sm:text-[25px]">
-                {showSearch
-                  ? `Resultados para "${debouncedSearch}"`
-                  : copy.browse}
-              </h2>
+          {filtering && <button type="button" onClick={clear} className="min-h-11 text-sm font-semibold text-blue-700">{copy.clear}</button>}
+        </header>
+        {dataSource === 'static' && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{copy.stale}</p>}
+        <main className="space-y-4 md:space-y-5">
+          <BannerByLocation location="categories_top" limit={1} showLoadingPlaceholder={false} className="rounded-xl" />
+          {!filtering && (featuredLoading || featuredCategories.length > 0) && <section data-testid="category-featured-section" className="space-y-2">
+            <div className="flex items-center justify-between gap-2"><h2 className={heading}>{copy.featured}</h2><a href="#category-directory" className="flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-blue-700">{copy.all}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></a></div>
+            <div data-testid="category-featured-grid" className="grid grid-cols-2 items-stretch gap-2 sm:grid-cols-4 sm:gap-3">
+              {featuredLoading ? [1,2,3,4].map(i=><div key={i} className="h-[150px] rounded-xl border border-slate-200 bg-white motion-safe:animate-pulse"/>) : featuredCategories.slice(0,4).map(cat=>{
+                const node:CategoryTreeNode={id:cat.id,name:cat.name,slug:cat.seo_url||cat.slug||'',seo_url:cat.seo_url,parent_id:null,companies_count:cat.companies_count??0,products_count:cat.products_count??0,icon_url:cat.icon_url??undefined,reviews_count:cat.reviews_count,average_rating:cat.average_rating,children:[]};
+                return <FeaturedCard key={node.id} category={node} href={hrefFor(node)} copy={copy} locale={locale}/>;
+              })}
             </div>
-
-            <span className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10.5px] font-semibold text-slate-500 shadow-sm">
-              Página {page} de{' '}
-              {totalPages}
-            </span>
-          </div>
-
-          {/* EMPTY */}
-
-          {paginatedGroups.length ===
-          0 ? (
-            <div className="my-4 rounded-[24px] border border-slate-200 bg-white px-5 py-16 text-center shadow-sm sm:py-20">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-                <Search className="h-5 w-5" />
-              </div>
-
-              <p className="mt-4 text-[14px] font-bold text-slate-700">
-                Nenhuma categoria encontrada
-                para &quot;
-                {debouncedSearch}&quot;
-              </p>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm('');
-                  setPage(1);
-                }}
-                className="mt-4 rounded-xl bg-blue-50 px-4 py-2 text-[12px] font-bold text-blue-700 transition-colors hover:bg-blue-100"
-              >
-                Limpar busca
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {paginatedGroups.map(
-                (group, gi) => {
-                  const letter =
-                    groupLabel(
-                      gi +
-                        (page - 1) *
-                          PER_PAGE,
-                    );
-
-                  const children: CategoryTreeNode[] =
-                    group.children
-                      ?.length
-                      ? group.children
-                      : [group];
-
-                  return (
-                    <section
-                      key={group.id}
-                      className="
-                        overflow-hidden
-                        rounded-[20px]
-                        border
-                        border-slate-200/80
-                        bg-white
-                        shadow-[0_4px_20px_rgba(15,23,42,0.025)]
-                        sm:rounded-[22px]
-                      "
-                    >
-                      {/* GROUP HEADER */}
-
-                      <div
-                        className="
-                          flex
-                          min-h-[56px]
-                          items-center
-                          justify-between
-                          gap-4
-                          border-b
-                          border-slate-200/70
-                          bg-slate-50/70
-                          px-4
-                          py-3
-                          sm:px-5
-                        "
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-[10px] font-black text-blue-700">
-                            {letter}
-                          </span>
-
-                          <h3 className="truncate text-[11px] font-black uppercase tracking-[.11em] text-slate-800 sm:text-[12px]">
-                            {group.name}
-                          </h3>
-                        </div>
-
-                        <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[9.5px] font-semibold text-slate-500 sm:text-[10px]">
-                          {children.length}{' '}
-                          {children.length === 1
-                            ? 'categoria'
-                            : 'categorias'}
-                        </span>
-                      </div>
-
-                      {/* ROWS */}
-
-                      <div className="divide-y divide-slate-100">
-                        {children.map(
-                          (child) => (
-                            <CategoryRow
-                              key={child.id}
-                              category={
-                                child
-                              }
-                            />
-                          ),
-                        )}
-                      </div>
-                    </section>
-                  );
-                },
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* ================================================================ */}
-        {/* PAGINATION                                                       */}
-        {/* ================================================================ */}
-
-        {totalPages > 1 && (
-          <nav
-            aria-label={copy.pagination}
-            className="
-              mt-8
-              flex
-              items-center
-              justify-between
-              gap-3
-              rounded-2xl
-              border
-              border-slate-200
-              bg-white
-              p-3
-              shadow-sm
-              sm:p-4
-            "
-          >
-            <button
-              type="button"
-              disabled={page === 1}
-              onClick={() =>
-                setPage((p) =>
-                  Math.max(1, p - 1),
-                )
-              }
-              className="
-                inline-flex
-                min-h-10
-                items-center
-                gap-2
-                rounded-xl
-                border
-                border-slate-200
-                bg-white
-                px-3
-                text-[11px]
-                font-bold
-                text-slate-700
-                transition-all
-                hover:border-blue-200
-                hover:bg-blue-50
-                hover:text-blue-700
-                disabled:pointer-events-none
-                disabled:opacity-30
-                sm:px-4
-                sm:text-[12px]
-              "
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-
-              <span className="hidden sm:inline">
-                Anterior
-              </span>
-            </button>
-
-            <span className="text-[11px] font-medium text-slate-500 sm:text-[12px]">
-              Página{' '}
-              <strong className="font-black text-slate-900">
-                {page}
-              </strong>{' '}
-              de {totalPages}
-            </span>
-
-            <button
-              type="button"
-              disabled={
-                page === totalPages
-              }
-              onClick={() =>
-                setPage((p) =>
-                  Math.min(
-                    totalPages,
-                    p + 1,
-                  ),
-                )
-              }
-              className="
-                inline-flex
-                min-h-10
-                items-center
-                gap-2
-                rounded-xl
-                border
-                border-slate-200
-                bg-white
-                px-3
-                text-[11px]
-                font-bold
-                text-slate-700
-                transition-all
-                hover:border-blue-200
-                hover:bg-blue-50
-                hover:text-blue-700
-                disabled:pointer-events-none
-                disabled:opacity-30
-                sm:px-4
-                sm:text-[12px]
-              "
-            >
-              <span className="hidden sm:inline">
-                {copy.next}
-              </span>
-
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </nav>
-        )}
-
-        {/* ================================================================ */}
-        {/* CTA                                                              */}
-        {/* ================================================================ */}
-
-        <section className="my-10 sm:my-14 md:my-16">
-          <div
-            className="
-              relative
-              overflow-hidden
-              rounded-[24px]
-              border
-              border-blue-100
-              bg-gradient-to-r
-              from-blue-50/80
-              via-white
-              to-white
-              p-5
-              shadow-[0_8px_30px_rgba(15,23,42,0.035)]
-              sm:p-7
-              md:flex
-              md:items-center
-              md:justify-between
-              md:gap-8
-              md:p-8
-            "
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -left-16 -top-20 h-52 w-52 rounded-full bg-blue-100/60 blur-3xl"
-            />
-
-            <div className="relative flex items-start gap-4">
-              <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-100 bg-white text-blue-600 shadow-sm sm:flex">
-                <Sparkles className="h-5 w-5" />
-              </div>
-
-              <div>
-                <h3 className="text-[17px] font-black tracking-[-0.02em] text-slate-950 sm:text-[19px]">
-                  {copy.help}
-                </h3>
-
-                <p className="mt-2 max-w-[540px] text-[12.5px] leading-5 text-slate-500 sm:text-[13.5px] sm:leading-6">
-                  Conte com a nossa equipe para
-                  te ajudar a encontrar a
-                  solução ideal para o seu
-                  projeto de energia solar ou
-                  mobilidade.
-                </p>
-              </div>
-            </div>
-
-            <Link
-              href="/quote-wizard"
-              className="
-                relative
-                mt-5
-                inline-flex
-                min-h-12
-                w-full
-                shrink-0
-                items-center
-                justify-center
-                gap-2
-                rounded-xl
-                bg-blue-600
-                px-5
-                text-[12px]
-                font-bold
-                text-white
-                shadow-[0_6px_18px_rgba(37,99,235,0.22)]
-                transition-all
-                hover:-translate-y-0.5
-                hover:bg-blue-700
-                hover:shadow-[0_10px_24px_rgba(37,99,235,0.28)]
-                active:translate-y-0
-                md:mt-0
-                md:w-auto
-              "
-            >
-              {copy.quote}
-
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </section>
-      </main>
+          </section>}
+          <section id="category-directory" data-testid="category-directory" className="scroll-mt-24 space-y-2">
+            <div className="flex items-center justify-between gap-2"><h2 className={heading}>{searching ? copy.results : copy.directory}</h2>{totalPages>1 && <span className="shrink-0 text-xs text-slate-500">{format(page)} / {format(totalPages)}</span>}</div>
+            {!paginatedGroups.length ? <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p>{copy.empty}</p><button type="button" onClick={clear} className="min-h-11 font-semibold text-blue-700">{copy.clear}</button></div> :
+              <div className="space-y-2">{paginatedGroups.map(group=>{
+                const children=group.children??[];
+                const open=filtering||expanded.includes(group.id);
+                return <section key={group.id} data-testid="category-directory-group" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {children.length ? <>
+                    <h3><button type="button" aria-expanded={open} aria-controls={'category-group-'+group.id} disabled={filtering} onClick={()=>setExpanded(prev=>prev.includes(group.id)?prev.filter(id=>id!==group.id):[...prev,group.id])} className={'flex min-h-14 w-full min-w-0 items-center gap-2.5 px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 '+(open?'bg-blue-50':'')}>
+                      <span aria-hidden="true" className="relative h-10 w-10 shrink-0 [&_img]:!p-0.5"><CategoryVisualAsset category={group} motionMode="none"/></span>
+                      <span className="min-w-0 flex-1"><span className="block break-words text-[14px] font-bold leading-snug text-slate-950">{group.name}</span><span className="block text-xs text-slate-600">{countLabel(children.length)}</span></span>
+                      <ChevronDown aria-hidden="true" className={'h-4 w-4 shrink-0 text-slate-600 '+(open?'rotate-180':'')}/>
+                    </button></h3>
+                    <div id={'category-group-'+group.id} hidden={!open} className="divide-y divide-slate-100 border-t border-slate-100">
+                      {children.map(child=><CategoryRow key={child.id} category={child} href={hrefFor(child)}/>)}
+                      <Link href={hrefFor(group)} className="flex min-h-11 items-center gap-1 px-3 text-xs font-semibold text-blue-700">{copy.exploreGroup}<ArrowRight aria-hidden="true" className="h-4 w-4"/></Link>
+                    </div>
+                  </> : <CategoryRow category={group} href={hrefFor(group)}/>}
+                </section>;
+              })}</div>}
+            {totalPages>1 && <nav aria-label={base.pagination} className="flex items-center justify-between gap-2"><button type="button" disabled={page===1} onClick={()=>setPage(p=>Math.max(1,p-1))} className={control+' flex items-center gap-1 disabled:opacity-40'}><ArrowLeft className="h-4 w-4"/>{copy.previous}</button><span className="text-xs">{format(page)} / {format(totalPages)}</span><button type="button" disabled={page===totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))} className={control+' flex items-center gap-1 disabled:opacity-40'}>{base.next}<ArrowRight className="h-4 w-4"/></button></nav>}
+          </section>
+          <section className="rounded-xl border border-slate-200 bg-white p-3 sm:flex sm:items-center sm:justify-between sm:gap-4"><h2 className="text-sm font-semibold text-slate-900">{base.help}</h2><Link href="/quote-wizard" className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white sm:mt-0">{base.quote}<ArrowRight aria-hidden="true" className="h-4 w-4"/></Link></section>
+        </main>
+      </div>
     </div>
   );
 }
