@@ -14,6 +14,7 @@ import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { useMobileNavNotifications } from '@/hooks/useMobileNavNotifications';
 import { openComparisonModal } from '@/lib/floating-widget-events';
 import { cn } from '@/lib/utils';
+import styles from './MobileBottomNav.module.css';
 import { shouldHideMobileNav, MOBILE_NAV_HEIGHT } from './mobileNavTokens';
 
 type NavItem = {
@@ -198,9 +199,9 @@ export default function MobileBottomNav() {
         className="pointer-events-none absolute inset-x-5 top-px h-5 rounded-full bg-white/35 dark:bg-white/[0.06]"
       />
 
-      <div className={cn("relative h-full", isCategoryIndex ? "flex" : "grid grid-cols-4")}>
+      <div className={cn("relative h-full", isCategoryIndex ? styles.categoryGrid : "grid grid-cols-4")}>
         {/* Lente de vidro que desliza até o item ativo */}
-        {activeIndex >= 0 && !isCategoryIndex && (
+        {activeIndex >= 0 && (
           <span
             aria-hidden="true"
             data-testid="mobile-nav-lens"
@@ -210,7 +211,7 @@ export default function MobileBottomNav() {
               'dark:border-white/15 dark:bg-primary/25',
               'transition-[left] duration-[380ms] ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none'
             )}
-            style={{ left: `${activeIndex * 25}%` }}
+            style={isCategoryIndex ? { width: "calc(100% / var(--category-nav-columns, 4))", left: `calc(${activeIndex * 100}% / var(--category-nav-columns, 4))` } : { left: `${activeIndex * 25}%` }}
           />
         )}
 
@@ -243,10 +244,9 @@ export default function MobileBottomNav() {
 
           const className = cn(
             'group relative z-10 flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 outline-none transition-colors duration-200',
-            isCategoryIndex && 'flex-1',
             'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0',
             item.active
-              ? cn('font-semibold text-primary', isCategoryIndex && 'bg-primary/[0.12]')
+              ? 'font-semibold text-primary'
               : 'font-medium text-slate-700 hover:text-foreground dark:text-slate-300'
           );
 
@@ -274,7 +274,7 @@ export default function MobileBottomNav() {
               {content}
             </button>
           );
-          return <React.Fragment key={item.id}>{entry}{isCategoryIndex && item.id === 'explore' && <div data-testid="category-assistant-slot" className="relative flex min-w-0 flex-1 items-center justify-center empty:hidden" />}</React.Fragment>;
+          return <React.Fragment key={item.id}>{entry}{isCategoryIndex && item.id === 'explore' && <div data-testid="category-assistant-slot" className="relative z-10 flex min-w-0 items-center justify-center empty:hidden" />}</React.Fragment>;
         })}
       </div>
     </nav>
