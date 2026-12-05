@@ -556,22 +556,19 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
       <div className="flex min-h-dvh flex-col pl-[var(--enterprise-sidebar-width,64px)] transition-[padding] duration-200">
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto pb-[calc(var(--mobile-nav-height)+var(--safe-area-inset-bottom)+16px)] pt-0 md:pb-[max(16px,var(--safe-area-inset-bottom))] md:pt-4 dashboard:pb-0 dashboard:pt-6">
-          <div className="mx-auto w-full max-w-[1400px] min-w-0 p-2 sm:p-4 md:p-5 dashboard:p-6 dashboard:pt-0">
+          <div className="mx-auto w-full max-w-[1400px] min-w-0 p-3 md:p-4 dashboard:p-6 dashboard:pt-0">
             <DashboardToolbar
               company={company}
               onTabChange={handleTabChange}
               onToggleNavigation={() => setSidebarOpen((previous) => !previous)}
               navigationOpen={sidebarOpen}
+              visibleTabIds={visibleTabIds}
+              lockedTabIds={lockedTabIds}
+              onLockedTabClick={() => setUpgradeModalOpen(true)}
               themeToggle={<ThemeToggle onThemeChange={handleThemeChange} />}
             />
 
-            <MobileDashboardQuickAccess
-              activeTab={activeTab}
-              company={company}
-              stats={stats}
-              onTabChange={handleTabChange}
-              visibleTabIds={visibleTabIds}
-            />
+
 
             {/* Content based on active tab using Shadcn Tabs */}
             <DashboardTabPanels activeTab={activeTab} labels={tabLabels} className="space-y-0">
@@ -585,6 +582,7 @@ export default function EnterpriseDashboard({ companyId }: CompanyDashboardProps
                   company={company}
                   featureAccess={featureAccess}
                   themeMode={themeMode}
+                  reputationSummary={<MobileDashboardQuickAccess activeTab={activeTab} company={company} stats={stats} onTabChange={handleTabChange} visibleTabIds={visibleTabIds} reputationOnly />}
                   onNavigateToReviews={() => handleTabChange('reviews')}
                   onNavigateToTab={handleTabChange}
                   health={health}
