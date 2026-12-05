@@ -692,7 +692,7 @@ export default function ProductsManagement({
             </div>
           </div>
 
-          <Button
+          {activeCatalogSubTab === 'products' && <Button
             onClick={openCreate}
             className={cn(
               'h-11 shrink-0 gap-2 rounded-xl px-5',
@@ -704,7 +704,7 @@ export default function ProductsManagement({
           >
             <Plus className="h-4 w-4" />
             Cadastrar produto
-          </Button>
+          </Button>}
         </div>
       </header>
 
@@ -714,6 +714,7 @@ export default function ProductsManagement({
       <div className="flex flex-wrap items-center gap-1 border-b border-[hsl(var(--dashboard-border))] pb-2">
         <button
           type="button"
+          aria-pressed={activeCatalogSubTab === 'products'}
           onClick={() => setActiveCatalogSubTab('products')}
           className={cn(
             'flex min-h-11 items-center gap-2 rounded-lg px-3 py-1 text-sm font-semibold transition-colors',
@@ -738,6 +739,7 @@ export default function ProductsManagement({
 
         <button
           type="button"
+          aria-pressed={activeCatalogSubTab === 'services'}
           onClick={() => setActiveCatalogSubTab('services')}
           className={cn(
             'flex min-h-11 items-center gap-2 rounded-lg px-3 py-1 text-sm font-semibold transition-colors',
@@ -760,7 +762,7 @@ export default function ProductsManagement({
           {/* ------------------------------------------------------------------ */}
 
           <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-surface))] p-[var(--dashboard-card-padding,10px)]">
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 min-[1600px]:grid-cols-8">
           <MetricCard
             label="Publicados"
             value={stats.published}
