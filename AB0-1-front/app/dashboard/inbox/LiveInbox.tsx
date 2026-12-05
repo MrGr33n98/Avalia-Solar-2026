@@ -809,17 +809,20 @@ export default function LiveInbox() {
           }}
           onToggleNavigation={() => setSidebarOpen((prev) => !prev)}
           navigationOpen={sidebarOpen}
+          visibleTabIds={visibleTabIds}
+          lockedTabIds={lockedTabIds}
+          onLockedTabClick={() => router.push(`/dashboard?tab=product-pricing&company_id=${encodeURIComponent(companyIdStr)}`)}
           themeToggle={<ThemeToggle />}
         />
 
         {/* Page Title & Subtitle Banner - Compact */}
-        <div className="px-4 md:px-6 pt-1 pb-1.5 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-3 md:px-6 pt-1 pb-1.5 flex min-w-0 items-center justify-between gap-2 shrink-0">
           <div>
-            <h1 className="text-lg md:text-xl font-black text-slate-900 tracking-tight leading-tight">
+            <h1 className="text-[22px] font-semibold text-[hsl(var(--dashboard-ink))] tracking-tight leading-tight">
               {t('Mensagens')}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              Converse com compradores, gerencie oportunidades e acompanhe todo o histórico em um só lugar.
+              Conversas e oportunidades comerciais.
             </p>
           </div>
 
@@ -829,6 +832,8 @@ export default function LiveInbox() {
               type="button"
               onClick={toggleSound}
               className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+              aria-label={soundEnabled ? 'Silenciar alertas de som' : 'Ativar alertas de som'}
+              aria-pressed={soundEnabled}
               title={soundEnabled ? 'Silenciar alertas de som' : 'Ativar alertas de som'}
             >
               {soundEnabled ? <Volume2 className="h-4 w-4 text-blue-600" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
@@ -839,6 +844,7 @@ export default function LiveInbox() {
               type="button"
               onClick={() => void loadItems(false)}
               className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+              aria-label="Atualizar lista de conversas"
               title="Atualizar lista de conversas"
             >
               <RefreshCw className="h-4 w-4" />
@@ -856,9 +862,10 @@ export default function LiveInbox() {
                 <button
                   key={tab.value}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setFilter(tab.value)}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all shrink-0',
+                    'flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors shrink-0',
                     isActive
                       ? 'border-2 border-blue-600 bg-blue-50/70 text-blue-600 shadow-2xs'
                       : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -887,7 +894,7 @@ export default function LiveInbox() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar conversas, empresas ou projetos..."
-                className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-1 focus:ring-blue-600 shadow-2xs transition-all outline-none"
+                className="min-h-11 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-1 focus:ring-blue-600 shadow-2xs transition-all outline-none"
               />
               {query && (
                 <button

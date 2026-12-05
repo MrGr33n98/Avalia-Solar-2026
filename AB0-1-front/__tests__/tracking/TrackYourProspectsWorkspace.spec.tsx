@@ -111,6 +111,7 @@ describe('TrackYourProspectsWorkspace (PR 3)', () => {
     render(<TrackingAttributionWorkspace companyId="372" />);
 
     expect(screen.getByRole('tab', { name: /visão geral/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /visão geral/i })).toHaveClass('min-h-11', 'shrink-0');
     expect(screen.getByRole('tab', { name: /jornada/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /contas e visitantes/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /instalação da tag/i })).toBeInTheDocument();

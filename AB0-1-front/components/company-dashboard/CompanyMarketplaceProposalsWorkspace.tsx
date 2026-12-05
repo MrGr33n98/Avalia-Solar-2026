@@ -394,15 +394,15 @@ export function CompanyMarketplaceProposalsWorkspace({
   }
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden">
+    <div className="flex min-w-0 flex-col h-full w-full">
       {/* Workspace Header Bar */}
-      <header className="mb-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-4">
+      <header className="mb-[var(--dashboard-section-gap,8px)] flex min-w-0 flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
               Portal da empresa
             </span>
-            <h1 className="mt-0.5 text-xl font-black text-slate-950 sm:text-2xl">
+            <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
               Propostas para clientes
             </h1>
           </div>
@@ -411,7 +411,7 @@ export function CompanyMarketplaceProposalsWorkspace({
           <div
             role="tablist"
             aria-label="Área de propostas"
-            className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200/80"
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-lg bg-[hsl(var(--dashboard-surface))] p-1 border border-[hsl(var(--dashboard-border))]"
           >
             <button
               type="button"
@@ -419,10 +419,10 @@ export function CompanyMarketplaceProposalsWorkspace({
               aria-selected={activeWorkspaceTab === 'proposals'}
               onClick={() => setActiveWorkspaceTab('proposals')}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                'min-h-11 rounded-lg px-2 py-1 text-xs font-semibold transition-colors',
                 activeWorkspaceTab === 'proposals'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[hsl(var(--dashboard-panel))] text-[hsl(var(--dashboard-accent))] shadow-xs'
+                  : 'text-[hsl(var(--dashboard-muted))] hover:text-[hsl(var(--dashboard-ink))]'
               )}
             >
               Minhas propostas
@@ -433,10 +433,10 @@ export function CompanyMarketplaceProposalsWorkspace({
               aria-selected={activeWorkspaceTab === 'settings'}
               onClick={() => setActiveWorkspaceTab('settings')}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                'min-h-11 rounded-lg px-2 py-1 text-xs font-semibold transition-colors',
                 activeWorkspaceTab === 'settings'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[hsl(var(--dashboard-panel))] text-[hsl(var(--dashboard-accent))] shadow-xs'
+                  : 'text-[hsl(var(--dashboard-muted))] hover:text-[hsl(var(--dashboard-ink))]'
               )}
             >
               Modelos e configurações
@@ -449,7 +449,7 @@ export function CompanyMarketplaceProposalsWorkspace({
             <button
               type="button"
               onClick={() => setIsCreateDialogOpen(true)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>Nova proposta</span>
