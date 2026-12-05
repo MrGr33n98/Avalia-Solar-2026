@@ -261,7 +261,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Serviços Ativos
               </p>
-              <h3 className="mt-1 text-2xl font-bold text-emerald-600">{stats.active}</h3>
+              <h3 className="mt-1 text-[22px] font-semibold tabular-nums text-emerald-600">{stats.active}</h3>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
               <CheckCircle2 className="h-5 w-5" />
@@ -275,7 +275,7 @@ export default function ServicesManagement({ companyId }: ServicesManagementProp
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Serviços Inativos
               </p>
-              <h3 className="mt-1 text-2xl font-bold text-slate-500">{stats.inactive}</h3>
+              <h3 className="mt-1 text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-muted))]">{stats.inactive}</h3>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-slate-500">
               <XCircle className="h-5 w-5" />
