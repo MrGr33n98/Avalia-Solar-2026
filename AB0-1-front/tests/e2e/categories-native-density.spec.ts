@@ -56,4 +56,29 @@ test.describe('Category discovery native density',()=>{
       }
     });
   }
+
+  test('AI remains independent above the four-item glass bar after a cookie decision', async ({page})=>{
+    await page.addInitScript(()=>{
+      localStorage.setItem('avaliasolar_consent', JSON.stringify({analytics:false,marketing:false,lastUpdated:Date.now()}));
+      localStorage.setItem('mobivolt_chat_invite_dismissed','true');
+    });
+    for(const width of [320,375,390,430]){
+      await page.setViewportSize({width,height:844});
+      for(const path of ['/categories','/en/categories']){
+        await page.goto(path,{waitUntil:'domcontentloaded'});
+        const nav=page.getByTestId('mobile-bottom-nav');
+        const fab=page.getByTestId('floating-ai-launcher');
+        await expect(nav).toBeVisible();
+        await expect(nav.locator('a[data-testid^="mobile-nav-"], button[data-testid^="mobile-nav-"]')).toHaveCount(4);
+        await expect(nav.getByTestId('floating-ai-launcher')).toHaveCount(0);
+        await expect(page.getByTestId('category-assistant-launcher')).toHaveCount(0);
+        await expect(fab).toBeVisible({timeout:15000});
+        await expect.poll(async()=>{
+          const [n,f]=await Promise.all([nav.boundingBox(),fab.boundingBox()]);
+          return Boolean(n&&f&&f.width>=44&&f.height>=44&&f.x>=0&&f.x+f.width<=width+1&&f.y+f.height<=n.y-3);
+        }).toBe(true);
+      }
+    }
+  });
+
 });
