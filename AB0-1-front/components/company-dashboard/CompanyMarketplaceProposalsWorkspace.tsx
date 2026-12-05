@@ -77,6 +77,7 @@ export function CompanyMarketplaceProposalsWorkspace({
 
   // Wizard & Success
   const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [wizardMode, setWizardMode] = useState<'native' | 'pdf'>('native');
   const [publishedSuccessProposal, setPublishedSuccessProposal] =
     useState<MarketplaceProposal | null>(null);
 
@@ -257,7 +258,7 @@ export function CompanyMarketplaceProposalsWorkspace({
   };
 
   // Criação explícita de proposta a partir de distribuição confirmada
-  const handleCreateProposal = async (distributionId: number) => {
+  const handleCreateProposal = async (distributionId: number, mode: 'native' | 'pdf' = 'native') => {
     if (!effectiveCompanyId) return;
     setIsCreatingLeadProposal(true);
     setError(null);
@@ -271,11 +272,14 @@ export function CompanyMarketplaceProposalsWorkspace({
         ...current.filter((item) => item.id !== response.proposal.id),
       ]);
       setSelectedProposal(response.proposal);
+      setWizardMode(mode);
       setIsWizardOpen(true);
       setPublishedSuccessProposal(null);
       updateUrlParams({ id: String(response.proposal.id), pane: null });
     } catch {
-      setError('Não foi possível criar a proposta para a oportunidade selecionada.');
+      const message = 'Não foi possível criar a proposta para a oportunidade selecionada.';
+      setError(message);
+      throw new Error(message);
     } finally {
       setIsCreatingLeadProposal(false);
     }
@@ -295,6 +299,7 @@ export function CompanyMarketplaceProposalsWorkspace({
       setProposals((cur) => cur.map((p) => (p.id === updated.id ? updated : p)));
       setSelectedProposal(updated);
       // Abre o editor imediatamente no novo rascunho de versão
+      setWizardMode('native');
       setIsWizardOpen(true);
       setPublishedSuccessProposal(null);
     } catch {
@@ -313,6 +318,7 @@ export function CompanyMarketplaceProposalsWorkspace({
   // Abrir wizard de edição
   const handleOpenEditor = (prop: MarketplaceProposal) => {
     setSelectedProposal(prop);
+    setWizardMode('native');
     setIsWizardOpen(true);
     setPublishedSuccessProposal(null);
   };
@@ -369,8 +375,10 @@ export function CompanyMarketplaceProposalsWorkspace({
     return (
       <div className="h-full w-full overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
         <ProposalWizardEditor
+          key={selectedProposal.id}
           proposal={selectedProposal}
           companyId={effectiveCompanyId}
+          initialMode={wizardMode}
           onSaved={(updated) => {
             setProposals((cur) => cur.map((p) => (p.id === updated.id ? updated : p)));
             setSelectedProposal(updated);
@@ -631,7 +639,7 @@ export function CompanyMarketplaceProposalsWorkspace({
         proposal={leadDetailTarget?.proposal || null}
         onOpenProposal={({ proposal: p, distributionId }) => {
           if (p) handleOpenEditor(p);
-          else if (distributionId) void handleCreateProposal(distributionId);
+          else if (distributionId) void handleCreateProposal(distributionId).catch(() => undefined);
         }}
       />
 

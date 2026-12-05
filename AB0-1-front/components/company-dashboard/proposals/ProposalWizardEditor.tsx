@@ -51,7 +51,7 @@ import {
 const PROJECT_TYPE_TERM = { key: 'project_type', label: 'Tipo de instalação' };
 const INSTALLATION_LOCATION_TERM = { key: 'installation_location', label: 'Local de instalação' };
 
-type PendingConfirmation = 'leave' | 'withdraw' | 'version' | null;
+type PendingConfirmation = 'leave' | 'withdraw' | 'version' | 'publish-pdf' | null;
 
 interface ProposalWizardEditorProps {
   proposal: MarketplaceProposal;
@@ -60,6 +60,7 @@ interface ProposalWizardEditorProps {
   onBack: () => void;
   onPublishedSuccess: (proposal: MarketplaceProposal) => void;
   onOpenLeadDetails?: () => void;
+  initialMode?: 'native' | 'pdf';
 }
 
 export function ProposalWizardEditor({
@@ -69,6 +70,7 @@ export function ProposalWizardEditor({
   onBack,
   onPublishedSuccess,
   onOpenLeadDetails,
+  initialMode = 'native',
 }: ProposalWizardEditorProps) {
   const version = proposal.version;
   const editable = proposal.status === 'draft';
@@ -76,6 +78,7 @@ export function ProposalWizardEditor({
 
   // Stepper state (1 to 7)
   const [currentStep, setCurrentStep] = useState<number>(1);
+  const [editorMode, setEditorMode] = useState(initialMode);
 
   // Form states
   const [title, setTitle] = useState(version?.title || 'Proposta em preparação');
@@ -119,6 +122,8 @@ export function ProposalWizardEditor({
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
 
   const documents = version?.documents || [];
+  const pdfMode = editorMode === 'pdf' && editable && items.length === 0;
+  const [pdfReview, setPdfReview] = useState(false);
 
   // Computed total
   const itemsTotalCents = items.reduce(
@@ -214,6 +219,7 @@ export function ProposalWizardEditor({
   }, [isDirty]);
 
   const requestLeave = () => {
+    if (busy) return;
     if (isDirty) setPendingConfirmation('leave');
     else onBack();
   };
@@ -247,6 +253,7 @@ export function ProposalWizardEditor({
 
   // Publish / Send proposal
   const handlePublish = async () => {
+    if (busy || !editable || publicationIssues.length > 0) return;
     setBusy('publish');
     setError(null);
     try {
@@ -297,7 +304,15 @@ export function ProposalWizardEditor({
 
   // Document Upload
   const handleUploadDocument = async (file?: File) => {
-    if (!file || !version) return;
+    if (!file || !version || busy || !editable) return;
+    if (!/\.pdf$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024) {
+      setError('Selecione um PDF válido de até 10 MB.');
+      return;
+    }
+    if (documents.length >= 10) {
+      setError('Limite de 10 documentos por versão.');
+      return;
+    }
     setBusy('upload');
     setError(null);
     try {
@@ -376,6 +391,9 @@ export function ProposalWizardEditor({
       stepTarget: 4,
     });
   }
+  if (pdfMode && !title.trim()) {
+    publicationIssues.push({ message: 'Informe o título da proposta.', stepTarget: 1 });
+  }
   if (effectiveTotalCents <= 0) {
     publicationIssues.push({
       message: 'O valor total da proposta deve ser maior que zero.',
@@ -426,7 +444,7 @@ export function ProposalWizardEditor({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-black text-slate-950 sm:text-lg">
-                {editable ? 'Editar proposta' : 'Visualizar proposta'}
+                {pdfMode ? 'Enviar meu PDF' : editable ? 'Editar proposta' : 'Visualizar proposta'}
               </h1>
               <span
                 className={cn(
@@ -479,8 +497,17 @@ export function ProposalWizardEditor({
         </div>
       </div>
 
+      {editable && items.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-1">
+          <span className="text-xs font-medium text-slate-600">{pdfMode ? 'Proposta em PDF próprio' : 'Editor completo'}</span>
+          <button type="button" disabled={busy !== null} onClick={() => { setEditorMode(pdfMode ? 'native' : 'pdf'); setPdfReview(false); }}
+            className="min-h-12 rounded-lg px-2 text-xs font-semibold text-blue-700 focus-visible:ring-2 focus-visible:ring-ring">
+            {pdfMode ? 'Usar editor completo' : 'Enviar meu PDF'}
+          </button>
+        </div>
+      )}
       {/* Stepper Navigation (1 to 7) */}
-      <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-6">
+      {!pdfMode && <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-6">
         <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar pb-1">
           {stepsList.map((st) => {
             const isActive = currentStep === st.num;
@@ -528,6 +555,8 @@ export function ProposalWizardEditor({
         </div>
       </div>
 
+      }
+
       {/* Notifications / Alerts */}
       {error && (
         <div
@@ -551,6 +580,54 @@ export function ProposalWizardEditor({
 
       {/* Main Step Content */}
       <div className="flex-1 px-4 py-6 sm:px-6 max-w-4xl mx-auto w-full pb-6">
+        {pdfMode ? (
+          <section data-testid="external-pdf-editor" className="space-y-3">
+            <div className="rounded-xl border border-slate-200 p-3">
+              <p className="text-xs text-slate-600">Destinatário</p>
+              <p className="break-words text-sm font-semibold">{proposal.lead?.name || 'Comprador da oportunidade'}</p>
+            </div>
+            <label className="block space-y-1 text-sm font-medium">Título da proposta
+              <input value={title} onChange={e => { setTitle(e.target.value); setPdfReview(false); }} disabled={busy !== null} className="block min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
+            </label>
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+              <label className="block min-w-0 space-y-1 text-sm font-medium">Valor total (R$)
+                <input inputMode="decimal" value={documentTotal} onChange={e => { setDocumentTotal(e.target.value); setPdfReview(false); }} disabled={busy !== null} className="block min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
+              </label>
+              <label className="block min-w-0 space-y-1 text-sm font-medium">Validade
+                <input type="date" value={validUntil} onChange={e => { setValidUntil(e.target.value); setPdfReview(false); }} disabled={busy !== null} className="block min-h-12 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-base" />
+              </label>
+            </div>
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <h2 className="text-sm font-semibold">Documento comercial</h2>
+              <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-blue-300 p-2 text-sm font-medium text-blue-800 focus-within:ring-2 focus-within:ring-ring">
+                {busy === 'upload' ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Upload className="h-5 w-5 shrink-0" />}
+                <span>{busy === 'upload' ? 'Enviando e verificando PDF…' : 'Selecionar PDF'}</span>
+                <input aria-label="Selecionar PDF externo" type="file" accept=".pdf,application/pdf" disabled={busy !== null || documents.length >= 10}
+                  onChange={e => { setPdfReview(false); void handleUploadDocument(e.target.files?.[0]); e.currentTarget.value = ''; }} className="sr-only" />
+              </label>
+              <p className="text-xs text-slate-600" role="status">{documents.length}/10 anexos · até 10 MB por arquivo · verificação no servidor</p>
+              {documents.map(doc => (
+                <div key={doc.id} className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
+                  <FileText className="h-5 w-5 shrink-0 text-slate-600" aria-hidden="true" />
+                  <div className="min-w-0 flex-1"><p className="break-all text-sm font-medium">{doc.filename}</p><p className="text-xs text-slate-600">{(doc.byte_size / 1048576).toFixed(1)} MB</p></div>
+                  <a className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-blue-700" href={companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, doc.id, companyId, true)} target="_blank" rel="noreferrer" aria-label={`Visualizar ${doc.filename}`}><Eye className="h-4 w-4" /></a>
+                  <button type="button" disabled={busy !== null} className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-rose-700" onClick={() => { setPdfReview(false); void handleRemoveDocument(doc.id); }} aria-label={`Remover ${doc.filename}`}><Trash2 className="h-4 w-4" /></button>
+                </div>
+              ))}
+            </div>
+            {publicationIssues.length > 0 && <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700"><p className="font-semibold">Antes de enviar</p>{publicationIssues.map(issue => <p key={issue.message}>{issue.message}</p>)}</div>}
+            {pdfReview && (
+              <div role="region" aria-label="Revisão do PDF" className="rounded-xl border border-blue-200 p-3 space-y-1">
+                <h2 className="text-base font-semibold">Revisar proposta</h2>
+                <p className="break-words text-sm">{title}</p>
+                <p className="text-sm">{proposal.lead?.name || 'Comprador da oportunidade'}</p>
+                <p className="font-semibold">{formatBrlCurrency(effectiveTotalCents, false)}</p>
+                <p className="text-xs">Validade: {validUntil} · {documents.length} PDF(s)</p>
+                <p className="text-xs text-slate-600">O envio publica esta versão para o comprador. Alterações posteriores exigem nova versão.</p>
+              </div>
+            )}
+          </section>
+        ) : <>
         {/* ================= STEP 1: IDENTIFICAÇÃO ================= */}
         {currentStep === 1 && (
           <div className="space-y-6">
@@ -1230,11 +1307,17 @@ export function ProposalWizardEditor({
             </div>
           </div>
         )}
+        </>}
       </div>
 
       {/* Barra de ações fixa no rodapé do próprio painel (não cobre a sidebar global) */}
       <div className="sticky bottom-0 z-20 border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+        {pdfMode ? (
+          <div className="mx-auto grid max-w-4xl grid-cols-2 gap-2">
+            <button type="button" disabled={busy !== null} onClick={() => void handleSaveDraft()} className="min-h-12 rounded-lg border border-slate-300 px-2 text-sm font-semibold disabled:opacity-50">{busy === 'save' ? 'Salvando…' : 'Salvar rascunho'}</button>
+            <button type="button" disabled={busy !== null || publicationIssues.length > 0} onClick={() => pdfReview ? setPendingConfirmation('publish-pdf') : setPdfReview(true)} className="min-h-12 rounded-lg bg-blue-700 px-2 text-sm font-semibold text-white disabled:opacity-50">{busy === 'publish' ? 'Enviando…' : pdfReview ? 'Enviar proposta' : 'Revisar proposta'}</button>
+          </div>
+        ) : <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
           {/* Back button */}
           <button
             type="button"
@@ -1295,7 +1378,7 @@ export function ProposalWizardEditor({
               </button>
             ) : null}
           </div>
-        </div>
+        </div>}
       </div>
 
       <AlertDialog
@@ -1310,6 +1393,7 @@ export function ProposalWizardEditor({
               {pendingConfirmation === 'leave' && 'Sair sem salvar?'}
               {pendingConfirmation === 'withdraw' && 'Retirar proposta?'}
               {pendingConfirmation === 'version' && 'Criar nova versão?'}
+              {pendingConfirmation === 'publish-pdf' && 'Enviar proposta ao comprador?'}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingConfirmation === 'leave' &&
@@ -1318,6 +1402,7 @@ export function ProposalWizardEditor({
                 'O comprador deixará de poder aceitar esta proposta. Esta ação não pode ser desfeita.'}
               {pendingConfirmation === 'version' &&
                 'Será criado um novo rascunho. A versão publicada continua no histórico do comprador.'}
+              {pendingConfirmation === 'publish-pdf' && 'O PDF e os dados comerciais serão publicados nesta versão. Confira o destinatário antes de confirmar.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1329,11 +1414,13 @@ export function ProposalWizardEditor({
                 if (action === 'leave') onBack();
                 if (action === 'withdraw') void handleWithdraw();
                 if (action === 'version') void handleCreateVersion();
+                if (action === 'publish-pdf') void handlePublish();
               }}
             >
               {pendingConfirmation === 'leave' && 'Descartar alterações'}
               {pendingConfirmation === 'withdraw' && 'Retirar proposta'}
               {pendingConfirmation === 'version' && 'Criar versão'}
+              {pendingConfirmation === 'publish-pdf' && 'Confirmar envio'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
