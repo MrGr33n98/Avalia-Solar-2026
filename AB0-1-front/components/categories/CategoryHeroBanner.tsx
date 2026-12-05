@@ -14,20 +14,20 @@ export function CategoryHeroBanner({ name, slug, parentSlug }: Props) {
   const family = resolveBannerFamily(slug, parentSlug);
   const artwork = familyArtwork[family];
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showArtwork = Boolean(artwork && failedSrc !== artwork?.desktop);
+  const showArtwork = Boolean(artwork && failedSrc !== artwork.desktop);
   const copy = bannerCopy[locale];
 
   return (
     <div data-testid="category-branding-banner" data-branding-family={family}
       className="relative isolate grid h-[120px] w-full grid-cols-[minmax(0,65fr)_minmax(0,35fr)] overflow-hidden bg-white sm:h-[152px] md:h-[176px] md:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:h-[196px]">
       <div className="relative z-10 flex min-w-0 flex-col justify-center gap-1 px-3 sm:gap-2 sm:px-6 lg:px-8">
-        <BrandLogo priority className="w-[100px] sm:w-[120px] lg:w-[144px]" sizes="(max-width: 639px) 100px, (max-width: 1023px) 120px, 144px" />
+        <BrandLogo priority className="max-w-full shrink-0 w-[100px] sm:w-[120px] lg:w-[144px]" sizes="(max-width: 639px) 100px, (max-width: 1023px) 120px, 144px" />
         <p className="text-[15px] font-extrabold leading-tight tracking-tight text-slate-950 sm:text-xl lg:text-[28px]">{copy.headline}</p>
         <p className="text-[11px] font-medium leading-snug text-slate-600 sm:text-sm">{copy.description}</p>
       </div>
       <div aria-hidden="true" className="relative min-w-0 overflow-hidden bg-slate-100">
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-white to-slate-200">
-          <CategoryIcon slug={slug} name={name} parentSlug={parentSlug} size="fill" sizeVariant="512" imageClassName="!p-3 sm:!p-5" />
+          {!showArtwork && <CategoryIcon slug={slug} name={name} parentSlug={parentSlug} size="fill" sizeVariant="512" imageClassName="!p-3 sm:!p-5" />}
         </div>
         {showArtwork && artwork && (
           <picture className="absolute inset-0">
