@@ -224,8 +224,8 @@ export default function AttributionOverview({
         </p>
       )}
 
-      {isExpanded ? (
-        <div id="attribution-overview-details" className="space-y-5 pt-2">
+      <div id="attribution-overview-details" hidden={!isExpanded} className="space-y-3 pt-2">
+      {isExpanded && <>
           <div className="grid gap-5 lg:grid-cols-2">
             <div>
               <h3 className="mb-2 text-sm font-semibold">Fontes de tráfego</h3>
@@ -338,8 +338,8 @@ export default function AttributionOverview({
               )}
             </div>
           </div>
-        </div>
-      ) : null}
+      </>}
+      </div>
     </section>
   );
 }
