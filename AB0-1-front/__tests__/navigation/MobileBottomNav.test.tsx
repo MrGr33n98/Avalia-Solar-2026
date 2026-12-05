@@ -180,6 +180,8 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
     mockPathname = '/categories';
     const { rerender } = render(<MobileBottomNav />);
     expect(screen.getByTestId('category-assistant-slot')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('mobile-bottom-nav')).toHaveClass('glass-surface', 'backdrop-blur-[18px]', 'backdrop-saturate-[1.8]', 'rounded-full');
+    expect(screen.getByTestId('mobile-nav-lens')).toHaveClass('transition-[left]', 'duration-[380ms]', 'motion-reduce:transition-none');
     expect(screen.getByTestId('mobile-nav-explore')).toHaveAttribute('aria-current','page');
     mockPathname = '/companies';
     rerender(<MobileBottomNav />);
