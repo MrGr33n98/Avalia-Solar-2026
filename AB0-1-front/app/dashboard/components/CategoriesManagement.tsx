@@ -886,8 +886,7 @@ export default function CategoriesManagement({
       {/* HEADER                                                             */}
       {/* ------------------------------------------------------------------ */}
 
-      <header className="relative overflow-hidden rounded-[26px] border border-slate-200/80 bg-white px-5 py-5 shadow-[0_10px_36px_rgba(15,23,42,0.035)] sm:px-6">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-blue-100/50 blur-3xl" />
+      <header className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
 
         <div className="relative flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -907,7 +906,7 @@ export default function CategoriesManagement({
                 Categorias da sua empresa
               </h2>
 
-              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+              <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
                 Selecione as categorias que melhor
                 representam os serviços oferecidos.
                 Alterações são enviadas para aprovação
@@ -959,18 +958,18 @@ export default function CategoriesManagement({
             </div>
 
             <div>
-              <h3 className="text-sm font-bold text-slate-950">
+              <h3 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                 Resumo da seleção
               </h3>
 
-              <p className="mt-1 text-sm font-semibold text-slate-700">
+              <p className="mt-1 text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                 {selectedIds.length}{' '}
                 {selectedIds.length === 1
                   ? 'categoria selecionada'
                   : 'categorias selecionadas'}
               </p>
 
-              <p className="mt-1 text-xs font-medium text-slate-500">
+              <p className="mt-1 text-xs font-medium text-[hsl(var(--dashboard-muted))]">
                 Limite do plano: {categoryLimitLabel}
               </p>
             </div>
