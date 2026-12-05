@@ -433,6 +433,7 @@ function ComparePageContent() {
                   searchError={searchQuery.isError}
                   canAddMore={canAddMore}
                   onAdd={handleAdd}
+                  onReplace={handleReplace}
                   onRemove={removeFromComparison}
                   onClear={clearComparison}
                 />
@@ -661,6 +662,7 @@ interface SearchPanelProps {
   searchError: boolean;
   canAddMore: boolean;
   onAdd: (company: CompareCompany) => void;
+  onReplace: (id: number, replacement: CompareCompany) => void;
   onRemove: (id: number) => void;
   onClear: () => void;
 }
@@ -675,6 +677,7 @@ function CompanySearchPanel({
   searchError,
   canAddMore,
   onAdd,
+  onReplace,
   onRemove,
 }: SearchPanelProps) {
   const { t } = useCompareCopy();
@@ -687,7 +690,7 @@ function CompanySearchPanel({
       aria-labelledby="company-search-title"
     >
       <h2 id="company-search-title" className="text-base font-bold text-slate-950">
-        {t('Adicionar empresa')}
+        {t(canAddMore ? 'Adicionar empresa' : 'Substituir empresa')}
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-slate-500">
         {t('Busque e selecione até {max} empresas para comparar lado a lado.', { max: maxComparison })}
@@ -717,11 +720,7 @@ function CompanySearchPanel({
       </div>
 
       {!canAddMore && (
-        <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/80 p-3 text-xs leading-relaxed text-blue-900">
-          <strong>{t('Limite de empresas atingido ({max}).', { max: maxComparison })}</strong>
-          <br />
-          {t('Remova uma empresa para adicionar outra.')}
-        </div>
+        <p className="mt-2 text-xs text-slate-600">{t('Escolha uma empresa para substituir.')}</p>
       )}
 
       {query.trim().length >= 2 && (
@@ -754,7 +753,12 @@ function CompanySearchPanel({
                   </span>
                 </span>
               </div>
-              <CompareCheckboxControl
+              {!canAddMore && !selectedCompanies.some(c => c.id === company.id) ? (
+                <select aria-label={`${t('Substituir empresa')}: ${company.name}`} value="" onChange={event => { const id = Number(event.target.value); if (selectedCompanies.some(c => c.id === id)) onReplace(id, company); }} className="min-h-11 max-w-[45%] min-w-0 rounded-lg border border-slate-200 bg-white px-1 text-xs text-slate-700">
+                  <option value="" disabled>{t('Substituir empresa')}</option>
+                  {selectedCompanies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              ) : <CompareCheckboxControl
                 companyName={company.name}
                 checked={selectedCompanies.some((c) => c.id === company.id)}
                 disabled={!selectedCompanies.some((c) => c.id === company.id) && !canAddMore}
@@ -763,7 +767,7 @@ function CompanySearchPanel({
                   else onRemove(company.id);
                 }}
                 density="compact"
-              />
+              />}
             </div>
           ))}
         </div>

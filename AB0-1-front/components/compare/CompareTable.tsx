@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { track } from '@/lib/analytics/lazy';
+import { hasAnalyticsConsent } from '@/lib/analytics/consent';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { compareWarrantyLabel } from '@/lib/i18n/compare-copy';
 import { CheckCircle2, ChevronDown, MinusCircle, Star, X, ShieldCheck, Headphones, MapPin, Layers, LayoutGrid } from 'lucide-react';
@@ -234,6 +236,8 @@ function DisplayValue({ value, suffix = '', localizedValue = false, warranty = f
   );
 }
 
+const isKnown = (value: Value) => value !== null && value !== undefined && value !== '';
+
 const groupIcons = { rating: Star, trust: ShieldCheck, service: Headphones, coverage: MapPin, commercial: Layers, specialties: LayoutGrid };
 
 function hasKnownDifference(criterion: Criterion, companies: CompareCompany[]): boolean {
@@ -258,12 +262,32 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
   const [mode, setMode] = useState<CompareMode>('comparison');
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [seenGroups, setSeenGroups] = useState<string[]>([]);
+  const [priorities, setPriorities] = useState<string[]>([]);
+  const [showPriorities, setShowPriorities] = useState(false);
+  const recorded = useRef(new Set<string>());
+  const orderedGroups = [...groups].sort((a, b) => (priorities.includes(a.id) ? priorities.indexOf(a.id) : groups.length) - (priorities.includes(b.id) ? priorities.indexOf(b.id) : groups.length));
+  const visibleGroups = orderedGroups.filter(group => mode !== 'differences' || group.criteria.some(criterion => hasKnownDifference(criterion, companies)));
+  const record = (event: string, detail: string, extra: Record<string, unknown> = {}) => {
+    const ids = companies.map(company => company.id).filter(id => Number.isSafeInteger(id) && id > 0);
+    if (ids.length < 2 || !hasAnalyticsConsent()) return;
+    const key = `${event}:${detail}`;
+    if (recorded.current.has(key)) return;
+    recorded.current.add(key);
+    track(event, { source: 'compare_page', compared_company_ids: ids, comparison_size: ids.length, ...extra });
+  };
+  const openSection = (id: string) => {
+    setOpenGroup(id);
+    setSeenGroups(current => current.includes(id) ? current : [...current, id]);
+    record('comparison_section_opened', id, { section_id: id, mode });
+  };
   const toggleGroup = (id: string) => {
     if (openGroup === id) { setOpenGroup(null); return; }
-    setOpenGroup(id);
-    setSeenGroups((current) => current.includes(id) ? current : [...current, id]);
+    openSection(id);
   };
-  const switchMode = (next: CompareMode) => { setMode(next); setOpenGroup(null); };
+  const switchMode = (next: CompareMode) => {
+    setMode(next); setOpenGroup(null);
+    if (next !== 'comparison') record(next === 'summary' ? 'comparison_summary_viewed' : 'comparison_differences_viewed', next);
+  };
   const modes = [{ id: 'comparison', label: 'Comparação' }, { id: 'summary', label: 'Resumo' }, { id: 'differences', label: 'Diferenças' }] as const;
 
   return (
@@ -406,7 +430,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                   <div role="group" aria-label={t('Modo de comparação')} className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-0.5 sm:p-1">
                     {modes.map((item) => (
                       <button key={item.id} type="button" aria-pressed={mode === item.id}
-                        onClick={() => switchMode(item.id)}
+                        id={`${instanceId}-mode-${item.id}`} onClick={() => switchMode(item.id)}
                         className={`min-h-11 min-w-0 rounded-lg px-1 text-xs font-medium break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${mode === item.id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
                         {t(item.label)}
                       </button>
@@ -419,6 +443,17 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                         <span role="status" className="shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">{t('{count} de {max}', { count: seenGroups.length, max: groups.length })}</span>
                       </div>
                       <p className="text-xs text-slate-600">{t('Toque em um critério para ver os detalhes.')}</p>
+                      <button type="button" aria-expanded={showPriorities} aria-controls={`${instanceId}-priorities`} onClick={() => setShowPriorities(value => !value)} className="min-h-11 text-left text-xs font-semibold text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-600">{t('Personalizar prioridades')} {priorities.length > 0 && `(${priorities.length}/3)`}</button>
+                      <div id={`${instanceId}-priorities`} hidden={!showPriorities} className="space-y-1">
+                        <p className="text-xs text-slate-600">{t('Escolha até três grupos. A ordem muda, não a pontuação das empresas.')}</p>
+                        <div role="group" aria-label={t('Personalizar prioridades')} className="flex flex-wrap gap-1">
+                          {groups.map(group => <button key={group.id} type="button" aria-pressed={priorities.includes(group.id)} disabled={priorities.length >= 3 && !priorities.includes(group.id)} onClick={() => {
+                            const next = priorities.includes(group.id) ? priorities.filter(id => id !== group.id) : [...priorities, group.id];
+                            setPriorities(next); setOpenGroup(null);
+                            record('comparison_priority_selected', next.join(','), { priority_ids: next });
+                          }} className="min-h-11 rounded-md border border-slate-200 px-2 text-xs aria-pressed:border-blue-600 aria-pressed:bg-blue-50 aria-pressed:text-blue-700 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-blue-600">{t(group.label)}</button>)}
+                        </div>
+                      </div>
                       <div role="progressbar" aria-label={t('Critérios explorados')} aria-valuenow={seenGroups.length} aria-valuemin={0} aria-valuemax={groups.length} className="h-1 overflow-hidden rounded-full bg-slate-100">
                         <div className="h-full rounded-full bg-blue-600 motion-safe:transition-all" style={{ width: `${seenGroups.length / groups.length * 100}%` }} />
                       </div>
@@ -429,13 +464,15 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                     <div className="mt-3 space-y-2">
                       <h3 className="text-sm font-semibold text-slate-900">{t('Resumo da comparação')}</h3>
                       <p className="text-xs text-slate-600">{t('Diferenças identificadas nos dados disponíveis, sem ranking automático.')}</p>
-                      {groups.map((group) => {
+                      <p className="text-xs text-slate-600">{t('Seções exploradas: {count} de {max}', { count: seenGroups.length, max: groups.length })}</p>
+                      {orderedGroups.map((group) => {
                         const count = group.criteria.filter((criterion) => hasKnownDifference(criterion, companies)).length;
+                        const known = group.criteria.filter(criterion => companies.every(company => isKnown(criterion.value(company)))).length;
                         return (
-                          <button key={group.id} type="button" onClick={() => { setMode('comparison'); setOpenGroup(group.id); setSeenGroups((current) => current.includes(group.id) ? current : [...current, group.id]); }}
+                          <button key={group.id} type="button" onClick={() => { setMode('comparison'); openSection(group.id); }}
                             className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 text-left text-xs font-medium text-slate-800 focus-visible:ring-2 focus-visible:ring-blue-600">
                             <span>{t(group.label)}</span>
-                            <span className="shrink-0 tabular-nums text-slate-600">{t('{count} de {max}', { count, max: group.criteria.length })} <ChevronDown className="inline h-3.5 w-3.5 -rotate-90" aria-hidden="true" /></span>
+                            <span className="min-w-0 text-right tabular-nums text-slate-600">{t('{count} diferenças · {known}/{max} completos', { count, known, max: group.criteria.length })} <ChevronDown className="inline h-3.5 w-3.5 -rotate-90" aria-hidden="true" /></span>
                           </button>
                         );
                       })}
@@ -444,7 +481,7 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                 </td>
               </tr>
             </tbody>
-            {mode !== 'summary' && groups.map((group) => {
+            {mode !== 'summary' && visibleGroups.map((group, index) => {
               const differences = group.criteria.filter((criterion) => hasKnownDifference(criterion, companies));
               const criteria = mode === 'differences' ? differences : group.criteria;
               if (criteria.length === 0) return null;
@@ -458,6 +495,13 @@ export default function CompareTable({ companies, onRemove, onQuote }: CompareTa
                 contentId={`${instanceId}-comparison-group-${group.id}`}
                 explored={seenGroups.includes(group.id)}
                 differenceCount={differences.length}
+                onNext={() => {
+                  const next = visibleGroups[index + 1];
+                  if (next) openSection(next.id); else switchMode('summary');
+                  const target = next ? `${instanceId}-comparison-group-${next.id}-trigger` : `${instanceId}-mode-summary`;
+                  requestAnimationFrame(() => document.getElementById(target)?.focus());
+                }}
+                nextLabel={index < visibleGroups.length - 1 ? t('Próximo critério') : t('Ver resumo da comparação')}
               />;
             })}
             {mode === 'differences' && !groups.some((group) => group.criteria.some((criterion) => hasKnownDifference(criterion, companies))) && (
@@ -524,6 +568,8 @@ function TableGroup({
   contentId,
   explored,
   differenceCount,
+  onNext,
+  nextLabel,
 }: {
   group: Group;
   companies: CompareCompany[];
@@ -533,6 +579,8 @@ function TableGroup({
   contentId: string;
   explored: boolean;
   differenceCount: number;
+  onNext: () => void;
+  nextLabel: string;
 }) {
   const { t, number } = useCompareCopy();
   const Icon = groupIcons[group.id as keyof typeof groupIcons];
@@ -545,6 +593,7 @@ function TableGroup({
             <button
               type="button"
               aria-expanded={isOpen}
+              id={`${contentId}-trigger`}
               aria-controls={contentId}
               onClick={onToggle}
               className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs sm:text-[13px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
@@ -595,6 +644,7 @@ function TableGroup({
             </td>
           </tr>
         )}
+        {isOpen && <tr className="max-md:block"><td colSpan={companies.length + 1} className="p-2 max-md:block"><button type="button" onClick={onNext} className="min-h-11 w-full rounded-md border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-600">{nextLabel}</button></td></tr>}
       </tbody>
     </>
   );
