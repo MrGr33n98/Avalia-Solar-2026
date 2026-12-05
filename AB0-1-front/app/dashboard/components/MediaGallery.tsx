@@ -556,19 +556,19 @@ function MediaGalleryContent({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-center text-left">
           <div className="pt-2 sm:pt-0">
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Visão geral da biblioteca</span>
-            <p className="text-xs text-slate-500 leading-tight">Total de arquivos armazenados na sua galeria.</p>
+            <p className="text-xs text-[hsl(var(--dashboard-muted))] leading-tight">Total de arquivos armazenados na sua galeria.</p>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
             <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-accent))]">{gallery.photos.length}</h4>
-            <span className="text-xs text-slate-500 font-semibold">Imagens</span>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Imagens</span>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
             <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.videos.length}</h4>
-            <span className="text-xs text-slate-500 font-semibold">Vídeos</span>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Vídeos</span>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
             <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{storageStats.used} GB</h4>
-            <span className="text-xs text-slate-500 font-semibold">Armazenamento usado</span>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Armazenamento usado</span>
           </div>
         </div>
       </div>
@@ -578,7 +578,7 @@ function MediaGalleryContent({
         {/* Sidebar */}
         <div className="lg:col-span-3 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
           {/* Folders List */}
-          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Pastas</span>
               <button 
@@ -616,7 +616,7 @@ function MediaGalleryContent({
           </div>
 
           {/* Storage Meter */}
-          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Armazenamento</span>
             <div className="space-y-2">
               <div className="flex justify-between items-center text-xs font-bold">
