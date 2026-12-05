@@ -109,6 +109,31 @@ describe('Proposal Studio — remediação da auditoria', () => {
     expect(screen.getByRole('button', { name: /Salvar Condições/i })).toBeDisabled();
   });
 
+  it('usa rail único e navegação por teclado nas oito seções', () => {
+    render(<ProposalDetailsPane proposal={baseProposal} {...paneProps} />);
+    const rail = screen.getByTestId('proposal-studio-tab-rail');
+    expect(rail).toHaveClass('flex-nowrap', 'overflow-x-auto');
+    fireEvent.keyDown(within(rail).getByRole('tab', { name: 'Resumo' }), { key: 'End' });
+    expect(within(rail).getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(rail, { key: 'Home' });
+    expect(within(rail).getByRole('tab', { name: 'Resumo' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('usa trilhos compactos em todos os campos e não permite alterar versão publicada', () => {
+    render(<ProposalDetailsPane proposal={sentProposal} {...paneProps} initialTab="formulario" />);
+    const switches = screen.getAllByRole('switch');
+    expect(switches.length).toBeGreaterThan(0);
+    for (const toggle of switches) {
+      expect(toggle).toBeDisabled();
+      expect(toggle).toHaveClass('min-h-12', 'min-w-12');
+      expect(toggle.querySelector('[data-testid="compact-switch-track"]')).toHaveClass('h-6', 'w-11');
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Condições Comerciais' }));
+    expect(screen.getByLabelText('Validade da Proposta')).toBeDisabled();
+    expect(screen.getByLabelText('Formas de Pagamento Aceitas')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Notas internas (visíveis só para sua equipe)')).toHaveAttribute('readonly');
+  });
+
   it('envia a proposta só depois de confirmar em diálogo (sem confirm nativo)', async () => {
     const confirmSpy = jest.spyOn(window, 'confirm');
     (companyMarketplaceProposalsApi.send as jest.Mock).mockResolvedValue({ proposal: sentProposal });

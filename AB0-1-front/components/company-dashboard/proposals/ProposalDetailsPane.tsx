@@ -18,6 +18,7 @@ import {
   Send,
   Check,
   SlidersHorizontal,
+  MoreHorizontal,
   Info,
 } from 'lucide-react';
 import { companyMarketplaceProposalsApi, type MarketplaceProposal } from '@/lib/api';
@@ -38,6 +39,7 @@ import {
 } from '@/lib/proposals/domain';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -154,6 +156,10 @@ export function ProposalDetailsPane({
   const lead = proposal.lead;
   const isDraft = proposal.status === 'draft';
   const documents = currentVersion?.documents || [];
+  const today = new Date();
+  const localDate = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  const validity = currentVersion?.valid_until || proposal.expires_at;
+  const validityElapsed = !!validity && /^\d{4}-\d{2}-\d{2}/.test(validity) && validity.slice(0, 10) < localDate;
 
   // Salvar estado do Studio persistindo nos terms da versão
   const handleSaveStudio = async (
@@ -379,7 +385,7 @@ export function ProposalDetailsPane({
                 type="button"
                 onClick={() => setShowConfirmNewVersion(true)}
                 disabled={isCreatingVersion}
-                className="inline-flex items-center gap-1.5 min-h-12 rounded-lg border border-border bg-background px-2 text-xs font-medium text-primary hover:bg-blue-50 transition-colors shadow-sm disabled:opacity-50"
+                className="hidden min-h-12 items-center gap-1.5 rounded-lg border border-border bg-background px-2 text-xs font-medium text-primary hover:bg-muted transition-colors disabled:opacity-50 lg:inline-flex"
               >
                 {isCreatingVersion ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -388,6 +394,16 @@ export function ProposalDetailsPane({
                 )}
                 <span>Criar nova versão</span>
               </button>
+            )}
+            {!isDraft && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label="Mais ações da proposta" className="flex min-h-12 min-w-12 items-center justify-center rounded-lg border border-border text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={isCreatingVersion} onSelect={() => setShowConfirmNewVersion(true)} className="min-h-12 gap-2"><Plus className="h-4 w-4" aria-hidden="true" /> Criar nova versão</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>
@@ -416,7 +432,14 @@ export function ProposalDetailsPane({
         <div
           role="tablist"
           aria-label="Seções da proposta"
-          ref={railRef} data-testid="proposal-studio-tab-rail" className="mt-2 flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain border-t border-border"
+          ref={railRef} data-testid="proposal-studio-tab-rail" onKeyDown={event => {
+            const index = studioTabs.findIndex(tab => tab.id === activeTab);
+            const next = event.key === "ArrowRight" ? (index + 1) % studioTabs.length : event.key === "ArrowLeft" ? (index + studioTabs.length - 1) % studioTabs.length : event.key === "Home" ? 0 : event.key === "End" ? studioTabs.length - 1 : -1;
+            if (next < 0) return;
+            event.preventDefault();
+            setActiveTab(studioTabs[next].id);
+            railRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus({ preventScroll: true });
+          }} className="mt-2 flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain border-t border-border"
         >
           {studioTabs.map((tab) => (
             <button
@@ -425,6 +448,7 @@ export function ProposalDetailsPane({
               role="tab"
               id={`proposal-tab-${tab.id}`}
               aria-selected={activeTab === tab.id}
+              tabIndex={activeTab === tab.id ? 0 : -1}
               aria-controls="proposal-tabpanel"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
@@ -725,7 +749,7 @@ export function ProposalDetailsPane({
             </div>
 
             {/* Adicionar Campo Personalizado Form Inline */}
-            {isAddingField && (
+            {isDraft && isAddingField && (
               <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3 animate-in fade-in">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900">
                   Novo Campo Personalizado
@@ -1386,7 +1410,7 @@ export function ProposalDetailsPane({
                   Validade da Proposta
                 </label>
                 <input
-                  id="studio-validity" readOnly={!isDraft}
+                  id="studio-validity" readOnly={!isDraft} disabled={!isDraft}
                   type="date"
                   value={studioState.validityDate}
                   onChange={(e) =>
@@ -1397,6 +1421,7 @@ export function ProposalDetailsPane({
                 <p className="text-xs text-slate-400 mt-1">
                   Data limite para aprovação pelo comprador
                 </p>
+                {!isDraft && validityElapsed && <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">Prazo de validade encerrado.</p>}
               </div>
 
               <div>
@@ -1435,7 +1460,7 @@ export function ProposalDetailsPane({
               </div>
 
               <div className="sm:col-span-2 flex min-w-0 items-center justify-between rounded-lg border border-border bg-background p-2">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-2">
                   <Switch compact
                     checked={studioState.displayConditionsOnDoc}
                     disabled={!isDraft}
