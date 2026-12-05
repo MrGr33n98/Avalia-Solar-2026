@@ -371,6 +371,11 @@ function LiveInboxWorkspace() {
     }
   }, [draft, selectedId]);
 
+  const sortedItems = useMemo(() => [...items].sort((a, b) => {
+    if (sortOrder === 'unread' && Boolean(a.unread_count) !== Boolean(b.unread_count)) return Number(Boolean(b.unread_count)) - Number(Boolean(a.unread_count));
+    return Date.parse(b.updated_at) - Date.parse(a.updated_at);
+  }), [items, sortOrder]);
+
   // Current selected item
   const selectedItem = useMemo(
     () => items.find((item) => item.id === selectedId) || null,
@@ -433,7 +438,7 @@ function LiveInboxWorkspace() {
           setChannelsStatus(response.channels_status);
 
           // Auto-select first real item if desktop and none selected
-          if (!selectedId && response.items.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1200) {
+          if (!selectedId && response.items.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1280) {
             if (!selectionRef.current) { selectionRef.current = response.items[0].id; setSelectedId(response.items[0].id); }
           }
         }
@@ -474,6 +479,7 @@ function LiveInboxWorkspace() {
     if (!companyId || !selectedItem) {
       setThreadMessages([]);
       setActivities([]);
+      setLoadingMessages(false);
       return;
     }
 
@@ -840,7 +846,7 @@ function LiveInboxWorkspace() {
       {/* Main Canvas Area - Pinned to 100% viewport */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col h-full overflow-hidden md:pl-[var(--enterprise-sidebar-width,64px)]">
         {/* Canonical Dashboard Navbar (Maintained as requested) */}
-        <div className={cn('shrink-0', selectedId && 'hidden lg:block')}>
+        <div className={cn('shrink-0', selectedId && 'hidden xl:block')}>
         <DashboardToolbar
           company={activeCompany ? { name: activeCompany.name, plan_tier: activeCompany.plan_tier } : null}
           onTabChange={(tabId) => {
@@ -857,7 +863,7 @@ function LiveInboxWorkspace() {
 
         </div>
         {/* Page Title & Subtitle Banner - Compact */}
-        <div data-testid="inbox-list-heading" className={cn("px-3 md:px-6 pt-1 pb-1.5 flex min-w-0 items-center justify-between gap-2 shrink-0", selectedId && "hidden lg:flex")}>
+        <div data-testid="inbox-list-heading" className={cn("px-3 md:px-6 pt-1 pb-1.5 flex min-w-0 items-center justify-between gap-2 shrink-0", selectedId && "hidden xl:flex")}>
           <div>
             <h1 className="text-[22px] font-semibold text-[hsl(var(--dashboard-ink))] tracking-tight leading-tight">
               {t('Mensagens')}
@@ -894,7 +900,7 @@ function LiveInboxWorkspace() {
         </div>
 
         {/* Action & Filter Bar (Sub-Header) - Compact */}
-        <div data-testid="inbox-list-controls" className={cn("px-3 md:px-6 pb-2 flex min-w-0 flex-col lg:flex-row lg:items-center justify-between gap-2 shrink-0", selectedId && "hidden lg:flex")}>
+        <div data-testid="inbox-list-controls" className={cn("px-3 md:px-6 pb-2 flex min-w-0 flex-col lg:flex-row lg:items-center justify-between gap-2 shrink-0", selectedId && "hidden xl:flex")}>
           {/* Real Filter Pills */}
           <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 sm:pb-0">
             {filterTabs.map((tab) => {
@@ -953,7 +959,7 @@ function LiveInboxWorkspace() {
               type="button"
               onClick={() => setSortOrder((prev) => (prev === 'recent' ? 'unread' : 'recent'))}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors shadow-2xs"
-              aria-label="Alternar ordenação das conversas" title="Alternar ordenação"
+              aria-label={sortOrder === "recent" ? "Ordenar por não lidas" : "Ordenar por recentes"} title="Alternar ordenação" aria-pressed={sortOrder === "unread"}
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
@@ -971,15 +977,15 @@ function LiveInboxWorkspace() {
         </div>
 
         {/* Master 3-Column Card Container */}
-        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", selectedId ? "lg:px-4 lg:pb-2.5" : "px-3 pb-2.5 md:px-6")}>
-          <div className={cn("grid h-full min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden bg-white lg:grid-cols-[minmax(220px,290px)_minmax(0,1fr)_minmax(240px,305px)] xl:grid-cols-[310px_minmax(0,1fr)_325px]", selectedId ? "lg:rounded-xl lg:border lg:border-slate-200" : "rounded-xl border border-slate-200")}>
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", selectedId ? "xl:px-4 xl:pb-2.5" : "px-3 pb-2.5 md:px-6")}>
+          <div className={cn("grid h-full min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden bg-white xl:grid-cols-[minmax(220px,270px)_minmax(0,1fr)_minmax(220px,270px)] 2xl:grid-cols-[310px_minmax(0,1fr)_325px]", selectedId ? "xl:rounded-xl xl:border xl:border-slate-200" : "rounded-xl border border-slate-200")}>
             {/* ========================================================= */}
             {/* COLUMN 1: Conversation List */}
             {/* ========================================================= */}
             <section
               className={cn(
                 'min-h-0 flex flex-col border-r border-slate-200 bg-white',
-                selectedId && 'hidden lg:flex'
+                selectedId && 'hidden xl:flex'
               )}
               aria-label="Lista de conversas"
             >
@@ -1047,7 +1053,7 @@ function LiveInboxWorkspace() {
                   </div>
                 ) : items.length > 0 ? (
                   <>
-                    {items.map((item) => (
+                    {sortedItems.map((item) => (
                       <ThreadCard
                         key={item.id}
                         item={item}
@@ -1103,7 +1109,7 @@ function LiveInboxWorkspace() {
             <section
               className={cn(
                 'min-h-0 min-w-0 flex flex-col bg-white',
-                !selectedId && 'hidden lg:flex'
+                !selectedId && 'hidden xl:flex'
               )}
               aria-label="Conversa ativa"
             >
@@ -1117,7 +1123,7 @@ function LiveInboxWorkspace() {
                         type="button"
                         onClick={() => selectThread(null)}
                         disabled={sending || uploading}
-                        className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden"
+                        className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 xl:hidden"
                         aria-label="Voltar para a lista"
                       >
                         <ArrowLeft className="h-4 w-4" />
@@ -1154,7 +1160,7 @@ function LiveInboxWorkspace() {
                     </div>
 
                     {/* Header Action Buttons */}
-                    <div className="hidden shrink-0 items-center gap-2 lg:flex">
+                    <div className="hidden shrink-0 items-center gap-2 2xl:flex">
                       {whatsappLink && (
                         <a
                           href={whatsappLink}
@@ -1187,7 +1193,7 @@ function LiveInboxWorkspace() {
                       </button>
 
                     </div>
-                    <button type="button" onClick={() => setDetailsOpen(true)} aria-label="Detalhes e ações da conversa" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-700 focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>
+                    <button type="button" onClick={() => setDetailsOpen(true)} aria-label="Detalhes e ações da conversa" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-700 focus-visible:ring-2 focus-visible:ring-ring 2xl:hidden"><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>
                   </div>
 
                   {/* Proposal Banner inside thread (if proposal reference exists) */}
@@ -1379,7 +1385,7 @@ function LiveInboxWorkspace() {
             {/* COLUMN 3: Right Contextual Panel */}
             {/* ========================================================= */}
             <aside
-              className="hidden min-h-0 h-full border-l border-slate-200 bg-white lg:flex lg:flex-col overflow-hidden"
+              className="hidden min-h-0 h-full border-l border-slate-200 bg-white xl:flex xl:flex-col overflow-hidden"
               aria-label="Detalhes da oportunidade"
             >
               {selectedItem ? (
