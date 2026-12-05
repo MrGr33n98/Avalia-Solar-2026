@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 const staging = process.env.PLAYWRIGHT_TEST_BASE_URL;
 test.describe('Category discovery native density',()=>{
   test.skip(!staging,'Set PLAYWRIGHT_TEST_BASE_URL to a deployed staging branch.');
-  for(const width of [320,360,390,430,768,1440]){
+  for(const width of [320,360,375,390,430,768,1440]){
     test('geometry and navigation at '+width,async({page})=>{
       await page.setViewportSize({width,height:844});
       await page.goto('/categories',{waitUntil:'domcontentloaded'});
@@ -41,11 +41,18 @@ test.describe('Category discovery native density',()=>{
           return l&&e ? Math.max(Math.abs(l.x-e.x),Math.abs(l.width-e.width)) : 100;
         }).toBeLessThanOrEqual(1);
         await expect(page.getByTestId('mobile-bottom-nav')).toHaveCSS('backdrop-filter',/blur\(18px\)/);
-        const assistant=page.getByTestId('category-assistant-launcher');
-        if(await assistant.count()){
-          await expect(assistant).toBeVisible();
-          await expect(page.locator('[data-chat-widget] > button')).toHaveCount(0);
-        }
+        const nav=page.getByTestId('mobile-bottom-nav');
+        const entries=nav.locator('a[data-testid^="mobile-nav-"], button[data-testid^="mobile-nav-"]');
+        await expect(entries).toHaveCount(4);
+        await expect(nav.getByTestId('category-assistant-slot')).toHaveCount(0);
+        await expect(nav.getByTestId('category-assistant-launcher')).toHaveCount(0);
+        await expect.poll(async()=>entries.evaluateAll(els=>{
+          const parent=els[0].closest('nav')!.getBoundingClientRect();
+          const boxes=els.map(el=>el.getBoundingClientRect());
+          return boxes.every(b=>b.width>0 && b.height>=44 && Math.abs(b.y-boxes[0].y)<=1 &&
+            Math.abs(b.width-boxes[0].width)<=1 && b.left>=parent.left-1 && b.right<=parent.right+1 &&
+            b.top>=parent.top-1 && b.bottom<=parent.bottom+1);
+        })).toBe(true);
       }
     });
   }
