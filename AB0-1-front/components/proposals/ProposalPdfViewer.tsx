@@ -6,14 +6,31 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 
 export type ProposalPdfSource = { filename: string; previewUrl: string; downloadUrl: string; proposalPath?: string };
 
+/** Share only a same-origin workspace route, not a private document URL. */
+export function resolveProposalShareUrl(path: string | undefined, origin: string): string | null {
+  if (!path || !path.startsWith('/') || path.startsWith('//')) return null;
+  try {
+    const url = new URL(path, origin);
+    if (url.origin !== origin || !['/dashboard/proposals', '/review-dashboard/proposals'].includes(url.pathname)) return null;
+    const id = url.searchParams.get(url.pathname === '/dashboard/proposals' ? 'id' : 'proposal');
+    if (!id || !Array.from(id).every(char => char >= '0' && char <= '9')) return null;
+    // Keep only supported identifiers, dropping any token or arbitrary query value.
+    const result = new URL(url.pathname, origin);
+    result.searchParams.set(url.pathname === '/dashboard/proposals' ? 'id' : 'proposal', id);
+    const company = url.searchParams.get('company_id');
+    if (url.pathname === '/dashboard/proposals' && company && Array.from(company).every(char => char >= '0' && char <= '9')) result.searchParams.set('company_id', company);
+    return result.href;
+  } catch { return null; }
+}
+
 /** URLs must originate from the authenticated proposal document API. No public links or cached blobs. */
 export function ProposalPdfFrame({ source }: { source: ProposalPdfSource }) {
   const [failed, setFailed] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
   const shareProposal = async () => {
-    if (!source.proposalPath || !/^\\/(dashboard|review-dashboard)\\/proposals\\?/.test(source.proposalPath)) return;
+    const url = resolveProposalShareUrl(source.proposalPath, window.location.origin);
+    if (!url) return;
     // Share the authenticated workspace route, never the document/blob URL.
-    const url = new URL(source.proposalPath, window.location.origin).href;
     try {
       if (navigator.share) await navigator.share({ title: 'Proposta Avalia Solar', url });
       else if (navigator.clipboard) { await navigator.clipboard.writeText(url); setShareStatus('Link de acesso copiado. O destinatário precisa ter permissão.'); }
