@@ -80,6 +80,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 
 
 
+function safeAttachmentUrl(raw: string): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw, window.location.origin);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+
 const EMPTY_COUNTS: UnifiedInboxCounts = { all: 0, unread: 0, waiting_reply: 0, archived: 0 };
 
 type FilterType = 'all' | 'unread' | 'waiting_reply' | 'archived';
@@ -330,6 +338,7 @@ function LiveInboxWorkspace() {
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [media, setMedia] = useState<{ url: string; filename: string; content_type: string } | null>(null);
 
   // Modals
   const [savedRepliesOpen, setSavedRepliesOpen] = useState(false);
@@ -354,7 +363,7 @@ function LiveInboxWorkspace() {
     if (sendingRef.current || uploadLock.current || id === selectedId) return;
     if (selectedId) { draftsRef.current[selectedId] = draft; if (timelineRef.current) messageScrolls.current[selectedId] = timelineRef.current.scrollTop; }
     restoreScroll.current = id ? messageScrolls.current[id] ?? null : null;
-    setMessageCursor(null); setLoadingEarlier(false); setNearBottom(true);
+    setMessageCursor(null); setLoadingEarlier(false); setNearBottom(true); setMedia(null);
     selectionRef.current = id;
     threadRequest.current += 1;
     setThreadMessages([]);
@@ -1165,9 +1174,7 @@ function LiveInboxWorkspace() {
                       </div>
                       {selectedItem.marketplace_proposal_id && (
                         <a
-                          href={`/dashboard/proposals?id=${selectedItem.marketplace_proposal_id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={`/dashboard/proposals?id=${selectedItem.marketplace_proposal_id}&company_id=${encodeURIComponent(companyIdStr)}`}
                           className="inline-flex min-h-12 shrink-0 items-center gap-1 text-xs font-medium text-amber-800 hover:underline"
                         >
                           <span>Abrir</span>
@@ -1212,9 +1219,12 @@ function LiveInboxWorkspace() {
                           );
                         }
 
+                        const day = new Date(msg.created_at).toLocaleDateString("pt-BR");
+                        const previousDay = idx > 0 ? new Date(threadMessages[idx - 1].created_at).toLocaleDateString("pt-BR") : null;
                         return (
+                          <React.Fragment key={msg.client_message_id || msg.id || idx}>
+                          {day !== previousDay && <p className="py-1 text-center text-xs text-slate-600">{day}</p>}
                           <div
-                            key={msg.id || idx}
                             className={cn('flex items-end gap-2.5', isOwn ? 'justify-end' : 'justify-start')}
                           >
                             {/* Interlocutor avatar photo */}
@@ -1253,22 +1263,18 @@ function LiveInboxWorkspace() {
                               {/* Attachments if any */}
                               {msg.attachments && msg.attachments.length > 0 && (
                                 <div className="mb-2 space-y-1">
-                                  {msg.attachments.map((att) => (
-                                    <a
-                                      key={att.id}
-                                      href={att.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className={cn(
-                                        'flex items-center gap-1.5 rounded-lg p-2 text-xs font-semibold underline underline-offset-2',
-                                        isOwn ? 'bg-blue-100/60 text-blue-900' : 'bg-white text-blue-700'
-                                      )}
-                                    >
-                                      <FileText className="h-3.5 w-3.5 shrink-0" />
-                                      <span className="truncate">{att.filename}</span>
-                                      <ExternalLink className="h-3 w-3 shrink-0 ml-auto" />
-                                    </a>
-                                  ))}
+                                  {msg.attachments.map(att => {
+                                    const canPreview = ['image/jpeg','image/png','image/webp','image/gif','application/pdf'].includes(att.content_type);
+                                    const safeUrl = safeAttachmentUrl(att.url);
+                                    if (!safeUrl) return <p key={att.id} className="break-words text-xs">Anexo indisponível: {att.filename}</p>;
+                                    return canPreview ? (
+                                      <button key={att.id} type="button" onClick={() => setMedia({ ...att, url: safeUrl })} aria-label={'Visualizar ' + att.filename} className="flex min-h-12 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 text-left text-xs font-medium text-slate-800">
+                                        <FileText className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 break-all">{att.filename}</span><ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                      </button>
+                                    ) : (
+                                      <a key={att.id} href={safeUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-12 min-w-0 items-center gap-2 rounded-lg bg-white p-2 text-xs font-medium text-blue-700"><FileText className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all">{att.filename}</span><ExternalLink className="h-4 w-4 shrink-0" /></a>
+                                    );
+                                  })}
                                 </div>
                               )}
 
@@ -1298,6 +1304,7 @@ function LiveInboxWorkspace() {
                               </div>
                             </div>
                           </div>
+                          </React.Fragment>
                         );
                       })
                     ) : (
@@ -1568,6 +1575,17 @@ function LiveInboxWorkspace() {
             </aside>
           </div>
         </div>
+
+        <Dialog open={!!media} onOpenChange={open => { if (!open) setMedia(null); }}>
+          <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none bg-background p-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:h-[94dvh] sm:max-w-5xl sm:rounded-xl">
+            <DialogHeader className="flex shrink-0 flex-row items-center gap-2 border-b p-2 text-left">
+              <button type="button" onClick={() => setMedia(null)} aria-label="Voltar à conversa" className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-foreground"><ArrowLeft className="h-5 w-5" /></button>
+              <DialogTitle className="min-w-0 flex-1 truncate text-sm">{media?.filename || 'Anexo'}</DialogTitle>
+              {media && <a href={media.url} target="_blank" rel="noopener noreferrer" aria-label="Abrir arquivo no navegador" className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-primary"><ExternalLink className="h-5 w-5" /></a>}
+            </DialogHeader>
+            {media && (media.content_type === 'application/pdf' ? <><p className="p-2 text-xs text-muted-foreground">Caso o leitor não exiba todas as páginas, use Abrir arquivo no navegador.</p><iframe title={media.filename} src={media.url} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 border-0 bg-white" /></> : <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/30 p-2"><img src={media.url} alt={media.filename} className="max-h-full max-w-full object-contain" /></div>)}
+          </DialogContent>
+        </Dialog>
 
         {/* Modal: Saved Replies Templates */}
         <SavedRepliesModal
