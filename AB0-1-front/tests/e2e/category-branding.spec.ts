@@ -16,10 +16,10 @@ test.describe('Category branding visual contract (staging)', () => {
           await expect(banner).toHaveAttribute('data-branding-family',family);
           const logo = banner.getByAltText('Avalia Solar');
           await expect(logo).toBeVisible();
-          await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+          await expect.poll(() => logo.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
           const photo = banner.locator('picture img');
           await expect(photo).toBeVisible();
-          await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+          await expect.poll(() => photo.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
           const metrics = await banner.evaluate((element) => {
             const root = element.getBoundingClientRect();
             const copy = [...element.querySelectorAll('p')].map((p) => p.getBoundingClientRect());
