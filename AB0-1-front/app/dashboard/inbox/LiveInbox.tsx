@@ -17,12 +17,12 @@ import {
   Clock,
   ExternalLink,
   FileText,
-  Image as ImageIcon,
   Loader2,
   Mail,
   MapPin,
   MessageCircle,
   MessageSquare,
+  MoreHorizontal,
   Paperclip,
   Phone,
   Plus,
@@ -230,6 +230,10 @@ function ThreadCard({
 // MAIN COMPONENT: LiveInbox
 // =========================================================================
 export default function LiveInbox() {
+  const { activeCompany } = useCompanyContext();
+  return <LiveInboxWorkspace key={activeCompany?.id ?? 'no-company'} />;
+}
+function LiveInboxWorkspace() {
   const { t } = useDashboardCopy();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -327,7 +331,8 @@ export default function LiveInbox() {
   const [detailsCollapsed, setDetailsCollapsed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  const [activeComposerTab, setActiveComposerTab] = useState<'message' | 'attach' | 'templates'>('message');
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
 
   // Modals
   const [savedRepliesOpen, setSavedRepliesOpen] = useState(false);
@@ -336,6 +341,35 @@ export default function LiveInbox() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const threadRequest = useRef(0);
+  const selectionRef = useRef(selectedId);
+  const draftsRef = useRef<Record<string, string>>({});
+  const shouldFollowRef = useRef(true);
+
+  const selectThread = (id: string | null) => {
+    if (sending || uploading || id === selectedId) return;
+    if (selectedId) draftsRef.current[selectedId] = draft;
+    selectionRef.current = id;
+    threadRequest.current += 1;
+    setThreadMessages([]);
+    setActivities([]);
+    setMessagesError(null);
+    setComposerError(null);
+    setPendingFile(null);
+    setDraft(id ? draftsRef.current[id] || '' : '');
+    setDetailsOpen(false);
+    setBuyerProfileOpen(false);
+    shouldFollowRef.current = true;
+    setSelectedId(id);
+  };
+  useEffect(() => {
+    if (composerRef.current) {
+      composerRef.current.style.height = 'auto';
+      composerRef.current.style.height = Math.min(composerRef.current.scrollHeight, 120) + 'px';
+    }
+  }, [draft, selectedId]);
 
   // Current selected item
   const selectedItem = useMemo(
@@ -400,7 +434,7 @@ export default function LiveInbox() {
 
           // Auto-select first real item if desktop and none selected
           if (!selectedId && response.items.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1200) {
-            setSelectedId(response.items[0].id);
+            if (!selectionRef.current) { selectionRef.current = response.items[0].id; setSelectedId(response.items[0].id); }
           }
         }
 
@@ -443,6 +477,8 @@ export default function LiveInbox() {
       return;
     }
 
+    const request = ++threadRequest.current;
+    const isCurrent = () => request === threadRequest.current && selectionRef.current === selectedItem.id;
     setLoadingMessages(true);
     setMessagesError(null);
 
@@ -464,6 +500,7 @@ export default function LiveInbox() {
           status: (m.read_at ? 'read' : 'sent') as 'read' | 'sent',
         }));
 
+        if (!isCurrent()) return;
         setThreadMessages(mapped);
         setActivities([]);
 
@@ -494,11 +531,12 @@ export default function LiveInbox() {
           status: 'sent' as const,
         }));
 
+        if (!isCurrent()) return;
         setThreadMessages(mapped);
 
         try {
           const actRes = await inboxApi.activities(companyId, selectedItem.raw_id);
-          setActivities(actRes.activities || []);
+          if (isCurrent()) setActivities(actRes.activities || []);
         } catch {
           // ignore activities failure
         }
@@ -513,27 +551,28 @@ export default function LiveInbox() {
       }
     } catch (err) {
       console.error('[UnifiedInbox] Falha ao carregar mensagens reais:', err);
-      setMessagesError('Não foi possível carregar as mensagens desta conversa.');
+      if (isCurrent()) setMessagesError('Não foi possível carregar as mensagens desta conversa.');
     } finally {
-      setLoadingMessages(false);
+      if (isCurrent()) setLoadingMessages(false);
     }
   }, [companyId, selectedItem]);
 
   useEffect(() => {
     void loadThreadMessages();
+    return () => { threadRequest.current += 1; };
   }, [loadThreadMessages]);
 
   useEffect(() => {
-    if (threadMessages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [threadMessages.length]);
+    const timeline = timelineRef.current;
+    if (timeline && shouldFollowRef.current) timeline.scrollTop = timeline.scrollHeight;
+  }, [threadMessages.length, loadingMessages]);
 
   // Send message
   const handleSendMessage = async () => {
     const text = draft.trim();
-    if (!text || !selectedItem || !companyId || sending) return;
-
+    if (!text || !selectedItem || !companyId || sending || uploading) return;
+    setComposerError(null);
+    shouldFollowRef.current = true;
     setSending(true);
     const clientMsgId =
       globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).substring(2)}`;
@@ -593,6 +632,7 @@ export default function LiveInbox() {
       }
     } catch (err) {
       console.error('[UnifiedInbox] Falha ao enviar mensagem:', err);
+      setComposerError('Mensagem não enviada. Confira a conexão antes de tentar novamente.');
       setThreadMessages((prev) =>
         prev.map((m) => (m.id === optimisticMsg.id ? { ...m, status: 'failed' } : m))
       );
@@ -604,15 +644,24 @@ export default function LiveInbox() {
   // Upload file
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file || !companyId || !selectedItem) return;
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!file || !companyId || !selectedItem || uploading || sending) return;
+    if (file.size === 0 || file.size > 15 * 1024 * 1024) { setComposerError('Selecione um arquivo válido de até 15 MB.'); return; }
+    setComposerError(null);
+    setPendingFile(file);
+  };
+  const sendPendingFile = async () => {
+    const file = pendingFile;
+    if (!file || !companyId || !selectedItem || uploading || sending) return;
 
     const MAX_SIZE = 15 * 1024 * 1024; // 15MB
     if (file.size > MAX_SIZE) {
-      alert('O arquivo excede o limite máximo permitido de 15MB.');
+      setComposerError('O arquivo excede o limite máximo permitido de 15 MB.');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
+    setComposerError(null);
     setUploading(true);
     try {
       if (selectedItem.channel === 'p2p') {
@@ -650,13 +699,15 @@ export default function LiveInbox() {
         );
       }
 
+      setPendingFile(null);
+      shouldFollowRef.current = true;
       await loadThreadMessages();
     } catch (err: any) {
       console.error('[UnifiedInbox] Falha no upload:', err);
       const friendlyMsg = err?.message?.includes('500')
         ? 'Erro ao processar anexo no servidor. Verifique se o arquivo PDF/imagem está legível.'
         : err?.message || 'Falha ao enviar arquivo. Verifique o tipo e tamanho (máx 15MB).';
-      alert(friendlyMsg);
+      setComposerError(friendlyMsg);
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -746,7 +797,7 @@ export default function LiveInbox() {
   }
 
   return (
-    <div className="dashboard-theme-shell h-screen h-[100dvh] max-h-screen overflow-hidden bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div className="dashboard-theme-shell h-[100dvh] min-h-0 overflow-hidden bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Hidden file input */}
       <input
         type="file"
@@ -787,8 +838,9 @@ export default function LiveInbox() {
       )}
 
       {/* Main Canvas Area - Pinned to 100% viewport */}
-      <div className="flex-1 pl-[var(--enterprise-sidebar-width,64px)] transition-[padding] duration-200 flex flex-col h-full max-h-screen overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col h-full overflow-hidden md:pl-[var(--enterprise-sidebar-width,64px)]">
         {/* Canonical Dashboard Navbar (Maintained as requested) */}
+        <div className={cn('shrink-0', selectedId && 'hidden lg:block')}>
         <DashboardToolbar
           company={activeCompany ? { name: activeCompany.name, plan_tier: activeCompany.plan_tier } : null}
           onTabChange={(tabId) => {
@@ -803,8 +855,9 @@ export default function LiveInbox() {
           themeToggle={<ThemeToggle />}
         />
 
+        </div>
         {/* Page Title & Subtitle Banner - Compact */}
-        <div className="px-3 md:px-6 pt-1 pb-1.5 flex min-w-0 items-center justify-between gap-2 shrink-0">
+        <div data-testid="inbox-list-heading" className={cn("px-3 md:px-6 pt-1 pb-1.5 flex min-w-0 items-center justify-between gap-2 shrink-0", selectedId && "hidden lg:flex")}>
           <div>
             <h1 className="text-[22px] font-semibold text-[hsl(var(--dashboard-ink))] tracking-tight leading-tight">
               {t('Mensagens')}
@@ -841,9 +894,9 @@ export default function LiveInbox() {
         </div>
 
         {/* Action & Filter Bar (Sub-Header) - Compact */}
-        <div className="px-4 md:px-6 pb-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+        <div data-testid="inbox-list-controls" className={cn("px-3 md:px-6 pb-2 flex min-w-0 flex-col lg:flex-row lg:items-center justify-between gap-2 shrink-0", selectedId && "hidden lg:flex")}>
           {/* Real Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 scrollbar-none">
+          <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 sm:pb-0">
             {filterTabs.map((tab) => {
               const isActive = filter === tab.value;
               return (
@@ -853,7 +906,7 @@ export default function LiveInbox() {
                   aria-pressed={isActive}
                   onClick={() => setFilter(tab.value)}
                   className={cn(
-                    'flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors shrink-0',
+                    'flex min-h-12 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition-colors shrink-0',
                     isActive
                       ? 'border-2 border-blue-600 bg-blue-50/70 text-blue-600 shadow-2xs'
                       : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -881,7 +934,7 @@ export default function LiveInbox() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar conversas, empresas ou projetos..."
+                placeholder="Buscar conversas"
                 className="min-h-11 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-1 focus:ring-blue-600 shadow-2xs transition-all outline-none"
               />
               {query && (
@@ -900,7 +953,7 @@ export default function LiveInbox() {
               type="button"
               onClick={() => setSortOrder((prev) => (prev === 'recent' ? 'unread' : 'recent'))}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors shadow-2xs"
-              title="Filtros avançados e ordenação"
+              aria-label="Alternar ordenação das conversas" title="Alternar ordenação"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
@@ -912,14 +965,14 @@ export default function LiveInbox() {
               className="flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] px-3.5 text-xs font-bold text-white shadow-sm transition-all shrink-0"
             >
               <Plus className="h-4 w-4" />
-              <span>Nova conversa</span>
+              <span className="hidden sm:inline">Conversas disponíveis</span><span className="sr-only sm:hidden">Conversas disponíveis</span>
             </button>
           </div>
         </div>
 
         {/* Master 3-Column Card Container */}
-        <div className="px-4 md:px-6 pb-2.5 flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-[290px_1fr_305px] xl:grid-cols-[310px_1fr_325px] h-full">
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", selectedId ? "lg:px-4 lg:pb-2.5" : "px-3 pb-2.5 md:px-6")}>
+          <div className={cn("grid h-full min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden bg-white lg:grid-cols-[minmax(220px,290px)_minmax(0,1fr)_minmax(240px,305px)] xl:grid-cols-[310px_minmax(0,1fr)_325px]", selectedId ? "lg:rounded-xl lg:border lg:border-slate-200" : "rounded-xl border border-slate-200")}>
             {/* ========================================================= */}
             {/* COLUMN 1: Conversation List */}
             {/* ========================================================= */}
@@ -999,7 +1052,7 @@ export default function LiveInbox() {
                         key={item.id}
                         item={item}
                         active={item.id === selectedId}
-                        onClick={() => setSelectedId(item.id)}
+                        onClick={() => selectThread(item.id)}
                       />
                     ))}
 
@@ -1049,7 +1102,7 @@ export default function LiveInbox() {
             {/* ========================================================= */}
             <section
               className={cn(
-                'min-h-0 flex flex-col bg-white',
+                'min-h-0 min-w-0 flex flex-col bg-white',
                 !selectedId && 'hidden lg:flex'
               )}
               aria-label="Conversa ativa"
@@ -1057,13 +1110,14 @@ export default function LiveInbox() {
               {selectedItem ? (
                 <>
                   {/* Top Thread Header */}
-                  <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div data-testid="inbox-thread-header" className="flex min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-slate-100 px-2 py-1 pt-[max(4px,env(safe-area-inset-top))] lg:px-4 lg:py-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       {/* Back button on mobile */}
                       <button
                         type="button"
-                        onClick={() => setSelectedId(null)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 lg:hidden"
+                        onClick={() => selectThread(null)}
+                        disabled={sending || uploading}
+                        className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden"
                         aria-label="Voltar para a lista"
                       >
                         <ArrowLeft className="h-4 w-4" />
@@ -1091,35 +1145,16 @@ export default function LiveInbox() {
                             )}
                           </div>
                         )}
-                        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                       </div>
 
-                      {/* Name & Online / Channel Status */}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <h2 className="truncate text-sm font-bold text-slate-900 leading-tight">
-                            {selectedItem.participant?.name || 'Contato'}
-                          </h2>
-                          <span
-                            className={cn(
-                              'rounded-xs px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider',
-                              selectedItem.channel === 'p2p'
-                                ? 'bg-blue-100 text-blue-700'
-                                : 'bg-cyan-100 text-cyan-800'
-                            )}
-                          >
-                            {selectedItem.channel === 'p2p' ? 'Comprador' : 'Chat IA'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
-                          <span className="text-xs text-slate-500 font-medium">Online agora</span>
-                        </div>
-                      </div>
+                      <button type="button" onClick={() => setBuyerProfileOpen(true)} className="min-w-0 flex-1 text-left focus-visible:ring-2 focus-visible:ring-ring" aria-label="Ver perfil do contato">
+                        <h2 className="truncate text-sm font-semibold text-slate-900">{selectedItem.participant?.name || 'Contato'}</h2>
+                        <p className="truncate text-xs text-slate-600">{selectedItem.channel === 'p2p' ? 'Comprador' : 'Chat IA'}</p>
+                      </button>
                     </div>
 
                     {/* Header Action Buttons */}
-                    <div className="flex items-center gap-2">
+                    <div className="hidden shrink-0 items-center gap-2 lg:flex">
                       {whatsappLink && (
                         <a
                           href={whatsappLink}
@@ -1151,35 +1186,25 @@ export default function LiveInbox() {
                         <span>Ver perfil</span>
                       </button>
 
-                      {/* Mobile Drawer Trigger for details */}
-                      <button
-                        type="button"
-                        onClick={() => setDetailsOpen(true)}
-                        className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-2.5 text-xs font-bold text-slate-700 lg:hidden"
-                      >
-                        <span>Detalhes</span>
-                      </button>
                     </div>
+                    <button type="button" onClick={() => setDetailsOpen(true)} aria-label="Detalhes e ações da conversa" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-700 focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>
                   </div>
 
                   {/* Proposal Banner inside thread (if proposal reference exists) */}
                   {selectedItem.marketplace_proposal_reference && (
-                    <div className="border-b border-amber-200 bg-amber-50/90 px-4 py-1.5 text-xs text-amber-900 flex items-center justify-between shrink-0">
-                      <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1 text-xs text-amber-900">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span>
-                          Conversa vinculada à{' '}
-                          <strong>Proposta #{selectedItem.marketplace_proposal_reference}</strong>
-                        </span>
+                        <span className="min-w-0 break-words"><strong>Proposta #{selectedItem.marketplace_proposal_reference}</strong></span>
                       </div>
                       {selectedItem.marketplace_proposal_id && (
                         <a
                           href={`/dashboard/proposals?id=${selectedItem.marketplace_proposal_id}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-bold text-amber-800 hover:underline text-[11px]"
+                          className="inline-flex min-h-12 shrink-0 items-center gap-1 text-xs font-medium text-amber-800 hover:underline"
                         >
-                          <span>Ver Proposta</span>
+                          <span>Abrir</span>
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
@@ -1187,7 +1212,7 @@ export default function LiveInbox() {
                   )}
 
                   {/* Messages Timeline */}
-                  <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3 bg-slate-50/20">
+                  <div ref={timelineRef} data-testid="inbox-timeline" onScroll={e => { const el = e.currentTarget; shouldFollowRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 space-y-2 bg-slate-50/20">
                     {loadingMessages ? (
                       <div className="flex flex-col items-center justify-center p-12 text-slate-400">
                         <Loader2 className="h-6 w-6 animate-spin text-blue-600 mb-2" />
@@ -1250,7 +1275,7 @@ export default function LiveInbox() {
                             {/* Message Bubble */}
                             <div
                               className={cn(
-                                'max-w-[78%] rounded-2xl p-3.5 text-xs leading-relaxed shadow-2xs',
+                                'min-w-0 max-w-[82%] rounded-xl px-3 py-2 text-sm leading-relaxed',
                                 isOwn
                                   ? 'bg-[#EAF2FF] border border-blue-100 text-slate-900 rounded-tr-none'
                                   : isBot
@@ -1280,7 +1305,7 @@ export default function LiveInbox() {
                                 </div>
                               )}
 
-                              <p className="whitespace-pre-wrap break-words">{msg.body}</p>
+                              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.body}</p>
 
                               <div
                                 className={cn(
@@ -1296,7 +1321,7 @@ export default function LiveInbox() {
                                 </span>
                                 {isOwn && (
                                   <span className="ml-0.5">
-                                    {msg.status === 'read' ? (
+                                    {msg.status === 'failed' ? <span className="text-rose-700">Falhou</span> : msg.status === 'sending' ? <span>Enviando…</span> : msg.status === 'read' ? (
                                       <CheckCheck className="h-3.5 w-3.5 text-blue-600 inline" />
                                     ) : (
                                       <Check className="h-3.5 w-3.5 text-slate-400 inline" />
@@ -1321,121 +1346,21 @@ export default function LiveInbox() {
                     <div ref={messagesEndRef} />
                   </div>
 
-                  {/* Message Composer Area */}
-                  <div className="p-4 border-t border-slate-100 bg-white shrink-0">
-                    {/* Action Tabs */}
-                    <div className="flex items-center gap-2 pb-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setActiveComposerTab('message')}
-                        className={cn(
-                          'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all',
-                          activeComposerTab === 'message'
-                            ? 'border border-blue-200 bg-blue-50 text-blue-700 shadow-2xs font-bold'
-                            : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        )}
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        <span>Mensagem</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveComposerTab('attach');
-                          fileInputRef.current?.click();
-                        }}
-                        className={cn(
-                          'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all',
-                          activeComposerTab === 'attach'
-                            ? 'border border-blue-200 bg-blue-50 text-blue-700 shadow-2xs font-bold'
-                            : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        )}
-                      >
-                        <Paperclip className="h-3.5 w-3.5" />
-                        <span>Anexar arquivo</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveComposerTab('templates');
-                          setSavedRepliesOpen(true);
-                        }}
-                        className={cn(
-                          'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all',
-                          activeComposerTab === 'templates'
-                            ? 'border border-blue-200 bg-blue-50 text-blue-700 shadow-2xs font-bold'
-                            : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        )}
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>Modelo de resposta</span>
-                      </button>
+                  <div data-testid="inbox-composer" className="shrink-0 border-t border-slate-100 bg-white px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
+                    {composerError && <p role="alert" className="mb-1 break-words text-xs text-rose-700">{composerError}</p>}
+                    {pendingFile && <div className="mb-2 flex min-w-0 items-center gap-1 rounded-lg border border-slate-200 p-1">
+                      <span className="min-w-0 flex-1 break-all text-xs">{pendingFile.name}</span>
+                      <button type="button" disabled={uploading} onClick={() => setPendingFile(null)} className="min-h-12 min-w-12 rounded-lg text-slate-600" aria-label="Remover anexo selecionado"><X className="mx-auto h-4 w-4" /></button>
+                      <button type="button" disabled={uploading || sending} onClick={() => void sendPendingFile()} className="min-h-12 rounded-lg bg-blue-700 px-2 text-xs font-medium text-white">{uploading ? 'Enviando…' : 'Enviar arquivo'}</button>
+                    </div>}
+                    <div className="flex min-w-0 items-end gap-1 rounded-xl border border-slate-200 px-1 py-1 focus-within:ring-2 focus-within:ring-blue-600">
+                      <button type="button" disabled={uploading || sending} onClick={() => fileInputRef.current?.click()} aria-label="Anexar arquivo" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-slate-600"><Paperclip className="h-5 w-5" /></button>
+                      <textarea ref={composerRef} rows={1} value={draft} onChange={e => setDraft(e.target.value)} aria-label="Mensagem" placeholder="Mensagem…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches) { e.preventDefault(); void handleSendMessage(); } }} className="min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-5 text-slate-900 outline-none" />
+                      <button type="button" disabled={sending || uploading || !draft.trim()} onClick={() => void handleSendMessage()} aria-label="Enviar mensagem" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white disabled:opacity-50">{sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</button>
                     </div>
-
-                    {/* Composer Card */}
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 shadow-2xs focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600 transition-all">
-                      <textarea
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            void handleSendMessage();
-                          }
-                        }}
-                        placeholder="Digite sua mensagem profissional..."
-                        rows={2}
-                        className="w-full text-xs text-slate-900 placeholder:text-slate-400 resize-none outline-none leading-relaxed"
-                      />
-
-                      {/* Bottom Toolbar inside card */}
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={uploading}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                            title="Anexar documento ou imagem (máx 15MB)"
-                          >
-                            <Paperclip className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={uploading}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                            title="Inserir imagem"
-                          >
-                            <ImageIcon className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDraft((prev) => prev + ' 😊')}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                            title="Inserir emoji"
-                          >
-                            <Smile className="h-4 w-4" />
-                          </button>
-                        </div>
-
-                        {/* Send button */}
-                        <button
-                          type="button"
-                          onClick={() => void handleSendMessage()}
-                          disabled={sending || !draft.trim()}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all disabled:opacity-40"
-                          title="Enviar mensagem"
-                        >
-                          {sending ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Send className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => setSavedRepliesOpen(true)} className="flex min-h-12 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-700"><FileText className="h-4 w-4" /> Respostas prontas</button>
+                      <button type="button" onClick={() => setDraft(prev => prev + ' 😊')} aria-label="Inserir emoji" className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-slate-600"><Smile className="h-4 w-4" /></button>
                     </div>
                   </div>
                 </>
@@ -1689,12 +1614,12 @@ export default function LiveInbox() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-slate-900">
-                Iniciar Nova Conversa
+                Conversas disponíveis
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4 pt-2">
               <p className="text-xs text-slate-500">
-                Selecione uma conversa ativa ou inicie diálogo com compradores de propostas.
+                Selecione uma conversa existente para continuar o atendimento.
               </p>
               {items.length > 0 ? (
                 <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -1703,7 +1628,7 @@ export default function LiveInbox() {
                       key={it.id}
                       type="button"
                       onClick={() => {
-                        setSelectedId(it.id);
+                        selectThread(it.id);
                         setNewConversationOpen(false);
                       }}
                       className="w-full text-left p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 hover:border-blue-300 transition-all flex items-center justify-between"
@@ -1750,9 +1675,7 @@ export default function LiveInbox() {
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">{selectedItem.participant?.name}</h3>
                     <p className="text-xs text-slate-500">{selectedItem.participant?.email || 'Canal comercial'}</p>
-                    <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      Comprador Verificado no Avalia Solar
-                    </span>
+
                   </div>
                 </div>
 
@@ -1802,52 +1725,23 @@ export default function LiveInbox() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Drawer for Mobile Details */}
-        {detailsOpen && selectedItem && (
-          <div
-            className="fixed inset-0 z-50 bg-slate-950/60 lg:hidden"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setDetailsOpen(false);
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Detalhes da oportunidade"
-              className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl pb-[env(safe-area-inset-bottom)] space-y-4"
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h3 className="text-sm font-bold text-slate-900">Detalhes da oportunidade</h3>
-                <button
-                  type="button"
-                  onClick={() => setDetailsOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <p><strong>Nome:</strong> {selectedItem.participant?.name}</p>
-                <p><strong>E-mail:</strong> {selectedItem.participant?.email || 'Não informado'}</p>
-                <p><strong>Telefone:</strong> {selectedItem.participant?.phone || selectedItem.lead?.phone || 'Não informado'}</p>
-                <p><strong>Canal:</strong> {selectedItem.channel === 'p2p' ? 'Comprador (P2P)' : 'Chat IA'}</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDetailsOpen(false);
-                  router.push('/dashboard/proposals');
-                }}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-bold text-white shadow-sm"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Criar proposta</span>
-              </button>
-            </div>
-          </div>
-        )}
+        <Dialog open={detailsOpen && !!selectedItem} onOpenChange={setDetailsOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader><DialogTitle>Detalhes e ações da conversa</DialogTitle></DialogHeader>
+            {selectedItem && <div className="space-y-2">
+              <p className="break-words text-sm font-semibold">{selectedItem.participant?.name}</p>
+              <p className="break-all text-xs text-slate-600">{selectedItem.participant?.email || 'E-mail não informado'}</p>
+              <p className="text-xs text-slate-600">{selectedItem.participant?.phone || selectedItem.lead?.phone || 'Telefone não informado'}</p>
+              <button type="button" onClick={() => { setDetailsOpen(false); setBuyerProfileOpen(true); }} className="min-h-12 w-full rounded-lg border px-3 text-left text-sm">Ver perfil</button>
+              {whatsappLink && <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center rounded-lg border px-3 text-sm">WhatsApp</a>}
+              <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center rounded-lg border px-3 text-sm">Abrir Google Meet</a>
+              <button type="button" onClick={() => { setDetailsOpen(false); router.push(selectedItem.marketplace_proposal_id ? '/dashboard/proposals?id=' + selectedItem.marketplace_proposal_id : '/dashboard/proposals'); }} className="min-h-12 w-full rounded-lg bg-blue-700 px-3 text-sm text-white">{selectedItem.marketplace_proposal_id ? 'Ver proposta' : 'Propostas'}</button>
+              {selectedItem.channel === 'ai' && selectedItem.capabilities?.can_takeover && <button type="button" onClick={() => void handleTakeover()} className="min-h-12 w-full rounded-lg border px-3 text-sm">Assumir atendimento</button>}
+              {selectedItem.channel === 'ai' && selectedItem.capabilities?.can_return_to_bot && <button type="button" onClick={() => void handleReturnToBot()} className="min-h-12 w-full rounded-lg border px-3 text-sm">Devolver ao assistente</button>}
+              {selectedItem.channel === 'p2p' && <button type="button" onClick={() => void (selectedItem.status === 'resolved' ? handleReopenP2P() : handleResolveP2P())} className="min-h-12 w-full rounded-lg border px-3 text-sm">{selectedItem.status === 'resolved' ? 'Reabrir conversa' : 'Resolver conversa'}</button>}
+            </div>}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
