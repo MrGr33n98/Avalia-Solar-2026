@@ -598,9 +598,9 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
               Central de reputação
             </span>
           </div>
-          <h3 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
+          <h2 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
             Avaliações
-          </h3>
+          </h2>
           <p className="mt-1 text-sm text-[hsl(var(--dashboard-muted))]">
             Acompanhe qualidade, volume e origem das avaliações em um único lugar.
           </p>
