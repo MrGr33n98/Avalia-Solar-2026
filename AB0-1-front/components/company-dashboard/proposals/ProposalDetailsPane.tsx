@@ -1025,7 +1025,7 @@ export function ProposalDetailsPane({
               {/* Seção Sobre a Empresa */}
               <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
                 <div className="flex min-w-0 items-center justify-between gap-1">
-                  <div className="flex min-w-0 flex-1 items-center gap-2"
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <Switch compact
                       checked={studioState.sectionAboutCompany}
                       disabled={!isDraft}
@@ -1075,7 +1075,7 @@ export function ProposalDetailsPane({
               {/* Seção Garantias */}
               <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
                 <div className="flex min-w-0 items-center justify-between gap-1">
-                  <div className="flex min-w-0 flex-1 items-center gap-2"
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <Switch compact
                       checked={studioState.sectionWarranties}
                       disabled={!isDraft}
@@ -1129,7 +1129,7 @@ export function ProposalDetailsPane({
               {/* Seção Cronograma */}
               <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
                 <div className="flex min-w-0 items-center justify-between gap-1">
-                  <div className="flex min-w-0 flex-1 items-center gap-2"
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <Switch compact
                       checked={studioState.sectionSchedule}
                       disabled={!isDraft}
@@ -1183,7 +1183,7 @@ export function ProposalDetailsPane({
               {/* Seção Termos e Condições */}
               <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
                 <div className="flex min-w-0 items-center justify-between gap-1">
-                  <div className="flex min-w-0 flex-1 items-center gap-2"
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <Switch compact
                       checked={studioState.sectionTerms}
                       disabled={!isDraft}
