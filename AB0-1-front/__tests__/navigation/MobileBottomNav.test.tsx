@@ -132,6 +132,9 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
         '/products/example-product',
         '/en/products/example-product',
         '/search',
+        '/categories',
+        '/categories/energia-solar',
+        '/en/categories',
       ]) {
         mockPathname = path;
         rerender(<MobileBottomNav />);
@@ -171,6 +174,19 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       rerender(<MobileBottomNav />);
       expect(screen.queryByTestId('mobile-nav-lens')).not.toBeInTheDocument();
     });
+  });
+
+  it('reserves an optional assistant slot only on the category index and preserves glass navigation elsewhere', () => {
+    mockPathname = '/categories';
+    const { rerender } = render(<MobileBottomNav />);
+    expect(screen.getByTestId('category-assistant-slot')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('mobile-bottom-nav')).toHaveClass('glass-surface', 'backdrop-blur-[18px]', 'backdrop-saturate-[1.8]', 'rounded-full');
+    expect(screen.getByTestId('mobile-nav-lens')).toHaveClass('transition-[left]', 'duration-[380ms]', 'motion-reduce:transition-none');
+    expect(screen.getByTestId('mobile-nav-explore')).toHaveAttribute('aria-current','page');
+    mockPathname = '/companies';
+    rerender(<MobileBottomNav />);
+    expect(screen.queryByTestId('category-assistant-slot')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-nav-lens')).toBeInTheDocument();
   });
 
   describe('Badges Reais e Contadores', () => {
