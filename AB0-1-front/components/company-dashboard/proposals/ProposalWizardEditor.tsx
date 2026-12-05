@@ -36,6 +36,7 @@ import {
   type ProductVertical,
 } from '@/lib/proposals/domain';
 import { cn } from '@/lib/utils';
+import { ProposalPdfViewer, type ProposalPdfSource } from '@/components/proposals/ProposalPdfViewer';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -124,6 +125,7 @@ export function ProposalWizardEditor({
   const documents = version?.documents || [];
   const pdfMode = editorMode === 'pdf' && editable && items.length === 0;
   const [pdfReview, setPdfReview] = useState(false);
+  const [pdfSource, setPdfSource] = useState<ProposalPdfSource | null>(null);
 
   // Computed total
   const itemsTotalCents = items.reduce(
@@ -610,7 +612,7 @@ export function ProposalWizardEditor({
                 <div key={doc.id} className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
                   <FileText className="h-5 w-5 shrink-0 text-slate-600" aria-hidden="true" />
                   <div className="min-w-0 flex-1"><p className="break-all text-sm font-medium">{doc.filename}</p><p className="text-xs text-slate-600">{(doc.byte_size / 1048576).toFixed(1)} MB</p></div>
-                  <a className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-blue-700" href={companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, doc.id, companyId, true)} target="_blank" rel="noreferrer" aria-label={`Visualizar ${doc.filename}`}><Eye className="h-4 w-4" /></a>
+                  <button type="button" className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-blue-700" onClick={() => setPdfSource({ filename: doc.filename, previewUrl: companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, doc.id, companyId, true), downloadUrl: companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, doc.id, companyId) })} aria-label={`Visualizar ${doc.filename}`}><Eye className="h-4 w-4" /></button>
                   <button type="button" disabled={busy !== null} className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-rose-700" onClick={() => { setPdfReview(false); void handleRemoveDocument(doc.id); }} aria-label={`Remover ${doc.filename}`}><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
@@ -1381,6 +1383,7 @@ export function ProposalWizardEditor({
         </div>}
       </div>
 
+      <ProposalPdfViewer source={pdfSource} onClose={() => setPdfSource(null)} />
       <AlertDialog
         open={pendingConfirmation !== null}
         onOpenChange={(open) => {

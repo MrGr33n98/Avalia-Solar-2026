@@ -1,0 +1,38 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowLeft, Download, ExternalLink, FileText } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+
+export type ProposalPdfSource = { filename: string; previewUrl: string; downloadUrl: string };
+
+/** URLs must originate from the authenticated proposal document API. No public links or cached blobs. */
+export function ProposalPdfFrame({ source }: { source: ProposalPdfSource }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/30" data-testid="proposal-pdf-frame">
+      <div className="flex min-w-0 flex-wrap items-center gap-1 border-b border-border bg-background px-3 py-1">
+        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0 flex-1 break-all text-xs font-medium">{source.filename}</span>
+        <a href={source.downloadUrl} className="inline-flex min-h-12 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring" aria-label="Baixar PDF"><Download className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Baixar</span></a>
+        <a href={source.previewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring" aria-label="Abrir PDF no navegador"><ExternalLink className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Abrir</span></a>
+      </div>
+      <p className="px-3 py-1 text-xs text-muted-foreground" role="status">{failed ? 'Não foi possível exibir o PDF aqui. Use Abrir ou Baixar.' : 'Se o PDF não aparecer ou o leitor não exibir todas as páginas, use Abrir ou Baixar.'}</p>
+      {!failed && <iframe key={source.previewUrl} src={source.previewUrl} title={'PDF: ' + source.filename} referrerPolicy="no-referrer" onError={() => setFailed(true)} className="min-h-0 w-full flex-1 border-0 bg-white" />}
+    </div>
+  );
+}
+
+export function ProposalPdfViewer({ source, onClose }: { source: ProposalPdfSource | null; onClose: () => void }) {
+  return (
+    <Dialog open={!!source} onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent hideCloseButton fallbackTitle={null} className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] motion-reduce:animate-none sm:h-[94dvh] sm:max-w-5xl sm:rounded-xl">
+        <header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1">
+          <button type="button" onClick={onClose} className="flex min-h-12 min-w-12 items-center justify-center rounded-lg text-foreground focus-visible:ring-2 focus-visible:ring-ring" aria-label="Voltar da visualização PDF"><ArrowLeft className="h-5 w-5" aria-hidden="true" /></button>
+          <div className="min-w-0 flex-1"><DialogTitle className="text-base font-semibold">Documento da proposta</DialogTitle><DialogDescription className="truncate text-xs">{source?.filename}</DialogDescription></div>
+        </header>
+        {source && <ProposalPdfFrame key={source.previewUrl} source={source} />}
+      </DialogContent>
+    </Dialog>
+  );
+}

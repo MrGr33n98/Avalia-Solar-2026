@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ProposalPdfFrame } from '@/components/proposals/ProposalPdfViewer';
 import {
   Download,
-  ExternalLink,
   FileText,
   Globe,
   Building2,
@@ -55,6 +55,8 @@ export function ProposalReadonlyPreview({
   onClose,
 }: ProposalReadonlyPreviewProps) {
   const [previewMode, setPreviewMode] = useState<'pdf' | 'digital'>('pdf');
+  const [documentId, setDocumentId] = useState<number | null>(null);
+  useEffect(() => { setDocumentId(null); setPreviewMode('pdf'); }, [proposal?.id, proposal?.version?.id, isOpen]);
   const companySettings = useCompanyProposalSettings(isOpen ? companyId : null);
 
   if (!proposal) return null;
@@ -62,7 +64,7 @@ export function ProposalReadonlyPreview({
   const version = proposal.version;
   const documents = version?.documents || [];
   const statusInfo = getStatusInfo(proposal.status);
-  const primaryDocument = documents[0];
+  const primaryDocument = documents.find(doc => doc.id === documentId) || documents[0];
   const primaryDocumentPreviewUrl =
     primaryDocument && version
       ? companyMarketplaceProposalsApi.documentDownloadUrl(
@@ -82,13 +84,13 @@ export function ProposalReadonlyPreview({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="flex h-[min(94dvh,980px)] w-[min(96vw,1200px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:h-[min(94dvh,980px)] sm:w-[min(96vw,1200px)] sm:rounded-xl"
         fallbackTitle={null}
       >
-        <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-5 py-3.5 pr-16 sm:px-6">
+        <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 pr-16 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="text-lg font-black text-slate-950">
+              <DialogTitle className="text-base font-semibold text-slate-950">
                 Pré-visualização da proposta
               </DialogTitle>
               <span
@@ -141,16 +143,12 @@ export function ProposalReadonlyPreview({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-0 flex-1 bg-slate-100/70 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] bg-slate-100/70 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1">
           {/* Área Principal de Pré-visualização */}
-          <div className="min-h-0 overflow-y-auto p-4 sm:p-6">
+          <div className={cn("min-h-0 min-w-0", previewMode === "pdf" && primaryDocumentPreviewUrl ? "flex flex-col overflow-hidden" : "overflow-y-auto p-3 sm:p-6")}>
             {previewMode === 'pdf' ? (
               primaryDocumentPreviewUrl ? (
-                <iframe
-                  src={primaryDocumentPreviewUrl}
-                  title={`PDF da proposta ${proposal.reference}`}
-                  className="h-full min-h-[580px] w-full rounded-xl border border-slate-200 bg-white shadow-sm"
-                />
+                <ProposalPdfFrame key={primaryDocumentPreviewUrl} source={{ filename: primaryDocument.filename, previewUrl: primaryDocumentPreviewUrl, downloadUrl: companyMarketplaceProposalsApi.documentDownloadUrl(proposal.id, version!.id, primaryDocument.id, companyId) }} />
               ) : (
                 /* Simulação do PDF Gerado com o Modelo Original Selecionado */
                 <article
@@ -443,7 +441,7 @@ export function ProposalReadonlyPreview({
           </div>
 
           {/* Painel Lateral: Documentos e Informações de Versão */}
-          <aside className="min-h-0 overflow-y-auto border-t border-slate-200 bg-white p-5 lg:border-l lg:border-t-0">
+          <aside className="min-h-0 max-h-[26dvh] overflow-y-auto border-t border-slate-200 bg-white p-3 lg:max-h-none lg:border-l lg:border-t-0">
             <h3 className="text-sm font-black text-slate-950">Documentos da versão</h3>
             <p className="mt-1 text-xs text-slate-500">
               {primaryDocumentPreviewUrl
@@ -454,15 +452,6 @@ export function ProposalReadonlyPreview({
             <div className="mt-4 space-y-2">
               {documents.length > 0 ? (
                 documents.map((document) => {
-                  const previewUrl = version
-                    ? companyMarketplaceProposalsApi.documentDownloadUrl(
-                        proposal.id,
-                        version.id,
-                        document.id,
-                        companyId,
-                        true
-                      )
-                    : '#';
                   const downloadUrl = version
                     ? companyMarketplaceProposalsApi.documentDownloadUrl(
                         proposal.id,
@@ -484,15 +473,10 @@ export function ProposalReadonlyPreview({
                         {(document.byte_size / 1024 / 1024).toFixed(1)} MB
                       </p>
                       <div className="mt-3 flex gap-2">
-                        <a
-                          href={previewUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                        >
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                          Abrir
-                        </a>
+                        <button type="button" onClick={() => { setDocumentId(document.id); setPreviewMode('pdf'); }} aria-pressed={previewMode === 'pdf' && primaryDocument?.id === document.id} className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                          <FileText className="h-3 w-3" aria-hidden="true" />
+                          Visualizar
+                        </button>
                         <a
                           href={downloadUrl}
                           className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
