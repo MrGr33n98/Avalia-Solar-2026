@@ -179,15 +179,15 @@ export function AvaliaSolarSeal() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
       {/* Header Estratégico do Content Studio */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-6 dark:border-slate-800">
+      <div className="flex min-w-0 flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-[hsl(var(--dashboard-border))] pb-2">
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-blue-600 uppercase">
             <Sparkles className="h-3.5 w-3.5" />
             Content Studio &amp; Marketing Collateral
           </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
             Selos de Autoridade &amp; Prova Social
           </h1>
           <p className="mt-1 max-w-3xl text-xs sm:text-sm text-slate-600 dark:text-slate-400">
@@ -262,13 +262,13 @@ export function AvaliaSolarSeal() {
       {/* ABA 1: SELOS OFICIAIS 2026 (BADGES COM LINK RASTREÁVEL)                  */}
       {/* ========================================================================= */}
       {activeTab === 'badges' && (
-        <div className="space-y-8">
+        <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
           {/* Seletor de Selos Oficiais */}
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3">
               1. Selecione o Selo Oficial de 2026
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               {[
                 {
                   id: 'recommended_2026',
@@ -467,7 +467,7 @@ export function AvaliaSolarSeal() {
               </div>
 
               {/* Snippet HTML Principal */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
+              <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Code2 className="h-4 w-4 text-blue-600" />
@@ -503,7 +503,7 @@ export function AvaliaSolarSeal() {
               </div>
 
               {/* Snippet React / Next.js */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
+              <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-purple-600" />
@@ -543,7 +543,7 @@ export function AvaliaSolarSeal() {
       {activeTab === 'widgets' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Coluna 1: Controles de Personalização do Widget */}
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-6">
+          <div className="lg:col-span-7 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -647,9 +647,9 @@ export function AvaliaSolarSeal() {
           </div>
 
           {/* Coluna 2: Pré-visualização & Código do Widget */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
             {/* Live Preview */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
+            <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
                   Pré-visualização do Widget
@@ -672,7 +672,7 @@ export function AvaliaSolarSeal() {
             </div>
 
             {/* Código de Incorporação do Widget */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
+            <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
                   Código do Widget
@@ -736,7 +736,7 @@ export function AvaliaSolarSeal() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* Certificado Digital */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-4">
+            <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
                   <FileCheck className="h-5 w-5" />
@@ -764,7 +764,7 @@ export function AvaliaSolarSeal() {
             </div>
 
             {/* Vetores e SVGs */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-4">
+            <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
                   <Award className="h-5 w-5" />
@@ -789,7 +789,7 @@ export function AvaliaSolarSeal() {
             </div>
 
             {/* Brand Guidelines */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-4">
+            <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)] flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400">
                   <Palette className="h-5 w-5" />
