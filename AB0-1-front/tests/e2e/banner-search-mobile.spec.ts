@@ -37,6 +37,17 @@ test.describe('Placement search_top em viewport mobile', () => {
     await expect(page.getByAltText('Oferta de energia solar')).toBeVisible();
     await expect.poll(() => impressionRequests.length).toBeGreaterThan(0);
     expect(impressionRequests.join('\n')).toContain('search_top');
+    const toolbar = page.getByTestId('search-results-toolbar');
+    await expect(toolbar).toBeVisible();
+    const sort = toolbar.getByRole('combobox');
+    const filters = toolbar.getByRole('button', { name: 'Filtros' });
+    await expect(sort).toBeVisible();
+    await expect(filters).toBeVisible();
+    const sortBox = await sort.boundingBox();
+    const filtersBox = await filters.boundingBox();
+    expect(sortBox).not.toBeNull();
+    expect(filtersBox).not.toBeNull();
+    expect(Math.abs(sortBox!.y - filtersBox!.y)).toBeLessThanOrEqual(2);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth

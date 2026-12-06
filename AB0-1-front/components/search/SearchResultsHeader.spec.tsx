@@ -19,4 +19,26 @@ describe('SearchResultsHeader', () => {
     expect(screen.getByRole('option', { name: 'Melhor avaliação' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Ordenar resultados' })).toHaveClass('text-[16px]', 'md:text-sm');
   });
+
+  it('shows only the active result count and keeps filters beside sorting', () => {
+    render(
+      <SearchResultsHeader
+        query=""
+        companiesCount={1379}
+        productsCount={12}
+        reviewsCount={0}
+        sort="relevance"
+        activeTab="companies"
+        showPriceSort={false}
+        onSortChange={jest.fn()}
+        filtersControl={<button>Filtros</button>}
+      />
+    );
+    expect(screen.getByText('1.379 empresas encontradas')).toBeInTheDocument();
+    expect(screen.queryByText(/12 produtos encontrados/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 avaliações/)).not.toBeInTheDocument();
+    const toolbar = screen.getByTestId('search-results-toolbar');
+    expect(toolbar).toContainElement(screen.getByRole('combobox'));
+    expect(toolbar).toContainElement(screen.getByRole('button', { name: 'Filtros' }));
+  });
 });
