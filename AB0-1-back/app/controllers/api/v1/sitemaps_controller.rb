@@ -208,7 +208,13 @@ module Api
                            .group('categories.seo_url', 'companies.state', 'companies.city')
                            .having('COUNT(companies.id) >= ? AND COALESCE(SUM(companies.rating_count), 0) >= ?',
                                    min_companies, min_reviews)
-                           .pluck('categories.seo_url', 'companies.state', 'companies.city', 'MAX(companies.updated_at)')
+                           .pluck(
+                             'categories.seo_url',
+                             'companies.state',
+                             'companies.city',
+                             'MAX(companies.updated_at)',
+                             'COUNT(companies.id)'
+                           )
 
         # A página /melhores-empresas/:categoria/:uf/:cidade consulta por UF: somente
         # UFs brasileiras válidas e cidades com slug entram; o restante é ignorado em vez
@@ -217,12 +223,19 @@ module Api
                .uniq { |r| "#{r[:category_slug]}-#{r[:state]}-#{r[:city_slug]}" }
       end
 
-      def local_ranking_entry(category_slug, state, city, updated_at)
+      def local_ranking_entry(category_slug, state, city, updated_at, companies_count = nil)
         uf = state.to_s.strip.upcase
         city_slug = ::Locations::CoverageNormalizer.city_slug(city)
         return if category_slug.blank? || city_slug.blank? || !::Locations::BrLocations.valid_state?(uf)
 
-        { category_slug: category_slug, state: uf.downcase, city_slug: city_slug, updated_at: updated_at }
+        {
+          category_slug: category_slug,
+          state: uf.downcase,
+          city_slug: city_slug,
+          city_name: city.to_s.strip,
+          companies_count: companies_count.to_i,
+          updated_at: updated_at
+        }
       end
 
       def fetch_group_posts_data
