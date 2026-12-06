@@ -9,6 +9,7 @@
 
 import { resolveCategoryIcon } from '@/lib/categories/resolve-category-icon';
 import { CategoryIcon, CategoryIconProps } from './CategoryIcon';
+import { cn } from '@/lib/utils';
 
 export interface CategoryMotionIconProps extends CategoryIconProps {
   motionMode?: 'none' | 'interactive' | 'entrance' | 'selected';
@@ -58,7 +59,7 @@ export function CategoryMotionIcon({
   /* CSS MOTION                                                             */
   /* ---------------------------------------------------------------------- */
 
-  const motionClass = [
+  const motionClass = cn(
     'relative flex items-center justify-center',
 
     motionMode === 'entrance' && 'animate-category-icon-entrance',
@@ -77,9 +78,7 @@ export function CategoryMotionIcon({
     fillsAvailableSpace && 'h-full w-full',
 
     className,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  );
 
   return (
     <div className={motionClass} data-motion-preset={resolution.motionPreset}>

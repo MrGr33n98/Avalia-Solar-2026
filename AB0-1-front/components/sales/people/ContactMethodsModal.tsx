@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useId, useMemo } from 'react';
 import {
   Mail,
@@ -108,6 +109,7 @@ export function ContactMethodsModal({
   onCall,
   onWhatsApp,
 }: ContactMethodsModalProps) {
+  const { t } = useDashboardCopy();
   const [methods, setMethods] = useState<ApiContactMethod[]>(initialMethods);
   const [loading, setLoading] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
@@ -405,7 +407,7 @@ export function ContactMethodsModal({
                     className="w-full h-10 px-3 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all shadow-xs"
                   >
                     <option value="email">E-mail</option>
-                    <option value="phone">Telefone</option>
+                    <option value="phone">{t('Telefone')}</option>
                     <option value="whatsapp">WhatsApp</option>
                     <option value="linkedin">LinkedIn</option>
                     <option value="instagram">Instagram</option>

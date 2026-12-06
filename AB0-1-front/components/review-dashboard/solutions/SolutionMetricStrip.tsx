@@ -14,10 +14,10 @@ const METRIC_ITEMS: Array<{
   label: string;
   indicator: string;
 }> = [
-  { key: 'total', label: 'Total', indicator: 'bg-[#0F62FE]' },
-  { key: 'verified', label: 'Verificadas', indicator: 'bg-[#198038]' },
-  { key: 'selfDeclared', label: 'Declaradas', indicator: 'bg-[#0043CE]' },
-  { key: 'categories', label: 'Categorias', indicator: 'bg-[#525252]' },
+  { key: 'total', label: 'Total', indicator: 'bg-primary' },
+  { key: 'verified', label: 'Verificadas', indicator: 'bg-success' },
+  { key: 'selfDeclared', label: 'Declaradas', indicator: 'bg-primary/90' },
+  { key: 'categories', label: 'Categorias', indicator: 'bg-muted-foreground' },
 ];
 
 /**
@@ -43,18 +43,18 @@ export function SolutionMetricStrip({
       {METRIC_ITEMS.map((item) => (
         <div
           key={item.key}
-          className="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-lg border border-[#DDE5EF] bg-white px-3 py-2"
+          className="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-lg border border-border/70 bg-card px-3 py-2"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <span
               aria-hidden="true"
               className={`h-2 w-2 shrink-0 rounded-[2px] ${item.indicator}`}
             />
-            <span className="min-w-0 truncate text-xs font-medium text-[#525252]">
+            <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
               {item.label}
             </span>
           </span>
-          <strong className="shrink-0 tabular-nums text-sm font-semibold text-[#161616] sm:text-base">
+          <strong className="shrink-0 tabular-nums text-sm font-semibold text-foreground sm:text-base">
             {hideValues ? '—' : values[item.key]}
           </strong>
         </div>

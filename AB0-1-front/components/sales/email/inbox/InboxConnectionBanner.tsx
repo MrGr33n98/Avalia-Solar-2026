@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, RefreshCw, Unplug, ShieldAlert, ExternalLink, CheckCircle2 } from 'lucide-react';
@@ -19,6 +20,7 @@ export default function InboxConnectionBanner({
   onSync,
   onConnectClick,
 }: InboxConnectionBannerProps) {
+  const { t } = useDashboardCopy();
   const [isSyncing, setIsSyncing] = useState(false);
 
   // Sem contas cadastradas
@@ -50,7 +52,7 @@ export default function InboxConnectionBanner({
             href="/dashboard/sales/settings/email/accounts"
             className="text-[11px] text-slate-600 hover:text-slate-900 underline flex items-center gap-1"
           >
-            Configurações <ExternalLink className="w-3 h-3" />
+            {t('Configurações')} <ExternalLink className="w-3 h-3" />
           </Link>
         </div>
       </div>
@@ -146,7 +148,7 @@ export default function InboxConnectionBanner({
         <div className="flex items-center gap-2">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
           <span className="text-[11px]">
-            Conta <strong>{target.email}</strong> autenticada via OAuth 2.0. Clique ao lado para importar suas conversas existentes do Zoho Mail.
+            {t('Conta')} <strong>{target.email}</strong> autenticada via OAuth 2.0. Clique ao lado para importar suas conversas existentes do Zoho Mail.
           </span>
         </div>
         <Button

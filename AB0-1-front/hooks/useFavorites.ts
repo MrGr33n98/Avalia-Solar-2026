@@ -1,50 +1,61 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useSearchCopy } from '@/components/i18n/useSearchCopy';
+import { toast } from 'sonner';
+import { favoritesApi } from '@/lib/api/favorites';
+import { FAVORITES_CHANGED, notifyFavoriteChange, readFavoriteStatus, type FavoriteChange } from '@/lib/favorites/status';
 
-const STORAGE_KEY = 'avalia_solar_favorites';
-
-function parseFavorites(value: string | null): number[] {
-  if (!value) return [];
-
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is number => Number.isInteger(id) && id > 0);
-  } catch {
-    return [];
-  }
-}
-
-export function useFavorites() {
-  const [favorites, setFavorites] = useState<number[]>([]);
-
-  // Initialize from localStorage
+// Compatibility adapter for the company profile. No localStorage favorites or
+// cross-account migration: the authenticated API owns the personal collection.
+export function useFavorites(companyId?: number) {
+  const { isAuthenticated, user } = useAuth();
+  const t = useSearchCopy();
+  const owner = isAuthenticated && user?.id ? String(user.id) : '';
+  const key = JSON.stringify([owner, companyId]);
+  const currentKey = useRef(key);
+  currentKey.current = key;
+  const [state, setState] = useState({ key: '', saved: false, busy: false });
+  const lock = useRef('');
+  const favorites = state.key === key && state.saved && companyId ? [companyId] : [];
+  const loading = Boolean(owner && companyId) && (state.key !== key || state.busy);
   useEffect(() => {
-    setFavorites(parseFavorites(localStorage.getItem(STORAGE_KEY)));
-  }, []);
-
-  // Sync with other tabs
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) {
-        setFavorites(parseFavorites(e.newValue));
-      }
+    if (!owner || !companyId) return;
+    let active = true;
+    const load = () => {
+      if (lock.current === key) return;
+      setState(s => ({ key, saved: s.key === key && s.saved, busy: true }));
+      void readFavoriteStatus(owner, 'Company', companyId)
+        .then(saved => { if (active && lock.current !== key) setState({ key, saved, busy: false }); })
+        .catch(() => { if (active) setState(s => ({ key, saved: s.key === key && s.saved, busy: false })); });
     };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
-
-  const toggleFavorite = useCallback((id: number) => {
-    setFavorites((prev) => {
-      const isFavorite = prev.includes(id);
-      const next = isFavorite ? prev.filter((favId) => favId !== id) : [...prev, id];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  const isFavorite = useCallback((id: number) => favorites.includes(id), [favorites]);
-
-  return { favorites, toggleFavorite, isFavorite };
+    const change = (event: Event) => {
+      const value = (event as CustomEvent<FavoriteChange>).detail;
+      if (value?.owner === owner && value.type === 'Company' && value.id === companyId) setState({ key, saved: value.favorited, busy: false });
+    };
+    load();
+    window.addEventListener('focus', load);
+    window.addEventListener(FAVORITES_CHANGED, change);
+    return () => { active = false; window.removeEventListener('focus', load); window.removeEventListener(FAVORITES_CHANGED, change); };
+  }, [owner, companyId, key]);
+  const isFavorite = useCallback((id: number) => Boolean(owner && id === companyId && state.key === key && state.saved), [owner, companyId, key, state]);
+  const toggleFavorite = async (id: number) => {
+    if (!owner) { window.location.assign('/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search)); return; }
+    if (id !== companyId || loading || lock.current === key) return;
+    lock.current = key;
+    const next = !isFavorite(id);
+    setState({ key, saved: next, busy: true });
+    try {
+      if (next) await favoritesApi.create('Company', id);
+      else await favoritesApi.removeByItem('Company', id);
+      if (currentKey.current !== key) return;
+      notifyFavoriteChange({ owner, type: 'Company', id, favorited: next });
+      toast.success(t(next ? 'Adicionado aos favoritos' : 'Removido dos favoritos'));
+      setState({ key, saved: next, busy: false });
+    } catch {
+      if (currentKey.current === key) { setState({ key, saved: !next, busy: false }); toast.error(t('Não foi possível atualizar favoritos')); }
+    } finally { if (lock.current === key) lock.current = ''; }
+  };
+  return { favorites, isFavorite, toggleFavorite, loading };
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -55,6 +56,7 @@ import { analyticsApi } from '@/lib/api-analytics';
 const colorPalette = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#22c55e'];
 
 export default function AdvancedAnalytics({ themeMode, companyId, layout = 'default' }: AdvancedAnalyticsProps) {
+  const { t } = useDashboardCopy();
   const [timeRange, setTimeRange] = useState('30');
   const [selectedMetric, setSelectedMetric] = useState<'views' | 'clicks' | 'leads' | 'conversion'>('views');
 
@@ -527,7 +529,7 @@ export default function AdvancedAnalytics({ themeMode, companyId, layout = 'defa
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="7">Últimos 7 dias</SelectItem>
+              <SelectItem value="7">{t('Últimos 7 dias')}</SelectItem>
               <SelectItem value="30">Últimos 30 dias</SelectItem>
               <SelectItem value="90">Últimos 90 dias</SelectItem>
             </SelectContent>

@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class FormsController < BaseController
+        sales_access_policy
         MAX_PAYLOAD_BYTES = 16.kilobytes
         MAX_FIELD_BYTES = 2.kilobytes
 

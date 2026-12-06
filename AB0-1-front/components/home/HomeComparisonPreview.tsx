@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  BadgeCheck,
   Star,
   Sparkles,
 } from 'lucide-react';
@@ -13,24 +12,26 @@ import { CompanyLogo } from '@/components/CompanyLogo';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
 import type { Company } from '@/lib/api';
 import { getCoverageLabel } from '@/lib/company/coverage-label';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 type HomeComparisonPreviewProps = {
   companies: Company[];
 };
 
-const getSpeedBadge = (time?: string) => {
+const getSpeedBadge = (time: string | undefined, t: (key: string) => string) => {
   if (!time || time === 'Consultar') return null;
   const lower = time.toLowerCase();
   if (lower.includes('h')) {
     const hours = parseInt(lower) || 0;
     if (hours <= 2) {
-      return { label: 'Rápido', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      return { label: t('Rápido'), color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
     }
   }
-  return { label: 'Médio', color: 'bg-amber-50 text-amber-700 border-amber-200' };
+  return { label: t('Médio'), color: 'bg-amber-50 text-amber-700 border-amber-200' };
 };
 
 export default function HomeComparisonPreview({ companies }: HomeComparisonPreviewProps) {
+  const { locale, t, formatRating } = useHomeCopy();
   const selected = companies.slice(0, 3);
   if (selected.length < 2) return null;
 
@@ -53,13 +54,13 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
           <div className="flex flex-col justify-between gap-4 border-b border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:p-6">
             <div>
               <div className="flex items-center gap-2 text-blue-700">
-                <span className="text-xs font-extrabold uppercase tracking-[0.14em]">Comparação transparente</span>
+                <span className="text-xs font-extrabold uppercase tracking-[0.14em]">{t('Comparação transparente')}</span>
               </div>
               <h2 id="comparison-preview-title" className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-                Compare empresas lado a lado
+                {t('Compare empresas lado a lado')}
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-                Reputação, resposta e cobertura usando os mesmos critérios para todas.
+                {t('Reputação, resposta e cobertura usando os mesmos critérios para todas.')}
               </p>
             </div>
 
@@ -69,7 +70,7 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
           <div className="relative">
             <div
               className="w-full touch-auto overflow-visible scroll-smooth md:overflow-x-auto md:overscroll-x-contain"
-              aria-label="Comparação de empresas com rolagem horizontal no celular"
+              aria-label={t('Comparação de empresas com rolagem horizontal no celular')}
             >
           <div className={`grid w-full min-w-0 ${gridColsClass} divide-x divide-slate-200 md:min-w-full`}>
             {/* Coluna 1: critérios sticky em todas as larguras. */}
@@ -77,7 +78,7 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
               {/* Espaço do Header da Empresa */}
               <div className="flex h-[112px] flex-col justify-end border-b border-slate-200 p-1 md:h-[174px] md:p-5">
                 <span className="text-[7px] font-semibold uppercase tracking-[0.04em] text-slate-500 sm:text-[8px] md:text-xs">
-                  <span>Critério</span>
+                  <span>{t('Critério')}</span>
                 </span>
               </div>
               
@@ -86,51 +87,51 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                 <div className="flex h-[78px] items-center border-b border-slate-200 p-1 md:h-[96px] md:p-5">
                   <div>
                     <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">
-                      <span>Reputação</span>
+                      <span>{t('Reputação')}</span>
                     </h4>
-                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">Média de avaliações de clientes</p>
+                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">{t('Média de avaliações de clientes')}</p>
                   </div>
                 </div>
 
                 <div className="flex h-[64px] items-center border-b border-slate-200 p-1 md:h-[80px] md:p-5">
                   <div>
                     <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">
-                      <span>Verificação</span>
+                      <span>{t('Verificação')}</span>
                     </h4>
-                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">Documentos e dados conferidos</p>
+                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">{t('Documentos e dados conferidos')}</p>
                   </div>
                 </div>
 
                 <div className="flex h-[64px] items-center border-b border-slate-200 p-1 md:h-[80px] md:p-5">
                   <div>
                     <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">
-                      <span className="md:hidden">Resposta</span>
-                      <span className="hidden md:inline">Tempo de resposta</span>
+                      <span className="md:hidden">{t('Resposta')}</span>
+                      <span className="hidden md:inline">{t('Tempo de resposta')}</span>
                     </h4>
-                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">Média para primeiro contato</p>
+                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">{t('Média para primeiro contato')}</p>
                   </div>
                 </div>
 
                 <div className="flex h-[66px] items-center border-b border-slate-200 p-1 md:h-[88px] md:p-5">
                   <div>
                     <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">
-                      <span>Cobertura</span>
+                      <span>{t('Cobertura')}</span>
                     </h4>
-                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">Onde a empresa atua</p>
+                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">{t('Onde a empresa atua')}</p>
                   </div>
                 </div>
 
                 <div className="flex h-[64px] items-center border-b border-slate-200 p-1 md:h-[80px] md:p-5">
                   <div>
-                    <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">Projetos</h4>
-                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">Projetos concluídos</p>
+                    <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">{t('Projetos')}</h4>
+                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">{t('Projetos concluídos')}</p>
                   </div>
                 </div>
 
                 <div className="flex h-[64px] items-center p-1 md:h-[80px] md:p-5">
                   <div>
-                    <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">Garantia</h4>
-                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">Tempo de garantia médio</p>
+                    <h4 className="break-normal text-[7px] font-semibold leading-tight text-slate-900 sm:text-[8px] md:text-sm">{t('Garantia')}</h4>
+                    <p className="mt-1 hidden text-[10px] text-slate-500 md:block">{t('Tempo de garantia médio')}</p>
                   </div>
                 </div>
 
@@ -144,7 +145,7 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
               const isHighlighted = company.id === highestRatedCompanyId;
               const rating = Number(company.average_rating ?? company.rating_avg ?? company.rating ?? 0);
               const reviews = Number(company.rating_count ?? company.reviews_count ?? company.total_reviews ?? 0);
-              const speed = getSpeedBadge(company.response_time_sla);
+              const speed = getSpeedBadge(company.response_time_sla, t);
               const projects = company.delivered_projects_score || 0;
               const warranty = company.warranty_years || 0;
 
@@ -160,7 +161,7 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                   {/* Ribbon Destaque */}
                   {isHighlighted && (
                     <div className="absolute left-1/2 top-1 z-10 flex max-w-[62px] -translate-x-1/2 items-center justify-center gap-0.5 rounded-full bg-blue-600 px-1 py-0.5 text-center text-[6px] font-black uppercase leading-[0.85] tracking-[0.02em] text-white shadow-sm sm:max-w-none sm:px-3 sm:py-1 sm:text-[9px] md:top-3.5">
-                      <Sparkles className="h-1.5 w-1.5 shrink-0 fill-amber-300 text-amber-300 sm:h-2.5 sm:w-2.5" /> Melhor avaliada
+                      <Sparkles className="h-1.5 w-1.5 shrink-0 fill-amber-300 text-amber-300 sm:h-2.5 sm:w-2.5" /> {t('Melhor avaliada')}
                     </div>
                   )}
 
@@ -182,7 +183,7 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                       {/* Status Badges */}
                       {!company.verified && (
                         <span className="hidden items-center gap-0.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-extrabold text-amber-700 sm:inline-flex">
-                          Em análise
+                          {t('Em análise')}
                         </span>
                       )}
                     </div>
@@ -206,9 +207,9 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                             );
                           })}
                         </div>
-                        <span className="text-[8px] font-bold text-slate-700 sm:text-[11px]">{rating > 0 ? rating.toFixed(1) : 'Sem nota'}</span>
+                        <span className="text-[8px] font-bold text-slate-700 sm:text-[11px]">{rating > 0 ? formatRating(rating) : t('Sem nota')}</span>
                         {reviews > 0 && (
-                          <span className="hidden text-[10px] text-slate-500 sm:inline">({reviews} avaliações)</span>
+                          <span className="hidden text-[10px] text-slate-500 sm:inline">{t('({count} avaliações)', { count: reviews })}</span>
                         )}
                       </div>
                     </div>
@@ -222,7 +223,7 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                       {rating > 0 ? (
                         <>
                           <div className="flex items-baseline gap-1">
-                            <span className="text-xs font-black text-slate-900 md:text-base">{rating.toFixed(1)}</span>
+                            <span className="text-xs font-black text-slate-900 md:text-base">{formatRating(rating)}</span>
                             <span className="text-[8px] text-slate-500 md:text-xs">/5</span>
                           </div>
                           {/* Barra de Progresso */}
@@ -232,10 +233,10 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                               style={{ width: `${(rating / 5) * 100}%` }}
                             />
                           </div>
-                          <span className="mt-1 hidden text-[10px] text-slate-500 sm:inline">Baseada em {reviews} avaliações</span>
+                          <span className="mt-1 hidden text-[10px] text-slate-500 sm:inline">{t('Baseada em {count} avaliações', { count: reviews })}</span>
                         </>
                       ) : (
-                        <span className="break-normal text-[9px] font-semibold leading-tight text-slate-500 md:text-xs">Ainda sem avaliações</span>
+                        <span className="break-normal text-[9px] font-semibold leading-tight text-slate-500 md:text-xs">{t('Ainda sem avaliações')}</span>
                       )}
                     </div>
 
@@ -247,38 +248,38 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                         ) : (
                           <>
                             <span className="text-amber-600">
-                              <span className="md:hidden">Análise</span>
-                              <span className="hidden md:inline">Em análise</span>
+                              <span className="md:hidden">{t('Análise')}</span>
+                              <span className="hidden md:inline">{t('Em análise')}</span>
                             </span>
                           </>
                         )}
                       </div>
                       <span className="mt-1 hidden text-[10px] text-slate-500 sm:inline">
-                        {company.verified ? 'Documentos verificados' : 'Documentos em verificação'}
+                        {company.verified ? t('Documentos verificados') : t('Documentos em verificação')}
                       </span>
                     </div>
 
                     {/* 3. Tempo de Resposta */}
                     <div className="flex h-[64px] flex-col justify-center border-b border-slate-100 p-1.5 md:h-[80px] md:p-5">
                       <div className="flex flex-wrap items-center gap-1 md:gap-2">
-                        <span className="text-[9px] font-bold text-slate-900 md:text-sm">{company.response_time_sla || 'Consultar'}</span>
+                        <span className="text-[9px] font-bold text-slate-900 md:text-sm">{company.response_time_sla || t('Consultar')}</span>
                         {speed && (
                           <span className={`hidden px-1.5 py-0.5 rounded text-[9px] font-extrabold border sm:inline-flex ${speed.color}`}>
                             {speed.label}
                           </span>
                         )}
                       </div>
-                      <span className="mt-0.5 hidden text-[10px] text-slate-500 sm:inline">Média para 1º contato</span>
+                      <span className="mt-0.5 hidden text-[10px] text-slate-500 sm:inline">{t('Média para 1º contato')}</span>
                     </div>
 
                     {/* 4. Cobertura */}
                     <div className="flex h-[66px] items-center justify-between gap-1 border-b border-slate-100 p-1.5 md:h-[88px] md:gap-4 md:p-5">
                       <div className="flex flex-col justify-center">
                         <span className="line-clamp-1 text-[9px] font-bold text-slate-900 md:text-sm">
-                          {[company.city, company.state].filter(Boolean).join(', ') || 'Consultar'}
+                          {[company.city, company.state].filter(Boolean).join(', ') || t('Consultar')}
                         </span>
                         <span className="mt-0.5 line-clamp-1 text-[8px] text-slate-500 md:text-[10px]">
-                          {getCoverageLabel(company)}
+                          {getCoverageLabel(company, locale)}
                         </span>
                       </div>
                     </div>
@@ -286,16 +287,16 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                     {/* 5. Projetos Realizados */}
                     <div className="flex h-[64px] items-center justify-between gap-1 border-b border-slate-100 p-1.5 md:h-[80px] md:gap-4 md:p-5">
                       <div className="flex flex-col justify-center">
-                        <span className="text-[9px] font-bold text-slate-900 md:text-sm">{projects > 0 ? `+${projects}` : 'Consultar'}</span>
-                        <span className="mt-0.5 hidden text-[10px] text-slate-500 sm:inline">Projetos concluídos</span>
+                        <span className="text-[9px] font-bold text-slate-900 md:text-sm">{projects > 0 ? `+${projects}` : t('Consultar')}</span>
+                        <span className="mt-0.5 hidden text-[10px] text-slate-500 sm:inline">{t('Projetos concluídos')}</span>
                       </div>
                     </div>
 
                     {/* 6. Garantia */}
                     <div className="flex h-[64px] items-center justify-between gap-1 border-b border-slate-100 p-1.5 md:h-[80px] md:gap-4 md:border-b-0 md:p-5">
                       <div className="flex flex-col justify-center">
-                        <span className="text-[9px] font-bold text-slate-900 md:text-sm">{warranty > 0 ? `${warranty} anos` : 'Consultar'}</span>
-                        <span className="mt-0.5 hidden text-[10px] text-slate-500 sm:inline">Garantia média</span>
+                        <span className="text-[9px] font-bold text-slate-900 md:text-sm">{warranty > 0 ? t('{warranty} anos', { warranty }) : t('Consultar')}</span>
+                        <span className="mt-0.5 hidden text-[10px] text-slate-500 sm:inline">{t('Garantia média')}</span>
                       </div>
                     </div>
 
@@ -310,8 +311,8 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                         }`}
                       >
                         <Link href={`/companies/${company.slug || company.id}`}>
-                          <span className="sm:hidden">Ver</span>
-                          <span className="hidden sm:inline">Ver perfil da empresa</span>
+                          <span className="sm:hidden">{t('Ver')}</span>
+                          <span className="hidden sm:inline">{t('Ver perfil da empresa')}</span>
                         </Link>
                       </Button>
                     </div>
@@ -331,13 +332,13 @@ export default function HomeComparisonPreview({ companies }: HomeComparisonPrevi
                 <Sparkles className="h-3 w-3 fill-blue-700" />
               </div>
               <p>
-                <strong>Dica Avalia Solar:</strong> Compare todos os critérios e escolha a empresa que melhor atende às suas necessidades.
+                <strong>{t('Dica Avalia Solar:')}</strong> {t('Compare todos os critérios e escolha a empresa que melhor atende às suas necessidades.')}
               </p>
             </div>
             
             <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
-              <span className="text-slate-500 hidden lg:inline">Não encontrou o que procura?</span>
-              <QuoteCTA context="hero" source="home_comparison" shortLabel="Orçamento" />
+              <span className="text-slate-500 hidden lg:inline">{t('Não encontrou o que procura?')}</span>
+              <QuoteCTA context="hero" source="home_comparison" shortLabel={t('Orçamento')} />
             </div>
           </div>
 

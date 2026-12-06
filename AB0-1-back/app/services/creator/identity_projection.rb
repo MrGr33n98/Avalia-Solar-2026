@@ -9,7 +9,7 @@ module Creator
       banner_url = if profile.public_banner.attached?
                      Rails.application.routes.url_helpers.rails_blob_url(
                        profile.public_banner,
-                       host: ENV.fetch('APP_HOST', 'https://avaliasolar.com.br')
+                       host: ENV.fetch('APP_HOST', 'https://www.avaliasolar.com.br')
                      )
                    end
 

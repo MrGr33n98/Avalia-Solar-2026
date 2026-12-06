@@ -2,6 +2,28 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Personalizar prioridades": ["Customize priorities","Personalizar prioridades","Personalizar prioridades","自定义优先事项"],
+  "Escolha até três grupos. A ordem muda, não a pontuação das empresas.": ["Choose up to three groups. This changes their order, not company scores.","Elige hasta tres grupos. Cambia el orden, no la puntuación de las empresas.","Escolha até três grupos. A ordem muda, não a classificação das empresas.","最多选择三组。仅调整顺序，不改变企业评分。"],
+  "Seções exploradas: {count} de {max}": ["Sections explored: {count} of {max}","Secciones exploradas: {count} de {max}","Secções exploradas: {count} de {max}","已查看 {count}/{max} 个部分"],
+  "{count} diferenças · {known}/{max} completos": ["{count} differences · {known}/{max} complete","{count} diferencias · {known}/{max} completos","{count} diferenças · {known}/{max} completos","{count} 项差异 · {known}/{max} 项完整"],
+  "Próximo critério": ["Next criterion","Siguiente criterio","Próximo critério","下一项标准"],
+  "Ver resumo da comparação": ["View comparison summary","Ver resumen de la comparación","Ver resumo da comparação","查看比较摘要"],
+  "Substituir empresa": ["Replace company","Sustituir empresa","Substituir empresa","替换企业"],
+  "Escolha uma empresa para substituir.": ["Choose a company to replace.","Elige una empresa para sustituir.","Escolha uma empresa para substituir.","选择要替换的企业。"],
+  "Comparação": ["Comparison","Comparación","Comparação","比较"],
+  "Resumo": ["Summary","Resumen","Resumo","摘要"],
+  "Diferenças": ["Differences","Diferencias","Diferenças","差异"],
+  "Modo de comparação": ["Comparison mode","Modo de comparación","Modo de comparação","比较模式"],
+  "Explore os critérios": ["Explore the criteria","Explora los criterios","Explore os critérios","探索比较标准"],
+  "Toque em um critério para ver os detalhes.": ["Select a criterion to see details.","Selecciona un criterio para ver los detalles.","Selecione um critério para ver os detalhes.","选择标准查看详情。"],
+  "Critérios explorados": ["Criteria explored","Criterios explorados","Critérios explorados","已查看标准"],
+  "Resumo da comparação": ["Comparison summary","Resumen de la comparación","Resumo da comparação","比较摘要"],
+  "Sem avaliações": ["No reviews","Sin reseñas","Sem avaliações","暂无评价"],
+  "Apenas diferenças entre valores informados. Dados ausentes não contam como diferença.": ["Only differences between reported values. Missing data does not count as a difference.","Solo diferencias entre valores informados. Los datos ausentes no cuentan como diferencia.","Apenas diferenças entre valores comunicados. Os dados em falta não contam como diferença.","仅显示已提供数值之间的差异，缺失数据不计为差异。"],
+  "Diferenças identificadas nos dados disponíveis, sem ranking automático.": ["Differences identified in available data, without automatic ranking.","Diferencias identificadas en los datos disponibles, sin clasificación automática.","Diferenças identificadas nos dados disponíveis, sem classificação automática.","基于可用数据识别的差异，不进行自动排名。"],
+  "Nenhuma diferença identificada entre os valores informados.": ["No differences identified between reported values.","No se identificaron diferencias entre los valores informados.","Não foram identificadas diferenças entre os valores comunicados.","已提供的数值之间未发现差异。"],
+  "Diferenças identificadas": ["Differences identified","Diferencias identificadas","Diferenças identificadas","已识别差异"],
+  "Dados ausentes não contam como diferença.": ["Missing data does not count as a difference.","Los datos ausentes no cuentan como diferencia.","Os dados em falta não contam como diferença.","缺失数据不计为差异。"],
   "Comparador": [
     "Comparison",
     "Comparador",
@@ -122,6 +144,7 @@ export const COMPARE_COPY: Record<string, readonly string[]> = {
     "Empresas selecionadas",
     "已选企业"
   ],
+  "Limpar": ["Clear", "Limpiar", "Limpar", "清空"],
   "Limpar comparação": [
     "Clear comparison",
     "Limpiar comparación",

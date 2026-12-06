@@ -86,6 +86,18 @@ RSpec.describe 'MCP public directory tools/call', type: :request do
     expect(data['average_rating']).to be_nil
   end
 
+  it 'inclui a identidade pública da empresa na reputação para o widget mostrar nome e logo' do
+    company = create(:company, status: :active)
+    call_tool('get_integrator_reputation', { 'company_id' => company.id })
+    expect(response).to have_http_status(:ok)
+    identity = response.parsed_body.dig('result', 'structuredContent', 'data', 'company')
+    expect(identity).to include('company_id' => company.id, 'name' => company.name, 'slug' => company.slug)
+    expect(identity['verification_state']).to be_in(%w[platform_verified unverified])
+    expect(identity.keys).to match_array(
+      %w[company_id name slug logo_url image_version profile_url verification_state]
+    )
+  end
+
   it 'returns a deterministic public comparison matrix without a sponsored winner' do
     first = create(:company, status: :active)
     second = create(:company, status: :active)

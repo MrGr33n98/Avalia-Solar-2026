@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class CompetitorsController < BaseController
+        sales_access_policy
         def index
           competitors = ::Sales::Competitor.active.order(:name)
           render json: { competitors: competitors.map { |c| { id: c.id, name: c.name, website: c.website } } }

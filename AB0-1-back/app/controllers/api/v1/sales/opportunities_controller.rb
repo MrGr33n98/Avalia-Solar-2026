@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class OpportunitiesController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
         before_action :require_internal_sales
         before_action :set_opportunity, only: %i[show update destroy timeline]

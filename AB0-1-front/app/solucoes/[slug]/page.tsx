@@ -9,6 +9,7 @@ import { SeoPageAnalytics } from '@/components/seo-lp/SeoPageAnalytics';
 import { CTAPrimaryButton } from '@/components/ui/CTAPrimaryButton';
 import { fetchApiPublic } from '@/lib/api-public';
 import { absoluteUrl, SITE } from '@/lib/site';
+import { resolveCompanyCountryCode } from '@/lib/seo/company-location';
 
 interface SeoPageData {
   slug: string;
@@ -93,7 +94,7 @@ export default async function Page({ params }: { params: { slug: string } }) {
         '@type': 'PostalAddress',
         addressLocality: data.city_name,
         addressRegion: data.state_abbr,
-        addressCountry: 'BR',
+        addressCountry: resolveCompanyCountryCode({ city: data.city_name, state: data.state_abbr }),
       },
     },
   };

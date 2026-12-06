@@ -306,6 +306,12 @@ const nextConfig = {
           destination: '/creators/:slug/tree',
         },
       ],
+      afterFiles: [
+        {
+          source: '/:key([a-zA-Z0-9-]{8,128})\\.txt',
+          destination: '/api/seo/indexnow-key?key=:key',
+        },
+      ],
       fallback: [
         {
           source: '/api/v1/:path*',
@@ -357,6 +363,36 @@ const nextConfig = {
       {
         source: '/entrar',
         destination: '/login',
+        permanent: true,
+      },
+      {
+        source: '/advertise',
+        destination: '/pricing',
+        permanent: true,
+      },
+      {
+        source: '/categories/:slug/reviews',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
+      {
+        source: '/categories/:slug/guides',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
+      {
+        source: '/categories/:slug/about',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
+      {
+        source: '/companies/:slug/reviews',
+        destination: '/companies/:slug',
+        permanent: true,
+      },
+      {
+        source: '/blog/www.avaliasolar.com.br',
+        destination: '/',
         permanent: true,
       },
       {

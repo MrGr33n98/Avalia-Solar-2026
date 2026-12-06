@@ -62,7 +62,8 @@ const stringList = (value: unknown): string[] => {
 
 const optionalMatch = (haystack: string, expressions: RegExp[]): boolean | null => {
   if (!haystack) return null;
-  return expressions.some((expression) => expression.test(haystack));
+  // A missing keyword in a partial description is not proof that the service is unavailable.
+  return expressions.some((expression) => expression.test(haystack)) ? true : null;
 };
 
 /** Normaliza exclusivamente os dados usados em /compare. */
@@ -169,8 +170,7 @@ export function mapCompanyToCompareCompany(
     coverageStates,
     deliveredProjects: optionalNumber(
       source.operations?.delivered_projects ??
-        source.delivered_projects_count ??
-        source.delivered_projects_score
+        source.delivered_projects_count
     ),
     warrantyYears: optionalNumber(
       source.comparison_profile?.warranty_years ??

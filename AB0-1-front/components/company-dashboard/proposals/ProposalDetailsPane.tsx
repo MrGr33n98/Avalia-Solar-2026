@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FileText,
@@ -18,6 +18,7 @@ import {
   Send,
   Check,
   SlidersHorizontal,
+  MoreHorizontal,
   Info,
 } from 'lucide-react';
 import { companyMarketplaceProposalsApi, type MarketplaceProposal } from '@/lib/api';
@@ -38,6 +39,7 @@ import {
 } from '@/lib/proposals/domain';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,7 +88,22 @@ export function ProposalDetailsPane({
 }: ProposalDetailsPaneProps) {
   const router = useRouter();
   const [activeTab, setActiveTabState] = useState<ProposalStudioTabId>(initialTab);
+  const railRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const positions = useRef<Partial<Record<ProposalStudioTabId, number>>>({});
+  useEffect(() => {
+    const rail = railRef.current;
+    const selected = rail?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (rail && selected) {
+      const bounds = rail.getBoundingClientRect();
+      const tab = selected.getBoundingClientRect();
+      if (tab.left < bounds.left) rail.scrollLeft += tab.left - bounds.left;
+      else if (tab.right > bounds.right) rail.scrollLeft += tab.right - bounds.right;
+    }
+    if (panelRef.current) panelRef.current.scrollTop = positions.current[activeTab] ?? 0;
+  }, [activeTab]);
   const setActiveTab = (tab: ProposalStudioTabId) => {
+    if (panelRef.current) positions.current[activeTab] = panelRef.current.scrollTop;
     setActiveTabState(tab);
     onTabChange?.(tab);
   };
@@ -139,6 +156,10 @@ export function ProposalDetailsPane({
   const lead = proposal.lead;
   const isDraft = proposal.status === 'draft';
   const documents = currentVersion?.documents || [];
+  const today = new Date();
+  const localDate = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  const validity = currentVersion?.valid_until || proposal.expires_at;
+  const validityElapsed = !!validity && /^\d{4}-\d{2}-\d{2}/.test(validity) && validity.slice(0, 10) < localDate;
 
   // Salvar estado do Studio persistindo nos terms da versão
   const handleSaveStudio = async (
@@ -255,13 +276,13 @@ export function ProposalDetailsPane({
   ];
 
   return (
-    <div className="flex flex-col h-full rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
+    <div data-testid="proposal-details-pane" className="flex min-h-0 min-w-0 flex-col h-full bg-background overflow-hidden rounded-xl border border-border">
       {/* Header Bar */}
-      <div className="border-b border-slate-100 p-4 sm:p-5 bg-slate-50/50 shrink-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
+      <div className="min-w-0 shrink-0 border-b border-border bg-background px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="min-w-0 break-all text-xs font-mono font-medium text-muted-foreground">
                 {proposal.reference}
               </span>
               <span
@@ -282,7 +303,7 @@ export function ProposalDetailsPane({
               )}
             </div>
 
-            <h2 className="mt-1.5 text-lg font-black text-slate-900 sm:text-xl">
+            <h2 className="mt-1 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl">
               {currentVersion?.title || 'Proposta comercial'}
             </h2>
 
@@ -290,7 +311,7 @@ export function ProposalDetailsPane({
               <span className="font-semibold text-slate-700">
                 {lead?.name || 'Comprador sem nome'}
               </span>
-              {lead?.email && <span>· {lead.email}</span>}
+              {lead?.email && <span className="min-w-0 break-all">{lead.email}</span>}
               {(lead?.city || lead?.state) && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3 w-3 text-slate-400" />
@@ -308,7 +329,7 @@ export function ProposalDetailsPane({
                 onClick={() =>
                   router.push(`/dashboard/inbox?conversation_id=${proposal.conversation_id}`)
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-sm"
+                className="inline-flex items-center gap-1.5 min-h-12 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground hover:bg-muted hover:text-blue-600 transition-colors shadow-sm"
                 title="Abrir conversa com o lead na Central de Mensagens"
               >
                 <MessageSquare className="h-4 w-4 text-blue-600" />
@@ -327,7 +348,7 @@ export function ProposalDetailsPane({
             <button
               type="button"
               onClick={() => onViewProposalModal(proposal)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 min-h-12 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-sm"
               title="Pré-visualizar proposta em PDF ou Digital"
             >
               <Eye className="h-4 w-4 text-slate-500" />
@@ -339,7 +360,7 @@ export function ProposalDetailsPane({
                 <button
                   type="button"
                   onClick={() => onOpenEditor(proposal)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 min-h-12 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-sm"
                 >
                   <Edit2 className="h-4 w-4 text-slate-500" />
                   <span>Editar rascunho</span>
@@ -349,7 +370,7 @@ export function ProposalDetailsPane({
                   type="button"
                   onClick={() => setIsConfirmSendOpen(true)}
                   disabled={isSendingProposal}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 min-h-12 rounded-lg bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm hover:bg-blue-700 transition-colors disabled:opacity-50"
                 >
                   {isSendingProposal ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -364,7 +385,7 @@ export function ProposalDetailsPane({
                 type="button"
                 onClick={() => setShowConfirmNewVersion(true)}
                 disabled={isCreatingVersion}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-600 bg-white px-3.5 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 transition-colors shadow-sm disabled:opacity-50"
+                className="hidden min-h-12 items-center gap-1.5 rounded-lg border border-border bg-background px-2 text-xs font-medium text-primary hover:bg-muted transition-colors disabled:opacity-50 lg:inline-flex"
               >
                 {isCreatingVersion ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -373,6 +394,16 @@ export function ProposalDetailsPane({
                 )}
                 <span>Criar nova versão</span>
               </button>
+            )}
+            {!isDraft && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label="Mais ações da proposta" className="flex min-h-12 min-w-12 items-center justify-center rounded-lg border border-border text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={isCreatingVersion} onSelect={() => setShowConfirmNewVersion(true)} className="min-h-12 gap-2"><Plus className="h-4 w-4" aria-hidden="true" /> Criar nova versão</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>
@@ -401,7 +432,14 @@ export function ProposalDetailsPane({
         <div
           role="tablist"
           aria-label="Seções da proposta"
-          className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-slate-200/60 pt-3"
+          ref={railRef} data-testid="proposal-studio-tab-rail" onKeyDown={event => {
+            const index = studioTabs.findIndex(tab => tab.id === activeTab);
+            const next = event.key === "ArrowRight" ? (index + 1) % studioTabs.length : event.key === "ArrowLeft" ? (index + studioTabs.length - 1) % studioTabs.length : event.key === "Home" ? 0 : event.key === "End" ? studioTabs.length - 1 : -1;
+            if (next < 0) return;
+            event.preventDefault();
+            setActiveTab(studioTabs[next].id);
+            railRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus({ preventScroll: true });
+          }} className="mt-2 flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain border-t border-border"
         >
           {studioTabs.map((tab) => (
             <button
@@ -410,13 +448,14 @@ export function ProposalDetailsPane({
               role="tab"
               id={`proposal-tab-${tab.id}`}
               aria-selected={activeTab === tab.id}
+              tabIndex={activeTab === tab.id ? 0 : -1}
               aria-controls="proposal-tabpanel"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all shrink-0',
+                'inline-flex min-h-12 shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 activeTab === tab.id
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200/70 shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
               )}
             >
               <span>{tab.label}</span>
@@ -442,12 +481,12 @@ export function ProposalDetailsPane({
         id="proposal-tabpanel"
         role="tabpanel"
         aria-labelledby={`proposal-tab-${activeTab}`}
-        className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6"
+        ref={panelRef} data-testid="proposal-studio-panel" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3"
       >
         {!isDraft && EDITABLE_STUDIO_TABS.includes(activeTab) && (
           <div
             role="note"
-            className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+            className="flex items-start gap-2 rounded-lg border border-border bg-muted px-2 py-2 text-xs text-foreground"
           >
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
             <span>
@@ -460,20 +499,20 @@ export function ProposalDetailsPane({
         {/* TAB 1: RESUMO                                                  */}
         {/* ============================================================== */}
         {activeTab === 'resumo' && (
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-3">
             {/* Top Cards Grid */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+              <div className="min-w-0 bg-background p-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
                   Valor Total
                 </span>
-                <p className="mt-1 text-base sm:text-lg font-black text-slate-900">
+                <p className="mt-1 text-base sm:text-lg font-semibold tabular-nums text-foreground">
                   {proposal.total_cents ? formatBrlCurrency(proposal.total_cents) : 'A calcular'}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="min-w-0 bg-background p-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
                   Validade
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-slate-800">
@@ -485,8 +524,8 @@ export function ProposalDetailsPane({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="min-w-0 bg-background p-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
                   Publicação
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-slate-800">
@@ -496,8 +535,8 @@ export function ProposalDetailsPane({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="min-w-0 bg-background p-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
                   Consumo Estimado
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-slate-800">
@@ -587,7 +626,7 @@ export function ProposalDetailsPane({
         {/* TAB 2: ITENS & TÉCNICO                                         */}
         {/* ============================================================== */}
         {activeTab === 'itens' && (
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-3">
             <div className="space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Lista de Itens, Equipamentos e Serviços
@@ -669,10 +708,10 @@ export function ProposalDetailsPane({
         {/* TAB 3: FORMULÁRIO (2)                                          */}
         {/* ============================================================== */}
         {activeTab === 'formulario' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+          <div className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-sm font-semibold text-foreground">
                   Construtor de Campos do Formulário
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -684,7 +723,7 @@ export function ProposalDetailsPane({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddingField(!isAddingField)}
+                  disabled={!isDraft} onClick={() => setIsAddingField(!isAddingField)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
                   <Plus className="h-3.5 w-3.5 text-blue-600" />
@@ -710,7 +749,7 @@ export function ProposalDetailsPane({
             </div>
 
             {/* Adicionar Campo Personalizado Form Inline */}
-            {isAddingField && (
+            {isDraft && isAddingField && (
               <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3 animate-in fade-in">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900">
                   Novo Campo Personalizado
@@ -794,19 +833,21 @@ export function ProposalDetailsPane({
             )}
 
             {/* Lista de Campos do Formulário com Switches */}
-            <div className="space-y-2.5">
-              {studioState.formFields.map((field) => (
+            <div className="space-y-3">
+              {Array.from(new Set(studioState.formFields.map(field => field.category))).map(category => (
+                <section key={category} className="min-w-0 space-y-1">
+                  <h4 className="px-1 text-xs font-medium capitalize text-muted-foreground">{category === 'imovel' ? 'Imóvel' : category === 'tecnico' ? 'Técnico' : category}</h4>
+                  <div className="divide-y divide-border rounded-xl border border-border bg-background">
+              {studioState.formFields.filter(field => field.category === category).map((field) => (
                 <div
                   key={field.id}
                   className={cn(
-                    'flex items-center justify-between rounded-xl border p-3.5 transition-all',
-                    field.enabled
-                      ? 'border-slate-200 bg-white'
-                      : 'border-slate-200/60 bg-slate-50/50 opacity-60'
+                    'flex min-w-0 items-center gap-1.5 px-2 py-1 transition-colors',
+                    field.enabled ? 'bg-background' : 'bg-muted/30'
                   )}
                 >
-                  <div className="flex items-center gap-3">
-                    <Switch
+                  <div data-testid="proposal-form-field-row" className="flex min-w-0 flex-1 items-center gap-2">
+                    <Switch compact
                       checked={field.enabled}
                       disabled={!isDraft}
                       onCheckedChange={() => {
@@ -820,25 +861,15 @@ export function ProposalDetailsPane({
                       aria-label={`Solicitar campo ${field.label}`}
                     />
 
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900">{field.label}</span>
-                        {field.required && (
-                          <span className="rounded bg-rose-50 px-1.5 py-0.2 text-xs font-bold text-rose-700 border border-rose-200/60">
-                            Obrigatório
-                          </span>
-                        )}
-                        <span className="rounded bg-slate-100 px-1.5 py-0.2 text-xs font-bold text-slate-500 uppercase">
-                          {field.category}
-                        </span>
-                      </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-medium text-foreground">{field.label}{field.required && <><span aria-hidden="true" className="ml-1 text-rose-700">*</span><span className="sr-only"> (Obrigatório)</span></>}</p>
                       {field.helperText && (
                         <p className="text-xs text-slate-500 mt-0.5">{field.helperText}</p>
                       )}
                     </div>
                   </div>
 
-                  {field.category === 'personalizado' && (
+                  {isDraft && field.category === 'personalizado' && (
                     <button
                       type="button"
                       onClick={() => {
@@ -848,13 +879,17 @@ export function ProposalDetailsPane({
                         }));
                       }}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      title="Remover campo personalizado"
+                      aria-label={`Remover campo ${field.label}`} title="Remover campo personalizado"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                 </div>
               ))}
+                  </div>
+                </section>
+              ))}
+              {studioState.formFields.some(field => field.required) && <p className="text-xs text-muted-foreground">* Campo obrigatório para o comprador.</p>}
             </div>
           </div>
         )}
@@ -863,10 +898,10 @@ export function ProposalDetailsPane({
         {/* TAB 4: TEMPLATE PDF (3)                                        */}
         {/* ============================================================== */}
         {activeTab === 'template_pdf' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+          <div className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-sm font-semibold text-foreground">
                   Estúdio de Template e Identidade do PDF
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -891,7 +926,7 @@ export function ProposalDetailsPane({
                     handleSaveStudio(studioState, 'Modelo e seções do PDF salvos com sucesso!')
                   }
                   disabled={isSavingStudio || !isDraft}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 min-h-12 rounded-lg bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-xs hover:bg-blue-700 disabled:opacity-50"
                 >
                   {isSavingStudio ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -968,7 +1003,7 @@ export function ProposalDetailsPane({
                   <label htmlFor="studio-main-color" className="text-xs text-slate-500">
                     Hex:
                   </label>
-                  <input
+                  <input disabled={!isDraft}
                     id="studio-main-color"
                     type="text"
                     value={studioState.mainColor}
@@ -988,10 +1023,10 @@ export function ProposalDetailsPane({
               </label>
 
               {/* Seção Sobre a Empresa */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Switch
+              <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
+                <div className="flex min-w-0 items-center justify-between gap-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Switch compact
                       checked={studioState.sectionAboutCompany}
                       disabled={!isDraft}
                       onCheckedChange={() =>
@@ -1013,7 +1048,7 @@ export function ProposalDetailsPane({
                   <button
                     type="button"
                     onClick={() => setEditingSection(editingSection === 'about' ? null : 'about')}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                    className="min-h-12 min-w-12 shrink-0 rounded-lg px-1 text-xs font-medium text-primary hover:bg-muted"
                   >
                     {editingSection === 'about' ? 'Ocultar editor' : 'Editar texto'}
                   </button>
@@ -1021,7 +1056,7 @@ export function ProposalDetailsPane({
 
                 {editingSection === 'about' && (
                   <div className="pt-2">
-                    <textarea
+                    <textarea readOnly={!isDraft}
                       rows={3}
                       value={studioState.sectionAboutCompanyContent}
                       onChange={(e) =>
@@ -1038,10 +1073,10 @@ export function ProposalDetailsPane({
               </div>
 
               {/* Seção Garantias */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Switch
+              <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
+                <div className="flex min-w-0 items-center justify-between gap-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Switch compact
                       checked={studioState.sectionWarranties}
                       disabled={!isDraft}
                       onCheckedChange={() =>
@@ -1067,7 +1102,7 @@ export function ProposalDetailsPane({
                     onClick={() =>
                       setEditingSection(editingSection === 'warranties' ? null : 'warranties')
                     }
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                    className="min-h-12 min-w-12 shrink-0 rounded-lg px-1 text-xs font-medium text-primary hover:bg-muted"
                   >
                     {editingSection === 'warranties' ? 'Ocultar editor' : 'Editar texto'}
                   </button>
@@ -1075,7 +1110,7 @@ export function ProposalDetailsPane({
 
                 {editingSection === 'warranties' && (
                   <div className="pt-2">
-                    <textarea
+                    <textarea readOnly={!isDraft}
                       rows={3}
                       value={studioState.sectionWarrantiesContent}
                       onChange={(e) =>
@@ -1092,10 +1127,10 @@ export function ProposalDetailsPane({
               </div>
 
               {/* Seção Cronograma */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Switch
+              <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
+                <div className="flex min-w-0 items-center justify-between gap-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Switch compact
                       checked={studioState.sectionSchedule}
                       disabled={!isDraft}
                       onCheckedChange={() =>
@@ -1121,7 +1156,7 @@ export function ProposalDetailsPane({
                     onClick={() =>
                       setEditingSection(editingSection === 'schedule' ? null : 'schedule')
                     }
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                    className="min-h-12 min-w-12 shrink-0 rounded-lg px-1 text-xs font-medium text-primary hover:bg-muted"
                   >
                     {editingSection === 'schedule' ? 'Ocultar editor' : 'Editar texto'}
                   </button>
@@ -1129,7 +1164,7 @@ export function ProposalDetailsPane({
 
                 {editingSection === 'schedule' && (
                   <div className="pt-2">
-                    <textarea
+                    <textarea readOnly={!isDraft}
                       rows={3}
                       value={studioState.sectionScheduleContent}
                       onChange={(e) =>
@@ -1146,10 +1181,10 @@ export function ProposalDetailsPane({
               </div>
 
               {/* Seção Termos e Condições */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Switch
+              <div className="min-w-0 rounded-lg border border-border bg-background p-2 space-y-2">
+                <div className="flex min-w-0 items-center justify-between gap-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Switch compact
                       checked={studioState.sectionTerms}
                       disabled={!isDraft}
                       onCheckedChange={() =>
@@ -1173,7 +1208,7 @@ export function ProposalDetailsPane({
                   <button
                     type="button"
                     onClick={() => setEditingSection(editingSection === 'terms' ? null : 'terms')}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                    className="min-h-12 min-w-12 shrink-0 rounded-lg px-1 text-xs font-medium text-primary hover:bg-muted"
                   >
                     {editingSection === 'terms' ? 'Ocultar editor' : 'Editar texto'}
                   </button>
@@ -1181,7 +1216,7 @@ export function ProposalDetailsPane({
 
                 {editingSection === 'terms' && (
                   <div className="pt-2">
-                    <textarea
+                    <textarea readOnly={!isDraft}
                       rows={3}
                       value={studioState.sectionTermsContent}
                       onChange={(e) =>
@@ -1204,10 +1239,10 @@ export function ProposalDetailsPane({
         {/* TAB 5: PROPOSTA DIGITAL (4)                                    */}
         {/* ============================================================== */}
         {activeTab === 'digital' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+          <div className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-sm font-semibold text-foreground">
                   Configurações da Proposta Digital Web
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1222,7 +1257,7 @@ export function ProposalDetailsPane({
                   handleSaveStudio(studioState, 'Configurações digitais salvas com sucesso!')
                 }
                 disabled={isSavingStudio || !isDraft}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 min-h-12 rounded-lg bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-xs hover:bg-blue-700 disabled:opacity-50"
               >
                 {isSavingStudio ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1235,9 +1270,9 @@ export function ProposalDetailsPane({
 
             <div className="space-y-3">
               {/* Hero Banner Switch */}
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+              <div className="flex min-w-0 items-center justify-between rounded-lg border border-border bg-background p-2">
                 <div className="flex items-center gap-3">
-                  <Switch
+                  <Switch compact
                     checked={studioState.digitalHeroBanner}
                     disabled={!isDraft}
                     onCheckedChange={() =>
@@ -1261,9 +1296,9 @@ export function ProposalDetailsPane({
               </div>
 
               {/* ROI & Payback Switch */}
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+              <div className="flex min-w-0 items-center justify-between rounded-lg border border-border bg-background p-2">
                 <div className="flex items-center gap-3">
-                  <Switch
+                  <Switch compact
                     checked={studioState.digitalDisplayRoi}
                     disabled={!isDraft}
                     onCheckedChange={() =>
@@ -1287,9 +1322,9 @@ export function ProposalDetailsPane({
               </div>
 
               {/* Detalhes Técnicos Switch */}
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+              <div className="flex min-w-0 items-center justify-between rounded-lg border border-border bg-background p-2">
                 <div className="flex items-center gap-3">
-                  <Switch
+                  <Switch compact
                     checked={studioState.digitalProductConfigDetailed}
                     disabled={!isDraft}
                     onCheckedChange={() =>
@@ -1340,10 +1375,10 @@ export function ProposalDetailsPane({
         {/* TAB 6: CONDIÇÕES COMERCIAIS (5)                                */}
         {/* ============================================================== */}
         {activeTab === 'comercial' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+          <div className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-sm font-semibold text-foreground">
                   Condições Comerciais e Formas de Pagamento
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1358,7 +1393,7 @@ export function ProposalDetailsPane({
                   handleSaveStudio(studioState, 'Condições comerciais salvas com sucesso!')
                 }
                 disabled={isSavingStudio || !isDraft}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 min-h-12 rounded-lg bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-xs hover:bg-blue-700 disabled:opacity-50"
               >
                 {isSavingStudio ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1369,23 +1404,24 @@ export function ProposalDetailsPane({
               </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
                 <label htmlFor="studio-validity" className="text-xs font-bold text-slate-700">
                   Validade da Proposta
                 </label>
                 <input
-                  id="studio-validity"
+                  id="studio-validity" readOnly={!isDraft} disabled={!isDraft}
                   type="date"
                   value={studioState.validityDate}
                   onChange={(e) =>
                     setStudioState((prev) => ({ ...prev, validityDate: e.target.value }))
                   }
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold focus:border-blue-500 focus:outline-none"
+                  className="mt-1 block min-w-0 w-full max-w-full min-h-12 rounded-lg border border-input bg-background px-2 py-1 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <p className="text-xs text-slate-400 mt-1">
                   Data limite para aprovação pelo comprador
                 </p>
+                {!isDraft && validityElapsed && <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">Prazo de validade encerrado.</p>}
               </div>
 
               <div>
@@ -1393,14 +1429,14 @@ export function ProposalDetailsPane({
                   Formas de Pagamento Aceitas
                 </label>
                 <input
-                  id="studio-payment"
+                  id="studio-payment" readOnly={!isDraft}
                   type="text"
                   value={studioState.paymentCondition}
                   onChange={(e) =>
                     setStudioState((prev) => ({ ...prev, paymentCondition: e.target.value }))
                   }
                   placeholder="Ex.: À vista via Pix ou financiamento bancário"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold focus:border-blue-500 focus:outline-none"
+                  className="mt-1 block min-w-0 w-full max-w-full min-h-12 rounded-lg border border-input bg-background px-2 py-1 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <p className="text-xs text-slate-400 mt-1">
                   Exibido no documento PDF e na proposta web
@@ -1412,20 +1448,20 @@ export function ProposalDetailsPane({
                   Notas internas (visíveis só para sua equipe)
                 </label>
                 <textarea
-                  id="studio-notes"
+                  id="studio-notes" readOnly={!isDraft}
                   rows={3}
                   value={studioState.commercialNotes}
                   onChange={(e) =>
                     setStudioState((prev) => ({ ...prev, commercialNotes: e.target.value }))
                   }
                   placeholder="Ex.: margem negociada, contato do decisor... Não aparece para o comprador."
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-blue-500 focus:outline-none"
+                  className="mt-1 block min-w-0 w-full max-w-full rounded-lg border border-input bg-background p-2 text-base leading-relaxed text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 
-              <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3.5">
-                <div className="flex items-center gap-3">
-                  <Switch
+              <div className="sm:col-span-2 flex min-w-0 items-center justify-between rounded-lg border border-border bg-background p-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Switch compact
                     checked={studioState.displayConditionsOnDoc}
                     disabled={!isDraft}
                     onCheckedChange={() =>
@@ -1449,10 +1485,10 @@ export function ProposalDetailsPane({
         {/* TAB 7: DOCUMENTOS (PDF)                                        */}
         {/* ============================================================== */}
         {activeTab === 'docs' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <div className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="text-xs font-semibold text-slate-600">
                   Documentos Anexados (PDF da Proposta)
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1461,7 +1497,7 @@ export function ProposalDetailsPane({
               </div>
 
               {isDraft && (
-                <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors">
+                <label className="cursor-pointer inline-flex min-h-12 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700 transition-colors">
                   <Upload className="h-4 w-4" />
                   <span>{uploadingDoc ? 'Enviando...' : 'Anexar PDF Próprio'}</span>
                   <input
@@ -1559,7 +1595,7 @@ export function ProposalDetailsPane({
         {/* TAB 8: HISTÓRICO                                               */}
         {/* ============================================================== */}
         {activeTab === 'historico' && (
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-3">
             <div className="space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Versões Desta Proposta

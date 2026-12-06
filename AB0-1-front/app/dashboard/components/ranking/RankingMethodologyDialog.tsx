@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Link from 'next/link';
 import {
   BarChart3,
@@ -158,6 +159,7 @@ export function RankingMethodologyDialog({
   officialScope,
   comparisonScope,
 }: RankingMethodologyDialogProps) {
+  const { t } = useDashboardCopy();
   const dataThrough = formatDate(definition?.data_through);
   const isIndependent = definition?.sponsored_included === false;
 
@@ -202,7 +204,7 @@ export function RankingMethodologyDialog({
         <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-border/60 px-5 py-3 sm:px-7">
             <TabsList className="grid h-auto w-full grid-cols-2 gap-1 bg-muted/60 sm:flex sm:w-fit">
-              <TabsTrigger value="overview">Visão geral</TabsTrigger>
+              <TabsTrigger value="overview">{t('Visão geral')}</TabsTrigger>
               <TabsTrigger value="formula">Fórmula</TabsTrigger>
               <TabsTrigger value="criteria">Critérios</TabsTrigger>
               <TabsTrigger value="transparency">Transparência</TabsTrigger>

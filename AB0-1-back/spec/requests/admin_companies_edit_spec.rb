@@ -288,6 +288,10 @@ RSpec.describe 'Admin Companies Edit', type: :request do
 
       expect(response).to redirect_to(admin_company_path(created_company))
       expect(created_company.cnpj).to be_blank
+      expect(created_company.status).to eq('pending')
+      expect(created_company.country_code).to eq('BR')
+      expect(created_company.state).to be_blank
+      expect(created_company.city).to be_blank
     end
 
     it 'defaults status to pending when omitted' do
@@ -304,6 +308,9 @@ RSpec.describe 'Admin Companies Edit', type: :request do
 
       expect(response).to redirect_to(admin_company_path(created_company))
       expect(created_company.status).to eq('pending')
+      expect(created_company.country_code).to eq('BR')
+      expect(created_company.state).to be_blank
+      expect(created_company.city).to be_blank
     end
   end
 end

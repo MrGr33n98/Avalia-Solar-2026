@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class InboxThreadsController < BaseController
+        sales_access_policy
         before_action :set_mailbox, only: %i[index]
         before_action :set_thread, only: %i[show update]
 

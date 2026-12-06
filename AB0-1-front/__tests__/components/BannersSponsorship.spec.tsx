@@ -119,6 +119,7 @@ describe('BannersSponsorship — Swiss SaaS UI/UX V2', () => {
 
     expect(screen.getByText('Divulgação')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Nova campanha/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Nova campanha/i })).toHaveClass('min-h-11');
     expect(screen.getByRole('button', { name: /Guia rápido/i })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /Período do gráfico/i })).toBeInTheDocument();
   });

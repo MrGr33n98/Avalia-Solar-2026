@@ -16,6 +16,7 @@ import { getCategoryVisualAsset } from '@/lib/categoryVisualAssets';
 import { buildCategoryPath } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 import { getFullImageUrl } from '@/utils/image';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 /* -------------------------------------------------------------------------- */
 /*                                   CONFIG                                   */
@@ -140,6 +141,9 @@ export default function LandingCategoryCard({
     /:/g,
     '',
   );
+
+  const { t, localizeCategory } = useHomeCopy();
+  const localized = localizeCategory(category);
 
   /*
    * Mantém exatamente o mecanismo existente
@@ -338,8 +342,7 @@ export default function LandingCategoryCard({
                 'group-hover/card:text-blue-950',
               )}
             >
-              {category?.name ||
-                'Categoria'}
+              {localized.name || 'Categoria'}
             </h3>
 
             {/* DESCRIPTION */}
@@ -361,9 +364,7 @@ export default function LandingCategoryCard({
                 'text-slate-500',
               )}
             >
-              {category
-                ?.short_description ||
-                'Compare empresas especializadas e encontre a solução adequada ao seu projeto.'}
+              {localized.description}
             </p>
           </div>
 
@@ -432,7 +433,7 @@ export default function LandingCategoryCard({
               </span>
 
               <span className="truncate">
-                Ver empresas
+                {t('Ver empresas')}
               </span>
             </span>
 
@@ -450,7 +451,7 @@ export default function LandingCategoryCard({
                 'text-blue-700',
               )}
             >
-              Explorar
+              {t('Explorar')}
 
               <ArrowRight
                 className={cn(

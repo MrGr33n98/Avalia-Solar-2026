@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class TrackingIdentityController < BaseController
+        sales_access_policy
         def create
           contact = current_tenant_scope.contacts.find(params.require(:contact_id))
           session = tracking_sessions.find_by!(session_id: params.require(:session_id))

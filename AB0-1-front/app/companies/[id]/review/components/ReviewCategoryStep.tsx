@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { Check, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -24,6 +25,7 @@ export function ReviewCategoryStep({
   selectedId,
   errorCategoryId,
 }: ReviewCategoryStepProps) {
+  const { t } = useReviewsFlowCopy();
   const isSingle = categories.length === 1;
 
   useEffect(() => {
@@ -45,10 +47,10 @@ export function ReviewCategoryStep({
       >
         <Info className={cn('h-4 w-4', isError ? 'text-red-600' : 'text-blue-600')} />
         <AlertDescription className={cn('font-medium', isError ? 'text-red-800' : 'text-blue-800')}>
-          Você está avaliando o serviço de <strong>{category.name}</strong>.
+          {t('Você está avaliando o serviço de')} <strong>{category.name}</strong>.
           {isError && (
             <span className="block mt-1 text-xs font-black uppercase tracking-tighter text-red-600">
-              Você já avaliou este serviço recentemente.
+              {t('Você já avaliou este serviço recentemente.')}
             </span>
           )}
         </AlertDescription>
@@ -59,12 +61,12 @@ export function ReviewCategoryStep({
   return (
     <div className="space-y-3">
       <h3 className="text-sm font-semibold text-slate-900">
-        Qual serviço foi realizado para você?
+        {t('Qual serviço foi realizado para você?')}
       </h3>
       <div
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"
         role="radiogroup"
-        aria-label="Categoria da avaliação"
+        aria-label={t('Categoria da avaliação')}
       >
         {categories.map((category) => {
           const isError = errorCategoryId === category.id;
@@ -87,7 +89,7 @@ export function ReviewCategoryStep({
             >
               <span className="flex items-center justify-between gap-3">
                 <span>{category.name}</span>
-                {isError && <span className="text-[9px]">Já avaliado</span>}
+                {isError && <span className="text-[9px]">{t('Já avaliado')}</span>}
                 {isSelected && !isError && <Check className="h-4 w-4" aria-hidden="true" />}
                 {isError && <X className="h-4 w-4" aria-hidden="true" />}
               </span>
@@ -97,7 +99,7 @@ export function ReviewCategoryStep({
       </div>
       {!selectedId && (
         <p role="status" className="text-xs font-bold uppercase tracking-widest text-amber-700">
-          Selecione uma opção para carregar os critérios
+          {t('Selecione uma opção para carregar os critérios')}
         </p>
       )}
     </div>

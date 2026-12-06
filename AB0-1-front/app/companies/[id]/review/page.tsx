@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -55,6 +56,7 @@ const formatSubmitErrorMessage = (error: unknown) => {
 };
 
 function ReviewForm({ company, companyPath }: ReviewFormProps) {
+  const { t } = useReviewsFlowCopy();
   const [step, setStep] = useState(1);
   const [categoryId, setCategoryId] = useState<number | undefined>();
   const [errorCategoryId, setErrorCategoryId] = useState<number | undefined>();
@@ -230,10 +232,9 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
           <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
             <Star className="h-8 w-8 text-blue-600" />
           </div>
-          <h3 className="text-xl font-bold mb-2 tracking-tight">Faça login para avaliar</h3>
+          <h3 className="text-xl font-bold mb-2 tracking-tight">{t('Faça login para avaliar')}</h3>
           <p className="text-muted-foreground mb-6 text-sm">
-            Para garantir a integridade da nossa plataforma, apenas usuários autenticados podem
-            enviar avaliações.
+            {t('Para garantir a integridade da nossa plataforma, apenas usuários autenticados podem enviar avaliações.')}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button
@@ -241,7 +242,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
               onClick={() => router.push(`/login?return_to=${returnTo}`)}
               className="rounded-full px-8"
             >
-              Fazer Login
+              {t('Fazer Login')}
             </Button>
             <Button
               variant="outline"
@@ -249,7 +250,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
               onClick={() => router.push(`/signup?return_to=${returnTo}`)}
               className="rounded-full px-8"
             >
-              Criar Conta Grátis
+              {t('Criar Conta Grátis')}
             </Button>
           </div>
         </CardContent>
@@ -285,14 +286,14 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                 )}
                 {serviceContextError && (
                   <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
-                    Não foi possível validar o serviço selecionado.
+                    {t('Não foi possível validar o serviço selecionado.')}
                   </p>
                 )}
                 <h2 className="text-xl font-bold tracking-tight text-[#0B1F4B] sm:text-[22px]">
-                  Sobre qual serviço você deseja falar?
+                  {t('Sobre qual serviço você deseja falar?')}
                 </h2>
                 <p className="text-slate-500 text-sm">
-                  Cada serviço pode ter critérios de avaliação diferentes.
+                  {t('Cada serviço pode ter critérios de avaliação diferentes.')}
                 </p>
               </div>
 
@@ -308,8 +309,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                   role="status"
                   className="border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-800"
                 >
-                  Esta empresa não possui categorias de serviço configuradas no momento. Tente
-                  novamente mais tarde.
+                  {t('Esta empresa não possui categorias de serviço configuradas no momento. Tente novamente mais tarde.')}
                 </div>
               )}
 
@@ -329,7 +329,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                   disabled={!categoryId || !!errorCategoryId}
                   className="h-11 rounded-lg bg-[#155EEF] px-8 font-bold shadow-none hover:bg-[#0D4ED8] focus-visible:ring-2 focus-visible:ring-[#2970FF] focus-visible:ring-offset-2 gap-2"
                 >
-                  Próximo: Notas
+                  {t('Próximo: Notas')}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -340,18 +340,18 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
             <div className="space-y-3">
               <div className="space-y-2">
                 <h2 className="text-xl font-bold tracking-tight text-[#0B1F4B] sm:text-[22px]">
-                  Como foi o desempenho técnico?
+                  {t('Como foi o desempenho técnico?')}
                 </h2>
                 <p className="text-slate-500 text-sm">
-                  Sua nota ajuda a empresa a melhorar e outros clientes a escolherem melhor.
+                  {t('Sua nota ajuda a empresa a melhorar e outros clientes a escolherem melhor.')}
                 </p>
               </div>
 
               <div className="flex flex-col justify-between gap-5 border border-slate-300 bg-slate-50 p-5 sm:flex-row sm:items-center">
                 <Label className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-3">
-                  Satisfação Geral
+                  {t('Satisfação Geral')}
                 </Label>
-                <div className="flex gap-1" role="radiogroup" aria-label="Satisfação geral">
+                <div className="flex gap-1" role="radiogroup" aria-label={t('Satisfação geral')}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
@@ -389,14 +389,14 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                   onClick={prevStep}
                   className="h-11 rounded-lg px-6 text-slate-600 focus-visible:ring-2 focus-visible:ring-[#2970FF]"
                 >
-                  Voltar
+                  {t('Voltar')}
                 </Button>
                 <Button
                   onClick={nextStep}
                   disabled={rating === 0}
                   className="h-11 rounded-lg bg-[#155EEF] px-8 font-bold shadow-none hover:bg-[#0D4ED8] focus-visible:ring-2 focus-visible:ring-[#2970FF] focus-visible:ring-offset-2 gap-2"
                 >
-                  Próximo: Texto
+                  {t('Próximo: Texto')}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -407,10 +407,10 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
             <div className="space-y-3">
               <div className="space-y-2">
                 <h2 className="text-xl font-bold tracking-tight text-[#0B1F4B] sm:text-[22px]">
-                  Agora, conte-nos em palavras
+                  {t('Agora, conte-nos em palavras')}
                 </h2>
                 <p className="text-slate-500 text-sm">
-                  O título e os prós/contras ajudam em uma leitura rápida da sua experiência.
+                  {t('O título e os prós/contras ajudam em uma leitura rápida da sua experiência.')}
                 </p>
               </div>
 
@@ -426,7 +426,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                   aria-live="assertive"
                   className="border border-red-200 bg-red-50 p-4 text-sm text-red-700 rounded-lg space-y-1"
                 >
-                  <p className="font-bold">Não foi possível enviar sua avaliação</p>
+                  <p className="font-bold">{t('Não foi possível enviar sua avaliação')}</p>
                   <p>{submitError}</p>
                 </div>
               )}
@@ -437,7 +437,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                   onClick={prevStep}
                   className="h-11 rounded-lg px-6 text-slate-600 focus-visible:ring-2 focus-visible:ring-[#2970FF]"
                 >
-                  Voltar
+                  {t('Voltar')}
                 </Button>
                 <Button
                   onClick={handleSubmit}
@@ -467,11 +467,10 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
           <div className="p-8 text-center space-y-4">
             <DialogHeader>
               <DialogTitle className="text-2xl font-black text-slate-900">
-                Avaliação Enviada!
+                {t('Avaliação Enviada!')}
               </DialogTitle>
               <DialogDescription className="text-slate-500 text-base">
-                Sua contribuição é fundamental. Nossa equipe irá validar os dados editoriais para
-                publicação em breve.
+                {t('Sua contribuição é fundamental. Nossa equipe irá validar os dados editoriais para publicação em breve.')}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className="pt-2">
@@ -479,7 +478,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
                 onClick={handleCloseModal}
                 className="h-11 w-full rounded-lg bg-[#155EEF] font-bold"
               >
-                Entendi, voltar para a empresa
+                {t('Entendi, voltar para a empresa')}
               </Button>
             </DialogFooter>
           </div>
@@ -490,6 +489,7 @@ function ReviewForm({ company, companyPath }: ReviewFormProps) {
 }
 
 export default function CompanyReviewPage({ params }: { params: { id: string } }) {
+  const { t } = useReviewsFlowCopy();
   const router = useRouter();
   const slug = params.id;
   const { company, loading, error } = useCompanySafe(slug);
@@ -513,17 +513,16 @@ export default function CompanyReviewPage({ params }: { params: { id: string } }
           <div className="bg-red-50 p-6 rounded-3xl inline-block">
             <Star className="h-12 w-12 text-red-500 mx-auto" />
           </div>
-          <h3 className="text-2xl font-black text-slate-900">Empresa não encontrada</h3>
+          <h3 className="text-2xl font-black text-slate-900">{t('Empresa não encontrada')}</h3>
           <p className="text-slate-500">
-            Não conseguimos localizar a empresa para esta avaliação. Verifique o link ou tente
-            pesquisar novamente.
+            {t('Não conseguimos localizar a empresa para esta avaliação. Verifique o link ou tente pesquisar novamente.')}
           </p>
           <Button
             variant="outline"
             className="rounded-full px-8"
             onClick={() => router.push('/companies')}
           >
-            Ver todas as empresas
+            {t('Ver todas as empresas')}
           </Button>
         </div>
       </div>
@@ -542,10 +541,10 @@ export default function CompanyReviewPage({ params }: { params: { id: string } }
             Voltar para {company.name}
           </Link>
           <h1 className="text-xl font-bold tracking-tight text-[#0A1F44] sm:text-[22px]">
-            Avaliar empresa
+            {t('Avaliar empresa')}
           </h1>
           <p className="mt-1 text-sm text-slate-500 sm:text-base">
-            Compartilhe sua experiência e ajude outras pessoas.
+            {t('Compartilhe sua experiência e ajude outras pessoas.')}
           </p>
         </header>
 

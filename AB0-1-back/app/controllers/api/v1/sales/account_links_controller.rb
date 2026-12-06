@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class AccountLinksController < BaseController
+        sales_access_policy
         def create
           company = ::Company.find(params[:company_id])
           unless current_user.admin? || company.id == current_user.company_id

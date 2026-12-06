@@ -61,5 +61,41 @@ RSpec.describe Sales::SendEmailJob, type: :job do
         expect(email_message.body_html).to include('avalia-solar-logo-horizontal.png')
       end
     end
+
+    context 'roteamento de campanha (G1)' do
+      let(:ses_double) { instance_double(Sales::Messaging::Providers::Ses) }
+
+      before do
+        allow(Sales::Messaging::Providers::Ses).to receive(:new).and_return(ses_double)
+        Sales::EmailAccount.create!(
+          company: company, user: user, email: 'vendedor@avaliasolar.com.br', provider: 'zoho',
+          provider_account_id: 'zoho_acc_1', provider_region: 'us', connection_status: 'healthy', sync_status: 'idle',
+          access_token_encrypted: Sales::EmailSync::TokenVault.encrypt('token'),
+          refresh_token_encrypted: Sales::EmailSync::TokenVault.encrypt('refresh'),
+          access_token_expires_at: 1.hour.from_now
+        )
+      end
+
+      it 'não envia campanha pela caixa Zoho pessoal do vendedor' do
+        allow(ses_double).to receive(:send_message).and_return(double(success?: true, provider_message_id: 'ses-1'))
+        expect(Sales::EmailSync::ZohoApiClient).not_to receive(:new)
+
+        described_class.new.perform(email_message.id)
+
+        expect(email_message.reload.transport_provider).to eq('aws_ses_api')
+      end
+
+      it 'não troca para o Brevo quando o SES falha no meio da campanha' do
+        allow(ses_double).to receive(:send_message)
+          .and_return(double(success?: false, provider_message_id: nil, error_code: 'SES_ERROR', error_message: 'throttled'))
+        allow(ENV).to receive(:[]).and_call_original
+        allow(ENV).to receive(:[]).with('BREVO_API_KEY').and_return('brevo-test')
+        expect(Sales::Messaging::Providers::Brevo).not_to receive(:new)
+
+        described_class.new.perform(email_message.id)
+
+        expect(email_message.reload.status).not_to eq('sent')
+      end
+    end
   end
 end

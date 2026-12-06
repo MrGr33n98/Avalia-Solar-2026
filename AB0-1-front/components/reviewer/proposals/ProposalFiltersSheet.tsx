@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useEffect, useState } from 'react';
 import { X, SlidersHorizontal, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,7 @@ export function ProposalFiltersSheet({
   onReset,
   hasActiveFilters,
 }: ProposalFiltersSheetProps) {
+  const { t } = useDashboardCopy();
   // Rascunho de filtros isolado: só aplica na confirmação explícita
   const [draftFilter, setDraftFilter] = useState<ProposalFilter>(currentFilter);
   const [draftRegion, setDraftRegion] = useState<string>(regionFilter);
@@ -209,7 +211,7 @@ export function ProposalFiltersSheet({
           {/* Empresa Select */}
           <div>
             <label htmlFor="filter-company-select" className="block text-xs font-bold text-slate-700 mb-1.5">
-              Empresa
+              {t('Empresa')}
             </label>
             <select
               id="filter-company-select"
@@ -238,7 +240,7 @@ export function ProposalFiltersSheet({
               className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none cursor-pointer"
             >
               <option value="recent">Mais recentes</option>
-              <option value="oldest">Mais antigas</option>
+              <option value="oldest">{t('Mais antigas')}</option>
               <option value="highest">Maior valor</option>
               <option value="lowest">Menor valor</option>
             </select>

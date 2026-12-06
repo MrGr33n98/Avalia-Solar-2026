@@ -63,11 +63,14 @@ describe('MobileCompanyFilterBar — labels and mobile/PWA density', () => {
     expect(toolbar).toHaveAttribute('id', 'mobile-company-filter-bar');
     expect(toolbar).toHaveClass('grid', 'min-w-0');
     expect(toolbar.className).toContain('grid-cols-[minmax(0,1.25fr)');
-    expect(toolbar).not.toHaveClass('overflow-x-auto');
+    expect(toolbar).not.toHaveClass('overflow-x-auto', 'bg-white', 'border-b', 'py-1.5');
+    expect(toolbar).toHaveClass('gap-1.5');
 
     within(toolbar).getAllByRole('button').forEach((button) => {
       expect(button).toHaveClass('h-11', 'min-h-11', 'w-full', 'min-w-0');
       expect(button).toHaveClass('whitespace-nowrap', 'gap-0.5', 'min-[350px]:gap-1');
+      expect(button).toHaveClass('rounded-md', 'font-medium', 'before:inset-y-1', 'before:rounded-md');
+      expect(button).not.toHaveClass('rounded-full');
       expect(button.className).not.toContain('truncate');
     });
 
@@ -112,6 +115,8 @@ describe('MobileCompanyFilterBar — labels and mobile/PWA density', () => {
       .toHaveAttribute('title', 'Instalação e Manutenção de Energia Solar');
     expect(screen.getByRole('button', { name: 'Verificadas' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Verificadas' })).toHaveClass('before:bg-brand-blue-soft');
+    expect(screen.getByRole('button', { name: 'Categoria: Instalação e Manutenção de Energia Solar' })).toHaveClass('before:bg-brand-blue-soft');
   });
 
   it('keeps the complete selected label accessible if a state abbreviation is unavailable', () => {

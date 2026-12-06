@@ -88,7 +88,7 @@ export function BannerCarousel({ banners, loading, className }: BannerCarouselPr
         <a
           href={`/api/v1/banner_clicks/${banner.id}`}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="sponsored nofollow noopener noreferrer"
           className="block w-full h-full"
           onClick={() => {
             track('banner_click', {

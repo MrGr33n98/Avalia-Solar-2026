@@ -100,7 +100,8 @@ describe('ProposalCompactCard', () => {
     const name = screen.getByRole('heading', { name: longName });
     const action = screen.getByRole('button', { name: `Acompanhar solicitação de ${longName}` });
 
-    expect(card).toHaveClass('rounded-xl', 'p-3');
+    expect(card).toHaveClass('rounded-lg', 'p-2.5', 'sm:p-3');
+    expect(card).not.toHaveClass('rounded-xl');
     expect(name).not.toHaveClass('truncate');
     expect(action).toHaveClass('!min-h-11', 'h-11');
     expect(screen.getByText('Aguardando resposta da empresa')).toBeInTheDocument();

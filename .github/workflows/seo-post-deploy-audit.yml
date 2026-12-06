@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# Uma auditoria por commit: o segundo deploy cancela a execução disparada pelo primeiro.
+concurrency:
+  group: seo-post-deploy-audit-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   audit:
     name: Audit public SEO contracts
@@ -29,11 +34,17 @@ jobs:
       github.event_name == 'schedule' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # Os dois deploys (backend e frontend) disparam esta auditoria quase juntos e o site
+      # ainda está trocando containers e aquecendo caches. Esperar evita 503 transitório.
+      - name: Aguardar estabilização pós-deploy
+        if: github.event_name == 'workflow_run'
+        run: sleep 180
 
       - name: Run public SEO audit
         id: audit
@@ -53,6 +64,9 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md" ]; then
             cat "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md" >> "$GITHUB_STEP_SUMMARY"
+            # Também no log: o artifact e o step summary não são legíveis em todo ambiente,
+            # e o diagnóstico de uma falha não deve depender deles.
+            cat "$RUNNER_TEMP/seo-post-deploy-audit/seo-post-deploy-audit.md"
           fi
 
       - name: Upload JSON and Markdown artifacts

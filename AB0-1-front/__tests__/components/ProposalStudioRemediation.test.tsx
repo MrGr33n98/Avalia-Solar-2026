@@ -109,6 +109,31 @@ describe('Proposal Studio — remediação da auditoria', () => {
     expect(screen.getByRole('button', { name: /Salvar Condições/i })).toBeDisabled();
   });
 
+  it('usa rail único e navegação por teclado nas oito seções', () => {
+    render(<ProposalDetailsPane proposal={baseProposal} {...paneProps} />);
+    const rail = screen.getByTestId('proposal-studio-tab-rail');
+    expect(rail).toHaveClass('flex-nowrap', 'overflow-x-auto');
+    fireEvent.keyDown(within(rail).getByRole('tab', { name: 'Resumo' }), { key: 'End' });
+    expect(within(rail).getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(rail, { key: 'Home' });
+    expect(within(rail).getByRole('tab', { name: 'Resumo' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('usa trilhos compactos em todos os campos e não permite alterar versão publicada', () => {
+    render(<ProposalDetailsPane proposal={sentProposal} {...paneProps} initialTab="formulario" />);
+    const switches = screen.getAllByRole('switch');
+    expect(switches.length).toBeGreaterThan(0);
+    for (const toggle of switches) {
+      expect(toggle).toBeDisabled();
+      expect(toggle).toHaveClass('min-h-12', 'min-w-12');
+      expect(toggle.querySelector('[data-testid="compact-switch-track"]')).toHaveClass('h-6', 'w-11');
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Condições Comerciais' }));
+    expect(screen.getByLabelText('Validade da Proposta')).toBeDisabled();
+    expect(screen.getByLabelText('Formas de Pagamento Aceitas')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Notas internas (visíveis só para sua equipe)')).toHaveAttribute('readonly');
+  });
+
   it('envia a proposta só depois de confirmar em diálogo (sem confirm nativo)', async () => {
     const confirmSpy = jest.spyOn(window, 'confirm');
     (companyMarketplaceProposalsApi.send as jest.Mock).mockResolvedValue({ proposal: sentProposal });
@@ -150,6 +175,36 @@ describe('Wizard — guarda de saída e confirmações', () => {
     onBack: jest.fn(),
     onPublishedSuccess: jest.fn(),
   };
+
+  it('envia PDF externo somente após revisão e confirmação, sem itens artificiais', async () => {
+    const attached = { ...baseProposal, version: { ...baseProposal.version!, valid_until: '2099-01-01',
+      documents: [{ id: 99, filename: 'proposta.pdf', byte_size: 1024, content_type: 'application/pdf', created_at: '2026-12-05' }] } };
+    (companyMarketplaceProposalsApi.uploadDocument as jest.Mock).mockResolvedValue({ proposal: attached });
+    (companyMarketplaceProposalsApi.update as jest.Mock).mockResolvedValue({ proposal: attached });
+    (companyMarketplaceProposalsApi.send as jest.Mock).mockResolvedValue({ proposal: sentProposal });
+    const { rerender } = render(<ProposalWizardEditor proposal={{ ...baseProposal, version: { ...baseProposal.version!, valid_until: '2099-01-01' } }} initialMode="pdf" {...wizardProps} />);
+    expect(screen.getByTestId('external-pdf-editor')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Revisar proposta' })).toBeDisabled();
+    const file = new File(['%PDF-1.4'], 'proposta.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Selecionar PDF externo'), { target: { files: [file] } });
+    await waitFor(() => expect(companyMarketplaceProposalsApi.uploadDocument).toHaveBeenCalledWith(7, 70, file, 101));
+    rerender(<ProposalWizardEditor proposal={attached} initialMode="pdf" {...wizardProps} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Revisar proposta' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar proposta' }));
+    expect(screen.getByRole('region', { name: 'Revisão do PDF' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar proposta', exact: true }));
+    expect(companyMarketplaceProposalsApi.send).not.toHaveBeenCalled();
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirmar envio' }));
+    await waitFor(() => expect(companyMarketplaceProposalsApi.send).toHaveBeenCalledWith(7, 101));
+    expect(companyMarketplaceProposalsApi.update).toHaveBeenCalledWith(7, expect.objectContaining({ items: [], total_cents: 2500000 }), 101);
+  });
+
+  it('recusa arquivo não PDF sem fazer upload', () => {
+    render(<ProposalWizardEditor proposal={baseProposal} initialMode="pdf" {...wizardProps} />);
+    fireEvent.change(screen.getByLabelText('Selecionar PDF externo'), { target: { files: [new File(['test'], 'arquivo.txt')] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Selecione um PDF válido');
+    expect(companyMarketplaceProposalsApi.uploadDocument).not.toHaveBeenCalled();
+  });
 
   it('pede confirmação antes de descartar alterações não salvas', async () => {
     render(<ProposalWizardEditor proposal={baseProposal} {...wizardProps} />);

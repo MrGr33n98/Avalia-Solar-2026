@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Package,
@@ -31,6 +32,7 @@ function fmtBRL(cents: number): string {
 }
 
 export default function ProductsReportPage() {
+  const { t } = useDashboardCopy();
   const [period, setPeriod] = useState('this_month');
   const [measure, setMeasure] = useState<'value' | 'quantity'>('value');
   const [loading, setLoading] = useState(true);
@@ -217,7 +219,7 @@ export default function ProductsReportPage() {
                     <tr>
                       <th className="py-2.5 px-3">Produto / Kit Solar</th>
                       <th className="py-2.5 px-3 text-right">Quantidade</th>
-                      <th className="py-2.5 px-3 text-right">Oportunidades</th>
+                      <th className="py-2.5 px-3 text-right">{t('Oportunidades')}</th>
                       <th className="py-2.5 px-3 text-right">Receita Total</th>
                     </tr>
                   </thead>

@@ -42,6 +42,14 @@ module Api
           return render json: message_json(existing_message), status: :ok if existing_message
         end
 
+        if params[:file].present?
+          begin
+            @multipart_attachment = ::Chat::UploadedAttachment.call(params[:file], max_size: DirectMessage::MAX_ATTACHMENT_SIZE, allowed_types: DirectMessage::ALLOWED_ATTACHMENT_TYPES)
+          rescue ::Chat::UploadedAttachment::Invalid => e
+            return render json: { error: e.message }, status: :unprocessable_entity
+          end
+        end
+
         @message = @conversation.direct_messages.build(
           body: params[:body],
           sender_type: sender_type,
@@ -49,10 +57,11 @@ module Api
           client_message_id: params[:client_message_id],
           metadata: {
             client: params[:client],
-            attachment_count: attachment_payloads.size
+            attachment_count: attachment_payloads.size + (@multipart_attachment ? 1 : 0)
           }.compact
         )
         attach_payloads_to(@message)
+        @message.attachments.attach(@multipart_attachment) if @multipart_attachment
 
         if @message.save
           @conversation.register_message!(@message, actor: current_user)

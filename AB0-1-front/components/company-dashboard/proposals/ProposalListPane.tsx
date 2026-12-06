@@ -42,15 +42,15 @@ export function ProposalListPane({
   return (
     <div
       className={cn(
-        'flex flex-col h-full rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden',
+        'flex min-w-0 flex-col h-full rounded-xl border border-slate-200/90 bg-white overflow-hidden',
         className
       )}
     >
       {/* Top Header */}
-      <div className="border-b border-slate-100 p-3.5 space-y-3 bg-slate-50/40 shrink-0">
+      <div className="border-b border-slate-100 p-2.5 space-y-2 bg-slate-50/40 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-black text-slate-900 tracking-tight">
+            <h2 className="text-sm font-semibold text-slate-900 tracking-tight">
               Propostas ({counts.all})
             </h2>
           </div>
@@ -75,12 +75,12 @@ export function ProposalListPane({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Buscar por cliente, ref ou cidade..."
-            className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
+            className="w-full min-h-11 rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
           />
         </div>
 
         {/* Grouped Status Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+        <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 overscroll-x-contain">
           {PROPOSAL_GROUPED_TABS.map((tab) => {
             const count = counts[tab.value] || 0;
             const isActive = groupedFilter === tab.value;
@@ -91,7 +91,7 @@ export function ProposalListPane({
                 type="button"
                 onClick={() => onFilterChange(tab.value)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-bold transition-colors shrink-0',
+                  'inline-flex min-h-12 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-medium transition-colors shrink-0',
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-slate-100/70 text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
@@ -113,7 +113,7 @@ export function ProposalListPane({
       </div>
 
       {/* Proposals List */}
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1.5">
         {proposals.length === 0 && counts.all === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-600 space-y-2">
             <p className="text-sm font-bold text-slate-900">Você ainda não tem propostas</p>
@@ -168,20 +168,20 @@ export function ProposalListPane({
                   }
                 }}
                 className={cn(
-                  'group relative cursor-pointer rounded-xl border p-3.5 text-left transition-all',
+                  'group relative min-w-0 cursor-pointer rounded-lg border p-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                   isSelected
                     ? 'border-blue-500 bg-blue-50/25 ring-1 ring-blue-500 shadow-xs'
                     : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/40'
                 )}
               >
                 {/* Header row: Reference & Status */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 group-hover:text-slate-600 transition-colors">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="min-w-0 break-all text-[11px] font-mono font-medium text-slate-600">
                     {proposal.reference}
                   </span>
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold border',
+                      'inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium border',
                       statusInfo.bg,
                       statusInfo.text,
                       statusInfo.border
@@ -193,7 +193,7 @@ export function ProposalListPane({
                 </div>
 
                 {/* Lead Name */}
-                <h3 className="mt-1 text-xs font-bold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
+                <h3 className="mt-1 text-sm font-semibold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
                   {lead?.name || 'Comprador sem nome'}
                 </h3>
 
@@ -203,7 +203,7 @@ export function ProposalListPane({
                 </p>
 
                 {/* Meta row: Location & Value */}
-                <div className="mt-2.5 flex items-center justify-between text-xs pt-2 border-t border-slate-100/80">
+                <div className="mt-1.5 flex min-w-0 flex-wrap items-center justify-between gap-1 text-xs pt-1.5 border-t border-slate-100/80">
                   <div className="flex items-center gap-1 text-xs text-slate-400 truncate max-w-[140px]">
                     {lead?.city || lead?.state ? (
                       <>
@@ -217,7 +217,7 @@ export function ProposalListPane({
                     )}
                   </div>
 
-                  <span className="font-extrabold text-slate-900 text-xs">
+                  <span className="font-semibold text-slate-900 text-sm tabular-nums">
                     {proposal.total_cents ? formatBrlCurrency(proposal.total_cents) : 'A calcular'}
                   </span>
                 </div>

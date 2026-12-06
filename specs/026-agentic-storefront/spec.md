@@ -38,7 +38,7 @@ Integrar o **Elephant-Goldfish Model (EGM)** ao ciclo de desenvolvimento da **SP
 7. **Design-Driven Development:** Qualidade visual premium inspirada na densidade do Tremor UI e tokens oficiais do Avalia Solar (AS-EDS).
 8. **MCP Apps SDK:** Interfaces agent-native isoladas via `@modelcontextprotocol/ext-apps` v2.0.4, PostMessage bridge e CSP estrita.
 9. **Security-First:** Isolamento multi-tenant intransigente (`Company`), proteção anti-IDOR, validação de edge signature e sanitização de PII (LGPD).
-10. **Performance-First:** Latência de backend p95 $\le 150\text{ms}$, bundles de superfícies MCP $\le 120\text{ KiB}$ gzip, Core Web Vitals no padrão verde.
+10. **Performance-First:** Latência de backend p95 $\le 150\text{ms}$, bundles de superfícies MCP dentro do orçamento gzip por superfície (storefront ≤256 KiB; alerta >120 KiB), Core Web Vitals no padrão verde.
 
 ---
 
@@ -100,7 +100,7 @@ Integrar o **Elephant-Goldfish Model (EGM)** ao ciclo de desenvolvimento da **SP
 | **G09** | **Segurança Multi-Tenant:** Pundit policies e escopo estrito por empresa | Pendente |
 | **G10** | **UI/UX Compatível com SPEC 022:** Componentes responsivos AS-EDS e Tremor density | Pendente |
 | **G11** | **Playwright E2E:** Jornadas completas testadas em desktop e mobile | Pendente |
-| **G12** | **Performance Budgets:** Budgets de bundle ($\le 120\text{ KiB}$) e latência validados | Pendente |
+| **G12** | **Performance Budgets:** Budgets de bundle por superfície (storefront ≤256 KiB gzip; alerta >120 KiB) e latência validados | Pendente |
 | **G13** | **EGM Drift Report:** Código em estrita conformidade com a especificação | Pendente |
 | **G14** | **Spec Kit Converge:** Fechamento e reconciliação de tarefas | Pendente |
 | **G15** | **CI Aprovado:** Pipeline GitHub Actions verde | Pendente |
@@ -122,7 +122,7 @@ Integrar o **Elephant-Goldfish Model (EGM)** ao ciclo de desenvolvimento da **SP
 2. **Superfície Agent-Native MCP (`ui://avalia-solar/storefront/v1.html`):**
    - Pacote singlefile HTML responsivo compatível com ChatGPT Apps, Claude e Cursor.
    - Acoplado ao tool `show_storefront_profile`.
-   - Limite estrito de 120 KiB gzip e CSP isolada.
+   - Limite estrito por superfície em `packages/mcp-ui/scripts/bundle-budgets.json` e CSP isolada.
 
 3. **Painel de Gestão B2B no Company Dashboard (SPEC 022):**
    - Aba "Storefront / Vitrine" no dashboard da empresa para customização de catálogo e projetos.

@@ -28,6 +28,8 @@ class Product < ApplicationRecord
   has_many :favorites, as: :favoritable, dependent: :destroy
   has_many :reviewer_solutions, dependent: :nullify
 
+  include IndexNowNotifiable
+
   attr_accessor :category_ids_for_metrics_update
 
   before_save :capture_category_ids_for_metrics, prepend: true
@@ -151,7 +153,7 @@ class Product < ApplicationRecord
   private
 
   def serialized_company_relationships
-    company_products.visible.includes(:company, :product_offers).map do |relationship|
+    public_company_relationships.map do |relationship|
       {
         company_id: relationship.company_id,
         company_name: relationship.company.name,
@@ -159,17 +161,26 @@ class Product < ApplicationRecord
         relationship_type: relationship.relationship_type,
         authorized: relationship.authorized,
         territories: relationship.territories,
-        offers: relationship.product_offers.visible.map do |offer|
-          {
-            id: offer.id,
-            price: offer.price&.to_f,
-            stock: offer.stock,
-            lead_time_days: offer.lead_time_days,
-            installation_available: offer.installation_available,
-            coverage: offer.coverage,
-            commercial_terms: offer.commercial_terms
-          }
-        end
+        offers: serialized_product_offers(relationship)
+      }
+    end
+  end
+
+  def public_company_relationships
+    authorized = company_products.visible.where(authorized: true)
+    authorized.joins(:company).merge(Company.active_status).includes(:company, :product_offers)
+  end
+
+  def serialized_product_offers(relationship)
+    relationship.product_offers.visible.map do |offer|
+      {
+        id: offer.id,
+        price: offer.price&.to_f,
+        stock: offer.stock,
+        lead_time_days: offer.lead_time_days,
+        installation_available: offer.installation_available,
+        coverage: offer.coverage,
+        commercial_terms: offer.commercial_terms
       }
     end
   end
@@ -355,5 +366,16 @@ class Product < ApplicationRecord
     when 'pro'
       'Upgrade para o plano Enterprise para fazer upload de até 10 imagens por produto'
     end
+  end
+
+  def should_notify_index_now?
+    slug.present? && (active_status? || saved_change_to_status? || destroyed?)
+  end
+
+  def index_now_urls
+    base = IndexNow::Client.frontend_base_url
+    return [] if base.blank? || slug.blank?
+
+    ["#{base}/products/#{slug}"]
   end
 end

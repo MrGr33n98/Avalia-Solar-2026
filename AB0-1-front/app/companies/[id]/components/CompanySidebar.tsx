@@ -16,6 +16,7 @@ import { useCopyIntent, useFaqExpand, useHoverIntent } from '@/lib/analytics/hoo
 import { openSignupGate } from '@/lib/signup-gate';
 import MaterialLeadMagnetCard from './MaterialLeadMagnetCard';
 import { DownloadGate, Material } from './MaterialsLibrary';
+import OutboundWebsiteButton from '@/components/company/OutboundWebsiteButton';
 
 
 interface CompanySidebarProps {
@@ -170,12 +171,11 @@ export default function CompanySidebar({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-slate-600 mb-0.5 uppercase tracking-wide">Website</p>
-                <a
-                  href={`/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=profile`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-base font-semibold hover:text-primary transition-colors flex items-center gap-1.5 hover:underline decoration-primary/30 underline-offset-4 truncate w-full"
-                  onClick={async () => {
+                <OutboundWebsiteButton
+                  companyId={company.id}
+                  sourceContext="profile"
+                  className="text-base font-semibold hover:text-primary transition-colors flex items-center gap-1.5 hover:underline decoration-primary/30 underline-offset-4 truncate w-full text-left cursor-pointer"
+                  onTrackClick={async () => {
                     await trackCTAClick({
                       ctaType: 'website',
                       ctaLocation: 'sidebar',
@@ -186,7 +186,7 @@ export default function CompanySidebar({
                 >
                   <span className="truncate">{formatUrl(company.website)}</span>
                   <ExternalLink className="h-3 w-3 flex-shrink-0 opacity-50" />
-                </a>
+                </OutboundWebsiteButton>
               </div>
             </div>
           )}

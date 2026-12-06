@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import CompanyComparisonModal from './CompanyComparisonModal';
 import type { ComparisonCompany } from './CompanyComparisonModal';
 
@@ -99,44 +99,32 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
     jest.clearAllMocks();
   });
 
-  const expandCriteria = () => {
-    const controls = screen.getAllByRole('button', { name: /ver mais 7 critérios/i });
-    fireEvent.click(controls[0]);
+  const openGroup = (label: string) => {
+    const controls = screen.getAllByRole('button', { name: label });
+    if (controls[0].getAttribute('aria-expanded') !== 'true') fireEvent.click(controls[0]);
   };
 
 
-  test('renderiza os 14 critérios na ordem exata e a linha final de orçamento (15 linhas totais)', () => {
+  test('preserva os 14 critérios em seis grupos e a linha de orçamento', () => {
     render(<CompanyComparisonModal {...defaultProps} />);
-    expandCriteria();
-
-    // 14 critérios canônicos + 1 linha CTA
-    const expectedLabels = [
-      'Avaliações',
-      'Verificação',
-      'Região atendida',
-      'Prazo do orçamento',
-      'Visita técnica',
-      'Formas de pagamento',
-      'Financiamento',
-      'Instalação',
-      'Manutenção',
-      'Pós-venda',
-      'Equipe de instalação',
-      'Acompanhamento do sistema',
-      'Serviços oferecidos',
-      'Garantia',
-      'Solicitar orçamento',
-    ];
-
-    expectedLabels.forEach((label) => {
-      const elements = screen.getAllByText(label);
-      expect(elements.length).toBeGreaterThan(0);
-    });
+    const expectedGroups = [
+      ['Avaliação geral', ['Avaliações']],
+      ['Confiança', ['Verificação']],
+      ['Atuação', ['Região atendida']],
+      ['Atendimento e Orçamento', ['Prazo do orçamento', 'Visita técnica']],
+      ['Comercial e Execução', ['Formas de pagamento', 'Financiamento', 'Instalação', 'Manutenção', 'Pós-venda', 'Equipe de instalação', 'Acompanhamento do sistema', 'Garantia']],
+      ['Especialidades', ['Serviços oferecidos']],
+    ] as const;
+    for (const [group, labels] of expectedGroups) {
+      openGroup(group);
+      labels.forEach(label => expect(screen.getAllByText(label).length).toBeGreaterThan(0));
+    }
+    expect(screen.getAllByText('Solicitar orçamento').length).toBeGreaterThan(0);
   });
 
   test('renderiza badges com dados mapeados corretamente', () => {
     render(<CompanyComparisonModal {...defaultProps} />);
-    expandCriteria();
+    openGroup('Atendimento e Orçamento');
 
     // Prazo do orçamento da empresa 1: "Até 24h"
     expect(screen.getAllByText('Até 24h').length).toBeGreaterThan(0);
@@ -144,6 +132,7 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
     // Visita técnica da empresa 1: "Gratuita"
     expect(screen.getAllByText('Gratuita').length).toBeGreaterThan(0);
 
+    openGroup('Comercial e Execução');
     // Financiamento da empresa 1: "Disponível"
     expect(screen.getAllByText('Disponível').length).toBeGreaterThan(0);
 
@@ -210,7 +199,7 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
       />
     );
 
-    expandCriteria();
+    openGroup('Especialidades');
 
     // Empresa 1 tem 3 serviços: exibe preview + botão com "+1"
     const plus1Button = screen.getAllByRole('button', {
@@ -260,7 +249,7 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
       />
     );
 
-    expandCriteria();
+    openGroup('Comercial e Execução');
 
     // Deve exibir múltiplos badges/textos "Não informado"
     const notInformedElements = screen.getAllByText('Não informado');
@@ -325,7 +314,7 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
       },
     };
     render(<CompanyComparisonModal {...defaultProps} companies={[negativeCompany, { ...negativeCompany, id: 404, slug: 'segunda-negativa' }]} />);
-    expandCriteria();
+    openGroup('Comercial e Execução');
     expect(screen.getAllByText('Não oferece').length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText('Oferece')).not.toBeInTheDocument();
     expect(screen.queryByText('Oferece suporte')).not.toBeInTheDocument();
@@ -342,12 +331,14 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
       },
     };
     render(<CompanyComparisonModal {...defaultProps} companies={[declared, companyWithoutPaidPlan]} />);
+    openGroup('Comercial e Execução');
     expect(screen.getAllByText('Não confirmada').length).toBeGreaterThan(0);
     expect(screen.queryByText('Declarada pela empresa')).not.toBeInTheDocument();
   });
 
   test('não apresenta cinco estrelas preenchidas para notas inferiores a cinco', () => {
     render(<CompanyComparisonModal {...defaultProps} companies={[companyWithPaidPlan, companyWithoutPaidPlan]} />);
+    openGroup('Avaliação geral');
     expect(screen.getAllByLabelText('Nota 4.8 de 5').length).toBeGreaterThan(0);
     expect(screen.queryByText('★★★★★')).not.toBeInTheDocument();
   });
@@ -382,15 +373,37 @@ describe('CompanyComparisonModal — Contrato Unificado de 14 Critérios + Linha
     expect(defaultProps.onClose).not.toHaveBeenCalled();
   });
 
-  test('resumo mostra critérios essenciais e permite expandir e recolher os demais', () => {
+  test('inicia os grupos fechados e mantém apenas uma seção aberta', () => {
     render(<CompanyComparisonModal {...defaultProps} />);
+    for (const name of ['Avaliação geral', 'Confiança', 'Atuação', 'Atendimento e Orçamento', 'Comercial e Execução', 'Especialidades']) {
+      for (const button of screen.getAllByRole('button', { name })) expect(button).toHaveAttribute('aria-expanded', 'false');
+    }
+    expect(screen.queryByText('Avaliações')).not.toBeInTheDocument();
+    openGroup('Avaliação geral');
     expect(screen.getAllByText('Avaliações').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Serviços oferecidos')).not.toBeInTheDocument();
-
-    expandCriteria();
+    openGroup('Especialidades');
+    expect(screen.queryByText('Avaliações')).not.toBeInTheDocument();
     expect(screen.getAllByText('Serviços oferecidos').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: /mostrar menos critérios/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Especialidades' })[0]);
     expect(screen.queryByText('Serviços oferecidos')).not.toBeInTheDocument();
+  });
+
+  test('identifica empresas sem duplicar localização nos cabeçalhos mobile e desktop', () => {
+    render(<CompanyComparisonModal {...defaultProps} />);
+
+    for (const testId of ['comparison-mobile-header', 'comparison-desktop-header']) {
+      const header = within(screen.getByTestId(testId));
+      expect(header.getByText('WEG Solar').closest('a')).toHaveAttribute('href', '/companies/weg-solar');
+      expect(header.getByText('Empresa Solar Básica')).toBeInTheDocument();
+      expect(header.queryByText(/Florianópolis|Curitiba|📍|Localização/)).not.toBeInTheDocument();
+      expect(header.getByRole('button', { name: /remover weg solar da comparação/i, hidden: true })).toBeInTheDocument();
+    }
+
+    openGroup('Atuação');
+    // A localização e a cobertura continuam nas linhas de critérios de ambos os layouts.
+    expect(screen.getAllByText('Florianópolis, SC', { exact: true })).toHaveLength(2);
+    expect(screen.getAllByText('Curitiba, PR', { exact: true })).toHaveLength(2);
+    expect(screen.getAllByText('2 cidades atendidas', { exact: true })).toHaveLength(2);
   });
 
   test('duas empresas no desktop não reservam uma terceira coluna vazia', () => {

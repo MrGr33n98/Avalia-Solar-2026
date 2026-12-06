@@ -51,6 +51,14 @@ describe('RoleBasedDashboardLayout - Navegação de abas', () => {
     mockPush.mockReset();
   });
 
+  it('uses the same four-destination glass navigation in dedicated enterprise routes', () => {
+    render(<RoleBasedDashboardLayout activeTab="proposals"><div>Conteúdo</div></RoleBasedDashboardLayout>);
+    const nav = screen.getByTestId('enterprise-glass-nav');
+    expect(nav.querySelectorAll('button')).toHaveLength(4);
+    expect(screen.getByRole('button', {name: 'Leads'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Abrir todas as áreas'})).toBeInTheDocument();
+  });
+
   it('canonicaliza alias ao navegar para aba do dashboard', () => {
     render(
       <RoleBasedDashboardLayout activeTab="proposals">

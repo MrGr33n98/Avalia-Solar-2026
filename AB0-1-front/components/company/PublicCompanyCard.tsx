@@ -8,6 +8,7 @@ import { CompanyLogo } from '@/components/CompanyLogo';
 import { CompanyChatButton } from '@/components/company/CompanyChatButton';
 import { CompanyIdentityLine } from '@/components/company/CompanyIdentityLine';
 import type { Company } from '@/lib/api';
+import { formatCompanyLocation } from '@/lib/seo/company-location';
 import { buildCompanyPath } from '@/lib/slug';
 
 export type PublicCompanyCardData = {
@@ -24,6 +25,7 @@ export type PublicCompanyCardData = {
   verified?: boolean | null;
   city?: string | null;
   state?: string | null;
+  country_code?: string | null;
   response_time_sla?: string | null;
   projects_count?: number | string | null;
   project_count?: number | string | null;
@@ -48,7 +50,7 @@ export default function PublicCompanyCard({ company, rank }: PublicCompanyCardPr
   const companyId = numberValue(company.id);
   const rating = numberValue(company.average_rating ?? company.rating_avg ?? company.rating);
   const reviewsCount = numberValue(company.rating_count ?? company.reviews_count ?? company.total_reviews);
-  const location = [company.city, company.state].filter(Boolean).join(', ');
+  const location = formatCompanyLocation(company);
 
   const projectsCount = numberValue(
     company.projects_count ?? company.project_count ?? company.projects ?? (company as any).delivered_projects_score

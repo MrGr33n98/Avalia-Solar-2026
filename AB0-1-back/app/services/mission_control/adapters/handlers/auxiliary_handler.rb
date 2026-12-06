@@ -10,7 +10,29 @@ module MissionControl
           spec = Adapters::Catalog.fetch(operation)
           id_key = spec[:id_key]
 
+          if operation.start_with?('market_company_presence.') && !Markets::UsDirectory.enabled?
+            raise TypedAdapters::Invalid
+          end
+
           case operation
+          when 'market_company_presence.create'
+            candidate = MarketCompanyPresence.new(input.except('operation'))
+            raise TypedAdapters::Invalid unless candidate.valid?
+
+            input.except('operation').map { |k, v| { 'field' => k, 'before' => nil, 'after' => v } }
+          when 'market_company_presence.update'
+            candidate = MarketCompanyPresence.find(record.id)
+            candidate.assign_attributes(input.except('operation', id_key))
+            raise TypedAdapters::Invalid unless candidate.valid?
+
+            # Validate on a separate instance without changing the execution record.
+            changes = input.except('operation', id_key).filter_map do |field, value|
+              before = record.read_attribute(field)
+              { 'field' => field, 'before' => before, 'after' => value } unless before == value
+            end
+            raise TypedAdapters::Invalid if changes.empty?
+
+            changes
           when 'review.approve_media'
             media = record.review_media.find(input.fetch('media_id'))
             [{ 'field' => 'media_moderation_status', 'before' => media.moderation_status.to_s, 'after' => 'approved' }]

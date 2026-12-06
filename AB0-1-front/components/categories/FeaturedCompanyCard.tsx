@@ -10,6 +10,7 @@ import CompanyViewCounter from '@/app/companies/[id]/components/CompanyViewCount
 import ComparisonToggleButton from '@/components/ComparisonToggleButton';
 import { cn } from '@/lib/utils';
 import { canUsePaidConversion } from '@/lib/feature-access';
+import { formatCompanyLocation } from '@/lib/seo/company-location';
 
 interface FeaturedCompanyCardProps {
   company: Company;
@@ -31,7 +32,7 @@ export default function FeaturedCompanyCard({
   const hasRating = rating > 0 && reviewCount > 0;
   const href = company.slug ? `/companies/${company.slug}` : `/companies/${company.id}`;
 
-  const location = [company.city, company.state].filter(Boolean).join(', ');
+  const location = formatCompanyLocation(company);
 
   // Extract tags from services or project types, defaulting dynamically to category name
   const rawCategoryTag = category ? category.replace(/-/g, ' ') : '';

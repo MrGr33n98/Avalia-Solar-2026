@@ -5,7 +5,7 @@ import { SolutionsWorkspace } from '@/components/review-dashboard/solutions/Solu
 
 export default function SolucoesPage() {
   return (
-    <Suspense fallback={<div className="min-h-[400px] animate-pulse rounded border border-[#DDE5EF] bg-white/60" />}>
+    <Suspense fallback={<div className="min-h-[400px] animate-pulse rounded border border-border/70 bg-white/60" />}>
       <SolutionsWorkspace />
     </Suspense>
   );

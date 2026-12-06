@@ -252,7 +252,7 @@ export default function Person360FullView({ contactId }: { contactId: string }) 
       <SalesLayoutWrapper>
         <div className="py-24 text-center space-y-3">
           <RotateCw className="w-8 h-8 animate-spin text-indigo-600 mx-auto" />
-          <p className="text-xs text-slate-500 font-medium">Carregando Perfil Person 360° no padrão Nutshell CRM...</p>
+          <p className="text-xs text-slate-500 font-medium">Carregando perfil...</p>
         </div>
       </SalesLayoutWrapper>
     );

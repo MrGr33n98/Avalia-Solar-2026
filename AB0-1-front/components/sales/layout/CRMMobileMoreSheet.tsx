@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Link from 'next/link';
 import {
   BarChart3,
@@ -38,6 +39,7 @@ export default function CRMMobileMoreSheet({
   onOpenAddModal,
   onOpenSearch,
 }: CRMMobileMoreSheetProps) {
+  const { t } = useDashboardCopy();
   const handleAction = (type: string) => {
     onOpenChange(false);
     onOpenAddModal(type);
@@ -97,7 +99,7 @@ export default function CRMMobileMoreSheet({
               <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
                 <Building2 className="h-4 w-4" />
               </div>
-              <span className="truncate">Empresa</span>
+              <span className="truncate">{t('Empresa')}</span>
             </button>
 
             <button

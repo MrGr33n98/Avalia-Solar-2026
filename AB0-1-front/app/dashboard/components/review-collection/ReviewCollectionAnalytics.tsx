@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -54,6 +55,7 @@ const CHANNEL_CONFIG: Record<
 };
 
 export function ReviewCollectionAnalytics({ formId, companyId }: ReviewCollectionAnalyticsProps) {
+  const { t } = useDashboardCopy();
   const [data, setData] = useState<ChannelMetricsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -148,7 +150,7 @@ export function ReviewCollectionAnalytics({ formId, companyId }: ReviewCollectio
             className="h-8 text-xs font-semibold text-slate-500 hover:text-slate-800"
           >
             <RefreshCw className="h-3.5 w-3.5 mr-1" />
-            Atualizar
+            {t('Atualizar')}
           </Button>
         </div>
 

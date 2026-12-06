@@ -235,7 +235,7 @@ export default function PerformanceMetrics({ companyId, companyName = 'Empresa',
             <Skeleton className="h-10 w-64 rounded-xl bg-slate-100 dark:bg-white/5" />
             <Skeleton className="h-10 w-48 rounded-xl bg-slate-100 dark:bg-white/5" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-40 rounded-xl bg-slate-100 dark:bg-white/5" />
           ))}
@@ -247,7 +247,7 @@ export default function PerformanceMetrics({ companyId, companyName = 'Empresa',
 
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 pb-32">
+    <div className="mx-auto min-w-0 max-w-[1400px] space-y-[var(--dashboard-section-gap,8px)]">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -323,7 +323,7 @@ export default function PerformanceMetrics({ companyId, companyName = 'Empresa',
       )}
 
       {/* High-Fi Metrics Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <MetricCard 
           title="Visualizacoes de perfil"
           value={metrics.profileViews.total ?? '—'}

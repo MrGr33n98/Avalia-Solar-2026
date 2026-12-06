@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import {
   Building2,
   CalendarClock,
@@ -33,6 +34,7 @@ interface CRMTopbarProps {
 }
 
 export default function CRMTopbar({ onOpenSearch, onOpenAddModal }: CRMTopbarProps) {
+  const { t } = useDashboardCopy();
   return (
     <header className="h-14 min-w-0 bg-[#0c1a30] border-b border-slate-800 text-slate-200 flex items-center justify-between px-3 sm:px-4 sticky top-0 z-20 select-none font-sans">
       {/* Left: Search & + Add new button */}
@@ -64,7 +66,7 @@ export default function CRMTopbar({ onOpenSearch, onOpenAddModal }: CRMTopbarPro
             <DropdownMenuLabel className="text-xs text-slate-400">Criar Novo Registro</DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-slate-800" />
             <DropdownMenuItem onClick={() => onOpenAddModal?.('company')} className="cursor-pointer hover:bg-slate-800 text-xs">
-              <Building2 className="w-4 h-4 mr-2 text-blue-400" /> Empresa
+              <Building2 className="w-4 h-4 mr-2 text-blue-400" /> {t('Empresa')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onOpenAddModal?.('contact')} className="cursor-pointer hover:bg-slate-800 text-xs">
               <Users className="w-4 h-4 mr-2 text-emerald-400" /> Contato

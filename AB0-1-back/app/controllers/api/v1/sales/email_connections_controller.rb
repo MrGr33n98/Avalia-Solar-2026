@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class EmailConnectionsController < BaseController
+        sales_access_policy
         skip_before_action :authenticate_api_user, only: :zoho_callback
         skip_before_action :require_internal_sales, only: :zoho_callback
 

@@ -1,10 +1,12 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useState } from 'react';
 import { CloudOff, RefreshCw, Wifi } from 'lucide-react';
 import { useOfflineStore } from '@/store/offlineStore';
 
 export default function OfflineStatusBar() {
+  const { t } = useDashboardCopy();
   const { isOnline, updateAvailable, queueSize, lastSyncAt } = useOfflineStore();
   const [mounted, setMounted] = useState(false);
 
@@ -45,7 +47,7 @@ export default function OfflineStatusBar() {
           onClick={() => window.location.reload()}
           className="rounded-md bg-white/20 px-2 py-1 text-[11px] font-semibold hover:bg-white/30"
         >
-          Atualizar
+          {t('Atualizar')}
         </button>
       </div>
     );

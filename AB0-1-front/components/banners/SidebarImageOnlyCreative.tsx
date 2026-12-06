@@ -65,7 +65,7 @@ export function SidebarImageOnlyCreative({
         <Link
           href={href}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="sponsored nofollow noopener noreferrer"
           onClick={onBannerClick}
           aria-label={
             banner.sponsored

@@ -1019,7 +1019,7 @@ module Api
 
       # GET /api/v1/company_dashboard/assets
       def assets
-        base_url = ENV['APP_HOST'] || 'https://avaliasolar.com.br'
+        base_url = ENV['APP_HOST'] || 'https://www.avaliasolar.com.br'
         profile_url = "#{base_url}/empresas/#{@company.slug}"
         badge_svg_url = "#{base_url}/api/v1/badges/#{@company.slug}.svg"
         utm_params = 'utm_source=badge&utm_medium=referral&utm_campaign=trust_badge'

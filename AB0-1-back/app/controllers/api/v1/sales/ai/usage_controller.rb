@@ -5,6 +5,7 @@ module Api
     module Sales
       module Ai
         class UsageController < BaseController
+          sales_access_policy
           # GET /api/v1/sales/ai/usage
           def index
             company_id = current_company_id

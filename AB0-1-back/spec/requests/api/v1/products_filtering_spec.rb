@@ -166,6 +166,28 @@ RSpec.describe 'Api::V1::Products', type: :request do
       end
     end
 
+    context 'with supplier quality filters' do
+      it 'filters verified suppliers before pagination and returns consistent totals' do
+        company.update_columns(verified: true)
+        other_company.update_columns(verified: false)
+        get '/api/v1/products', params: { supplier_verified: 'true', per_page: 1 }
+        expect(response).to have_http_status(:ok)
+        json = JSON.parse(response.body)
+        expect(json['meta']).to include('total' => 3, 'total_pages' => 3)
+        expect(json['data'].first['company_id']).to eq(company.id)
+      end
+
+      it 'filters minimum supplier rating before pagination' do
+        company.update_columns(rating_avg: 4.5)
+        other_company.update_columns(rating_avg: 2.5)
+        get '/api/v1/products', params: { supplier_min_rating: 4, per_page: 1 }
+        expect(response).to have_http_status(:ok)
+        json = JSON.parse(response.body)
+        expect(json['meta']['total']).to eq(3)
+        expect(json['data'].first['company_id']).to eq(company.id)
+      end
+    end
+
     context 'with price filters' do
       it 'returns products inside the requested price range' do
         get '/api/v1/products', params: { price_min: 400, price_max: 2500 }
@@ -265,6 +287,173 @@ RSpec.describe 'Api::V1::Products', type: :request do
         expect(names).to include('Painel Barato', 'Painel Médio')
         expect(names).not_to include('Inversor Premium')
       end
+    end
+  end
+
+  describe 'disabled technical filtering' do
+    around do |example|
+      previous = ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED']
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = 'false'
+      example.run
+    ensure
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = previous
+    end
+
+    it 'advertises the disabled capability' do
+      get '/api/v1/products/filters'
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)['technical_filters_enabled']).to eq(false)
+    end
+
+    it 'does not silently return unfiltered products or facets' do
+      ['/api/v1/products', '/api/v1/products/filters'].each do |path|
+        get path, params: { product_type: 'solar.painel' }
+        expect(response).to have_http_status(:service_unavailable)
+        expect(JSON.parse(response.body).dig('error', 'code')).to eq('TECHNICAL_FILTERS_DISABLED')
+      end
+    end
+  end
+
+  describe 'gated technical filtering' do
+    around do |example|
+      previous = ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED']
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = 'true'
+      example.run
+    ensure
+      ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] = previous
+    end
+
+    let!(:power) do
+      SpecTemplate.create!(product_type: 'solar.painel', key: 'potencia_wp', label: 'Power',
+                           value_type: 'decimal', filterable: true, seo_weight: 1)
+    end
+
+    before do
+      ProductSpecification.create!(product: product_cheap, spec_template: power, value_number: 400)
+      ProductSpecification.create!(product: product_mid, spec_template: power, value_number: 600)
+      ProductSpecification.create!(product: draft_product, spec_template: power, value_number: 650)
+    end
+
+    it 'filters the full active catalog before pagination' do
+      get '/api/v1/products', params: { product_type: 'solar.painel', specs: { potencia_wp: { min: 550 } }, per_page: 1 }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json['data'].map { |product| product['id'] }).to eq([product_mid.id])
+      expect(json['meta']['total']).to eq(1)
+    end
+
+    it 'returns self-excluding numeric bounds and the selected total' do
+      get '/api/v1/products/filters', params: { product_type: 'solar.painel', specs: { potencia_wp: { min: 550 } } }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      facet = json.fetch('filters').find { |item| item['key'] == 'potencia_wp' }
+      expect(json['total']).to eq(1)
+      expect(facet.fetch('options').transform_values(&:to_f)).to eq('min' => 400.0, 'max' => 600.0)
+      expect(facet['available_count']).to eq(2)
+    end
+
+    it 'restricts technical facets to the commercial context' do
+      get '/api/v1/products/filters', params: { product_type: 'solar.painel', price_max: 1000 }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      facet = json.fetch('filters').find { |item| item['key'] == 'potencia_wp' }
+      expect(json['total']).to eq(1)
+      expect(facet['available_count']).to eq(1)
+    end
+
+    it 'rejects invalid facet expressions' do
+      get '/api/v1/products/filters', params: { product_type: 'solar.painel', specs: { unknown: { min: 1 } } }
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'rejects unknown filters' do
+      get '/api/v1/products', params: { product_type: 'solar.painel', specs: { unknown: { min: 1 } } }
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'rejects inverted numeric intervals' do
+      get '/api/v1/products', params: { product_type: 'solar.painel', specs: { potencia_wp: { min: 600, max: 400 } } }
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+  end
+
+  describe 'GET /api/v1/products/:id' do
+    it 'returns an active product' do
+      get "/api/v1/products/#{product_cheap.id}"
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)).to include('id' => product_cheap.id, 'status' => 'active')
+    end
+
+    it 'does not expose a draft product through the public detail route' do
+      get "/api/v1/products/#{draft_product.id}"
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'exposes offers only through authorized active company relationships' do
+      unauthorized_relationship = product_cheap.company_products.find_by!(company_id: company.id)
+      unauthorized_relationship.update!(authorized: false)
+      ProductOffer.create!(company_product: unauthorized_relationship, status: 'active', price: 500.0)
+
+      authorized_relationship = CompanyProduct.create!(
+        company: other_company,
+        product: product_cheap,
+        relationship_type: 'reseller',
+        status: 'active',
+        authorized: true
+      )
+      active_offer = ProductOffer.create!(
+        company_product: authorized_relationship,
+        status: 'active',
+        price: 625.0
+      )
+      unknown_price_offer = ProductOffer.create!(
+        company_product: authorized_relationship,
+        status: 'active',
+        price: nil
+      )
+      ProductOffer.create!(
+        company_product: authorized_relationship,
+        status: 'inactive',
+        price: 600.0
+      )
+      manufacturer = create(:company, status: :active, name: 'Fabricante Independente')
+      CompanyProduct.create!(
+        company: manufacturer,
+        product: product_cheap,
+        relationship_type: 'manufacturer',
+        status: 'active',
+        authorized: true
+      )
+      inactive_company = create(:company, status: :inactive, name: 'Fornecedor Inativo')
+      CompanyProduct.create!(
+        company: inactive_company,
+        product: product_cheap,
+        relationship_type: 'distributor',
+        status: 'active',
+        authorized: true
+      )
+
+      get "/api/v1/products/#{product_cheap.id}"
+
+      expect(response).to have_http_status(:ok)
+      relationships = JSON.parse(response.body).fetch('company_relationships')
+      expect(relationships).to contain_exactly(
+        hash_including(
+          'company_id' => manufacturer.id,
+          'relationship_type' => 'manufacturer',
+          'offers' => []
+        ),
+        hash_including(
+          'company_id' => other_company.id,
+          'authorized' => true,
+          'offers' => contain_exactly(
+            hash_including('id' => active_offer.id, 'price' => 625.0),
+            hash_including('id' => unknown_price_offer.id, 'price' => nil)
+          )
+        )
+      )
     end
   end
 

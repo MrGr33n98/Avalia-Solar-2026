@@ -55,6 +55,18 @@
       "rules": {
         "no-console": "off"
       }
+    },
+    {
+      // Auditoria do CRM (G5): acessibilidade do CRM começa como aviso para medir a dívida sem travar o build.
+      "files": ["components/sales/**/*.tsx", "app/dashboard/sales/**/*.tsx"],
+      "rules": {
+        "jsx-a11y/click-events-have-key-events": "warn",
+        "jsx-a11y/no-static-element-interactions": "warn",
+        "jsx-a11y/label-has-associated-control": "warn",
+        "jsx-a11y/anchor-is-valid": "warn",
+        "jsx-a11y/aria-props": "warn",
+        "jsx-a11y/role-has-required-aria-props": "warn"
+      }
     }
   ]
 }

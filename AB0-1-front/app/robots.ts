@@ -2,6 +2,9 @@ import type { MetadataRoute } from 'next';
 
 import { SITE } from '@/lib/site';
 
+// Keep a single robots source. Wildcard rules cover search crawlers without
+// introducing agent-specific overrides of private paths. Training policy is
+// unchanged; robots is not authorization for the remote MCP transport.
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
@@ -31,8 +34,17 @@ export default function robots(): MetadataRoute.Robots {
         '/companies/*/review',
         '/companies/*/claim',
         '/companies/*/quote',
+        '/categories/*/solutions',
+        '/categories/*/compare',
+        '/categories/*/matching',
         '/*?*category_ids=*',
         '/*?*project_types=*',
+        '/*?*sort=*',
+        '/*?*min_rating=*',
+        '/*?*verified=*',
+        '/*?*featured=*',
+        '/*?*q=*',
+        '/*?*plan=*',
       ],
     },
     sitemap: [`${SITE.url}/sitemap-index.xml`],

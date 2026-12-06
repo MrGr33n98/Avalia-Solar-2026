@@ -55,6 +55,26 @@ namespace :mcp do
     end
   end
 
+  namespace :oauth do
+    desc 'Remove clientes OAuth do registro dinâmico (RFC 7591) sem tokens após N dias (padrão 30)'
+    task :prune_dynamic, %i[days] => :environment do |_t, args|
+      days = Integer(args[:days].presence || 30, 10)
+      cutoff = days.days.ago
+      prefix = Mcp::Oauth::DynamicClientRegistration::NAME_PREFIX
+      scope = Doorkeeper::Application.where('name LIKE ?', "#{Doorkeeper::Application.sanitize_sql_like(prefix)}%")
+                                     .where('created_at < ?', cutoff)
+      removed = 0
+      scope.find_each do |app|
+        next if Doorkeeper::AccessToken.where(application_id: app.id).exists?
+        next if Doorkeeper::AccessGrant.where(application_id: app.id).exists?
+
+        app.destroy!
+        removed += 1
+      end
+      puts "Clientes dinâmicos removidos: #{removed} (sem tokens, criados antes de #{cutoff.to_date})"
+    end
+  end
+
   namespace :canary do
     desc 'Verifica o status e configuracao do MCP Canary Guard no ambiente atual'
     task status: :environment do
@@ -67,6 +87,7 @@ namespace :mcp do
       puts "Configured:         #{config.configured?}"
       puts "Profile:            #{config.profile}"
       puts "Phase:              #{config.phase}"
+      puts "General Avail.:     #{config.general_availability?}"
       puts "Discovery Enabled:  #{config.discovery_enabled?}"
       puts "Execution Enabled:  #{config.execution_enabled?}"
       puts "Canonical Resource: #{config.canonical_resource}"

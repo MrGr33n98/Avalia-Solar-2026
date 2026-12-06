@@ -247,9 +247,9 @@ export default function TeamManagementWorkspace() {
   });
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-[var(--dashboard-section-gap,8px)] min-w-0 max-w-7xl mx-auto">
       {/* Header com Contexto Empresarial */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/40">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/40">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Building2 className="w-4 h-4 text-primary" />
@@ -257,7 +257,7 @@ export default function TeamManagementWorkspace() {
               {activeCompany?.name || 'Empresa Ativa'}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+          <h1 className="text-[22px] font-semibold text-[hsl(var(--dashboard-ink))] tracking-tight">
             Gestão de Equipe & Permissões
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -289,11 +289,11 @@ export default function TeamManagementWorkspace() {
       </div>
 
       {/* Cards de Resumo Rápido */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <Card className="bg-card/50 backdrop-blur-sm border-border/50">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs uppercase font-medium">Membros Ativos</CardDescription>
-            <CardTitle className="text-3xl font-black text-foreground">{members.length}</CardTitle>
+            <CardTitle className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{members.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
@@ -304,7 +304,7 @@ export default function TeamManagementWorkspace() {
         <Card className="bg-card/50 backdrop-blur-sm border-border/50">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs uppercase font-medium">Convites Pendentes</CardDescription>
-            <CardTitle className="text-3xl font-black text-amber-500">
+            <CardTitle className="text-[22px] font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               {invitations.filter((i) => i.status === 'pending').length}
             </CardTitle>
           </CardHeader>
@@ -317,7 +317,7 @@ export default function TeamManagementWorkspace() {
         <Card className="bg-card/50 backdrop-blur-sm border-border/50">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs uppercase font-medium">Segurança Multi-Tenant</CardDescription>
-            <CardTitle className="text-3xl font-black text-primary">Ativa</CardTitle>
+            <CardTitle className="text-[22px] font-semibold text-primary">Ativa</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5 text-primary" />
@@ -328,12 +328,12 @@ export default function TeamManagementWorkspace() {
 
       {/* Tabs Principais */}
       <Tabs defaultValue="members" className="w-full">
-        <TabsList className="grid w-full max-w-md grid-cols-2 mb-6">
-          <TabsTrigger value="members" className="text-xs flex items-center gap-2">
+        <TabsList className="grid h-auto w-full max-w-md grid-cols-2 mb-2">
+          <TabsTrigger value="members" className="min-h-11 whitespace-normal text-xs flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5" />
             Membros ({members.length})
           </TabsTrigger>
-          <TabsTrigger value="invitations" className="text-xs flex items-center gap-2">
+          <TabsTrigger value="invitations" className="min-h-11 whitespace-normal text-xs flex items-center gap-1.5">
             <Mail className="w-3.5 h-3.5" />
             Convites ({invitations.filter((i) => i.status === 'pending').length})
           </TabsTrigger>

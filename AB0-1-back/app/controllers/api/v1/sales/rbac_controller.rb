@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class RbacController < BaseController
+        sales_access_policy
         before_action -> { require_sales_permission!('settings', 'manage') }
 
         def index

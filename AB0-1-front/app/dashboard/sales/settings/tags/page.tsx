@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ const PRESET_COLORS = [
 ];
 
 export default function TagsPage() {
+  const { t } = useDashboardCopy();
   const [tags, setTags] = useState<ApiTag[]>([]);
   const [query, setQuery] = useState('');
   const [name, setName] = useState('');
@@ -176,7 +178,7 @@ export default function TagsPage() {
                 <div className="grid grid-cols-[1fr_120px_90px_40px] gap-3 bg-slate-50 p-3 text-[10px] font-bold uppercase text-slate-500">
                   <span>Marcador</span>
                   <span>Registros Vinculados</span>
-                  <span>Status</span>
+                  <span>{t('Status')}</span>
                   <span />
                 </div>
                 {visible.map((tag) => (

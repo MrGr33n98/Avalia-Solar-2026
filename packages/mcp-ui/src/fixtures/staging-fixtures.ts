@@ -157,6 +157,14 @@ export const FIXTURE_REPUTATION_LARGE: GetIntegratorReputationPayload = {
   data_as_of: '2026-11-24T03:59:12Z',
   source_type: 'review_aggregate',
   data: {
+    company: {
+      company_id: 9001,
+      name: 'Solar Staging Alfa',
+      slug: 'solar-staging-alfa',
+      logo_url: null,
+      profile_url: 'https://www.avaliasolar.com.br/companies/solar-staging-alfa',
+      verification_state: 'platform_verified',
+    },
     total_approved: 1042,
     average_rating: 4.82,
     rating_distribution: { '1': 12, '2': 8, '3': 30, '4': 112, '5': 880 },

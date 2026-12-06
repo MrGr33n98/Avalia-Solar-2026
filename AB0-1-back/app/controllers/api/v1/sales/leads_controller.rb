@@ -4,16 +4,19 @@ module Api
   module V1
     module Sales
       class LeadsController < BaseController
+        sales_access_policy
         def index
           scope = ::Sales::LeadsQuery.call(params, scoped_opportunities)
           page = [params[:page].to_i, 1].max
           per_page = [[params[:per_page].to_i, 25].max, 100].min
 
           @opportunities = scope.page(page).per(per_page)
+          valid_contact_ids = current_tenant_scope.valid_primary_contact_opportunity_ids(@opportunities)
 
+          # Cada lead é serializado uma vez. A chave legada `opportunities` saiu da listagem:
+          # o front lê `leads` (client.ts) e duplicar dobrava o trabalho e o payload.
           render json: {
-            leads: @opportunities.map { |opp| serialize_lead(opp) },
-            opportunities: @opportunities.map { |opp| serialize_lead(opp) },
+            leads: @opportunities.map { |opp| serialize_lead(opp, valid_contact_ids: valid_contact_ids) },
             meta: {
               current_page: @opportunities.current_page,
               total_pages: @opportunities.total_pages,
@@ -194,9 +197,14 @@ module Api
 
         private
 
-        def serialize_lead(opp)
+        def serialize_lead(opp, valid_contact_ids: nil)
           contact = opp.primary_contact
-          contact = nil unless contact && current_tenant_scope.valid_relation?(account: opp.account, contact: contact, opportunity: opp)
+          contact_ok = if valid_contact_ids
+                         valid_contact_ids.include?(opp.id)
+                       else
+                         contact && current_tenant_scope.valid_relation?(account: opp.account, contact: contact, opportunity: opp)
+                       end
+          contact = nil unless contact && contact_ok
           {
             id: opp.id,
             name: opp.name,

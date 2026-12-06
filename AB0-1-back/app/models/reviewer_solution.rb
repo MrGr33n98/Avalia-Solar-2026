@@ -1,6 +1,7 @@
 class ReviewerSolution < ApplicationRecord
   belongs_to :user
   belongs_to :brand, optional: true
+  belongs_to :company, optional: true
   belongs_to :product, optional: true
   has_many :events, class_name: 'ReviewerSolutionEvent', dependent: :restrict_with_exception
 
@@ -43,6 +44,12 @@ class ReviewerSolution < ApplicationRecord
         logo_url: brand.logo_url
       }
       json[:logo_url] ||= brand.logo_url
+    end
+
+    if company
+      company_logo = company.logo_url
+      json[:logo_url] = company_logo.presence || json[:logo_url] if solution_type == 'company'
+      json[:logo_url] ||= company_logo
     end
 
     if product

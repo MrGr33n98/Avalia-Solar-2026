@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class CampaignsController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
         before_action :set_campaign, only: %i[show update destroy snapshot schedule preflight launch pause resume cancel retry_failed analytics recipients activity]
 

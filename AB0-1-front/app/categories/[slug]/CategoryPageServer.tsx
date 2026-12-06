@@ -1,4 +1,3 @@
-import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import CategoryPageClientV2 from './CategoryPageClientV2';
@@ -164,8 +163,6 @@ export default async function CategoryPageServer({
           paginationMeta={paginationMeta}
         />
       </Suspense>
-
-      <LocalizedContentPreview resource="categories" id={category.id} />
       <CategoryEditorialSection
         category={category}
         eligibleCompaniesCount={totalCompaniesCount}

@@ -1,11 +1,13 @@
 'use client';
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { MoreHorizontal, X } from 'lucide-react';
+import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
+import { Menu } from 'lucide-react';
 import {
   mobileBottomNavItems,
   mobileDrawerItems,
@@ -13,25 +15,60 @@ import {
   resolveNavHref,
 } from '../reviewerNavigation';
 
+const ReviewerNavigationDrawer = dynamic(() => import('@/components/navigation/MobileCategoriesDrawer').then((mod) => mod.MobileCategoriesDrawer), { ssr: false });
+
 export function ReviewerMobileNav() {
   const { t } = useDashboardCopy();
   const pathname = usePathname();
   // useSearchParams reage a mudanças só de query (G-NAV-03); window.location não reagia.
   const searchParams = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const activeId = resolveActiveNavId(pathname, searchParams);
+  const { isKeyboardOpen } = useVirtualKeyboard();
+  const moreTrigger = useRef<HTMLButtonElement>(null);
+  const itemCount = mobileBottomNavItems.length + 1;
+  const moreActive = drawerOpen || mobileDrawerItems.some(item => item.id === activeId);
+  const activeIndex = moreActive ? itemCount - 1 : mobileBottomNavItems.findIndex(item => item.id === activeId);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen || typeof window.matchMedia !== 'function') return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setDrawerOpen(false);
+    };
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [drawerOpen]);
 
   return (
     <>
       {/* Bottom navigation bar */}
       <nav
         className={cn(
-          'fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 lg:hidden',
-          'pb-[max(0px,env(safe-area-inset-bottom,0px))]'
+          'glass-surface fixed inset-x-3 bottom-[calc(12px+var(--safe-area-inset-bottom,0px))] z-50 mx-auto h-16 max-w-[300px] rounded-full p-1.5 lg:hidden',
+          'border border-white/70 bg-white/[0.72] backdrop-blur-[18px] backdrop-saturate-[1.8]',
+          'shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06),0_10px_30px_rgba(15,23,42,0.16)] dark:border-white/10 dark:bg-slate-900/[0.72] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]',
+          'transition-[transform,opacity] duration-200 motion-reduce:transition-none',
+          isKeyboardOpen && 'translate-y-full opacity-0 pointer-events-none'
         )}
         aria-label={t("Navegação do painel")}
+        data-testid="reviewer-glass-nav"
+        aria-hidden={isKeyboardOpen || undefined}
       >
-        <div className="flex h-14 items-center justify-around px-1">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-px h-5 rounded-full bg-white/35 dark:bg-white/[0.06]" />
+        <div className="relative grid h-full" style={{ gridTemplateColumns: `repeat(${itemCount}, minmax(0, 1fr))` }}>
+          {activeIndex >= 0 && (
+            <span aria-hidden="true" data-testid="reviewer-nav-lens"
+              className="pointer-events-none absolute inset-y-0 rounded-full border border-white/85 bg-primary/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.08)] dark:border-white/15 dark:bg-primary/25 transition-[left] duration-300 ease-out motion-reduce:transition-none"
+              style={{ width: `${100 / itemCount}%`, left: `${activeIndex * 100 / itemCount}%` }}
+            />
+          )}
           {mobileBottomNavItems.map((item) => {
             const Icon = item.icon;
             const targetHref = resolveNavHref(item, searchParams);
@@ -43,25 +80,20 @@ export function ReviewerMobileNav() {
               <Link
                 key={item.id}
                 href={targetHref}
+                tabIndex={isKeyboardOpen ? -1 : undefined}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[44px] min-h-[44px] transition-colors group',
+                  'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
                   active
-                    ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium'
+                    ? 'text-primary font-semibold'
+                    : 'text-muted-foreground hover:text-foreground font-medium'
                 )}
               >
-                {/* Indicador de aba ativa no topo */}
-                {active && (
-                  <span
-                    className="absolute top-0 h-0.5 w-6 rounded-full bg-blue-600 dark:bg-blue-400"
-                    aria-hidden="true"
-                  />
-                )}
 
                 {/* Caixa dimensional rígida para os ícones ficarem no mesmo centro vertical */}
                 <div className="relative flex h-6 w-6 items-center justify-center">
                   <Icon
+                    aria-hidden="true"
                     className={cn(
                       'h-5 w-5 transition-transform duration-150',
                       active
@@ -69,108 +101,63 @@ export function ReviewerMobileNav() {
                         : 'stroke-[1.6] group-hover:scale-105'
                     )}
                   />
-                  {item.id === 'chat' && (
-                    <span
-                      className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
-                      aria-hidden="true"
-                    />
-                  )}
                 </div>
 
-                <span className="text-[10px] leading-tight tracking-tight whitespace-nowrap truncate max-w-[60px]">
+                <span className="mt-0.5 max-w-full px-0.5 break-words text-center text-xs leading-4">
                   {labelText}
                 </span>
               </Link>
             );
           })}
 
-          {/* The drawer is hidden when only two review tabs are present. */}
-          {mobileDrawerItems.length > 0 && <button
+          <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
+            ref={moreTrigger}
+            onClick={() => {
+              setDrawerMounted(true);
+              setDrawerOpen(true);
+            }}
+            tabIndex={isKeyboardOpen ? -1 : undefined}
+            aria-expanded={drawerOpen}
+            aria-current={!drawerOpen && moreActive ? "page" : undefined}
+            aria-haspopup="dialog"
+            aria-controls={drawerOpen ? "reviewer-navigation-drawer" : undefined}
             className={cn(
-              'relative flex flex-col items-center justify-center flex-1 py-1 min-w-[48px] min-h-[44px] transition-colors group',
-              drawerOpen
-                ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium'
+              'relative z-10 flex flex-col items-center justify-center min-w-0 min-h-[44px] rounded-full py-1 transition-colors group focus-visible:ring-2 focus-visible:ring-ring',
+              moreActive
+                ? 'text-primary font-semibold'
+                : 'text-muted-foreground hover:text-foreground font-medium'
             )}
           >
-            {drawerOpen && (
-              <span
-                className="absolute top-0 h-0.5 w-6 rounded-full bg-blue-600 dark:bg-blue-400"
-                aria-hidden="true"
-              />
-            )}
 
             <div className="flex h-6 w-6 items-center justify-center">
-              <MoreHorizontal
+              <Menu
+                aria-hidden="true"
                 className={cn(
                   'h-5 w-5 transition-transform duration-150',
-                  drawerOpen ? 'stroke-[2.2] scale-105' : 'stroke-[1.6] group-hover:scale-105'
+                  moreActive ? 'stroke-[2.2] scale-105' : 'stroke-[1.6] group-hover:scale-105'
                 )}
               />
             </div>
-            <span className="text-[10px] leading-tight tracking-tight whitespace-nowrap">
-              {t("Mais")}
+            <span className="mt-0.5 whitespace-nowrap text-xs leading-4">
+              {t("Menu")}
             </span>
-          </button>}
+          </button>
         </div>
       </nav>
 
-      {/* Drawer overlay */}
-      {drawerOpen && (
-        <div
-          className="fixed inset-0 z-[60] bg-black/40 lg:hidden"
-          onClick={() => setDrawerOpen(false)}
+      {drawerMounted && (
+        <ReviewerNavigationDrawer
+          id="reviewer-navigation-drawer"
+          reviewerMore
+          isOpen={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            moreTrigger.current?.focus();
+          }}
         />
       )}
-
-      {/* Drawer */}
-      <div
-        className={cn(
-          'fixed bottom-0 left-0 right-0 z-[70] bg-white rounded-t-2xl transition-transform duration-300 lg:hidden',
-          'pb-[var(--safe-area-inset-bottom)]',
-          drawerOpen ? 'translate-y-0' : 'translate-y-full'
-        )}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-          <span className="text-base font-semibold text-slate-900">{t("Mais opções")}</span>
-          <button
-            onClick={() => setDrawerOpen(false)}
-            className="min-h-11 min-w-11 rounded-lg p-2 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            aria-label={t("Fechar menu")}
-          >
-            <X className="h-5 w-5 text-slate-500" />
-          </button>
-        </div>
-
-        <nav className="px-3 py-2" aria-label={t("Mais opções do painel")}>
-          <ul className="space-y-0.5">
-            {mobileDrawerItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeId === item.id;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className={cn(
-                      'flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors',
-                      active ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-50'
-                    )}
-                  >
-                    <Icon className={cn('h-5 w-5', active ? 'text-blue-600' : 'text-slate-400')} />
-                    <span>{t(item.label)}</span>
-                    {item.badge === 'dot' && (
-                      <span className="ml-auto h-2 w-2 rounded-full bg-blue-600" />
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      </div>
     </>
   );
 }

@@ -75,6 +75,16 @@ module Mcp
         endpoint('oauth/revoke')
       end
 
+      # RFC 7591: registro dinâmico de clientes para o MCP público.
+      # Desligado por padrão; clientes registrados recebem apenas o escopo público.
+      def dynamic_registration_enabled?
+        ENV['MCP_OAUTH_DCR_ENABLED'] == 'true' && configured?
+      end
+
+      def registration_endpoint
+        endpoint('oauth/register')
+      end
+
       def subject_for(resource_owner_id)
         id = Integer(resource_owner_id.to_s, 10)
         return if id.negative?

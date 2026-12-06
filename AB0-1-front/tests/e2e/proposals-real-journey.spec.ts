@@ -32,7 +32,7 @@ test.describe('Jornada E2E real de propostas (API real sem Mocks)', () => {
 
     // Baseline geométrico do comprador: viewport real após login e sem mocks.
     // Quando o usuário de teste não tem propostas, não inventar projeto/card.
-    for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
+    for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(journey).toBeVisible();
 
@@ -65,6 +65,16 @@ test.describe('Jornada E2E real de propostas (API real sem Mocks)', () => {
         await expect(stepper.getByRole('listitem')).toHaveCount(5);
         const active = stepper.locator('[aria-current="step"]');
         expect(await active.count()).toBeLessThanOrEqual(1);
+        const label = stepper.getByText('Recebidas', { exact: true });
+        await expect(label).toBeAttached();
+        const whiteSpace = await label.evaluate((el) => getComputedStyle(el).whiteSpace);
+        expect(whiteSpace).toBe('nowrap');
+        const steps = stepper.getByRole('listitem');
+        for (const item of await steps.all()) {
+          const box = await item.boundingBox();
+          expect(box).not.toBeNull();
+          expect(box!.height).toBeLessThanOrEqual(52);
+        }
       }
 
       const card = page.getByTestId('buyer-proposal-card').first();

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   AlertCircle,
@@ -47,6 +48,7 @@ const CRM_FIELDS = [
 type DuplicateStrategy = 'update_blank_fields_only' | 'overwrite_all' | 'skip_duplicates';
 
 export default function SalesImportWizard() {
+  const { t } = useDashboardCopy();
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [rawText, setRawText] = useState('');
   const [activeImport, setActiveImport] = useState<SalesImport | null>(null);
@@ -661,7 +663,7 @@ export default function SalesImportWizard() {
                       <thead className="bg-slate-50 border-b border-slate-200">
                         <tr>
                           <th className="px-3 py-2 text-left text-slate-600 font-semibold">#</th>
-                          <th className="px-3 py-2 text-left text-slate-600 font-semibold">Status</th>
+                          <th className="px-3 py-2 text-left text-slate-600 font-semibold">{t('Status')}</th>
                           {Object.keys(previewRows[0]?.raw_data || {}).slice(0, 5).map((h) => (
                             <th key={h} className="px-3 py-2 text-left text-slate-600 font-semibold">
                               {h}

@@ -17,9 +17,9 @@ interface CompaniesPageProps {
   searchParams?: Record<string, string | string[] | undefined>;
 }
 
-const DEFAULT_TITLE = 'Empresas de Energia Solar no Brasil | Avalia Solar';
+const DEFAULT_TITLE = 'Empresas de Energia Solar no Brasil — Avaliações e Orçamentos | Avalia Solar';
 const DEFAULT_DESCRIPTION =
-  'Encontre empresas de energia solar avaliadas em todo o Brasil. Compare reputacao, servicos e localizacao para contratar com mais seguranca.';
+  'Compare empresas de energia solar avaliadas em todo o Brasil. Veja notas reais de clientes, serviços, localização e solicite orçamentos grátis com segurança.';
 
 export const revalidate = 300;
 

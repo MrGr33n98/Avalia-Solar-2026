@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class EmailSignaturesController < BaseController
+        sales_access_policy
         def index
           render json: { signatures: scoped_signatures.order(is_default: :desc, updated_at: :desc).map { |signature| serialize(signature) } }
         end

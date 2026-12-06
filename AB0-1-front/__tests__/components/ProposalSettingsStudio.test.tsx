@@ -68,6 +68,15 @@ describe('ProposalSettingsStudio (Enterprise A+++ Configurações)', () => {
     expect(screen.getByText('Imagens de obras')).toBeInTheDocument();
   });
 
+  it('preserva a área interativa de 48px e o trilho visual de 44 × 24px', async () => {
+    render(<ProposalSettingsStudio />);
+    const toggle = screen.getByRole('switch', { name: 'Ativar seção Sobre a empresa' });
+    expect(toggle).toHaveClass('h-12', 'w-12', 'min-h-12', 'min-w-12');
+    expect(toggle.querySelector('[data-testid="compact-switch-track"]')).toHaveClass('h-6', 'w-11');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(companyProposalSettingsApi.update).toHaveBeenCalled());
+  });
+
   it('abre o drawer lateral direito ao clicar em Definir Modelo da Proposta e exibe Modelo 1, 2 e 3', () => {
     render(<ProposalSettingsStudio />);
 

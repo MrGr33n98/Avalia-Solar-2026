@@ -1,5 +1,6 @@
 import { absoluteUrl } from '@/lib/site';
 import type { Category, Company } from '@/lib/api';
+import type { CategoryNavigationId } from '@/lib/i18n/category-navigation-copy';
 import {
   resolveCategoryCanonicalPath,
   resolveCategoryCanonicalSlug,
@@ -11,6 +12,7 @@ export interface CategoryBreadcrumbItem {
 }
 
 export interface CategoryNavCapability {
+  id: CategoryNavigationId;
   label: string;
   href: string;
 }
@@ -111,21 +113,21 @@ export function buildCategoryNavigationCapabilities(
 ): CategoryNavCapability[] {
   const basePath = resolveCategoryCanonicalPath(category, fallbackSlug);
   const items: CategoryNavCapability[] = [
-    { label: 'Empresas', href: basePath },
-    { label: 'Sobre a categoria', href: `${basePath}#editorial-category-guide` },
+    { id: 'companies', label: 'Empresas', href: basePath },
+    { id: 'about', label: 'Sobre a categoria', href: `${basePath}#editorial-category-guide` },
   ];
 
   const hasSolutions = Array.isArray(category.solution_types) && category.solution_types.length > 0;
   if (hasSolutions) {
-    items.push({ label: 'Tipos de soluções', href: `${basePath}/solutions` });
-    items.push({ label: 'Comparar soluções', href: `${basePath}/compare` });
+    items.push({ id: 'solutions', label: 'Tipos de soluções', href: `${basePath}/solutions` });
+    items.push({ id: 'compare', label: 'Comparar soluções', href: `${basePath}/compare` });
   }
 
   if (Array.isArray(category.faqs) && category.faqs.length > 0) {
-    items.push({ label: 'Dúvidas frequentes', href: `${basePath}#category-faq-section` });
+    items.push({ id: 'faq', label: 'Dúvidas frequentes', href: `${basePath}#category-faq-section` });
   }
 
-  items.push({ label: 'Empresas para seu projeto', href: `${basePath}/matching` });
+  items.push({ id: 'project', label: 'Empresas para seu projeto', href: `${basePath}/matching` });
 
   return items;
 }

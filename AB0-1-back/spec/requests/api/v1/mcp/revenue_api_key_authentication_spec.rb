@@ -8,7 +8,8 @@ RSpec.describe 'Revenue MCP com Sales API Key', type: :request do
 
   it 'estabelece o tenant pelo usuário vinculado à chave de API sem aceitar tenant arbitrário' do
     create(:company_member, company: company, user: user, status: 'active')
-    _api_key, raw_key = Sales::ApiKey.issue!(user: user, name: 'MCP Revenue test', company: company)
+    _api_key, raw_key = Sales::ApiKey.issue!(user: user, name: 'MCP Revenue test', company: company,
+                                             scopes: %w[mcp:company])
 
     post '/api/v1/mcp/tools/revenue_get_pipeline_metrics',
          params: { arguments: { company_id: company.id } },
@@ -39,7 +40,8 @@ RSpec.describe 'Revenue MCP com Sales API Key', type: :request do
 
   it 'rejeita um identificador de tenant diferente da chave autenticada' do
     create(:company_member, company: company, user: user, status: 'active')
-    _api_key, raw_key = Sales::ApiKey.issue!(user: user, name: 'MCP Revenue test', company: company)
+    _api_key, raw_key = Sales::ApiKey.issue!(user: user, name: 'MCP Revenue test', company: company,
+                                             scopes: %w[mcp:company])
     other_company = create(:company)
 
     post '/api/v1/mcp/tools/revenue_get_pipeline_metrics',
@@ -49,5 +51,19 @@ RSpec.describe 'Revenue MCP com Sales API Key', type: :request do
 
     expect(response).to have_http_status(:forbidden)
     expect(response.parsed_body.dig('error', 'code')).to eq('cross_tenant_violation')
+  end
+
+  # Desde a auditoria do CRM (G3), chave só com mcp:read não chama tools de empresa.
+  it 'recusa a tool de empresa quando a chave tem só o escopo de leitura' do
+    create(:company_member, company: company, user: user, status: 'active')
+    _api_key, raw_key = Sales::ApiKey.issue!(user: user, name: 'MCP Revenue leitura', company: company)
+
+    post '/api/v1/mcp/tools/revenue_get_pipeline_metrics',
+         params: { arguments: { company_id: company.id } },
+         headers: { 'Authorization' => "Bearer #{raw_key}" },
+         as: :json
+
+    expect(response).to have_http_status(:forbidden)
+    expect(response.parsed_body.dig('error', 'code')).to eq('insufficient_scope')
   end
 end

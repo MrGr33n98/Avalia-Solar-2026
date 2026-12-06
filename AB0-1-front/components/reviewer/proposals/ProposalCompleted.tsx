@@ -1,6 +1,9 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Link from 'next/link';
+import { useState } from 'react';
+import { ProposalPdfViewer, type ProposalPdfSource } from '@/components/proposals/ProposalPdfViewer';
 import {
   ArrowLeft,
   BarChart2,
@@ -8,6 +11,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Download,
+  Eye,
   ExternalLink,
   FileText,
   HelpCircle,
@@ -48,6 +52,8 @@ export function ProposalCompleted({
   onReview,
   onConversation,
 }: ProposalCompletedProps) {
+  const { t } = useDashboardCopy();
+  const [pdfSource, setPdfSource] = useState<ProposalPdfSource | null>(null);
   const power = getProposalRawTerm(proposal, [
     'system_power',
     'power_kwp',
@@ -92,6 +98,7 @@ export function ProposalCompleted({
   const finalDocs = (proposal.version?.documents || []).map((document) => ({
     ...document,
     name: document.filename,
+    previewUrl: marketplaceProposalsApi.documentDownloadUrl(proposal.id, proposal.version!.id, document.id, true),
     size: `${(document.byte_size / 1024 / 1024).toFixed(1)} MB`,
     href: marketplaceProposalsApi.documentDownloadUrl(
       proposal.id,
@@ -183,7 +190,7 @@ export function ProposalCompleted({
               variant="outline"
               size="icon"
               className="h-9 w-9 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-50 shadow-2xs"
-              title="Mais opções"
+              title={t('Mais opções')}
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
@@ -470,6 +477,7 @@ export function ProposalCompleted({
                         <span className="text-[10px] text-slate-400 block">{doc.size}</span>
                       </div>
                     </div>
+                  <button type="button" aria-label={`Visualizar ${doc.name}`} onClick={() => setPdfSource({ filename: doc.name, previewUrl: doc.previewUrl, downloadUrl: doc.href, proposalPath: `/review-dashboard/proposals?proposal=${proposal.id}` })} className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-primary focus-visible:ring-2 focus-visible:ring-ring"><Eye className="h-4 w-4" aria-hidden="true" /></button>
                     <a
                       href={doc.href}
                       className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
@@ -530,6 +538,7 @@ export function ProposalCompleted({
           </section>
         </aside>
       </div>
+      <ProposalPdfViewer source={pdfSource} onClose={() => setPdfSource(null)} />
     </div>
   );
 }

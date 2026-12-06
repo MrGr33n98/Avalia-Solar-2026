@@ -25,7 +25,7 @@ export default function ReportsEngagementPage() {
             )}
           >
             <Sparkles className="w-4 h-4 text-indigo-500" />
-            <span>Chat Widget Funnel (Nutshell)</span>
+            <span>Funil do widget de chat</span>
           </button>
 
           <button

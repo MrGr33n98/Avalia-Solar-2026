@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sanitizeExternalHttpsUrl } from '../../src/bridge/capabilities';
 import { HostProvider, useHostBridge } from '../../src/bridge/host-adapter';
@@ -30,6 +30,25 @@ describe('MCP Bridge & Design Primitives', () => {
   it('renders initials fallback when logo_url is absent', () => {
     render(<LogoAvatar name="Solar Staging Alfa" logoUrl={null} />);
     expect(screen.getByText('SS')).toBeInTheDocument();
+  });
+
+  it('keeps initials visible until the logo loads and on image failure', () => {
+    const url = 'https://avalia-backups.nyc3.digitaloceanspaces.com/test-logo';
+    const { container, rerender } = render(<LogoAvatar name="WEG" logoUrl={url} loading="eager" />);
+    expect(screen.getByText('WE')).toBeInTheDocument();
+    const img = container.querySelector('img')!;
+    expect(img).toHaveAttribute('loading', 'eager');
+    expect(img).toHaveClass('as-avatar-image-pending');
+    expect(img).not.toHaveClass('as-sr-only');
+    fireEvent.load(img);
+    expect(img).not.toHaveClass('as-avatar-image-pending');
+    expect(screen.queryByText('WE')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Logotipo de WEG' })).toBeInTheDocument();
+    rerender(<LogoAvatar name="GoodWe Brasil" logoUrl={url + '-new'} />);
+    expect(screen.getByText('GB')).toBeInTheDocument();
+    fireEvent.error(container.querySelector('img')!);
+    expect(screen.getByText('GB')).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
   });
 
   it('renders verification badge and source note provenance', () => {

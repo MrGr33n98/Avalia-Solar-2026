@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useLocalizedContent } from '@/hooks/useLocalizedContent';
 import type { Company, Product, Review } from '@/lib/api';
 import { canShowCompanyQuoteCTA } from '@/lib/company-cta-visibility';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,6 +57,9 @@ export default function CompanyDetailClient({
   const [logoError, setLogoError] = useState(false);
 
   const companyId = Number(company.id);
+  const localizedFields = useLocalizedContent({ resource: 'companies', id: companyId });
+  const localizedDescription = localizedFields?.description;
+  const displayCompany = useMemo(() => localizedDescription ? { ...company, description: localizedDescription } : company, [company, localizedDescription]);
   const canEdit = isAuthenticated && user?.role === 'company' && user.company_id === companyId;
   const canViewAnalytics = isAuthenticated && (
     user?.role === 'admin' ||
@@ -230,7 +234,7 @@ export default function CompanyDetailClient({
 
   return (
     <CompanyProfileShell
-      company={company}
+      company={displayCompany}
       companyStats={companyStats}
       products={products}
       reviews={reviews}

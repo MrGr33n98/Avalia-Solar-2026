@@ -353,7 +353,7 @@ export default function Opportunity360View({ opportunityId, initialData, onClose
           {loading || !opp ? (
             <div className="py-24 text-center space-y-3 bg-white">
               <RotateCw className="mx-auto h-8 w-8 animate-spin text-sky-600" />
-              <p className="text-sm font-semibold text-slate-600">Carregando Lead 360° Benchmark Nutshell...</p>
+              <p className="text-sm font-semibold text-slate-600">Carregando lead...</p>
             </div>
           ) : (
             <div className="flex flex-col min-h-[85vh] bg-white">

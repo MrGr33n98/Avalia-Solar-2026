@@ -32,7 +32,7 @@ module Gamification
 
     def initialize(user:, base_url: nil, request_id: nil)
       @user = user
-      @base_url = (base_url.presence || ENV['APP_HOST'] || 'https://avaliasolar.com.br').sub(%r{/+$}, '')
+      @base_url = (base_url.presence || ENV['APP_HOST'] || 'https://www.avaliasolar.com.br').sub(%r{/+$}, '')
       @request_id = request_id
     end
 

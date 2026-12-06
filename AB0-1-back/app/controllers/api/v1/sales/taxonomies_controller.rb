@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class TaxonomiesController < BaseController
+        sales_access_policy
         def index
           scope = ::Sales::Taxonomy.active.order(:kind, :name)
           scope = scope.where(kind: params[:kind]) if params[:kind].present?

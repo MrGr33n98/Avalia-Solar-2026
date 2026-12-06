@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -58,6 +59,7 @@ const OTHER_ITEMS: NavItem[] = [
 ];
 
 export default function ReportsSubSidebar() {
+  const { t } = useDashboardCopy();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -119,7 +121,7 @@ export default function ReportsSubSidebar() {
         {/* Leads Group */}
         <div>
           <span className="text-[11px] font-medium text-slate-400 px-3 tracking-wide">
-            Leads
+            {t('Leads')}
           </span>
           <div className="mt-1 space-y-0.5">
             {LEADS_ITEMS.map((item) => {

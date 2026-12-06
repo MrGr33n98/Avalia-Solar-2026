@@ -139,4 +139,45 @@ RSpec.describe 'Api::V1::Sales::Leads', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
     expect(response_json.dig('error', 'code')).to eq('STAGE_PIPELINE_MISMATCH')
   end
+
+  describe 'listagem em escala (G4)' do
+    def create_leads(count)
+      count.times do |i|
+        contact = Sales::Contact.create!(sales_account_id: tenant_account.id, first_name: "Contato #{i}", user: sales_user)
+        tenant_account.opportunities.create!(pipeline: pipeline_b, stage: stage_b, owner: sales_user,
+                                             name: "Lead #{i}", status: 'open', primary_contact: contact)
+      end
+    end
+
+    def queries_for_listing
+      count = 0
+      counter = lambda do |*, payload|
+        count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) || payload[:cached]
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+        get '/api/v1/sales/leads?per_page=100', headers: headers_for(sales_user)
+      end
+      expect(response).to have_http_status(:ok)
+      count
+    end
+
+    it 'não cresce o número de consultas com a quantidade de leads' do
+      create_leads(3)
+      few = queries_for_listing
+      create_leads(27)
+      many = queries_for_listing
+
+      expect(many).to be <= few + 2
+    end
+
+    it 'serializa cada lead uma vez e mantém o contato principal válido' do
+      create_leads(2)
+      get '/api/v1/sales/leads', headers: headers_for(sales_user)
+
+      body = response.parsed_body
+      expect(body).not_to have_key('opportunities')
+      expect(body['leads'].size).to eq(2)
+      expect(body['leads'].map { |lead| lead['primary_contact_id'] }).to all(be_present)
+    end
+  end
 end

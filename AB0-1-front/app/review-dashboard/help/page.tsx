@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
 import { SectionHeader } from '@/components/review-dashboard/SectionHeader';
 import { ActionCard } from '@/components/review-dashboard/cards/ActionCard';
@@ -18,6 +19,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 export default function AjudaPage() {
+  const { t } = useDashboardCopy();
   const [search, setSearch] = useState('');
 
   const faqs = [
@@ -38,7 +40,7 @@ export default function AjudaPage() {
   return (
     <div className="space-y-6">
       <ReviewerPageHeader
-        title="Ajuda e suporte"
+        title={t('Ajuda e suporte')}
         description="Estamos aqui para ajudar você a ter a melhor experiência."
         breadcrumbs={[
           { label: 'Dashboard', href: '/review-dashboard' },

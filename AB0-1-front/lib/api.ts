@@ -236,6 +236,7 @@ export interface Company {
   warranty_confirmed?: boolean | null;
 
   state: string;
+  country_code?: string | null;
   status: string;
   verified: boolean;
   claimed?: boolean;
@@ -599,6 +600,26 @@ export interface ProductSpecification {
   seo_weight?: number;
 }
 
+export interface ProductOfferSummary {
+  id: number;
+  price: number | null;
+  stock: number | null;
+  lead_time_days: number | null;
+  installation_available: boolean | null;
+  coverage: unknown;
+  commercial_terms: string | null;
+}
+
+export interface ProductCompanyRelationship {
+  company_id: number;
+  company_name: string;
+  company_slug: string;
+  relationship_type: string;
+  authorized: boolean;
+  territories: unknown;
+  offers: ProductOfferSummary[];
+}
+
 export interface ProductReviewScore {
   id?: number;
   title: string;
@@ -669,6 +690,15 @@ export interface Product {
   category_id?: number;
   status?: string;
   featured?: boolean;
+  /** Optional server-validated evidence. Absence never implies certification. */
+  certification?: {
+    status: 'verified' | 'pending' | 'revoked' | 'expired';
+    product_id: number;
+    issuer: string;
+    reference: string;
+    verified_at: string;
+    expires_at?: string | null;
+  } | null;
   created_at: string;
   updated_at: string;
   image_url?: string;
@@ -703,6 +733,7 @@ export interface Product {
   category?: Partial<Pick<Category, 'id' | 'name' | 'seo_url'>> | null;
   categories?: Array<Partial<Pick<Category, 'id' | 'name' | 'seo_url'>>>;
   specs?: ProductSpecification[];
+  company_relationships?: ProductCompanyRelationship[];
 }
 
 // Tipo para produtos em destaque no perfil público
@@ -3866,6 +3897,11 @@ export const conversationsApi = {
       method: 'POST',
       body: JSON.stringify({ body, ...(options || {}) }),
     }),
+  sendFile: (conversationId: number, file: File, clientMessageId: string) => {
+    const body = new FormData();
+    body.append('file', file); body.append('body', 'Arquivo anexado: ' + file.name); body.append('client_message_id', clientMessageId);
+    return fetchApi<DirectMessage>(`/conversations/${conversationId}/direct_messages`, { method: 'POST', body });
+  },
   markRead: (conversationId: number) =>
     fetchApi<Conversation>(`/conversations/${conversationId}/read`, { method: 'POST' }),
   resolve: (conversationId: number) =>

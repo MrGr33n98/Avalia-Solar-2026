@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { publicStorefrontsApi, type PublicStorefrontResponse } from '@/lib/api-public';
+import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import StorefrontClient from './StorefrontClient';
 
 interface Props {
@@ -59,9 +60,9 @@ export default async function StorefrontPage({ params }: Props) {
     url: canonicalUrl,
     address: {
       '@type': 'PostalAddress',
-      addressLocality: company.headquarters.city,
-      addressRegion: company.headquarters.state,
-      addressCountry: 'BR',
+      addressLocality: cleanCityName(company.headquarters.city),
+      addressRegion: company.headquarters.state || undefined,
+      addressCountry: resolveCompanyCountryCode(company.headquarters),
     },
     ...(company.review_count > 0 && company.rating ? {
       aggregateRating: {

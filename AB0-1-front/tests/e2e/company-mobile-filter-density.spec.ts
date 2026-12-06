@@ -18,10 +18,13 @@ test.describe('Mobile/PWA quick filters — no clipped labels', () => {
         nodes.map((node) => {
           const el = node as HTMLElement;
           const rect = el.getBoundingClientRect();
+          const visual = getComputedStyle(el, '::before');
           return {
             left: rect.left, right: rect.right, top: rect.top,
             bottom: rect.bottom, height: rect.height,
             scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
+            visualHeight: rect.height - parseFloat(visual.top) - parseFloat(visual.bottom),
+            visualRadius: parseFloat(visual.borderTopLeftRadius),
             childrenFit: Array.from(el.children)
               .filter((child) => getComputedStyle(child).display !== 'none')
               .every((child) => {
@@ -33,11 +36,15 @@ test.describe('Mobile/PWA quick filters — no clipped labels', () => {
       );
       const barRect = await bar.boundingBox();
       expect(barRect).not.toBeNull();
+      expect(barRect!.height).toBeLessThanOrEqual(48);
       for (const rect of rects) {
         expect(rect.left).toBeGreaterThanOrEqual(barRect!.x - 1);
         expect(rect.right).toBeLessThanOrEqual(barRect!.x + barRect!.width + 1);
         expect(rect.height).toBeGreaterThanOrEqual(43);
         expect(rect.height).toBeLessThanOrEqual(45);
+        expect(rect.visualHeight).toBeGreaterThanOrEqual(35);
+        expect(rect.visualHeight).toBeLessThanOrEqual(37);
+        expect(rect.visualRadius).toBeLessThanOrEqual(12);
         expect(rect.scrollWidth).toBeLessThanOrEqual(rect.clientWidth + 1);
         expect(rect.childrenFit).toBe(true);
         expect(Math.abs(rect.top - rects[0].top)).toBeLessThanOrEqual(1);

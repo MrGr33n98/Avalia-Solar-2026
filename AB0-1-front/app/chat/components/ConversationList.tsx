@@ -1,7 +1,9 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useMemo, useState } from 'react';
-import { Search, Building2, User, MessageCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { Search, Building2, User, MessageCircle, AlertCircle, RefreshCw, X } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,6 +19,7 @@ interface ConversationListProps {
   isLoading: boolean;
   onSelect: (conversation: Conversation) => void;
   onRefresh?: () => void;
+  exitHref?: string;
   className?: string;
 }
 
@@ -27,8 +30,10 @@ export function ConversationList({
   isLoading,
   onSelect,
   onRefresh,
+  exitHref,
   className,
 }: ConversationListProps) {
+  const { t } = useReviewsFlowCopy();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'pending_company'>('all');
 
@@ -65,21 +70,28 @@ export function ConversationList({
     <div className={cn('flex flex-col h-full bg-white border-r border-slate-200', className)}>
       {/* Header & Controls */}
       <div className="p-4 border-b border-slate-100 space-y-3 shrink-0">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-blue-600" />
-            <span>Mensagens</span>
+            <span>{t('Mensagens')}</span>
           </h2>
+          <div className="flex items-center gap-1">
           {onRefresh && (
             <button
               type="button"
               onClick={onRefresh}
-              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-              title="Atualizar conversas"
+              className="flex min-h-11 min-w-11 items-center justify-center text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors"
+              title={t('Atualizar conversas')}
             >
               <RefreshCw className="h-4 w-4" />
             </button>
           )}
+          {exitHref && (
+            <Link href={exitHref} aria-label={t('Fechar mensagens')} title={t('Fechar mensagens')} data-testid="chat-exit" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 focus-visible:ring-2 focus-visible:ring-ring md:hidden">
+              <X className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          )}
+          </div>
         </div>
 
         <div className="relative">
@@ -87,7 +99,7 @@ export function ConversationList({
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar conversas..."
+            placeholder={t('Buscar conversas...')}
             className="pl-9 text-xs rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white"
           />
         </div>
@@ -104,7 +116,7 @@ export function ConversationList({
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             )}
           >
-            Todas
+            {t('Todas')}
           </button>
           <button
             type="button"
@@ -116,7 +128,7 @@ export function ConversationList({
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             )}
           >
-            <span>Não lidas</span>
+            <span>{t('Não lidas')}</span>
           </button>
           {viewerRole === 'Company' && (
             <button
@@ -129,7 +141,7 @@ export function ConversationList({
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               )}
             >
-              Aguardando
+              {t('Aguardando')}
             </button>
           )}
         </div>
@@ -152,7 +164,7 @@ export function ConversationList({
         ) : filteredConversations.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-400 space-y-2">
             <AlertCircle className="h-8 w-8 text-slate-300 mx-auto" />
-            <p>Nenhuma conversa encontrada.</p>
+            <p>{t('Nenhuma conversa encontrada.')}</p>
           </div>
         ) : (
           filteredConversations.map((conv) => {

@@ -1,5 +1,7 @@
-import CompaniesPage from '@/components/sales/companies/CompaniesPage';
+import { permanentRedirect } from 'next/navigation';
 
+// /companies e /accounts mostravam a mesma tela; /accounts é a rota canônica usada pelo
+// menu, pela navegação mobile e pelo detalhe /accounts/[id].
 export default function SalesCompaniesPage() {
-  return <CompaniesPage />;
+  permanentRedirect('/dashboard/sales/accounts');
 }

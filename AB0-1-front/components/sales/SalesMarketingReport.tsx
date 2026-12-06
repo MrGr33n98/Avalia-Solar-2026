@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
@@ -37,6 +38,7 @@ import SalesLayoutWrapper from '@/components/sales/layout/SalesLayoutWrapper';
 import { salesApi } from '@/lib/api/sales/client';
 
 export default function SalesMarketingReport() {
+  const { t } = useDashboardCopy();
   const [period, setPeriod] = useState('30d');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
@@ -93,7 +95,7 @@ export default function SalesMarketingReport() {
                 <SelectValue placeholder="Período" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="7d">Últimos 7 dias</SelectItem>
+                <SelectItem value="7d">{t('Últimos 7 dias')}</SelectItem>
                 <SelectItem value="30d">Últimos 30 dias</SelectItem>
                 <SelectItem value="90d">Últimos 90 dias</SelectItem>
               </SelectContent>
@@ -107,7 +109,7 @@ export default function SalesMarketingReport() {
               className="h-9 text-xs border-slate-300 gap-1.5"
             >
               <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
+              {t('Atualizar')}
             </Button>
           </div>
         </div>

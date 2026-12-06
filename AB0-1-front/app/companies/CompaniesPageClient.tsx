@@ -18,6 +18,7 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import CompanyCard from '@/components/CompanyCard';
 import { CompanyDirectoryRow } from '@/components/companies/CompanyDirectoryRow';
 import CompaniesLoading from './CompaniesDirectoryLoading';
@@ -773,9 +774,9 @@ export function CompaniesContent({
             image: company.logo_url || company.banner_url || undefined,
             address: {
               '@type': 'PostalAddress',
-              addressLocality: company.city || undefined,
+              addressLocality: cleanCityName(company.city) || undefined,
               addressRegion: company.state || undefined,
-              addressCountry: 'BR',
+              addressCountry: resolveCompanyCountryCode(company),
             },
             aggregateRating:
               company.rating_count &&

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 /* eslint-disable react/jsx-no-bind */
 import { ChangeEvent, FormEvent, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function SiteSurveyForm({ projectId }: { projectId: number }) {
+  const { t } = useDashboardCopy();
   const [status, setStatus] = useState('draft');
   const [roofArea, setRoofArea] = useState('');
   const [observations, setObservations] = useState('');
@@ -42,7 +44,7 @@ export default function SiteSurveyForm({ projectId }: { projectId: number }) {
       <h3 className="text-sm font-bold text-slate-900">Vistoria técnica solar</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label htmlFor="survey-status">Status</Label>
+          <Label htmlFor="survey-status">{t('Status')}</Label>
           <select id="survey-status" value={status} onChange={handleStatusChange} className="h-9 w-full rounded-md border border-slate-300 px-2 text-sm">
             <option value="draft">Rascunho</option>
             <option value="scheduled">Agendada</option>

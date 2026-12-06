@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class EmailSequencesController < BaseController
+        sales_access_policy
         def index
           render json: { sequences: scoped_sequences.includes(:steps).order(updated_at: :desc).map { |sequence| serialize(sequence) } }
         end

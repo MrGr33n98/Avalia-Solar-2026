@@ -42,8 +42,12 @@ RSpec.describe Mcp::Public::ReputationService do
     result = service.call(arguments: { 'company_id' => company.id })
     body = JSON.generate(result)
     expect(body).not_to include('reviewer_email', 'user_id', 'comment', 'pending', 'rejected', 'cpf')
+    # `company` é a identidade pública (nome, slug, logo, selo) que o widget exibe; nada além disso.
     expect(result.fetch(:data).keys).to match_array(
-      %i[total_approved average_rating rating_distribution verified_total replied_total sample_size]
+      %i[company total_approved average_rating rating_distribution verified_total replied_total sample_size]
+    )
+    expect(result.dig(:data, :company).keys).to match_array(
+      %i[company_id name slug logo_url image_version profile_url verification_state]
     )
   end
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React from 'react';
 import {
   MoreVertical,
@@ -32,6 +33,7 @@ interface MenuProps {
 }
 
 export const OpportunityCardMenu: React.FC<MenuProps> = ({ card, onOpenDetails, onAction }) => {
+  const { t } = useDashboardCopy();
   const handleItemClick = (e: React.MouseEvent, actionKey: string) => {
     e.stopPropagation();
     if (actionKey === 'open') {
@@ -96,7 +98,7 @@ export const OpportunityCardMenu: React.FC<MenuProps> = ({ card, onOpenDetails, 
           </DropdownMenuItem>
           <DropdownMenuItem onClick={(e) => handleItemClick(e, 'archive')}>
             <Archive className="mr-2 h-3.5 w-3.5 text-slate-500" />
-            <span>Arquivar</span>
+            <span>{t('Arquivar')}</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={(e) => handleItemClick(e, 'delete')}

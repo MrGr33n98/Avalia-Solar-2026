@@ -531,9 +531,9 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
         onSelectCategory={handleCategorySelect}
       />
 
-      <BannerSlot placement="search_top" className="mx-auto my-3 max-w-[1240px]" limit={2} />
+      <BannerSlot placement="search_top" lazy={false} className="mx-auto my-2 max-w-[1240px]" limit={2} />
 
-      <section id="search-results" aria-busy={isPending || loading} className="relative mx-auto max-w-[1240px] scroll-mt-24 px-4 pt-3 pb-8 sm:px-6">
+      <section id="search-results" aria-busy={isPending || loading} className="relative mx-auto max-w-[1240px] scroll-mt-24 px-4 pt-2 pb-8 sm:px-6">
         {isPending && (
           <span role="status" aria-live="polite" className="pointer-events-none absolute right-4 top-0 z-10 rounded-md bg-white px-2 py-1 text-xs font-medium text-blue-700 shadow-sm">
             {t("Atualizando resultados…")}
@@ -556,32 +556,30 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
             </button>
           </div>
         ) : loading ? (
-          <SearchLoadingState />
+          <SearchLoadingState activeTab={activeTab} />
         ) : (
           <>
             <SearchResultsHeader
               query={query}
               productsCount={filteredProducts.length}
-              companiesCount={paginationMeta.total_count}
+              companiesCount={counts.companies}
               reviewsCount={results.reviews?.length || 0}
               sort={activeTab === 'companies' && (sort === 'price_asc' || sort === 'price_desc') ? 'relevance' : sort}
               showPriceSort={activeTab !== 'companies'}
               onSortChange={handleSortChange}
-            />
-
-            <SearchTabs value={activeTab} counts={counts} onChange={handleTabChange} />
-
-            <div className="mt-6 flex items-center justify-between lg:hidden">
-              <p className="text-sm font-semibold text-slate-600">{t("Refine sua busca")}</p>
+              activeTab={activeTab}
+              tabs={<SearchTabs value={activeTab} counts={counts} onChange={handleTabChange} />}
+              filtersControl={
+              <div className="shrink-0 lg:hidden">
               <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="outline" className="gap-2">
+                  <Button variant="outline" className="h-11 gap-2 whitespace-nowrap rounded-lg px-3 shadow-none">
                     <SlidersHorizontal className="h-4 w-4" />
                     {t("Filtros")}
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="right" className="w-[92vw] overflow-y-auto p-0 sm:max-w-sm">
-                  <SheetHeader className="border-b border-slate-200 p-5 text-left">
+                  <SheetHeader className="border-b border-slate-200 p-3 pr-10 text-left">
                     <SheetTitle>{t("Filtrar resultados")}</SheetTitle>
                   </SheetHeader>
                   <div className="p-4">
@@ -598,19 +596,21 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                   </div>
                 </SheetContent>
               </Sheet>
-            </div>
+              </div>
+              }
+            />
 
-            <div className="mt-7 flex flex-col gap-7 lg:grid lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="mt-2 flex flex-col gap-3 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-7">
               <div className="w-full min-w-0">
                 {visibleCount === 0 ? (
                   <SearchEmptyState onReset={resetFilters} />
                 ) : (
-                  <div className="space-y-10">
+                  <div className="space-y-4 lg:space-y-6">
                     {showCompanies && filteredCompanies.length > 0 ? (
                       <ResultSection
                         icon={<Building2 className="h-5 w-5 text-blue-600" />}
                         title={t("Empresas")}
-                        count={paginationMeta.total_count || filteredCompanies.length}
+                        showHeading={activeTab === 'all'}
                         action={
                           activeTab === 'all' ? (
                             <button
@@ -622,7 +622,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                           ) : undefined
                         }
                       >
-                        <div className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-2 sm:gap-3">
                           {filteredCompanies.map((company) => (
                             <SearchCompanyListCard key={company.id} company={company} />
                           ))}
@@ -643,7 +643,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                       <ResultSection
                         icon={<Package className="h-5 w-5 text-blue-600" />}
                         title={t("Produtos")}
-                        count={filteredProducts.length}
+                        showHeading={activeTab === 'all'}
                         action={
                           activeTab === 'all' ? (
                             <button
@@ -682,7 +682,7 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
                       <ResultSection
                         icon={<Star className="h-5 w-5 text-amber-500 fill-amber-400" />}
                         title={t("Avaliações")}
-                        count={results.reviews.length}
+                        showHeading={activeTab === 'all'}
                         action={
                           activeTab === 'all' ? (
                             <button
@@ -740,25 +740,29 @@ function SearchPageContent({ initialData, initialSearchParamsKey }: { initialDat
 function ResultSection({
   icon,
   title,
-  count,
+  showHeading,
   action,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
-  count: number;
+  showHeading: boolean;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section>
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 className="flex items-center gap-2 text-xl font-bold text-slate-950">
-          {icon}
-          {title} <span className="text-sm font-medium text-slate-600">({count})</span>
-        </h2>
-        {action}
-      </div>
+      {showHeading ? (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-950">
+            {icon}
+            {title}
+          </h2>
+          {action}
+        </div>
+      ) : (
+        <h2 className="sr-only">{title}</h2>
+      )}
       {children}
     </section>
   );
@@ -852,14 +856,15 @@ function SearchCallToAction() {
   );
 }
 
-function SearchLoadingState() {
+function SearchLoadingState({ activeTab = 'all' }: { activeTab?: SearchTab }) {
+  const isProductGrid = activeTab === 'products';
   return (
     <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_280px]">
       <div>
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <div className="mt-8 search-products-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4">
-          {Array.from({ length: 8 }, (_, index) => (
-            <Skeleton key={index} className="h-[324px] rounded-lg" />
+        <Skeleton className="h-36 w-full rounded-lg" />
+        <div className={isProductGrid ? 'mt-2 search-products-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'mt-2 flex flex-col gap-2'}>
+          {Array.from({ length: isProductGrid ? 8 : 4 }, (_, index) => (
+            <Skeleton key={index} className={isProductGrid ? 'h-[324px] rounded-lg' : 'h-40 rounded-lg'} />
           ))}
         </div>
       </div>

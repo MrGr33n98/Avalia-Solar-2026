@@ -1,0 +1,29 @@
+# Auditoria AS-IS, RCA e matriz de gaps
+Base: main @ 0f6dd92fbe51d9a7d3d0cda530c9f8d8720d9ef6. Inspeção estática e busca no repositório; sem execução de testes, leitura de secrets, acesso a DB, confirmação de deploy, pentest ou verificação de flags reais. C = código encontrado; D = documentação; N = não localizado na busca (não prova inexistência); M = mock. Caminhos relativos à raiz.
+
+| ID | Evidência / causa | Gap e impacto | Severidade | Ação / evidência de fechamento |
+|---|---|---|---|---|
+| G01 | C: AB0-1-back/app/services/mcp/public/executor.rb, DIRECTORY_TOOLS permite 12 consultas incluindo analyze_solar_quote; public_tool_registry.rb annotations readOnlyHint=true | Nenhum fluxo transacional autenticado identificado nesse executor | P0 | Registro e resource OAuth separados; testes read/write deny |
+| G02 | C: AB0-1-back/config/routes.rb:39–52 /mcp e /mcp/private; D: docs/mcp/C2_OAUTH_TOKEN_CONTRACT.md | mcp:public:read não autoriza escrita de comprador; novo audience, scopes e consentimento necessários | P0 | Token de outro recurso negado, revogação e subject binding |
+| G03 | C: app/controllers/api/v1/payments_controller.rb (sob AB0-1-back) usa current_user ou User.first e pi_mock_ | Identidade fallback e dinheiro fictício; estado in_escrow sem confirmação PSP | P0 crítico | Inventariar rotas e uso; bloquear endpoint inseguro com autorização de mudança, migrar dados mock isoladamente, PSP sandbox e reconciliação |
+| G04 | C: config/routes.rb:535–538 publica create_intent/release_milestone; controller release_milestone procura Milestone.find e atualiza status | Não há ownership/transferência explícitos nesse método; controles externos não auditados | P0 crítico | Verificar exposição real, policy escopada, aprovação, PSP, testes IDOR/replay; nunca liberar por status local |
+| G05 | C: app/services/marketplace/proposal_decision_service.rb valida versão publicada, expiry, locks lead/proposal, fecha concorrentes e cria projeto | Aceitar proposta já cria projeto in_progress; separar seleção de contrato vinculante/ordem e pagamento | P0 | ADR compatibilidade; milestones reais, nenhum pagamento implícito |
+| G06 | C: app/models/marketplace_proposal_version.rb valida total, validade, termos ou PDF e imutabilidade do registro publicado | Validar também mutações em itens, termos, anexos e digest; PDFs documentais não são automaticamente estruturados | P0 | Version snapshot imutável e testes filhos |
+| G07 | C: app/controllers/api/v1/marketplace_proposals_controller.rb autentica usuário confirmado/review_user, escopo por buyer_user_id OU email do lead, Pundit; compare até 3 da mesma solicitação | Token MCP não é sessão web; migração de ownership legado e verificação de identidade não devem confiar em email fornecido por agente | P0 | Principal canônico, acesso negado cross-tenant e sem email confirmado |
+| G08 | C: controller acima contém create_meeting e meetings; arquivo separado marketplace_proposal_meetings_controller.rb citado em spec 008 retornou 404 | Drift documental; horários reais, timezone e conflito precisam ser testados | P1 | Corrigir inventário e validar serviço de reunião real |
+| G09 | C: app/models/marketplace_project.rb e marketplace_project_milestone.rb; estados definidos | Precisamos separar progresso físico, aceitação contratual e settlement financeiro | P0 | Máquina de estados e prova de conclusão |
+| G10 | C: storefront, show_storefront_profile; D: specs/026-agentic-storefront/IMPLEMENTATION_STATUS.md tem gates de CI/staging/release pendentes | Presença não comprova operação | P1 | Smoke de produção somente leitura; catálogo/availability freshness |
+| G11 | C: billing CheckoutService/Stripe para planos e banners | Billing SaaS não é pagamento de terceiros | P0 | PSP/acquiring, connected accounts, reembolso e conciliação separados |
+| G12 | N: assinatura vinculante verificada e contrato canônico não encontrados | Aceite comercial não equivale a assinatura/execução | P0 | Contract aggregate, assinatura, webhook, evidência e cancelamento |
+| G13 | N: adaptadores ACP/UCP/AP2/A2A operacionais não encontrados | Host onboarding e categorias não garantidos | P1 | Capability matrix, sandbox, aprovação escrita, versão fixada |
+| G14 | C: existing idempotency_middleware.rb e transactional outbox docs | Cobertura transacional específica não auditada | P0 | Idempotência por principal/ação/key/hash com constraints e outbox |
+| G15 | D: specs/032-market-intelligence-ui e packages/mcp-ui SDK | UI commerce específica e fallback host sem widget não demonstrados | P1 | Catálogo UI e a11y; ações explícitas |
+| G16 | N: trilha de consentimento por destinatário e transação | Compartilhamento indevido, spam de propostas | P0 | Review/confirm, recibo e revogação; sem lead resale |
+| G17 | N: cancelamento, reembolso, dispute, chargeback end-to-end | Risco consumidor e financeiro | P0 | Fluxos operacionais e conciliação |
+| G18 | N: evidência de homologação comercial por jurisdição/host | Possível bloqueio de serviço solar e financiamento | P0 | Compliance e eligibility por país/categoria/host |
+| G19 | N: métricas transacionais, sandbox e runbook específicos | Falha silenciosa e duplicação | P1 | SLO, dashboards, alertas, kill switch |
+| G20 | C: proposal controller usa find global antes de policy | Revisar diferença 403/404 e vazamento de existência sem afirmar exploração | P1 | Scoped fetch, testes de enumeração, respostas uniformes |
+
+## Fontes primárias
+Veja 12_SOURCES_ADR.md para links fixados. Causas críticas G03/G04 confirmadas no código, mas explotabilidade e deployment NÃO verificados. Criar ticket incidente de segurança, obter autorização separada para mitigação produtiva, avaliar transações existentes com equipe financeira. Não chamar rotas mock para testar produção. Auditoria não substitui DAST/STRIDE/validação de parceiros.
+

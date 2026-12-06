@@ -425,19 +425,19 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
   };
 
   return (
-    <section data-testid="reputation-marketing-widgets" aria-labelledby="widgets-heading" className="space-y-5 pb-12">
-      <header className="rounded-xl border border-slate-200 bg-white px-4 py-5 sm:px-6 sm:py-7">
+    <section data-testid="reputation-marketing-widgets" aria-labelledby="widgets-heading" className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
+      <header className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
         <p className="text-[11px] font-bold uppercase tracking-[.14em] text-blue-700">Reputação / Marketing Assets</p>
-        <h1 id="widgets-heading" className="mt-1 text-2xl font-extrabold tracking-tight text-[#0A1F44] sm:text-3xl">Widgets de Reputação</h1>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+        <h1 id="widgets-heading" className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">Widgets de Reputação</h1>
+        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
           Transforme avaliações autênticas em elementos visuais para seu site. Os dados exibidos são consultados na plataforma.
         </p>
       </header>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+      <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-[#0A1F44] sm:text-xl">Engaje compradores com widgets personalizados</h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          <h2 className="text-base font-semibold text-[hsl(var(--dashboard-ink))]">Engaje compradores com widgets personalizados</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
             Quatro formatos para explorar. A disponibilidade de dados e permissões determina o que pode ser publicado.
           </p>
         </div>
@@ -460,15 +460,15 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
         </div>
       </div>
 
-      <div id="widget-customizer" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <h2 className="text-base font-bold text-[#0A1F44]">Personalizar · {MARKETING_WIDGETS.find((item) => item.id === active)?.title}</h2>
-          <p className="mt-1 text-xs text-slate-600">Prévia com informações reais da empresa, sem dados de demonstração.</p>
+      <div id="widget-customizer" className="grid min-w-0 gap-[var(--dashboard-section-gap,8px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+          <h2 className="text-base font-semibold text-[hsl(var(--dashboard-ink))]">Personalizar · {MARKETING_WIDGETS.find((item) => item.id === active)?.title}</h2>
+          <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">Prévia com informações reais da empresa, sem dados de demonstração.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {active !== 'stars' && (['light', 'dark'] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTheme(t)} aria-pressed={theme === t}
                 className={'inline-flex h-11 items-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
-                  (theme === t ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600')}>
+                  (theme === t ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-[hsl(var(--dashboard-border))] text-[hsl(var(--dashboard-muted))]')}>
                 Tema {t === 'light' ? 'claro' : 'escuro'}
               </button>
             ))}
@@ -479,7 +479,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
                 aria-pressed={includeJsonLd}
                 onClick={() => setIncludeJsonLd((prev) => !prev)}
                 className={'inline-flex h-11 items-center rounded-lg border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
-                  (includeJsonLd ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600')}
+                  (includeJsonLd ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-[hsl(var(--dashboard-border))] text-[hsl(var(--dashboard-muted))]')}
               >
                 Incluir JSON-LD (SEO)
               </button>
@@ -487,7 +487,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
           </div>
           {active === 'stars' && (
             <fieldset className="mt-4">
-              <legend className="mb-2 text-xs font-semibold text-[#0A1F44]">Modelo do selo · 120 × 54 px</legend>
+              <legend className="mb-2 text-xs font-semibold text-[hsl(var(--dashboard-ink))]">Modelo do selo · 120 × 54 px</legend>
               <div className="flex flex-wrap gap-2" data-testid="star-variant-chooser">
                 {STAR_WIDGET_VARIANTS.map((variant) => (
                   <button
@@ -509,7 +509,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
             <WidgetIllustration kind={active} snapshot={snapshot} dense starVariant={starVariant} />
           </div>
           {active === 'ranking' && (
-            <Link href={'/dashboard?company_id=' + encodeURIComponent(id) + '&tab=ranking-performance'} className="mt-3 inline-flex h-11 items-center text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">
+            <Link href={'/dashboard?company_id=' + encodeURIComponent(id) + '&tab=ranking-performance'} className="mt-3 inline-flex h-11 items-center text-sm font-semibold text-[hsl(var(--dashboard-accent))] underline-offset-4 hover:underline">
               Consultar metodologia e posicionamento oficial →
             </Link>
           )}
@@ -518,9 +518,9 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <h2 className="text-base font-bold text-[#0A1F44]">Código de incorporação</h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        <div className="flex min-w-0 flex-col rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+          <h2 className="text-base font-semibold text-[hsl(var(--dashboard-ink))]">Código de incorporação</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
             Exportação HTML <strong>estática</strong>, com link para o perfil oficial. Não sincroniza automaticamente avaliações ou ranking.
           </p>
           {loading || dataScope !== id ? (
@@ -535,7 +535,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
               )}
               {active === 'ranking' && rankStatus === 'loading' && <p className="mt-3 text-xs text-slate-500">Consultando posição oficial...</p>}
               <div className="mt-4 flex-1">
-                <label htmlFor="marketing-widget-snippet" className="mb-2 block text-xs font-semibold text-slate-700">HTML gerado</label>
+                <label htmlFor="marketing-widget-snippet" className="mb-2 block text-xs font-semibold text-[hsl(var(--dashboard-ink))]">HTML gerado</label>
                 <textarea
                   id="marketing-widget-snippet"
                   readOnly value={snippet || ''}
@@ -544,7 +544,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
                 />
               </div>
               {!snippet && (
-                <p className="mb-2 text-xs leading-relaxed text-slate-600">
+                <p className="mb-2 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
                   {active === 'ranking'
                     ? 'O ranking só pode ser exibido quando a API confirmar uma posição oficial, não uma prévia ou posição bloqueada.'
                     : active === 'testimonial'
@@ -562,7 +562,7 @@ export default function ReputationMarketingWidgets({ company, companyId }: Marke
               </Button>
             </>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+          <p className="mt-3 text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
             A publicação dinâmica via Shadow DOM exigirá uma etapa separada de backend, cache, segurança e medição por impressão.
           </p>
         </div>

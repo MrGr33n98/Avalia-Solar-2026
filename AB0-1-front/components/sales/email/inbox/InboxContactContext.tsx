@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Link from 'next/link';
 import {
   User,
@@ -26,6 +27,7 @@ export default function InboxContactContext({
   onClose,
   onLinkOpportunity,
 }: InboxContactContextProps) {
+  const { t } = useDashboardCopy();
   const hasContact = Boolean(thread.contact_name || thread.sales_contact_id);
   const hasAccount = Boolean(thread.company_name || thread.sales_account_id);
   const hasOpportunity = Boolean(thread.opportunity_title || thread.sales_opportunity_id);
@@ -87,7 +89,7 @@ export default function InboxContactContext({
           <CardHeader className="p-3 pb-2 flex flex-row items-center justify-between space-y-0">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
               <Building2 className="w-3 h-3 text-indigo-600" />
-              Empresa
+              {t('Empresa')}
             </span>
             {thread.sales_account_id && (
               <Link

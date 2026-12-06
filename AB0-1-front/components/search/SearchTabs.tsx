@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { useSearchCopy } from '@/components/i18n/useSearchCopy';
 
 import { cn } from '@/lib/utils';
@@ -21,9 +22,10 @@ const tabs: Array<{ value: SearchTab; label: string }> = [
 
 export function SearchTabs({ value, counts, onChange }: SearchTabsProps) {
   const t = useSearchCopy();
+  const { enabled, locale } = useLocale();
   return (
     <div className="overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
-      <div className="flex min-w-max gap-7" role="tablist" aria-label={t("Tipos de resultado")}>
+      <div className="flex min-w-max gap-3 sm:gap-5" role="tablist" aria-label={t("Tipos de resultado")}>
         {tabs.map((tab) => (
           <button
             key={tab.value}
@@ -32,19 +34,12 @@ export function SearchTabs({ value, counts, onChange }: SearchTabsProps) {
             aria-selected={value === tab.value}
             onClick={() => onChange(tab.value)}
             className={cn(
-              'relative flex h-14 items-center gap-2 px-1 text-sm font-semibold transition-colors',
+              'relative flex h-11 shrink-0 items-center whitespace-nowrap px-1 text-xs font-semibold transition-colors sm:text-sm',
               value === tab.value ? 'text-blue-700' : 'text-slate-600 hover:text-slate-950'
             )}
           >
             {t(tab.label)}
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-[11px] tabular-nums',
-                value === tab.value ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500'
-              )}
-            >
-              {counts[tab.value]}
-            </span>
+            <span className="sr-only"> {counts[tab.value].toLocaleString(enabled ? locale : 'pt-BR')}</span>
             {value === tab.value ? (
               <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600" />
             ) : null}

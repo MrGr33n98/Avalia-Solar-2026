@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -43,6 +44,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 type TabType = 'members' | 'requests' | 'topics' | 'rules' | 'reports' | 'analytics';
 
 export default function GroupManagePage() {
+  const { t } = useReviewsFlowCopy();
   const params = useParams();
   const slug = params.slug as string;
   const { toast } = useToast();
@@ -188,7 +190,7 @@ export default function GroupManagePage() {
   if (groupLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-50">
-        <p className="text-slate-500 font-medium animate-pulse">Carregando painel de gerenciamento...</p>
+        <p className="text-slate-500 font-medium animate-pulse">{t('Carregando painel de gerenciamento...')}</p>
       </div>
     );
   }
@@ -196,8 +198,8 @@ export default function GroupManagePage() {
   if (groupError || !group) {
     return (
       <div className="flex h-screen flex-col items-center justify-center bg-slate-50 gap-4">
-        <p className="text-slate-600 font-semibold">Comunidade não encontrada.</p>
-        <Link href="/groups" className="text-xs text-blue-600 hover:underline">Voltar para comunidades</Link>
+        <p className="text-slate-600 font-semibold">{t('Comunidade não encontrada.')}</p>
+        <Link href="/groups" className="text-xs text-blue-600 hover:underline">{t('Voltar para comunidades')}</Link>
       </div>
     );
   }
@@ -207,13 +209,13 @@ export default function GroupManagePage() {
     return (
       <div className="flex h-screen flex-col items-center justify-center bg-slate-50 gap-4 p-5 text-center">
         <ShieldAlert className="h-12 w-12 text-red-500" />
-        <h1 className="text-lg font-bold text-slate-800">Acesso Restrito</h1>
+        <h1 className="text-lg font-bold text-slate-800">{t('Acesso Restrito')}</h1>
         <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-          Você não tem permissão de moderação nesta comunidade para acessar as configurações de gerenciamento.
+          {t('Você não tem permissão de moderação nesta comunidade para acessar as configurações de gerenciamento.')}
         </p>
         <Link href={`/groups/${slug}`}>
           <Button variant="outline" className="text-xs gap-2 rounded-xl mt-2">
-            <ArrowLeft className="h-4 w-4" /> Voltar para o feed
+            <ArrowLeft className="h-4 w-4" /> {t('Voltar para o feed')}
           </Button>
         </Link>
       </div>
@@ -233,7 +235,7 @@ export default function GroupManagePage() {
               </Button>
             </Link>
             <div>
-              <h1 className="text-lg font-bold text-slate-900">Gerenciar Comunidade</h1>
+              <h1 className="text-lg font-bold text-slate-900">{t('Gerenciar Comunidade')}</h1>
               <p className="text-xs text-slate-500 font-medium">{group.name}</p>
             </div>
           </div>
@@ -243,7 +245,7 @@ export default function GroupManagePage() {
           
           {/* Left Navigation Sidebar */}
           <nav className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1 shadow-sm md:col-span-1">
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">Configurações</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">{t('Configurações')}</p>
             
             <button
               onClick={() => setActiveTab('members')}
@@ -254,7 +256,7 @@ export default function GroupManagePage() {
               }`}
             >
               <Users className="h-4 w-4 shrink-0" />
-              <span>Membros</span>
+              <span>{t('Membros')}</span>
             </button>
 
             <button
@@ -267,7 +269,7 @@ export default function GroupManagePage() {
             >
               <div className="flex items-center gap-2.5">
                 <UserCheck className="h-4 w-4 shrink-0" />
-                <span>Solicitações</span>
+                <span>{t('Solicitações')}</span>
               </div>
               {requests && requests.length > 0 && (
                 <span className="bg-red-100 text-red-600 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
@@ -285,7 +287,7 @@ export default function GroupManagePage() {
               }`}
             >
               <BookOpen className="h-4 w-4 shrink-0" />
-              <span>Tópicos</span>
+              <span>{t('Tópicos')}</span>
             </button>
 
             <button
@@ -297,7 +299,7 @@ export default function GroupManagePage() {
               }`}
             >
               <FileText className="h-4 w-4 shrink-0" />
-              <span>Regras</span>
+              <span>{t('Regras')}</span>
             </button>
 
             <button
@@ -310,7 +312,7 @@ export default function GroupManagePage() {
             >
               <div className="flex items-center gap-2.5">
                 <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>Denúncias</span>
+                <span>{t('Denúncias')}</span>
               </div>
               {reports && reports.length > 0 && (
                 <span className="bg-red-100 text-red-600 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
@@ -328,7 +330,7 @@ export default function GroupManagePage() {
               }`}
             >
               <BarChart3 className="h-4 w-4 shrink-0" />
-              <span>Métricas</span>
+              <span>{t('Métricas')}</span>
             </button>
           </nav>
 
@@ -339,12 +341,12 @@ export default function GroupManagePage() {
             {activeTab === 'members' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Gerenciamento de Membros</h2>
-                  <p className="text-xs text-slate-500">Altere cargos de moderação ou aplique suspensões.</p>
+                  <h2 className="text-base font-bold text-slate-900">{t('Gerenciamento de Membros')}</h2>
+                  <p className="text-xs text-slate-500">{t('Altere cargos de moderação ou aplique suspensões.')}</p>
                 </div>
 
                 {membersLoading ? (
-                  <p className="text-xs text-slate-400 py-4 animate-pulse">Carregando membros...</p>
+                  <p className="text-xs text-slate-400 py-4 animate-pulse">{t('Carregando membros...')}</p>
                 ) : (
                   <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
                     {members?.map((member) => {
@@ -394,7 +396,7 @@ export default function GroupManagePage() {
                                 onClick={() => suspendMutation.mutate(member.id)}
                                 className="text-destructive hover:bg-red-50 text-[10px] font-bold h-8 rounded-lg"
                               >
-                                <Ban className="h-3.5 w-3.5 mr-1" /> Banir
+                                <Ban className="h-3.5 w-3.5 mr-1" /> {t('Banir')}
                               </Button>
                             </div>
                           )}
@@ -410,12 +412,12 @@ export default function GroupManagePage() {
             {activeTab === 'requests' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Solicitações de Participação</h2>
-                  <p className="text-xs text-slate-500">Aprove ou recuse membros que solicitaram entrada.</p>
+                  <h2 className="text-base font-bold text-slate-900">{t('Solicitações de Participação')}</h2>
+                  <p className="text-xs text-slate-500">{t('Aprove ou recuse membros que solicitaram entrada.')}</p>
                 </div>
 
                 {requestsLoading ? (
-                  <p className="text-xs text-slate-400 py-4 animate-pulse">Carregando solicitações...</p>
+                  <p className="text-xs text-slate-400 py-4 animate-pulse">{t('Carregando solicitações...')}</p>
                 ) : requests && requests.length > 0 ? (
                   <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
                     {requests.map((request) => (
@@ -428,7 +430,7 @@ export default function GroupManagePage() {
                           />
                           <div>
                             <p className="text-xs font-bold text-slate-950">{request.user.name}</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">Solicitou adesão</p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">{t('Solicitou adesão')}</p>
                           </div>
                         </div>
 
@@ -438,7 +440,7 @@ export default function GroupManagePage() {
                             onClick={() => approveMutation.mutate(request.id)}
                             className="bg-green-600 hover:bg-green-700 text-white text-[10px] font-bold h-8 rounded-lg"
                           >
-                            <Check className="h-3.5 w-3.5 mr-1" /> Aprovar
+                            <Check className="h-3.5 w-3.5 mr-1" /> {t('Aprovar')}
                           </Button>
                           <Button
                             size="sm"
@@ -446,7 +448,7 @@ export default function GroupManagePage() {
                             onClick={() => rejectMutation.mutate(request.id)}
                             className="text-slate-600 border-slate-200 text-[10px] font-bold h-8 rounded-lg"
                           >
-                            <X className="h-3.5 w-3.5 mr-1" /> Recusar
+                            <X className="h-3.5 w-3.5 mr-1" /> {t('Recusar')}
                           </Button>
                         </div>
                       </div>
@@ -455,7 +457,7 @@ export default function GroupManagePage() {
                 ) : (
                   <div className="text-center py-8 text-slate-400">
                     <UserCheck className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                    <p className="text-xs font-semibold">Nenhuma solicitação pendente</p>
+                    <p className="text-xs font-semibold">{t('Nenhuma solicitação pendente')}</p>
                   </div>
                 )}
               </div>
@@ -465,8 +467,8 @@ export default function GroupManagePage() {
             {activeTab === 'topics' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Tópicos de Discussão</h2>
-                  <p className="text-xs text-slate-500">Crie ou gerencie categorias de postagem para o grupo.</p>
+                  <h2 className="text-base font-bold text-slate-900">{t('Tópicos de Discussão')}</h2>
+                  <p className="text-xs text-slate-500">{t('Crie ou gerencie categorias de postagem para o grupo.')}</p>
                 </div>
 
                 {/* Add new topic */}
@@ -482,16 +484,16 @@ export default function GroupManagePage() {
                     type="text"
                     value={newTopicName}
                     onChange={(e) => setNewTopicName(e.target.value)}
-                    placeholder="Novo tópico (ex: Instalação, Dúvidas...)"
+                    placeholder={t('Novo tópico (ex: Instalação, Dúvidas...)')}
                     className="flex-1 text-xs px-3.5 py-2 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none"
                   />
                   <Button type="submit" size="sm" className="bg-blue-600 text-white rounded-xl text-xs font-bold gap-1.5 h-9">
-                    <Plus className="h-4 w-4" /> Criar
+                    <Plus className="h-4 w-4" /> {t('Criar')}
                   </Button>
                 </form>
 
                 {topicsLoading ? (
-                  <p className="text-xs text-slate-400 py-4 animate-pulse">Carregando tópicos...</p>
+                  <p className="text-xs text-slate-400 py-4 animate-pulse">{t('Carregando tópicos...')}</p>
                 ) : (
                   <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
                     {topics?.map((topic) => (
@@ -519,8 +521,8 @@ export default function GroupManagePage() {
             {activeTab === 'rules' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Regras da Comunidade</h2>
-                  <p className="text-xs text-slate-500">Mantenha a comunidade saudável e amigável definindo diretrizes claras.</p>
+                  <h2 className="text-base font-bold text-slate-900">{t('Regras da Comunidade')}</h2>
+                  <p className="text-xs text-slate-500">{t('Mantenha a comunidade saudável e amigável definindo diretrizes claras.')}</p>
                 </div>
 
                 {/* Add new rule */}
@@ -536,23 +538,23 @@ export default function GroupManagePage() {
                     type="text"
                     value={newRuleTitle}
                     onChange={(e) => setNewRuleTitle(e.target.value)}
-                    placeholder="Título da regra"
+                    placeholder={t('Título da regra')}
                     className="w-full text-xs px-3.5 py-2 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none bg-white"
                   />
                   <textarea
                     value={newRuleDescription}
                     onChange={(e) => setNewRuleDescription(e.target.value)}
-                    placeholder="Descrição detalhada"
+                    placeholder={t('Descrição detalhada')}
                     rows={2}
                     className="w-full text-xs px-3.5 py-2 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none bg-white resize-none"
                   />
                   <Button type="submit" size="sm" className="bg-blue-600 text-white rounded-xl text-xs font-bold gap-1.5 h-9">
-                    <Plus className="h-4 w-4" /> Adicionar Regra
+                    <Plus className="h-4 w-4" /> {t('Adicionar Regra')}
                   </Button>
                 </form>
 
                 {rulesLoading ? (
-                  <p className="text-xs text-slate-400 py-4 animate-pulse">Carregando regras...</p>
+                  <p className="text-xs text-slate-400 py-4 animate-pulse">{t('Carregando regras...')}</p>
                 ) : (
                   <div className="space-y-3">
                     {rules?.map((rule, idx) => (
@@ -580,12 +582,12 @@ export default function GroupManagePage() {
             {activeTab === 'reports' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Denúncias pendentes</h2>
-                  <p className="text-xs text-slate-500">Analise denúncias de posts ou comentários impróprios.</p>
+                  <h2 className="text-base font-bold text-slate-900">{t('Denúncias pendentes')}</h2>
+                  <p className="text-xs text-slate-500">{t('Analise denúncias de posts ou comentários impróprios.')}</p>
                 </div>
 
                 {reportsLoading ? (
-                  <p className="text-xs text-slate-400 py-4 animate-pulse">Carregando denúncias...</p>
+                  <p className="text-xs text-slate-400 py-4 animate-pulse">{t('Carregando denúncias...')}</p>
                 ) : reports && reports.length > 0 ? (
                   <div className="space-y-4">
                     {reports.map((report) => (
@@ -598,8 +600,8 @@ export default function GroupManagePage() {
                         </div>
 
                         <div className="text-xs text-slate-700 bg-white border border-slate-100 p-3 rounded-xl space-y-1">
-                          <p className="font-bold text-slate-500">Motivo: <span className="text-slate-800 font-medium">{report.reason}</span></p>
-                          {report.details && <p className="text-slate-500 leading-relaxed">Detalhes: <span className="text-slate-700">{report.details}</span></p>}
+                          <p className="font-bold text-slate-500">{t('Motivo:')} <span className="text-slate-800 font-medium">{report.reason}</span></p>
+                          {report.details && <p className="text-slate-500 leading-relaxed">{t('Detalhes:')} <span className="text-slate-700">{report.details}</span></p>}
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -616,7 +618,7 @@ export default function GroupManagePage() {
                             onClick={() => resolveReportMutation.mutate({ id: report.id, status: 'dismissed' })}
                             className="text-slate-600 border-slate-200 text-[10px] font-bold h-8 rounded-lg"
                           >
-                            Descartar denúncia
+                            {t('Descartar denúncia')}
                           </Button>
                         </div>
                       </div>
@@ -625,8 +627,8 @@ export default function GroupManagePage() {
                 ) : (
                   <div className="text-center py-8 text-slate-400">
                     <ShieldAlert className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                    <p className="text-xs font-semibold">Tudo limpo por aqui</p>
-                    <p className="text-[11px] text-slate-400">Nenhum post ou comentário denunciado no momento.</p>
+                    <p className="text-xs font-semibold">{t('Tudo limpo por aqui')}</p>
+                    <p className="text-[11px] text-slate-400">{t('Nenhum post ou comentário denunciado no momento.')}</p>
                   </div>
                 )}
               </div>
@@ -637,8 +639,8 @@ export default function GroupManagePage() {
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">Métricas da Comunidade</h2>
-                    <p className="text-xs text-slate-500">Métricas reais de engajamento e adesão.</p>
+                    <h2 className="text-base font-bold text-slate-900">{t('Métricas da Comunidade')}</h2>
+                    <p className="text-xs text-slate-500">{t('Métricas reais de engajamento e adesão.')}</p>
                   </div>
 
                   {/* Period filter */}
@@ -660,37 +662,37 @@ export default function GroupManagePage() {
                 </div>
 
                 {analyticsLoading ? (
-                  <p className="text-xs text-slate-400 py-4 animate-pulse">Carregando métricas...</p>
+                  <p className="text-xs text-slate-400 py-4 animate-pulse">{t('Carregando métricas...')}</p>
                 ) : analytics ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     
                     <div className="p-4 border border-slate-100 rounded-2xl bg-slate-50/50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Total Membros</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Total Membros')}</p>
                       <p className="text-xl font-bold text-slate-900 mt-1">{analytics.total_members}</p>
                     </div>
 
                     <div className="p-4 border border-slate-100 rounded-2xl bg-slate-50/50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Novos Membros</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Novos Membros')}</p>
                       <p className="text-xl font-bold text-slate-900 mt-1">+{analytics.new_members}</p>
                     </div>
 
                     <div className="p-4 border border-slate-100 rounded-2xl bg-slate-50/50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Novos Posts</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Novos Posts')}</p>
                       <p className="text-xl font-bold text-slate-900 mt-1">{analytics.posts_count}</p>
                     </div>
 
                     <div className="p-4 border border-slate-100 rounded-2xl bg-slate-50/50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Comentários</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Comentários')}</p>
                       <p className="text-xl font-bold text-slate-900 mt-1">{analytics.comments_count}</p>
                     </div>
 
                     <div className="p-4 border border-slate-100 rounded-2xl bg-slate-50/50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Curtidas</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Curtidas')}</p>
                       <p className="text-xl font-bold text-slate-900 mt-1">{analytics.reactions_count}</p>
                     </div>
 
                     <div className="p-4 border border-slate-100 rounded-2xl bg-slate-50/50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">Contribuidores Ativos</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Contribuidores Ativos')}</p>
                       <p className="text-xl font-bold text-slate-900 mt-1">{analytics.active_contributors}</p>
                     </div>
 

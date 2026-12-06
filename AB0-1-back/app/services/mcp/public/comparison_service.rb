@@ -47,6 +47,7 @@ module Mcp
                 id: company.id, name: company.name, slug: company.slug,
                 profile_url: "#{PROFILE_ORIGIN}/companies/#{company.slug}",
                 logo_url: safe_logo_url(company),
+                image_version: CompanyIdentity.image_version(company),
                 verification_state: company.verified? ? 'platform_verified' : 'unverified'
               }
             end,
@@ -64,10 +65,7 @@ module Mcp
       private
 
       def safe_logo_url(company)
-        url = company.logo_url.to_s.strip
-        url.start_with?('https://') ? url : nil
-      rescue StandardError
-        nil
+        CompanyIdentity.safe_logo_url(company)
       end
 
       def field_value(criterion, company)

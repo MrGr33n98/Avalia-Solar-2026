@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class QuotesController < BaseController
+        sales_access_policy
         def index
           scope = current_tenant_scope.quotes.includes(:items).order(created_at: :desc)
           scope = scope.where(opportunity_id: params[:opportunity_id]) if params[:opportunity_id].present?

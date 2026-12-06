@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class AccountsController < BaseController
+        sales_access_policy admin_only: %i[export bulk merge]
         def index
           if params[:options].present? || params[:limit].present?
             limit = [(params[:limit] || 20).to_i, 50].min
@@ -33,6 +34,8 @@ module Api
 
         def export
           csv_data = ::Sales::AccountExportService.call(scoped_accounts, params)
+          Rails.logger.info({ event: 'sales_accounts_exported', user_id: current_user.id,
+                              company_id: current_user.company_id, request_id: request.request_id }.to_json)
           filename = "companies_export_#{Time.current.strftime('%Y%m%d_%H%M%S')}.csv"
           send_data csv_data, type: 'text/csv; charset=utf-8', filename: filename
         end
@@ -301,7 +304,7 @@ module Api
               claim_status: is_claimed ? 'claimed' : 'unclaimed',
               city: company.city,
               state: company.state,
-              public_url: company.slug.present? ? "https://avaliasolar.com.br/empresas/#{company.slug}" : nil
+              public_url: company.slug.present? ? "https://www.avaliasolar.com.br/companies/#{company.slug}" : nil
             } : nil,
             emails_sent_count: emails_sent,
             emails_opened_count: emails_opened,

@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 type StepType = 'identity' | 'settings' | 'review';
 
 export default function NewGroupPage() {
+  const { t } = useReviewsFlowCopy();
   const router = useRouter();
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState<StepType>('identity');
@@ -129,7 +131,7 @@ export default function NewGroupPage() {
         
         {/* Back Link */}
         <Link href="/groups" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 mb-6 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Voltar para Comunidades
+          <ArrowLeft className="h-4 w-4" /> {t('Voltar para Comunidades')}
         </Link>
 
         {/* Wizard Card Container */}
@@ -138,8 +140,8 @@ export default function NewGroupPage() {
           {/* Header & Step Indicator */}
           <div className="space-y-4">
             <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-tight">Criar Nova Comunidade</h1>
-              <p className="text-xs text-slate-500 font-semibold mt-1">Compartilhe conhecimento e conecte-se com instaladores e integradores.</p>
+              <h1 className="text-xl font-black text-slate-900 tracking-tight">{t('Criar Nova Comunidade')}</h1>
+              <p className="text-xs text-slate-500 font-semibold mt-1">{t('Compartilhe conhecimento e conecte-se com instaladores e integradores.')}</p>
             </div>
 
             {/* Stepper bubbles */}
@@ -147,19 +149,19 @@ export default function NewGroupPage() {
               <span className={`text-[10px] font-extrabold px-3 py-1 rounded-full border transition-all ${
                 currentStep === 'identity' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-slate-50 border-slate-200 text-slate-400'
               }`}>
-                1. Identidade
+                {t('1. Identidade')}
               </span>
               <div className="h-px bg-slate-200 flex-1 max-w-[24px]" />
               <span className={`text-[10px] font-extrabold px-3 py-1 rounded-full border transition-all ${
                 currentStep === 'settings' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-slate-50 border-slate-200 text-slate-400'
               }`}>
-                2. Configurações
+                {t('2. Configurações')}
               </span>
               <div className="h-px bg-slate-200 flex-1 max-w-[24px]" />
               <span className={`text-[10px] font-extrabold px-3 py-1 rounded-full border transition-all ${
                 currentStep === 'review' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-slate-50 border-slate-200 text-slate-400'
               }`}>
-                3. Revisão
+                {t('3. Revisão')}
               </span>
             </div>
           </div>
@@ -172,21 +174,21 @@ export default function NewGroupPage() {
                 
                 {/* Name */}
                 <div className="space-y-1.5">
-                  <label htmlFor="group-name" className="text-xs font-bold text-slate-800">Nome da Comunidade</label>
+                  <label htmlFor="group-name" className="text-xs font-bold text-slate-800">{t('Nome da Comunidade')}</label>
                   <input
                     id="group-name"
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex: Integradores de Energia Solar Nordeste"
+                    placeholder={t('Ex: Integradores de Energia Solar Nordeste')}
                     className="w-full text-sm px-4 py-2.5 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none"
                   />
                 </div>
 
                 {/* Slug */}
                 <div className="space-y-1.5">
-                  <label htmlFor="group-slug" className="text-xs font-bold text-slate-800">Endereço da Comunidade (Slug)</label>
+                  <label htmlFor="group-slug" className="text-xs font-bold text-slate-800">{t('Endereço da Comunidade (Slug)')}</label>
                   <div className="flex items-center border border-slate-200 rounded-xl focus-within:border-slate-300 overflow-hidden bg-slate-50/50">
                     <span className="text-xs text-slate-400 font-semibold pl-3 select-none">avaliasolar.com.br/groups/</span>
                     <input
@@ -198,7 +200,7 @@ export default function NewGroupPage() {
                         setIsSlugManual(true);
                         setSlug(e.target.value.replace(/\s+/g, '-').toLowerCase());
                       }}
-                      placeholder="minha-comunidade"
+                      placeholder={t('minha-comunidade')}
                       className="flex-1 text-sm bg-transparent border-0 px-1 py-2.5 focus:outline-none"
                     />
                   </div>
@@ -206,14 +208,14 @@ export default function NewGroupPage() {
 
                 {/* Category dropdown */}
                 <div className="space-y-1.5">
-                  <label htmlFor="group-category" className="text-xs font-bold text-slate-800">Categoria Principal</label>
+                  <label htmlFor="group-category" className="text-xs font-bold text-slate-800">{t('Categoria Principal')}</label>
                   <select
                     id="group-category"
                     value={categoryId || ''}
                     onChange={(e) => setCategoryId(Number(e.target.value) || null)}
                     className="w-full text-sm px-4 py-2.5 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none bg-white cursor-pointer"
                   >
-                    <option value="">Nenhuma (Comunidade Geral)</option>
+                    <option value="">{t('Nenhuma (Comunidade Geral)')}</option>
                     {categories?.map((cat: { id: number; name: string }) => (
                       <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
@@ -222,25 +224,25 @@ export default function NewGroupPage() {
 
                 {/* Short Description */}
                 <div className="space-y-1.5">
-                  <label htmlFor="group-short-desc" className="text-xs font-bold text-slate-800">Descrição Curta (Resumo)</label>
+                  <label htmlFor="group-short-desc" className="text-xs font-bold text-slate-800">{t('Descrição Curta (Resumo)')}</label>
                   <input
                     id="group-short-desc"
                     type="text"
                     value={shortDescription}
                     onChange={(e) => setShortDescription(e.target.value)}
-                    placeholder="Resumo em uma frase curta (exibida nos cards de descoberta)"
+                    placeholder={t('Resumo em uma frase curta (exibida nos cards de descoberta)')}
                     className="w-full text-sm px-4 py-2.5 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none"
                   />
                 </div>
 
                 {/* Detailed Description */}
                 <div className="space-y-1.5">
-                  <label htmlFor="group-desc" className="text-xs font-bold text-slate-800">Descrição Detalhada / Regras Iniciais</label>
+                  <label htmlFor="group-desc" className="text-xs font-bold text-slate-800">{t('Descrição Detalhada / Regras Iniciais')}</label>
                   <textarea
                     id="group-desc"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Escreva sobre o propósito da comunidade, tópicos discutidos e regras de convivência..."
+                    placeholder={t('Escreva sobre o propósito da comunidade, tópicos discutidos e regras de convivência...')}
                     rows={4}
                     className="w-full text-sm px-4 py-2.5 border border-slate-200 rounded-xl focus:border-slate-300 focus:outline-none resize-none"
                   />
@@ -255,7 +257,7 @@ export default function NewGroupPage() {
                 
                 {/* Visibility Selector */}
                 <div className="space-y-3">
-                  <label className="text-xs font-bold text-slate-800">Visibilidade da Comunidade</label>
+                  <label className="text-xs font-bold text-slate-800">{t('Visibilidade da Comunidade')}</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     
                     <button
@@ -267,8 +269,8 @@ export default function NewGroupPage() {
                     >
                       <Globe className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">Pública</p>
-                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">Qualquer pessoa pode descobrir, ver publicações e membros.</p>
+                        <p className="text-xs font-bold text-slate-900">{t('Pública')}</p>
+                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">{t('Qualquer pessoa pode descobrir, ver publicações e membros.')}</p>
                       </div>
                     </button>
 
@@ -281,8 +283,8 @@ export default function NewGroupPage() {
                     >
                       <Eye className="h-5 w-5 text-slate-600 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">Privada (Visível)</p>
-                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">Visível na busca, mas apenas membros aprovados vêem o conteúdo.</p>
+                        <p className="text-xs font-bold text-slate-900">{t('Privada (Visível)')}</p>
+                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">{t('Visível na busca, mas apenas membros aprovados vêem o conteúdo.')}</p>
                       </div>
                     </button>
 
@@ -291,7 +293,7 @@ export default function NewGroupPage() {
 
                 {/* Membership Mode Selector */}
                 <div className="space-y-3">
-                  <label className="text-xs font-bold text-slate-800">Modo de Adesão (Como membros entram)</label>
+                  <label className="text-xs font-bold text-slate-800">{t('Modo de Adesão (Como membros entram)')}</label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     
                     <button
@@ -303,8 +305,8 @@ export default function NewGroupPage() {
                       }`}
                     >
                       <Users className="h-4 w-4 text-slate-600" />
-                      <p className="text-xs font-bold text-slate-900">Livre</p>
-                      <p className="text-[9px] text-slate-500 leading-normal">Entra imediatamente ao clicar.</p>
+                      <p className="text-xs font-bold text-slate-900">{t('Livre')}</p>
+                      <p className="text-[9px] text-slate-500 leading-normal">{t('Entra imediatamente ao clicar.')}</p>
                     </button>
 
                     <button
@@ -315,8 +317,8 @@ export default function NewGroupPage() {
                       }`}
                     >
                       <Shield className="h-4 w-4 text-slate-600" />
-                      <p className="text-xs font-bold text-slate-900">Aprovação</p>
-                      <p className="text-[9px] text-slate-500 leading-normal">Solicita entrada e aguarda moderação.</p>
+                      <p className="text-xs font-bold text-slate-900">{t('Aprovação')}</p>
+                      <p className="text-[9px] text-slate-500 leading-normal">{t('Solicita entrada e aguarda moderação.')}</p>
                     </button>
 
                     <button
@@ -327,8 +329,8 @@ export default function NewGroupPage() {
                       }`}
                     >
                       <Lock className="h-4 w-4 text-slate-600" />
-                      <p className="text-xs font-bold text-slate-900">Apenas Convite</p>
-                      <p className="text-[9px] text-slate-500 leading-normal">Entrada apenas por convite dos admins.</p>
+                      <p className="text-xs font-bold text-slate-900">{t('Apenas Convite')}</p>
+                      <p className="text-[9px] text-slate-500 leading-normal">{t('Entrada apenas por convite dos admins.')}</p>
                     </button>
 
                   </div>
@@ -336,7 +338,7 @@ export default function NewGroupPage() {
 
                 {/* Posting Mode Selector */}
                 <div className="space-y-3">
-                  <label className="text-xs font-bold text-slate-800">Modo de Postagem (Quem publica)</label>
+                  <label className="text-xs font-bold text-slate-800">{t('Modo de Postagem (Quem publica)')}</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     
                     <button
@@ -348,8 +350,8 @@ export default function NewGroupPage() {
                     >
                       <PenTool className="h-5 w-5 text-slate-600 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">Qualquer Membro</p>
-                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">Todos os membros ativos podem criar novas discussões.</p>
+                        <p className="text-xs font-bold text-slate-900">{t('Qualquer Membro')}</p>
+                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">{t('Todos os membros ativos podem criar novas discussões.')}</p>
                       </div>
                     </button>
 
@@ -362,8 +364,8 @@ export default function NewGroupPage() {
                     >
                       <Lock className="h-5 w-5 text-slate-600 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">Apenas Moderadores</p>
-                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">Apenas donos e moderadores criam discussões (estilo canal).</p>
+                        <p className="text-xs font-bold text-slate-900">{t('Apenas Moderadores')}</p>
+                        <p className="text-[10px] text-slate-500 leading-normal mt-0.5">{t('Apenas donos e moderadores criam discussões (estilo canal).')}</p>
                       </div>
                     </button>
 
@@ -377,19 +379,19 @@ export default function NewGroupPage() {
             {currentStep === 'review' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Revisar Informações</h2>
-                  <p className="text-xs text-slate-500">Confirme se tudo está correto antes de publicar sua comunidade.</p>
+                  <h2 className="text-base font-bold text-slate-900">{t('Revisar Informações')}</h2>
+                  <p className="text-xs text-slate-500">{t('Confirme se tudo está correto antes de publicar sua comunidade.')}</p>
                 </div>
 
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-3xl p-5 bg-slate-50 space-y-4">
                   <div className="pt-0">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Nome da Comunidade</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Nome da Comunidade')}</p>
                     <p className="text-sm font-semibold text-slate-900 mt-0.5">{name}</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">avaliasolar.com.br/groups/{slug}</p>
                   </div>
 
                   <div className="pt-4">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Descrição Curta</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">{t('Descrição Curta')}</p>
                     <p className="text-xs text-slate-700 leading-relaxed mt-0.5">{shortDescription || 'Nenhum resumo informado.'}</p>
                   </div>
 
@@ -411,7 +413,7 @@ export default function NewGroupPage() {
 
                 <div className="flex items-center gap-2 text-slate-500 p-2 text-[10px] font-semibold leading-normal">
                   <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Ao criar a comunidade, você concorda com os termos de convivência do Avalia Solar.</span>
+                  <span>{t('Ao criar a comunidade, você concorda com os termos de convivência do Avalia Solar.')}</span>
                 </div>
               </div>
             )}
@@ -425,7 +427,7 @@ export default function NewGroupPage() {
                   onClick={handleBackStep}
                   className="text-xs font-bold border-slate-200 text-slate-600 rounded-xl"
                 >
-                  Voltar
+                  {t('Voltar')}
                 </Button>
               ) : (
                 <div />
@@ -436,7 +438,7 @@ export default function NewGroupPage() {
                   type="submit"
                   className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl h-10 px-5"
                 >
-                  Avançar
+                  {t('Avançar')}
                 </Button>
               ) : (
                 <Button

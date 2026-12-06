@@ -5,7 +5,7 @@ class CompanyCardSerializer < ActiveModel::Serializer
   include CompanyBadgesSerialization
 
   attributes :id, :name, :slug, :logo_url, :description,
-             :city, :state, :verified, :featured, :sponsored,
+             :city, :state, :country_code, :verified, :featured, :sponsored,
              :rating_avg, :rating_count, :has_paid_plan, :quote_cta_enabled,
              :distance_km, :whatsapp_enabled, :whatsapp_url,
              :p2p_chat_enabled, :feature_access,

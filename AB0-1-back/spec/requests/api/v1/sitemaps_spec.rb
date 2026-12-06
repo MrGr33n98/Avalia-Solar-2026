@@ -160,4 +160,179 @@ RSpec.describe 'Sitemaps API', type: :request do
       expect(response.headers['Cache-Control']).to include('max-age=900')
     end
   end
+
+  describe 'GET /api/v1/sitemaps/local_rankings' do
+    let(:ranking_category) do
+      Category.create!(name: "Recarga #{SecureRandom.hex(4)}", description: 'EV', status: 'active')
+    end
+
+    before { Rails.cache.delete('sitemap_local_rankings') }
+
+    def companies_in(city:, state:, count: 3, rating_count: 1)
+      Array.new(count) do
+        company = create(:company, status: 'active', city: 'São Paulo', state: 'SP')
+        # update_columns reproduz dados legados/importados sem passar por normalizações.
+        company.update_columns(state: state, city: city, rating_count: rating_count)
+        company.categories << ranking_category
+        company
+      end
+    end
+
+    it 'ignora empresas com cidade e sem UF em vez de responder 503 (regressão do where.not em NAND)' do
+      companies_in(city: 'São Paulo', state: 'SP')
+      companies_in(city: 'Amsterdã', state: nil)
+      companies_in(city: 'Ljubljana', state: '')
+
+      get '/api/v1/sitemaps/local_rankings'
+
+      expect(response).to have_http_status(:ok)
+      entries = JSON.parse(response.body).fetch('data')
+      expect(entries).to include(
+        a_hash_including(
+          'category_slug' => ranking_category.seo_url,
+          'state' => 'sp',
+          'city_slug' => 'sao-paulo',
+          'city_name' => 'São Paulo',
+          'companies_count' => 3
+        )
+      )
+      expect(entries.map { |entry| entry['city_slug'] }).not_to include('amsterda', 'ljubljana')
+    end
+
+    it 'descarta estados que não são UF brasileira válida' do
+      companies_in(city: 'Amsterdã', state: 'Holanda')
+
+      get '/api/v1/sitemaps/local_rankings'
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data').map { |entry| entry['city_slug'] }).not_to include('amsterda')
+    end
+
+    it 'exclui combinacoes sem avaliacoes aprovadas (criterio anti-thin-page)' do
+      companies_in(city: 'Campinas', state: 'SP', count: 3, rating_count: 0)
+
+      get '/api/v1/sitemaps/local_rankings'
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data').map { |entry| entry['city_slug'] }).not_to include('campinas')
+    end
+  end
+
+  describe 'GET /api/v1/sitemaps/aeo_summary' do
+    it 'retorna contagens reais de empresas, categorias e avaliacoes aprovadas' do
+      Rails.cache.delete('sitemap_aeo_summary_v1')
+      category = Category.create!(name: "Solar #{SecureRandom.hex(4)}", description: 'Solar', status: 'active')
+      company = create(:company, status: 'active', city: 'São Paulo', state: 'SP', categories: [category])
+      user = User.create!(
+        name: 'Avaliador',
+        email: "eval-#{SecureRandom.hex(4)}@example.com",
+        password: 'Password123!',
+        city: 'São Paulo',
+        state: 'SP',
+        terms_accepted: true
+      )
+      user2 = User.create!(
+        name: 'Avaliador 2',
+        email: "eval2-#{SecureRandom.hex(4)}@example.com",
+        password: 'Password123!',
+        city: 'São Paulo',
+        state: 'SP',
+        terms_accepted: true
+      )
+      Review.create!(company: company, user: user, rating: 5, comment: 'Excelente atendimento', status: :approved, capture_flow_source: 'profile')
+      Review.create!(company: company, user: user2, rating: 1, comment: 'Pendente', status: :pending, capture_flow_source: 'profile')
+
+      get '/api/v1/sitemaps/aeo_summary'
+
+      expect(response).to have_http_status(:ok)
+      data = JSON.parse(response.body).fetch('data')
+      expect(data['companies_count']).to be >= 1
+      expect(data['categories_count']).to be >= 1
+      expect(data['approved_reviews_count']).to eq(1)
+      expect(data['reference_date']).to be_present
+    end
+  end
+
+  describe 'GET /api/v1/sitemaps/products' do
+    it 'retorna produtos ativos de empresas ativas com slug, image_url HTTPS e meta.last_modified' do
+      active_company = create(:company, status: 'active')
+      inactive_company = create(:company, status: 'inactive')
+      active_product = Product.create!(
+        name: 'Inversor Solar 5kW',
+        sku: "INV-#{SecureRandom.hex(4)}",
+        price: 1500.0,
+        status: 'active',
+        company: active_company,
+        image_url: 'https://cdn.avaliasolar.com.br/inversor.png'
+      )
+      Product.create!(
+        name: 'Produto Rascunho',
+        sku: "DRF-#{SecureRandom.hex(4)}",
+        price: 1500.0,
+        status: 'draft',
+        company: active_company,
+        image_url: 'https://cdn.avaliasolar.com.br/rascunho.png'
+      )
+      Product.create!(
+        name: 'Produto Empresa Inativa',
+        sku: "INA-#{SecureRandom.hex(4)}",
+        price: 1500.0,
+        status: 'active',
+        company: inactive_company
+      )
+
+      get '/api/v1/sitemaps/products'
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body.dig('meta', 'last_modified')).to be_present
+      expect(body.fetch('data')).to contain_exactly(
+        a_hash_including(
+          'id' => active_product.id,
+          'slug' => "#{active_product.id}-inversor-solar-5kw",
+          'image_url' => 'https://cdn.avaliasolar.com.br/inversor.png'
+        )
+      )
+    end
+
+    it 'retorna 503 com Cache-Control no-store em caso de falha' do
+      allow(Product).to receive(:joins).and_raise(StandardError, 'db down')
+
+      get '/api/v1/sitemaps/products'
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.headers['Cache-Control']).to eq('no-store')
+    end
+  end
+
+  describe 'GET /api/v1/sitemaps/companies' do
+    it 'retorna empresas ativas com slug, updated_at real e meta.last_modified sem depender de colunas inexistentes' do
+      active_company = create(:company, status: 'active', name: 'Solar MT Ltda', slug: 'solar-mt-ltda')
+      create(:company, status: 'inactive', name: 'Inativa Solar', slug: 'inativa-solar')
+
+      get '/api/v1/sitemaps/companies', params: { page: 1, per_page: 50 }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Cache-Control']).to include('max-age=1800')
+      body = JSON.parse(response.body)
+      expect(body.dig('meta', 'last_modified')).to be_present
+      expect(body.fetch('data')).to include(
+        a_hash_including(
+          'id' => active_company.id,
+          'slug' => 'solar-mt-ltda',
+          'name' => 'Solar MT Ltda'
+        )
+      )
+      expect(body.fetch('data').map { |item| item['slug'] }).not_to include('inativa-solar')
+    end
+
+    it 'retorna 503 com Cache-Control no-store em caso de falha' do
+      allow(Company).to receive(:where).and_raise(StandardError, 'db down')
+
+      get '/api/v1/sitemaps/companies', params: { page: 1, per_page: 50 }
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.headers['Cache-Control']).to eq('no-store')
+    end
+  end
 end

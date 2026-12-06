@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class ContactImportsController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
         before_action :set_import, only: %i[show mapping commit cancel]
 

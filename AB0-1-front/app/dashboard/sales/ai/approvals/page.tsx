@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -10,6 +11,7 @@ import { useApprovals, ApprovalStatus, ApprovalRiskTier } from '@/lib/api/mcp/ap
 import { cn } from '@/lib/utils';
 
 export default function AIApprovalsPage() {
+  const { t } = useDashboardCopy();
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [riskFilter, setRiskFilter] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -96,7 +98,7 @@ export default function AIApprovalsPage() {
                   <th className="py-3 px-4">Ferramenta / Tool</th>
                   <th className="py-3 px-4">Agente</th>
                   <th className="py-3 px-4">Risco</th>
-                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">{t('Status')}</th>
                   <th className="py-3 px-4">Tenant</th>
                   <th className="py-3 px-4">Solicitado Em</th>
                   <th className="py-3 px-4">Expiração</th>

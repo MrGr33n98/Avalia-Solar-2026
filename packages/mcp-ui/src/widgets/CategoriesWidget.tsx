@@ -21,8 +21,7 @@ import { SearchWidgetView } from './SearchWidget';
 export const CategoriesWidgetView: React.FC = () => {
   const { t } = useWidgetCopy();
   const { rawToolOutput, status, errorMessage, callTool } = useHostBridge();
-  const [selectedCategory, setSelectedCategory] = useState<SolarCategory | null>(null);
-  const [searchResults, setSearchResults] = useState<ListIntegratorsPayload | null>(null);
+  const [selection, setSelection] = useState<{ slug: string; results: ListIntegratorsPayload } | null>(null);
 
   const payload = useMemo(() => {
     const parsed = ListSolarCategoriesPayloadSchema.safeParse(rawToolOutput);
@@ -39,43 +38,32 @@ export const CategoriesWidgetView: React.FC = () => {
     }
   }, [payload]);
 
-  if (selectedCategory && searchResults) {
+  if (selection) {
     return (
       <SearchWidgetView
-        initialOverride={searchResults}
-        lockedCategorySlug={selectedCategory.slug}
-        onBackToCategories={() => {
-          setSelectedCategory(null);
-          setSearchResults(null);
-        }}
+        initialOverride={selection.results}
+        lockedCategorySlug={selection.slug}
+        onBackToCategories={() => setSelection(null)}
       />
-    );
-  }
-
-  if (status === 'loading' && !payload) {
-    return (
-      <AppFrame label={t("Categorias de energia solar")} busy>
-        <SectionHeader title={t("Categorias Solares")} subtitle={t("Carregando taxonomia ativa...")} />
-        <SkeletonList count={2} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Categorias de energia solar")}>
-        <ErrorState message={errorMessage} />
-      </AppFrame>
     );
   }
 
   if (!payload || payload.data.categories.length === 0) {
     return (
-      <AppFrame label={t("Categorias de energia solar")}>
-        <EmptyState
-          title={t("Nenhuma categoria ativa")}
-          description={t("Não existem categorias ativas publicadas no catálogo no momento.")}
-        />
+      <AppFrame label={t("Categorias de energia solar")} busy={status === 'loading' && !payload}>
+        {status === 'loading' && !payload ? (
+          <>
+            <SectionHeader title={t("Categorias Solares")} subtitle={t("Carregando taxonomia ativa...")} />
+            <SkeletonList count={2} />
+          </>
+        ) : errorMessage && !payload ? (
+          <ErrorState message={errorMessage} />
+        ) : (
+          <EmptyState
+            title={t("Nenhuma categoria ativa")}
+            description={t("Não existem categorias ativas publicadas no catálogo no momento.")}
+          />
+        )}
       </AppFrame>
     );
   }
@@ -87,8 +75,7 @@ export const CategoriesWidgetView: React.FC = () => {
       ListIntegratorsPayloadSchema
     );
     if (res) {
-      setSelectedCategory(category);
-      setSearchResults(res);
+      setSelection({ slug: category.slug, results: res });
       recordMcpUiEvent({
         surface: 'categories',
         action: 'category_selected',

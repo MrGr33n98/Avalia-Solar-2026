@@ -43,30 +43,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const { t } = useWidgetCopy();
   const [expandedBio, setExpandedBio] = useState(false);
 
-  if (loading && !payload) {
-    return (
-      <AppFrame label={t("Perfil do integrador")} busy>
-        <SectionHeader title={t("Perfil do Integrador")} subtitle={t("Carregando informações públicas...")} />
-        <SkeletonList count={1} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Perfil do integrador")}>
-        <ErrorState message={errorMessage} onRetry={onRetry} />
-      </AppFrame>
-    );
-  }
-
   if (!payload) {
     return (
-      <AppFrame label={t("Perfil do integrador")}>
-        <EmptyState
+      <AppFrame label={t("Perfil do integrador")} busy={loading}>
+        {loading ? (
+          <>
+            <SectionHeader title={t("Perfil do Integrador")} subtitle={t("Carregando informações públicas...")} />
+            <SkeletonList count={1} />
+          </>
+        ) : errorMessage ? (
+          <ErrorState message={errorMessage} onRetry={onRetry} />
+        ) : (
+          <EmptyState
           title={t("Empresa não encontrada")}
           description={t("Nenhuma empresa ativa foi localizada para exibir o perfil.")}
         />
+        )}
       </AppFrame>
     );
   }
@@ -94,9 +86,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <div className="as-card as-stack" style={{ gap: '12px' }}>
         {hero}
         <div className="as-row" style={{ alignItems: 'flex-start', gap: '12px' }}>
-          <LogoAvatar name={company.name} logoUrl={company.logo_url} size={56} />
+          <LogoAvatar name={company.name} logoUrl={company.logo_url} imageVersion={company.image_version} size={56} loading="eager" />
           <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
-            <h2 className="as-title-lg as-break">{company.name}</h2>
+            <h2 className="as-title-lg as-name">{company.name}</h2>
             <div className="as-row as-wrap" style={{ gap: '6px' }}>
               <VerificationBadge state={company.verification_state} showExplanation />
               <RatingInline average={company.rating_average} count={company.rating_count} />

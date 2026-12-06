@@ -7,6 +7,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  LogoAvatar,
   Metric,
   RatingInline,
   SectionHeader,
@@ -35,41 +36,38 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
   onBack,
 }) => {
   const { t } = useWidgetCopy();
-  if (loading && !payload) {
-    return (
-      <AppFrame label={t("Reputação pública")} busy>
-        <SectionHeader title={companyName ?? t('Reputação Pública')} subtitle={t("Carregando avaliações aprovadas...")} />
-        <SkeletonList count={1} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Reputação pública")}>
-        <ErrorState message={errorMessage} onRetry={onRetry} />
-      </AppFrame>
-    );
-  }
-
   if (!payload) {
     return (
-      <AppFrame label={t("Reputação pública")}>
-        <EmptyState
+      <AppFrame label={t("Reputação pública")} busy={loading}>
+        {loading ? (
+          <>
+            <SectionHeader title={companyName ?? t('Reputação Pública')} subtitle={t("Carregando avaliações aprovadas...")} />
+            <SkeletonList count={1} />
+          </>
+        ) : errorMessage ? (
+          <ErrorState message={errorMessage} onRetry={onRetry} />
+        ) : (
+          <EmptyState
           title={t("Reputação indisponível")}
           description={t("Nenhuma empresa selecionada para exibir reputação pública.")}
         />
+        )}
       </AppFrame>
     );
   }
 
   const { total_approved, average_rating, rating_distribution, verified_total, replied_total, sample_size } =
     payload.data;
+  // A identidade vem do próprio payload; as props só a completam quando o host
+  // já conhece a empresa (fluxo de busca → reputação).
+  const identity = payload.data.company;
+  const resolvedName = companyName ?? identity?.name ?? null;
+  const resolvedVerification = verificationState ?? identity?.verification_state;
 
   return (
-    <AppFrame label={`${t('Reputação pública')} ${companyName ?? ''}`}>
+    <AppFrame label={`${t('Reputação pública')} ${resolvedName ?? ''}`.trim()}>
       <SectionHeader
-        title={companyName ? `${t('Reputação')} — ${companyName}` : t('Reputação Pública')}
+        title={t('Reputação pública')}
         subtitle={t("Somente avaliações aprovadas pela moderação Avalia Solar")}
         action={
           onBack ? (
@@ -80,9 +78,17 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
         }
       />
 
-      {verificationState ? (
-        <div className="as-row">
-          <VerificationBadge state={verificationState} showExplanation />
+      {resolvedName ? (
+        <div className="as-row" style={{ alignItems: 'flex-start', gap: '12px' }} data-testid="reputation-identity">
+          <LogoAvatar name={resolvedName} logoUrl={identity?.logo_url} imageVersion={identity?.image_version} />
+          <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
+            <h2 className="as-title-md as-name">{resolvedName}</h2>
+            {resolvedVerification ? (
+              <div className="as-row as-wrap">
+                <VerificationBadge state={resolvedVerification} showExplanation />
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

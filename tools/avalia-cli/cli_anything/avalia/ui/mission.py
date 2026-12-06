@@ -406,7 +406,7 @@ def register_mission(root: click.Group, pass_ctx: Any) -> None:
             elif key.lower() == "s" and MODULES[active_idx][2] == "agents":
                 try:
                     token = load_local_operator_token()
-                    mc_request(ctx.env, "POST", "/api/v1/admin/mission_control_agents/seed_defaults", token, {})
+                    mc_request(ctx.env, "POST", "/api/v1/admin/mission_control_agents/seed", token, {})
                     status_message = "Agentes padrão sincronizados!"
                     health_data = _safe_fetch("overview")
                     module_data = _safe_fetch("agents")

@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { useMemo } from 'react';
 import { Check, CheckCheck, Clock, AlertCircle, RefreshCw, FileText } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -31,6 +32,7 @@ export function MessageTimeline({
   onRetryMessage,
   className,
 }: MessageTimelineProps) {
+  const { t } = useReviewsFlowCopy();
   const groupedMessages = useMemo(() => {
     const groups: { date: string; items: OptimisticMessage[] }[] = [];
     messages.forEach((msg) => {
@@ -162,7 +164,7 @@ export function MessageTimeline({
                             type="button"
                             onClick={() => onRetryMessage?.(msg)}
                             className="inline-flex items-center gap-0.5 text-red-200 hover:text-white font-bold"
-                            title="Falha ao enviar. Clique para reenviar."
+                            title={t('Falha ao enviar. Clique para reenviar.')}
                           >
                             <AlertCircle className="h-3 w-3 text-red-300" />
                             <RefreshCw className="h-3 w-3 ml-0.5" />

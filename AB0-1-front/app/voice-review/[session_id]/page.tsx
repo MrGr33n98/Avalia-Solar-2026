@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import { Suspense, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Mic2, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -48,6 +49,7 @@ function getFormattedInitials(name?: string | null): string {
 }
 
 function VoiceReviewConfirmationContent({ params }: { params: { session_id: string } }) {
+  const { t } = useReviewsFlowCopy();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -134,7 +136,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
   if (error) {
     return (
       <main className="mx-auto max-w-lg px-6 py-24 text-center">
-        <h1 className="text-2xl font-bold">Link indisponível</h1>
+        <h1 className="text-2xl font-bold">{t('Link indisponível')}</h1>
         <p className="mt-3 text-slate-600">{error}</p>
       </main>
     );
@@ -143,10 +145,9 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
     return (
       <main className="mx-auto max-w-lg px-6 py-24 text-center">
         <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" />
-        <h1 className="mt-6 text-3xl font-black">Avaliação recebida para moderação</h1>
+        <h1 className="mt-6 text-3xl font-black">{t('Avaliação recebida para moderação')}</h1>
         <p className="mt-3 text-slate-600">
-          Sua avaliação foi enviada para análise e poderá ser publicada após a moderação. Seu áudio
-          original permanece privado.
+          {t('Sua avaliação foi enviada para análise e poderá ser publicada após a moderação. Seu áudio original permanece privado.')}
         </p>
       </main>
     );
@@ -154,7 +155,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
   if (!draft) {
     return (
       <main className="flex min-h-dvh items-center justify-center text-slate-600">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Carregando revisão...
+        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> {t('Carregando revisão...')}
       </main>
     );
   }
@@ -164,27 +165,26 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
       <div className="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-            <ShieldCheck className="h-5 w-5" /> Avaliação enviada pelo WhatsApp
+            <ShieldCheck className="h-5 w-5" /> {t('Avaliação enviada pelo WhatsApp')}
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">
-            <Sparkles className="h-3.5 w-3.5" /> Estruturada por IA
+            <Sparkles className="h-3.5 w-3.5" /> {t('Estruturada por IA')}
           </span>
         </div>
 
         <h1 className="mt-5 text-3xl font-black">Sobre {draft.company_name}</h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Transformamos seu áudio em uma avaliação estruturada. Revise ou ajuste qualquer detalhe
-          antes de publicar.
+          {t('Transformamos seu áudio em uma avaliação estruturada. Revise ou ajuste qualquer detalhe antes de publicar.')}
         </p>
 
         {draft.has_audio && draft.audio_url && (
           <div className="mt-6 rounded-2xl border border-violet-100 bg-violet-50/60 p-5">
             <div className="flex items-center gap-2 text-sm font-bold text-violet-900">
               <Mic2 className="h-4 w-4 text-violet-700" />
-              Ouça seu áudio gravado
+              {t('Ouça seu áudio gravado')}
             </div>
             <p className="mt-1 text-xs text-slate-600">
-              Apenas você tem acesso a esta gravação. O áudio original nunca é publicado.
+              {t('Apenas você tem acesso a esta gravação. O áudio original nunca é publicado.')}
             </p>
             <audio
               controls
@@ -195,7 +195,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
         )}
 
         <label className="mt-6 block text-sm font-bold" htmlFor="voice-review-headline">
-          Título sugerido
+          {t('Título sugerido')}
         </label>
         <Input
           id="voice-review-headline"
@@ -206,7 +206,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
         />
 
         <label className="mt-6 block text-sm font-bold" htmlFor="voice-review-text">
-          Depoimento (editado para leitura limpa)
+          {t('Depoimento (editado para leitura limpa)')}
         </label>
         <Textarea
           id="voice-review-text"
@@ -218,8 +218,8 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
         <div className="mt-1 text-right text-xs text-slate-500">{text.length}/500</div>
 
         <fieldset className="mt-6">
-          <legend className="text-sm font-bold">Nota Geral</legend>
-          <div className="mt-2.5 flex gap-2" role="radiogroup" aria-label="Nota de 1 a 5">
+          <legend className="text-sm font-bold">{t('Nota Geral')}</legend>
+          <div className="mt-2.5 flex gap-2" role="radiogroup" aria-label={t('Nota de 1 a 5')}>
             {[1, 2, 3, 4, 5].map((value) => (
               <button
                 key={value}
@@ -241,7 +241,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
         {draft.inferred_criteria && draft.inferred_criteria.length > 0 && (
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Sub-notas inferidas pelo seu áudio (toque para ajustar)
+              {t('Sub-notas inferidas pelo seu áudio (toque para ajustar)')}
             </p>
             <div className="mt-3 space-y-3">
               {draft.inferred_criteria.map((item) => {
@@ -279,7 +279,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
 
         {draft.mentioned_equipment && draft.mentioned_equipment.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-500">Equipamento citado:</span>
+            <span className="text-xs font-bold text-slate-500">{t('Equipamento citado:')}</span>
             {draft.mentioned_equipment.map((eq) => (
               <span
                 key={eq}
@@ -293,10 +293,10 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
 
         <fieldset className="mt-8">
           <legend className="text-sm font-bold text-slate-900">
-            Como você deseja ser identificado na página da empresa?
+            {t('Como você deseja ser identificado na página da empresa?')}
           </legend>
           <p className="mt-1 text-xs text-slate-500">
-            Você está no controle da sua privacidade segundo a LGPD. Escolha uma das opções:
+            {t('Você está no controle da sua privacidade segundo a LGPD. Escolha uma das opções:')}
           </p>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -311,7 +311,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
             >
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">
-                  Recomendado
+                  {t('Recomendado')}
                 </span>
                 <input
                   type="radio"
@@ -329,7 +329,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
                   <p className="text-sm font-bold text-slate-900 truncate">
                     {getFormattedInitials(draft.reviewer_name)}
                   </p>
-                  <p className="text-[11px] text-slate-500">Iniciais seguras</p>
+                  <p className="text-[11px] text-slate-500">{t('Iniciais seguras')}</p>
                 </div>
               </div>
             </div>
@@ -344,7 +344,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-500">Perfil Público</span>
+                <span className="text-[11px] font-semibold text-slate-500">{t('Perfil Público')}</span>
                 <input
                   type="radio"
                   name="display-name"
@@ -361,7 +361,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
                   <p className="text-sm font-bold text-slate-900 truncate">
                     {draft.reviewer_name || 'Nome Completo'}
                   </p>
-                  <p className="text-[11px] text-slate-500">Maior autoridade</p>
+                  <p className="text-[11px] text-slate-500">{t('Maior autoridade')}</p>
                 </div>
               </div>
             </div>
@@ -376,7 +376,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-500">Privacidade Total</span>
+                <span className="text-[11px] font-semibold text-slate-500">{t('Privacidade Total')}</span>
                 <input
                   type="radio"
                   name="display-name"
@@ -390,8 +390,8 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
                   <User className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 truncate">Cliente Verificado</p>
-                  <p className="text-[11px] text-slate-500">100% anônimo</p>
+                  <p className="text-sm font-bold text-slate-900 truncate">{t('Cliente Verificado')}</p>
+                  <p className="text-[11px] text-slate-500">{t('100% anônimo')}</p>
                 </div>
               </div>
             </div>
@@ -423,7 +423,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
               checked={experienceConfirmed}
               onChange={(event) => setExperienceConfirmed(event.target.checked)}
             />
-            <span>Confirmo que este relato descreve uma experiência real minha.</span>
+            <span>{t('Confirmo que este relato descreve uma experiência real minha.')}</span>
           </label>
           <label className="flex items-start gap-3">
             <input
@@ -431,7 +431,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
               checked={publishConsent}
               onChange={(event) => setPublishConsent(event.target.checked)}
             />
-            <span>Autorizo o envio deste texto para análise e publicação após moderação.</span>
+            <span>{t('Autorizo o envio deste texto para análise e publicação após moderação.')}</span>
           </label>
         </div>
 
@@ -454,7 +454,7 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
         <p className="mt-5 text-xs leading-5 text-slate-500">
           O áudio original não será publicado. Consulte o{' '}
           <a className="underline" href={draft.privacy_url}>
-            Aviso de Privacidade
+            {t('Aviso de Privacidade')}
           </a>
           .
         </p>
@@ -464,11 +464,12 @@ function VoiceReviewConfirmationContent({ params }: { params: { session_id: stri
 }
 
 export default function VoiceReviewConfirmation({ params }: { params: { session_id: string } }) {
+  const { t } = useReviewsFlowCopy();
   return (
     <Suspense
       fallback={
         <main className="flex min-h-dvh items-center justify-center text-slate-600">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Carregando revisão...
+          <Loader2 className="mr-2 h-5 w-5 animate-spin" /> {t('Carregando revisão...')}
         </main>
       }
     >

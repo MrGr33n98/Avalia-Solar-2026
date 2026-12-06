@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class TagsController < BaseController
+        sales_access_policy
         before_action :require_tag_scope
         def index
           requested_type = params[:entity_type].presence || 'Opportunity'

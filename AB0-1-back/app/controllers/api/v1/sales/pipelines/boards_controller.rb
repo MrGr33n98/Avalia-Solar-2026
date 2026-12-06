@@ -5,6 +5,7 @@ module Api
     module Sales
       module Pipelines
         class BoardsController < BaseController
+          sales_access_policy
           before_action :authenticate_api_user
           before_action :require_internal_sales
 

@@ -136,7 +136,7 @@ function SidebarTree({
                   setOpenGroups((prev) =>
                     prev.includes(item.id)
                       ? prev.filter((id) => id !== item.id)
-                      : [...prev, item.id]
+                      : [item.id]
                   );
                 }}
                 className={cn(
@@ -187,14 +187,14 @@ function SidebarTree({
                         aria-current={isChildActive ? 'page' : undefined}
                         aria-disabled={isLocked ? true : undefined}
                         className={cn(
-                          'w-full rounded-lg justify-start text-left transition-all h-10 px-3',
+                          'w-full rounded-lg justify-start text-left transition-colors min-h-11 px-2',
                           isChildActive
                             ? 'bg-blue-600 text-white font-medium shadow-xs'
                             : 'text-slate-200 hover:text-white hover:bg-white/10'
                         )}
                       >
                         <ChildIcon className="h-4 w-4 shrink-0" />
-                        <span className="ml-3 flex-1 text-sm text-left truncate">
+                        <span className="ml-2 min-w-0 flex-1 whitespace-normal text-sm text-left">
                           {t(child.label)}
                         </span>
                         {isLocked && (
@@ -317,11 +317,7 @@ export default function EnterpriseSidebar({
     getCompactViewport,
     getServerCompactViewport
   );
-  const [openGroups, setOpenGroups] = useState<string[]>([
-    'overview-group',
-    'reputation-group',
-    'product-edit-group',
-  ]);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
 
   const navItems = useMemo(
     () =>
@@ -336,9 +332,7 @@ export default function EnterpriseSidebar({
     const activeParent = navItems.find((item) =>
       item.children?.some((child) => child.id === activeTab)
     );
-    if (!activeParent) return;
-
-    setOpenGroups((prev) => (prev.includes(activeParent.id) ? prev : [...prev, activeParent.id]));
+    setOpenGroups(activeParent ? [activeParent.id] : []);
   }, [activeTab, navItems]);
 
   const handleTabChange = (tab: string) => {
@@ -364,7 +358,7 @@ export default function EnterpriseSidebar({
 
     return (
       <div className="flex h-full flex-col bg-[hsl(var(--dashboard-rail))] pb-[var(--safe-area-inset-bottom)] text-white">
-        <div className="flex min-h-[72px] items-center justify-between gap-2 border-b border-white/10 px-3 py-3">
+        <div className="flex min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <div
               className={cn(
@@ -381,7 +375,7 @@ export default function EnterpriseSidebar({
 
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
           <SidebarTree
             items={mainNavItems}
             activeTab={activeTab}
@@ -396,9 +390,8 @@ export default function EnterpriseSidebar({
             lockedTabIds={lockedTabIds}
             onLockedTabClick={lockedTabIds ? handleLockedTabClick : undefined}
           />
-        </div>
 
-        <div className="border-t border-white/10 p-3 flex flex-col gap-2">
+        <div className="mt-2 border-t border-white/10 py-2 flex flex-col gap-1">
           {settingsItem && (
             <SidebarTree
               items={[settingsItem]}
@@ -481,6 +474,7 @@ export default function EnterpriseSidebar({
           </Button>
 
 
+        </div>
         </div>
       </div>
     );

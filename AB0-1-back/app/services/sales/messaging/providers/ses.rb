@@ -90,8 +90,7 @@ module Sales
           participants = email_message.participants.group_by(&:participant_type)
           to = participants['to'].present? ? participants['to'].map(&:email) : [email_message.to_email].compact_blank
           cc = participants['cc'].to_a.map(&:email)
-          unsubscribe_token = ::Sales::Messaging::UnsubscribeToken.generate(email_message)
-          unsubscribe_url = tracking_url("/t/email/unsubscribe/#{unsubscribe_token}")
+          unsubscribe = ::Sales::Messaging::UnsubscribeHeaders.for(email_message)
 
           # Suporte a threading e reply-to determinístico
           parent = email_message.parent_email_message if email_message.respond_to?(:parent_email_message)
@@ -106,8 +105,8 @@ module Sales
             "Subject: #{encoded_header(email_message.subject)}",
             ("In-Reply-To: #{parent_rfc}" if parent_rfc.present?),
             ("References: #{parent_rfc}" if parent_rfc.present?),
-            "List-Unsubscribe: <#{unsubscribe_url}>",
-            'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+            "List-Unsubscribe: #{unsubscribe['List-Unsubscribe']}",
+            "List-Unsubscribe-Post: #{unsubscribe['List-Unsubscribe-Post']}",
             'MIME-Version: 1.0',
             "Content-Type: multipart/mixed; boundary=\"#{mixed_boundary}\""
           ].compact

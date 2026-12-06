@@ -6,6 +6,7 @@ import { Company } from "@/lib/api";
 import { trackCTAClick } from "@/lib/analytics/track-cta";
 import { useHoverIntent } from "@/lib/analytics/hooks/useIntentTracking";
 import { cn } from "@/lib/utils";
+import OutboundWebsiteButton from "@/components/company/OutboundWebsiteButton";
 
 interface CompanyContactCardProps {
   company: Company;
@@ -128,13 +129,12 @@ export default function CompanyContactCard({
                 <Globe className="h-[18px] w-[18px]" />
               </div>
               <div className="flex flex-col min-w-0 flex-1">
-                <a
-                  href={`/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=profile`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs sm:text-[13px] font-bold text-slate-900 hover:text-blue-700 transition-colors inline-flex items-center truncate max-w-full"
+                <OutboundWebsiteButton
+                  companyId={company.id}
+                  sourceContext="profile"
+                  className="text-xs sm:text-[13px] font-bold text-slate-900 hover:text-blue-700 transition-colors inline-flex items-center truncate max-w-full text-left cursor-pointer"
                   title={company.website}
-                  onClick={async () => {
+                  onTrackClick={async () => {
                     await trackCTAClick({
                       ctaType: "website",
                       ctaLocation: "sidebar",
@@ -144,7 +144,7 @@ export default function CompanyContactCard({
                   }}
                 >
                   <span className="truncate">{formatUrl(company.website)}</span>
-                </a>
+                </OutboundWebsiteButton>
                 <span className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5 truncate">
                   Website
                 </span>

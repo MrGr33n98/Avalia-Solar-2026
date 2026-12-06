@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class EmailTemplatesController < BaseController
+        sales_access_policy
         def index
           scope = scoped_templates
                   .search_by_q(params[:q])

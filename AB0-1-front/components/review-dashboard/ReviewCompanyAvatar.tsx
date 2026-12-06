@@ -15,7 +15,7 @@ export function ReviewCompanyAvatar({ name, logoUrl, size = 'md' }: ReviewCompan
   return (
     <span
       className={
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#DDE5EF] bg-[#F4F7FB] font-semibold text-[#17468D] ' +
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-muted font-semibold text-primary ' +
         (size === 'sm' ? 'h-9 w-9 text-[10px]' : 'h-11 w-11 text-xs')
       }
       aria-label={'Empresa: ' + name}

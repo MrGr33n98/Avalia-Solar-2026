@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import WorkspaceFrame from '@/components/sales/campaigns/WorkspaceFrame';
@@ -8,6 +9,7 @@ import { Plus, Users, Trash2, RefreshCw, ListFilter, Upload, Search, ChevronRigh
 import { fetchContactLists, createContactList, deleteContactList, ContactList } from '@/lib/api-campaigns';
 
 export default function ContactListsPage() {
+  const { t } = useDashboardCopy();
   const [lists, setLists] = useState<ContactList[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -125,7 +127,7 @@ export default function ContactListsPage() {
               className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
             >
               <option value="all">Todas as listas</option>
-              <option value="true">Ativas</option>
+              <option value="true">{t('Ativas')}</option>
               <option value="false">Arquivadas</option>
             </select>
           </div>

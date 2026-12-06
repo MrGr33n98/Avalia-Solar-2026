@@ -2,7 +2,7 @@
 
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { PRODUCT_LABELS } from '@/lib/i18n/product-labels';
-import LocalizedContentPreview from '@/components/i18n/LocalizedContentPreview';
+import { useLocalizedContent } from '@/hooks/useLocalizedContent';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -27,7 +27,10 @@ import type {
 } from '@/lib/api';
 import { buildCategoryPath, buildCompanyPath, buildProductPath } from '@/lib/slug';
 import { openQuoteWizard } from '@/lib/quote-wizard';
+import { formatProductSpecificationValue } from '@/lib/product-specifications';
+import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
+import { FavoriteButton } from '@/components/favorites/FavoriteButton';
 import { cn } from '@/lib/utils';
 import { canUsePaidConversion } from '@/lib/feature-access';
 import { normalizeReviewList } from '@/lib/reviews/normalizeReviewList';
@@ -96,12 +99,6 @@ function normalizePrice(price: Product['price']) {
   if (typeof price === 'number') return price;
   const parsed = Number(price || 0);
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function normalizeSpecValue(value: unknown) {
-  if (Array.isArray(value)) return value.join(', ');
-  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
-  return String(value ?? '-');
 }
 
 function getCompanyAggregate(
@@ -395,6 +392,9 @@ export default function ProductDetailClient({
   relatedProducts,
 }: ProductDetailClientProps) {
   const { locale } = useLocale();
+  const localizedFields = useLocalizedContent({ resource: 'products', id: product.id });
+  const shortDescription = localizedFields?.short_description || product.short_description;
+  const description = localizedFields?.description || product.description;
   const labels = PRODUCT_LABELS[process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' ? locale : 'pt-BR'];
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -425,6 +425,10 @@ export default function ProductDetailClient({
   const canRequestQuote = quoteCompany ? canUsePaidConversion(quoteCompany, 'quote') : false;
   const summary = reviewsData?.summary || getCompanyAggregate(company, categoryId);
   const criteriaEntries = Object.entries(summary?.criteria_breakdown || {}).slice(0, 6);
+  const authorizedSuppliers = useMemo(
+    () => getAuthorizedProductSuppliers(product.company_relationships),
+    [product.company_relationships]
+  );
 
   const compatibilityCompanies = useMemo(() => {
     const items = new Map<string, { label: string; path?: string; verified: boolean }>();
@@ -643,14 +647,21 @@ export default function ProductDetailClient({
                   </div>
 
                   <div className="space-y-3">
-                    <h1 
-                      className="text-[20px] font-medium leading-[1.35] text-[var(--color-text-primary)]"
-                      onCopy={onCopyTitle}
-                    >
-                      {product.name}
-                    </h1>
-                    {product.short_description ? <p className={labelClass}>{product.short_description}</p> : null}
-                    <LocalizedContentPreview resource="products" id={product.id} />
+                    <div className="flex items-start justify-between gap-3">
+                      <h1
+                        className="flex-1 text-[20px] font-medium leading-[1.35] text-[var(--color-text-primary)]"
+                        onCopy={onCopyTitle}
+                      >
+                        {product.name}
+                      </h1>
+                      <FavoriteButton
+                        favoritableType="Product"
+                        favoritableId={product.id}
+                        loadStatusOnMount
+                        source="product_detail"
+                      />
+                    </div>
+                    {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -717,7 +728,7 @@ export default function ProductDetailClient({
                   <div className="space-y-8">
                     <div className="space-y-4">
                       <p className="whitespace-pre-wrap text-[13px] leading-[1.8] text-[var(--color-text-secondary)]">
-                          {product.description || labels.noDescription}
+                          {description || labels.noDescription}
                         </p>
 
                         <div className="space-y-3">
@@ -885,6 +896,37 @@ export default function ProductDetailClient({
                     ) : null}
                   </div>
                 ) : null}
+
+                {activeTab === 'specifications' ? (
+                  product.specs?.length ? (
+                    <div className="space-y-3">
+                      <h3 className="text-[15px] font-medium text-[var(--color-text-primary)]">
+                        {labels.specifications}
+                      </h3>
+                      <dl
+                        className="grid gap-3 sm:grid-cols-2"
+                        onMouseEnter={onSpecsEnter}
+                        onMouseLeave={onSpecsLeave}
+                      >
+                        {product.specs.map((specification) => (
+                          <div
+                            key={specification.key}
+                            className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3"
+                          >
+                            <dt className={hintClass}>{specification.label}</dt>
+                            <dd className="mt-2 text-[13px] font-medium text-[var(--color-text-primary)]">
+                              {formatProductSpecificationValue(specification.value, locale)}
+                              {specification.unit ? ` ${specification.unit}` : ''}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p className={hintClass}>{labels.specificationsNoSource}</p>
+                    </div>
+                  ) : (
+                    <p className={labelClass}>{labels.noSpecifications}</p>
+                  )
+                ) : null}
               </div>
             </section>
 
@@ -1050,6 +1092,56 @@ export default function ProductDetailClient({
               </div>
             </SidebarCard>
 
+            {authorizedSuppliers.length > 0 ? (
+              <SidebarCard title={labels.suppliers}>
+                <ul className="space-y-3">
+                  {authorizedSuppliers.map((relationship) => (
+                    <li
+                      key={relationship.company_id}
+                      className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3"
+                    >
+                      <Link
+                        href={buildCompanyPath(
+                          relationship.company_slug,
+                          relationship.company_name,
+                          relationship.company_id
+                        )}
+                        className="text-[13px] font-medium text-[var(--color-text-primary)] hover:underline"
+                      >
+                        {relationship.company_name}
+                      </Link>
+                      <p className={hintClass}>
+                        {relationship.relationship_type === 'distributor'
+                          ? labels.distributor
+                          : relationship.relationship_type === 'reseller'
+                            ? labels.reseller
+                            : labels.authorizedPartner}
+                      </p>
+                      {relationship.offers.length > 0 ? (
+                        <ul className="mt-2 space-y-1" aria-label={`${labels.offerPrice}: ${relationship.company_name}`}>
+                          {relationship.offers.map((offer) => (
+                            <li
+                              key={offer.id}
+                              className="flex items-center justify-between gap-2 text-[12px]"
+                            >
+                              <span className={labelClass}>{labels.offerPrice}</span>
+                              <span className="font-medium text-[var(--color-text-primary)]">
+                                {typeof offer.price === 'number' && Number.isFinite(offer.price)
+                                  ? formatCurrency(offer.price)
+                                  : labels.askPrice}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={cn(hintClass, 'mt-2')}>{labels.noActiveOffers}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </SidebarCard>
+            ) : null}
+
             <SidebarCard title={labels.reviews}>
               <div className="space-y-4">
                 <div className="flex items-end gap-3">
@@ -1098,49 +1190,6 @@ export default function ProductDetailClient({
           </div>
         </div>
       )}
-
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'Product',
-            name: product.name,
-            description: product.description,
-            image: galleryImages,
-            sku: product.sku,
-            brand: {
-              '@type': 'Brand',
-              name: company?.name || product.company?.name,
-            },
-            offers: {
-              '@type': 'Offer',
-              priceCurrency: 'BRL',
-              ...(priceAvailable ? { price: priceValue } : {}),
-              availability: isActive
-                ? 'https://schema.org/InStock'
-                : 'https://schema.org/OutOfStock',
-              seller: {
-                '@type': 'Organization',
-                name: company?.name || product.company?.name,
-              },
-            },
-            aggregateRating: summary
-              ? {
-                  '@type': 'AggregateRating',
-                  ratingValue: summary.average_rating,
-                  reviewCount: summary.total_reviews,
-                }
-              : undefined,
-            additionalProperty: (product.specs || []).map((spec) => ({
-              '@type': 'PropertyValue',
-              name: spec.label,
-              value: normalizeSpecValue(spec.value),
-              unitCode: spec.unit,
-            })),
-          }),
-        }}
-      />
 
       <ProductReviewModal
         isOpen={isReviewModalOpen}

@@ -1,0 +1,211 @@
+/* Estilos só dos widgets v1 (search, profile, compare, reputation, categories, storefront).
+   Ficam fora de tokens.css para não pesar nos bundles do SDK v2, que não usam estas classes
+   e devem manter o alvo de otimização de 120 KiB gzip por entrada. */
+.as-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.as-wrap {
+  flex-wrap: wrap;
+}
+
+.as-between {
+  justify-content: space-between;
+}
+
+.as-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* `anywhere` reduzia a largura mínima a 1 caractere e quebrava nomes letra a letra em
+   tabelas e flex. `break-word` só quebra a palavra que não cabe sozinha na linha. */
+.as-break {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.as-title-lg {
+  margin: 0;
+  font: 600 var(--as-type-heading-2) var(--as-font);
+}
+
+.as-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.as-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--as-space-2);
+}
+
+.as-grid-categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.as-filter-bar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.as-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--as-radius-sm);
+  border: 1px solid var(--as-border);
+  background: var(--as-bg);
+  color: var(--as-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.as-btn-primary {
+  background: var(--as-brand-primary);
+  border-color: var(--as-brand-primary);
+  color: #ffffff;
+}
+
+.as-btn-primary:hover:not(:disabled) {
+  background: var(--as-brand-primary-hover);
+  border-color: var(--as-brand-primary-hover);
+}
+
+.as-btn-secondary:hover:not(:disabled) {
+  background: var(--as-bg-muted);
+}
+
+.as-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--as-brand-link);
+  min-height: 36px;
+  padding: 0 8px;
+}
+
+.as-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.as-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--as-border);
+  background: var(--as-bg);
+  color: var(--as-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.as-badge-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--as-brand-green-soft);
+  color: var(--as-brand-green);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.as-badge-unverified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--as-bg-muted);
+  color: var(--as-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.as-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+}
+
+.as-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 420px;
+}
+
+.as-table th,
+.as-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--as-border-subtle);
+  text-align: left;
+  vertical-align: top;
+  font-size: 13px;
+  min-width: 120px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.as-table[data-count="2"] {
+  min-width: 0;
+  table-layout: fixed;
+}
+.as-table[data-count="2"] :is(th,td) {
+  min-width: 0;
+  padding: 6px;
+}
+.as-table[data-count="2"] th:first-child {
+  width: 25%;
+}
+.as-table th[scope="row"] {
+  width: 132px;
+  font-weight: 600;
+  color: var(--as-text-muted);
+  background: var(--as-bg-subtle);
+}
+
+.as-bar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--as-bg-muted);
+  overflow: hidden;
+}
+
+.as-bar-fill {
+  height: 100%;
+  background: var(--as-brand-primary);
+  border-radius: 999px;
+}
+
+.as-source-note {
+  padding-top: 8px;
+  border-top: 1px solid var(--as-border-subtle);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--as-text-subtle);
+}

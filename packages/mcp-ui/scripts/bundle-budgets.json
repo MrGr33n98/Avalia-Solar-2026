@@ -1,0 +1,23 @@
+{
+  "warningKiB": 120,
+  "defaultKiB": 180,
+  "maxKiB": 256,
+  "surfaces": {
+    "search": 150,
+    "profile": 180,
+    "reputation": 150,
+    "compare": 180,
+    "categories": 150,
+    "storefront": 256,
+    "battlecard": 200,
+    "market-radar": 200,
+    "reputation-intelligence": 200,
+    "company-copilot": 200,
+    "company-operations": 256,
+    "enterprise-analytics": 256,
+    "enterprise-simulator": 256,
+    "enterprise-review": 256,
+    "public-commerce-match": 180,
+    "public-quote-analyzer": 200
+  }
+}

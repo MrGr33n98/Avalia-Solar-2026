@@ -16,11 +16,7 @@ interface ProjectJourneyStepperProps {
   steps: BuyerProjectStep[];
 }
 
-/**
- * Faixa de etapas: 320–389px usa rolagem local; a partir de 390px
- * mostra as cinco etapas resumidas sem cortar o texto.
- * Mantém o nome completo na árvore de acessibilidade.
- */
+/** Connected compact journey; only the rail may scroll on narrow containers. */
 export function ProjectJourneyStepper({ steps }: ProjectJourneyStepperProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLLIElement>(null);
@@ -45,9 +41,9 @@ export function ProjectJourneyStepper({ steps }: ProjectJourneyStepperProps) {
       aria-label="Etapas do projeto"
       data-testid="buyer-project-stepper"
       tabIndex={0}
-      className="w-full overflow-x-auto overscroll-x-contain pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 min-[390px]:overflow-x-visible"
+      className="w-full overflow-x-auto overscroll-x-contain pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
     >
-      <ol className="flex w-max gap-1.5 min-[390px]:grid min-[390px]:w-full min-[390px]:grid-cols-5 sm:gap-2">
+      <ol className="grid w-full min-w-[280px] grid-cols-5 items-start">
         {steps.map((step) => (
           <li
             key={step.id}
@@ -55,18 +51,18 @@ export function ProjectJourneyStepper({ steps }: ProjectJourneyStepperProps) {
             aria-current={step.active ? 'step' : undefined}
             aria-label={`${step.label} — ${step.done ? 'concluída' : step.active ? 'etapa atual' : 'pendente'}`}
             className={cn(
-              'flex min-h-[58px] w-[82px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-center min-[390px]:w-auto min-[390px]:min-w-0 sm:min-h-[64px]',
+              'relative flex min-h-[44px] min-w-0 flex-col items-center justify-start gap-1 pt-0.5 text-center after:absolute after:left-1/2 after:top-[13px] after:h-px after:w-full last:after:hidden',
               step.active
-                ? 'border-blue-600 bg-blue-50/70 text-blue-700'
+                ? 'text-blue-700 after:bg-slate-200'
                 : step.done
-                  ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
-                  : 'border-slate-200 bg-slate-50/60 text-slate-600'
+                  ? 'text-emerald-800 after:bg-emerald-500'
+                  : 'text-slate-600 after:bg-slate-200'
             )}
           >
             <span
               aria-hidden="true"
               className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold leading-none sm:h-6 sm:w-6',
+                'relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold leading-none ring-4 ring-white',
                 step.active
                   ? 'bg-blue-600 text-white'
                   : step.done
@@ -76,11 +72,8 @@ export function ProjectJourneyStepper({ steps }: ProjectJourneyStepperProps) {
             >
               {step.done ? <Check className="h-3 w-3" strokeWidth={2.5} /> : step.id}
             </span>
-            <span className="block w-full text-[10px] font-semibold leading-3.5 [overflow-wrap:anywhere] sm:hidden">
+            <span aria-hidden="true" className="block whitespace-nowrap text-[10px] font-semibold leading-4 sm:text-xs">
               {step.shortLabel}
-            </span>
-            <span className="hidden w-full text-xs font-medium leading-4 [overflow-wrap:anywhere] sm:block">
-              {step.label}
             </span>
           </li>
         ))}

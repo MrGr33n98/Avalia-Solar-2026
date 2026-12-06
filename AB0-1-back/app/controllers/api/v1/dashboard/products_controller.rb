@@ -22,19 +22,23 @@ module Api
           product = current_company.products.new(product_params)
           product.status = 'draft' if product.status.blank?
 
-          if product.save
-            render json: { product: product_payload(product) }, status: :created
-          else
-            render json: { errors: product.errors.full_messages }, status: :unprocessable_entity
+          Product.transaction do
+            product.save!
+            upsert_specs(product)
           end
+          render json: { product: product_payload(product) }, status: :created
+        rescue ActiveRecord::RecordInvalid, ArgumentError => e
+          render_product_validation_error(e)
         end
 
         def update
-          if @product.update(product_params)
-            render json: { product: product_payload(@product) }
-          else
-            render json: { errors: @product.errors.full_messages }, status: :unprocessable_entity
+          Product.transaction do
+            @product.update!(product_params)
+            upsert_specs(@product)
           end
+          render json: { product: product_payload(@product) }
+        rescue ActiveRecord::RecordInvalid, ArgumentError => e
+          render_product_validation_error(e)
         end
 
         # Arquivamento é reversível e preserva a integridade de cotações,
@@ -121,6 +125,27 @@ module Api
           )
           sanitized.delete(:image_url) if sanitized[:image_url].to_s.start_with?('blob:')
           sanitized
+        end
+
+        def upsert_specs(product)
+          specs = specifications_params
+          return if specs.blank?
+
+          ProductSpecifications::UpsertService.call(product: product, specs_payload: specs)
+        end
+
+        def specifications_params
+          specs = params[:specifications].presence || params.dig(:product, :specifications)
+          return [] if specs.blank?
+
+          ActionController::Parameters.new(specifications: specs).permit(
+            specifications: [:key, :product_type, :value, :value_number, :value_boolean, { value_json: {} }]
+          )[:specifications] || []
+        end
+
+        def render_product_validation_error(error)
+          messages = error.respond_to?(:record) ? error.record.errors.full_messages : []
+          render json: { errors: messages.presence || [error.message] }, status: :unprocessable_entity
         end
 
         def product_payload(product)

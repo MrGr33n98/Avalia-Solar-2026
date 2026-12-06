@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useMemo, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -372,6 +373,7 @@ const OptimizedChart: React.FC<OptimizedChartProps> = ({
 // ============================================
 
 export const EnhancedDashboard: React.FC = () => {
+  const { t } = useDashboardCopy();
   const [refreshing, setRefreshing] = useState(false);
   const queryClient = useQueryClient();
 
@@ -477,7 +479,7 @@ export const EnhancedDashboard: React.FC = () => {
       {/* Main Metrics */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         <EnhancedMetricCard
-          title="Empresas"
+          title={t('Empresas')}
           value={dashboardStats?.total_companies.value || 0}
           change={dashboardStats?.total_companies.change || 0}
           label={dashboardStats?.total_companies.label || 'empresas cadastradas'}
@@ -487,7 +489,7 @@ export const EnhancedDashboard: React.FC = () => {
         />
         
         <EnhancedMetricCard
-          title="Avaliações"
+          title={t('Avaliações')}
           value={dashboardStats?.total_reviews.value || 0}
           change={dashboardStats?.total_reviews.change || 0}
           label={dashboardStats?.total_reviews.label || 'avaliações recebidas'}
@@ -497,7 +499,7 @@ export const EnhancedDashboard: React.FC = () => {
         />
         
         <EnhancedMetricCard
-          title="Leads"
+          title={t('Leads')}
           value={dashboardStats?.total_leads.value || 0}
           change={dashboardStats?.total_leads.change || 0}
           label={dashboardStats?.total_leads.label || 'leads gerados'}
@@ -521,9 +523,9 @@ export const EnhancedDashboard: React.FC = () => {
       {/* Charts */}
       <Tabs defaultValue="companies" className="space-y-6">
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="companies">Empresas</TabsTrigger>
-          <TabsTrigger value="reviews">Avaliações</TabsTrigger>
-          <TabsTrigger value="leads">Leads</TabsTrigger>
+          <TabsTrigger value="companies">{t('Empresas')}</TabsTrigger>
+          <TabsTrigger value="reviews">{t('Avaliações')}</TabsTrigger>
+          <TabsTrigger value="leads">{t('Leads')}</TabsTrigger>
           <TabsTrigger value="revenue">Receita</TabsTrigger>
         </TabsList>
         

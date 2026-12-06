@@ -1,0 +1,10 @@
+{
+  "event_id": "550e8400-e29b-41d4-a716-446655440000",
+  "schema_version": 1,
+  "event_name": "product_viewed",
+  "occurred_at": "2026-11-30T12:00:00Z",
+  "source": "web",
+  "product_ids": [1],
+  "market": "BR",
+  "locale": "pt-BR"
+}

@@ -81,6 +81,8 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: test
+      # Exercise localized public routes in E2E only; production flags remain unchanged.
+      I18N_PUBLIC_ROUTES_PREVIEW_ENABLED: "true"
       NEXT_PUBLIC_API_URL: http://backend:3001
       API_URL_INTERNAL: http://backend:3001
       NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY:-}

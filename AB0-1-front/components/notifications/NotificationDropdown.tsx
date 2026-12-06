@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewsFlowCopy } from '@/components/i18n/useReviewsFlowCopy';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -30,6 +31,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   onClose,
   _filterType,
 }) => {
+  const { t } = useReviewsFlowCopy();
   const router = useRouter();
   const { user } = useAuth();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
@@ -142,7 +144,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
               : 'bg-transparent text-slate-600 hover:bg-slate-200/60'
           )}
         >
-          Todas
+          {t('Todas')}
           <span
             className={cn(
               'px-1.5 py-0.2 text-[10px] rounded-full',
@@ -162,7 +164,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
               : 'bg-transparent text-slate-600 hover:bg-slate-200/60'
           )}
         >
-          Não lidas
+          {t('Não lidas')}
           <span
             className={cn(
               'px-1.5 py-0.2 text-[10px] rounded-full',

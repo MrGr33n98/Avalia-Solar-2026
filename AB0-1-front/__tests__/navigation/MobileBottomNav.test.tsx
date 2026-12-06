@@ -79,8 +79,8 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
     mockUnreadMessagesCount = 0;
   });
 
-  describe('Renderização e Estrutura dos 5 Itens conforme Autenticação', () => {
-    it('renderiza os 5 itens com a aba "Entrar" para usuário não autenticado', () => {
+  describe('Renderização e Estrutura dos 4 Itens conforme Autenticação', () => {
+    it('renderiza os 4 itens com a aba "Entrar" para usuário não autenticado', () => {
       mockIsAuthenticated = false;
       render(<MobileBottomNav />);
 
@@ -90,21 +90,24 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       expect(nav).toHaveAttribute('aria-label', 'Navegação principal');
 
       expect(screen.getByTestId('mobile-nav-home')).toBeInTheDocument();
-      expect(screen.getByTestId('mobile-nav-companies')).toBeInTheDocument();
-      expect(screen.getByTestId('mobile-nav-search')).toBeInTheDocument();
+      expect(screen.getByTestId('mobile-nav-explore')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-compare')).toBeInTheDocument();
       expect(screen.getByTestId('mobile-nav-login')).toBeInTheDocument();
       expect(screen.queryByTestId('mobile-nav-messages')).not.toBeInTheDocument();
 
+      // Empresas, Produtos e Buscar foram consolidados em Explorar (/search com abas) e no menu ☰.
+      expect(screen.queryByTestId('mobile-nav-companies')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mobile-nav-products')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mobile-nav-search')).not.toBeInTheDocument();
+
       expect(screen.getByText('Início')).toBeInTheDocument();
-      expect(screen.getByText('Empresas')).toBeInTheDocument();
-      expect(screen.getByText('Buscar')).toBeInTheDocument();
+      expect(screen.getByText('Explorar')).toBeInTheDocument();
       expect(screen.getByText('Comparar')).toBeInTheDocument();
       expect(screen.getByText('Entrar')).toBeInTheDocument();
       expect(screen.queryByText('Mensagens')).not.toBeInTheDocument();
     });
 
-    it('renderiza os 5 itens com a aba "Mensagens" para usuário autenticado', () => {
+    it('renderiza os 4 itens com a aba "Mensagens" para usuário autenticado', () => {
       mockIsAuthenticated = true;
       render(<MobileBottomNav />);
 
@@ -120,16 +123,29 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       mockPathname = '/';
       const { rerender } = render(<MobileBottomNav />);
       expect(screen.getByTestId('mobile-nav-home')).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByTestId('mobile-nav-companies')).not.toHaveAttribute('aria-current');
+      expect(screen.getByTestId('mobile-nav-explore')).not.toHaveAttribute('aria-current');
 
-      mockPathname = '/companies';
-      rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-companies')).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByTestId('mobile-nav-home')).not.toHaveAttribute('aria-current');
+      // Explorar representa empresas, produtos e a busca
+      for (const path of [
+        '/companies',
+        '/companies/solar-prime',
+        '/products/example-product',
+        '/en/products/example-product',
+        '/search',
+        '/categories',
+        '/categories/energia-solar',
+        '/en/categories',
+      ]) {
+        mockPathname = path;
+        rerender(<MobileBottomNav />);
+        expect(screen.getByTestId('mobile-nav-explore')).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByTestId('mobile-nav-home')).not.toHaveAttribute('aria-current');
+      }
 
-      mockPathname = '/search';
+      mockPathname = '/en/products/compare';
       rerender(<MobileBottomNav />);
-      expect(screen.getByTestId('mobile-nav-search')).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByTestId('mobile-nav-explore')).not.toHaveAttribute('aria-current');
+      expect(screen.getByTestId('mobile-nav-compare')).toHaveAttribute('aria-current', 'page');
 
       mockPathname = '/compare';
       rerender(<MobileBottomNav />);
@@ -144,6 +160,39 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
       rerender(<MobileBottomNav />);
       expect(screen.getByTestId('mobile-nav-login')).toHaveAttribute('aria-current', 'page');
     });
+
+    it('posiciona a lente de vidro no item ativo e a oculta quando nenhum item está ativo', () => {
+      mockPathname = '/companies';
+      const { rerender } = render(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-lens')).toHaveStyle({ left: '25%' });
+
+      mockPathname = '/compare';
+      rerender(<MobileBottomNav />);
+      expect(screen.getByTestId('mobile-nav-lens')).toHaveStyle({ left: '50%' });
+
+      mockPathname = '/about';
+      rerender(<MobileBottomNav />);
+      expect(screen.queryByTestId('mobile-nav-lens')).not.toBeInTheDocument();
+    });
+  });
+
+  it.each(['/categories', '/categories/', '/en/categories', '/products', '/search', '/compare'])('keeps four glass destinations and no assistant slot on %s', (path) => {
+    mockPathname = path;
+    for (const authenticated of [false, true]) {
+      mockIsAuthenticated = authenticated;
+      const { unmount } = render(<MobileBottomNav />);
+      const nav = screen.getByTestId('mobile-bottom-nav');
+      const grid = nav.querySelector('.grid-cols-4');
+      expect(grid).not.toBeNull();
+      expect(grid!.querySelectorAll('[data-testid^="mobile-nav-"]:is(a,button)')).toHaveLength(4);
+      expect(screen.queryByTestId('category-assistant-slot')).not.toBeInTheDocument();
+      expect(screen.getByTestId(authenticated ? 'mobile-nav-messages' : 'mobile-nav-login')).toBeInTheDocument();
+      expect(nav).toHaveClass('glass-surface', 'backdrop-blur-[18px]', 'backdrop-saturate-[1.8]', 'rounded-full');
+      const lens = screen.getByTestId('mobile-nav-lens');
+      expect(lens).toHaveClass('w-1/4', 'transition-[left]', 'duration-[380ms]', 'motion-reduce:transition-none');
+      expect(lens).toHaveStyle({ left: path === '/compare' ? '50%' : '25%' });
+      unmount();
+    }
   });
 
   describe('Badges Reais e Contadores', () => {
@@ -190,12 +239,12 @@ describe('MobileBottomNav (PWA Mobile Public Navigation)', () => {
   });
 
   describe('Zero Dead Actions (Tratamento de Cliques)', () => {
-    it('ao clicar em Buscar fora de /search, navega para /search', () => {
+    it('ao clicar em Explorar fora de /search, navega para /search (abas Empresas, Produtos e Avaliações)', () => {
       mockPathname = '/';
       render(<MobileBottomNav />);
 
-      const searchButton = screen.getByTestId('mobile-nav-search');
-      fireEvent.click(searchButton);
+      const exploreButton = screen.getByTestId('mobile-nav-explore');
+      fireEvent.click(exploreButton);
 
       expect(mockPush).toHaveBeenCalledWith('/search');
     });

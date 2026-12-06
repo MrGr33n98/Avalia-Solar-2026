@@ -7,24 +7,13 @@ class Api::V1::ProductsController < Api::V1::BaseController
             .preload(:brand, :company, :categories, company_products: :product_offers, images_attachments: :blob)
             .where(status: ::Product.statuses[:active])
 
-    if params[:company_id].present?
-      company_id = params[:company_id].to_i
-      scope = scope.left_joins(:company_products)
-                   .where('(company_products.company_id = :company_id AND company_products.status = :cp_active) OR products.company_id = :company_id',
-                          company_id: company_id, cp_active: 'active')
-                   .distinct
-    end
-    scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
-    scope = scope.where(featured: ActiveModel::Type::Boolean.new.cast(params[:featured])) if params.key?(:featured)
-    scope = scope.where('products.price >= ?', params[:price_min].to_d) if params[:price_min].present?
-    scope = scope.where('products.price <= ?', params[:price_max].to_d) if params[:price_max].present?
+    scope = apply_catalog_filters(scope)
 
-    if params[:q].present?
-      scope = LocalizedContent::ProductSearch.apply(scope, query: params[:q], locale: params[:locale])
+    if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
+      return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
     end
-
-    if params[:category_id].present?
-      scope = scope.joins(:categories).where(categories: { id: params[:category_id] }).distinct
+    if technical_filters_enabled?
+      scope = ProductSpecifications::FilterQuery.call(scope, family: params[:product_type], filters: params[:specs])
     end
 
     scope = case params[:sort]
@@ -48,6 +37,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
       data: LocalizedContent::ProductPresenter.call(paginated, locale: params[:locale], include_specs: include_specs),
       meta: { total: total, page: page, per_page: per_page, total_pages: total_pages }
     }
+  rescue ProductSpecifications::FilterQuery::InvalidFilter => e
+    render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
   rescue StandardError => e
     Rails.logger.error("Products error: #{e.message}")
     track_catalog_error(e, action: 'index')
@@ -107,6 +98,24 @@ class Api::V1::ProductsController < Api::V1::BaseController
   def filters
     active_products = Product.where(status: Product.statuses[:active])
     templates = SpecTemplate.filterable.order(product_type: :asc, seo_weight: :desc)
+    if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
+      return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
+    end
+    if technical_filters_enabled? && (params.key?(:product_type) || params.key?(:specs))
+      context = apply_catalog_filters(active_products)
+      selected = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
+      facets = ProductSpecifications::FacetQuery.call(context, family: params[:product_type], filters: params[:specs])
+      response.headers['Cache-Control'] = 'no-store'
+      return render json: {
+        technical_filters_enabled: true,
+        filters: facets,
+        categories: product_categories_payload(active_products),
+        companies: product_companies_payload(active_products),
+        brands: product_brands_payload(active_products),
+        price_range: { min: selected.minimum(:price), max: selected.maximum(:price) },
+        total: selected.distinct.count(:id)
+      }
+    end
     payload = templates.map do |tmpl|
       specs_scope = ProductSpecification
                     .joins(:product)
@@ -135,6 +144,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
     end
 
     render json: {
+      technical_filters_enabled: technical_filters_enabled?,
       filters: payload,
       categories: product_categories_payload(active_products),
       companies: product_companies_payload(active_products),
@@ -144,6 +154,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
         max: active_products.maximum(:price)&.to_f || 0
       }
     }
+  rescue ProductSpecifications::FilterQuery::InvalidFilter => e
+    render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
   rescue StandardError => e
     Rails.logger.error("[Products#filters] #{e.message}")
     track_catalog_error(e, action: 'filters')
@@ -152,29 +164,8 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   # GET /api/v1/products/compare?ids[]=1&ids[]=2
   def compare
-    ids = Array(params[:ids]).map(&:to_i).uniq
-    return render json: { error: 'ids obrigatorios' }, status: :bad_request if ids.empty?
-
-    products = Product.includes(product_specifications: :spec_template, categories: [], company: []).where(id: ids)
-    comparable_templates = SpecTemplate.comparable
-
-    comparisons = comparable_templates.map do |tmpl|
-      {
-        key: tmpl.key,
-        label: tmpl.label,
-        unit: tmpl.unit,
-        type: tmpl.value_type,
-        values: products.map do |product|
-          spec = product.product_specifications.detect { |ps| ps.spec_template_id == tmpl.id }
-          { product_id: product.id, value: spec&.value }
-        end
-      }
-    end
-
-    render json: {
-      products: products.map { |p| p.as_json(include_specs: true) },
-      comparisons: comparisons
-    }
+    result = ProductComparisonService.call(params[:ids])
+    render json: result.fetch(:body), status: result.fetch(:status)
   rescue StandardError => e
     Rails.logger.error("[Products#compare] #{e.message}")
     render json: { error: 'Erro ao comparar produtos' }, status: :internal_server_error
@@ -223,6 +214,40 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   private
 
+  def technical_filters_enabled?
+    ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
+  end
+
+  def apply_catalog_filters(scope)
+    if params[:company_id].present?
+      company_id = params[:company_id].to_i
+      scope = scope.left_joins(:company_products)
+                   .where('(company_products.company_id = :company_id AND company_products.status = :cp_active) OR products.company_id = :company_id',
+                          company_id: company_id, cp_active: 'active')
+                   .distinct
+    end
+    scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
+    if params[:supplier_verified] == 'true'
+      scope = scope.where(company_id: Company.where(verified: true).select(:id))
+    end
+    if %w[2 3 4 5].include?(params[:supplier_min_rating].to_s)
+      scope = scope.where(company_id: Company.where('rating_avg >= ?', params[:supplier_min_rating].to_i).select(:id))
+    end
+    scope = scope.where(featured: ActiveModel::Type::Boolean.new.cast(params[:featured])) if params.key?(:featured)
+    scope = scope.where('products.price >= ?', params[:price_min].to_d) if params[:price_min].present?
+    scope = scope.where('products.price <= ?', params[:price_max].to_d) if params[:price_max].present?
+
+    if params[:q].present?
+      scope = LocalizedContent::ProductSearch.apply(scope, query: params[:q], locale: params[:locale])
+    end
+
+    if params[:category_id].present?
+      scope = scope.joins(:categories).where(categories: { id: params[:category_id] }).distinct
+    end
+
+    scope
+  end
+
   def prevent_localized_product_cache
     return unless ENV['LOCALIZED_CONTENT_PRODUCT_API_ENABLED'] == 'true' &&
                   LocalizedContent::Registry::LOCALES.include?(params[:locale])
@@ -231,7 +256,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   def set_product
-    @product = Product.find(params[:id])
+    @product = Product.active_status.find(params[:id])
   end
 
   def product_params

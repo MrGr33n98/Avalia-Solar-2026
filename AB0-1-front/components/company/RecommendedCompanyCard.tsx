@@ -12,6 +12,7 @@ import {
   trackRecommendedCompanyImpression,
   trackRecommendedPrimaryCtaClicked,
 } from '@/lib/analytics/recommendations';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 type RecommendedCompanyCardProps = {
   company: RecommendationItem;
@@ -19,6 +20,7 @@ type RecommendedCompanyCardProps = {
 };
 
 export default function RecommendedCompanyCard({ company, meta }: RecommendedCompanyCardProps) {
+  const { t, formatRating, localizeResponse } = useHomeCopy();
   const cardRef = useRef<HTMLDivElement>(null);
   const impressionTracked = useRef<boolean>(false);
 
@@ -92,10 +94,12 @@ export default function RecommendedCompanyCard({ company, meta }: RecommendedCom
   const ratingAvg = company.rating?.average;
   const ratingCount = company.rating?.count ?? 0;
 
-  const responseLabel = company.response_time?.value || company.response_time?.label || 'Tempo de resposta não informado';
-  const projectsLabel = company.projects?.count ? `${company.projects.count}` : (company.projects?.label || 'Não informado');
+  const responseLabel = localizeResponse(company.response_time?.value || company.response_time?.label);
+  const projectsLabel = company.projects?.count
+    ? `${company.projects.count}`
+    : localizeResponse(company.projects?.label || 'Não informado');
 
-  const primaryCtaText = canQuote ? 'Solicitar orçamento' : whatsAppUrl ? 'WhatsApp' : 'Ver perfil';
+  const primaryCtaText = canQuote ? t('Solicitar orçamento') : whatsAppUrl ? 'WhatsApp' : t('Ver perfil');
 
   return (
     <article
@@ -106,7 +110,7 @@ export default function RecommendedCompanyCard({ company, meta }: RecommendedCom
     >
       {/* Header: Logo + Title + Verified + Location */}
       <div className="flex items-start gap-3.5">
-        <Link href={href} className="shrink-0" aria-label={`Ver perfil de ${company.name}`}>
+        <Link href={href} className="shrink-0" aria-label={t('Ver perfil de {name}', { name: company.name })}>
           <CompanyLogo
             logoUrl={company.logo_url}
             name={company.name}
@@ -130,11 +134,11 @@ export default function RecommendedCompanyCard({ company, meta }: RecommendedCom
           <div className="flex items-center justify-center gap-1 font-extrabold text-slate-900">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
             <span className={ratingAvg && ratingAvg > 0 ? '' : 'text-[11px] font-semibold text-slate-500'}>
-              {ratingAvg && ratingAvg > 0 ? ratingAvg.toFixed(1).replace('.', ',') : 'Sem avaliações'}
+              {ratingAvg && ratingAvg > 0 ? formatRating(ratingAvg) : t('Sem avaliações')}
             </span>
           </div>
           <p className="mt-1 text-[11px] font-medium text-slate-400 truncate">
-            {ratingCount > 0 ? `Avaliação (${ratingCount})` : 'Avaliação'}
+            {ratingCount > 0 ? t('Avaliação ({count})', { count: ratingCount }) : t('Avaliação')}
           </p>
         </div>
 
@@ -145,7 +149,7 @@ export default function RecommendedCompanyCard({ company, meta }: RecommendedCom
               {responseLabel}
             </span>
           </div>
-          <p className="mt-1 text-[11px] font-medium text-slate-400 truncate">Resposta média</p>
+          <p className="mt-1 text-[11px] font-medium text-slate-400 truncate">{t('Resposta média')}</p>
         </div>
 
         <div>
@@ -155,7 +159,7 @@ export default function RecommendedCompanyCard({ company, meta }: RecommendedCom
               {projectsLabel}
             </span>
           </div>
-          <p className="mt-1 text-[11px] font-medium text-slate-400 truncate">Projetos</p>
+          <p className="mt-1 text-[11px] font-medium text-slate-400 truncate">{t('Projetos')}</p>
         </div>
       </div>
 

@@ -504,27 +504,27 @@ function MediaGalleryContent({
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 pb-24 px-4 sm:px-6">
+    <div className="mx-auto min-w-0 max-w-[1400px] space-y-[var(--dashboard-section-gap,8px)]">
       
       {/* 1. Header (Breadcrumbs & Actions) */}
       {showHeader && (
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex min-w-0 flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
               <span>Perfil da Empresa</span>
               <ChevronRight className="w-3.5 h-3.5" />
               <span className="text-blue-600 font-bold">Galeria de Mídia</span>
             </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Galeria de Mídia</h1>
+            <h1 className="text-[22px] font-semibold text-[hsl(var(--dashboard-ink))] tracking-tight">Galeria de Mídia</h1>
             <p className="text-xs text-slate-400 font-medium">Gerencie todas as imagens e vídeos da sua empresa em um só lugar.</p>
           </div>
           {controlsVisible && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowFolderDialog(true)}
-                className="h-10 px-4 rounded-xl text-xs font-bold text-slate-600 border-slate-200"
+                className="min-h-11 px-3 rounded-lg text-xs font-semibold text-slate-600 border-slate-200"
               >
                 <FolderPlus className="w-4 h-4 mr-2 text-slate-500" />
                 Adicionar pasta
@@ -541,7 +541,7 @@ function MediaGalleryContent({
                 size="sm"
                 onClick={handleUpload}
                 disabled={isSubmitting}
-                className="h-10 px-5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/10"
+                className="min-h-11 px-3 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/10"
               >
                 <Upload className="w-4 h-4 mr-2" />
                 Enviar arquivos
@@ -552,33 +552,33 @@ function MediaGalleryContent({
       )}
 
       {/* 2. Library Overview Stats Panel */}
-      <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 items-center divide-y sm:divide-y-0 sm:divide-x divide-slate-100 text-center sm:text-left">
+      <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-center text-left">
           <div className="pt-2 sm:pt-0">
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Visão geral da biblioteca</span>
-            <p className="text-xs text-slate-500 leading-tight">Total de arquivos armazenados na sua galeria.</p>
+            <p className="text-xs text-[hsl(var(--dashboard-muted))] leading-tight">Total de arquivos armazenados na sua galeria.</p>
           </div>
-          <div className="pt-4 sm:pt-0 sm:pl-6">
-            <h4 className="text-2xl font-black text-blue-600">{gallery.photos.length}</h4>
-            <span className="text-xs text-slate-500 font-semibold">Imagens</span>
+          <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
+            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-accent))]">{gallery.photos.length}</h4>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Imagens</span>
           </div>
-          <div className="pt-4 sm:pt-0 sm:pl-6">
-            <h4 className="text-2xl font-black text-slate-900">{gallery.videos.length}</h4>
-            <span className="text-xs text-slate-500 font-semibold">Vídeos</span>
+          <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
+            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.videos.length}</h4>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Vídeos</span>
           </div>
-          <div className="pt-4 sm:pt-0 sm:pl-6">
-            <h4 className="text-2xl font-black text-slate-900">{storageStats.used} GB</h4>
-            <span className="text-xs text-slate-500 font-semibold">Armazenamento usado</span>
+          <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
+            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{storageStats.used} GB</h4>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Armazenamento usado</span>
           </div>
         </div>
       </div>
 
       {/* 3. Main Area (Sidebar + File Workspace Grid) */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+      <div className="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-[var(--dashboard-section-gap,8px)] items-start">
         {/* Sidebar */}
-        <div className="md:col-span-3 space-y-6">
+        <div className="lg:col-span-3 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
           {/* Folders List */}
-          <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Pastas</span>
               <button 
@@ -616,7 +616,7 @@ function MediaGalleryContent({
           </div>
 
           {/* Storage Meter */}
-          <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Armazenamento</span>
             <div className="space-y-2">
               <div className="flex justify-between items-center text-xs font-bold">
@@ -641,7 +641,7 @@ function MediaGalleryContent({
         </div>
 
         {/* Main Grid Column */}
-        <div className="md:col-span-9 space-y-4">
+        <div className="lg:col-span-9 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
           {/* File Toolbar */}
           <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
             {/* Search Input */}
@@ -700,7 +700,7 @@ function MediaGalleryContent({
           {/* Files Grid */}
           <AnimatePresence mode="wait">
             {gallery.loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <Skeleton key={i} className="w-full aspect-square rounded-2xl bg-slate-100" />
                 ))}
@@ -710,7 +710,7 @@ function MediaGalleryContent({
                 layout
                 className={cn(
                   viewMode === 'grid' 
-                    ? "grid grid-cols-2 sm:grid-cols-4 gap-4" 
+                    ? "grid grid-cols-2 sm:grid-cols-4 gap-2" 
                     : "flex flex-col gap-2"
                 )}
               >
@@ -872,7 +872,7 @@ function MediaGalleryContent({
                 })}
               </motion.div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-20 bg-white border border-slate-100 rounded-2xl text-center space-y-4 shadow-sm">
+              <div className="flex flex-col items-center justify-center py-6 bg-white border border-slate-100 rounded-xl text-center space-y-2">
                 <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center border text-slate-400">
                   <ImageIcon className="w-6 h-6" />
                 </div>

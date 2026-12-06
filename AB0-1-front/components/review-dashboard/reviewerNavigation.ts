@@ -23,7 +23,7 @@ export interface ReviewerNavItem {
   icon: LucideIcon;
   matchPath: string | string[];
   section: 'main' | 'system';
-  mobilePriority: number; // 1-5 = bottom nav, 6+ = drawer "Mais"
+  mobilePriority: number; // Metadado legado; a distribuição mobile usa primaryMobileIds.
   analyticsKey: string;
   badge?: 'dot' | number;
 }
@@ -165,13 +165,16 @@ const fullReviewerNavItems: ReviewerNavItem[] = [
  * Single source for desktop sidebar, mobile bar/drawer and reviewer avatar menu.
  */
 // Achievements remains part of the core reviewer identity, even in reviews-only mode.
-const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'solutions', 'achievements', 'profile'];
+// Chat (conversas com empresas) fica na barra inferior do PWA mesmo sem a capability
+// comercial: /chat atende o avaliador (role `review`) sem depender de Propostas.
+const REVIEWER_MVP_ORDER = ['dashboard', 'reviews', 'favorites', 'chat', 'solutions', 'achievements', 'profile'];
 // Capability comercial (Spec 034): Propostas e Chat entram sem reativar Creator/Social.
 const BUYER_COMMERCE_MVP_ORDER = [
   'dashboard',
   'proposals',
   'chat',
   'reviews',
+  'favorites',
   'solutions',
   'achievements',
   'profile',
@@ -195,16 +198,15 @@ export const reviewerNavItems: ReviewerNavItem[] = (REVIEWS_ONLY_MVP
             ...item,
             label: 'Detalhes do perfil',
             shortLabel: 'Perfil',
-            // Com Propostas + Chat na barra inferior, Perfil vai para "Mais".
-            mobilePriority: REVIEWS_ONLY_MVP && BUYER_PROPOSALS_ENABLED ? 6 : item.mobilePriority,
           }
         : item);
 
-/** Items para o bottom nav mobile (mobilePriority 1-5 + "Mais") */
-export const mobileBottomNavItems = reviewerNavItems.filter((item) => item.mobilePriority <= 5);
-
-/** Items para o drawer "Mais" no mobile */
-export const mobileDrawerItems = reviewerNavItems.filter((item) => item.mobilePriority > 5);
+/** Dois destinos primários e o acionador Menu; demais capabilities ficam no drawer. */
+const primaryMobileIds = ['dashboard', 'chat'];
+export const mobileBottomNavItems = primaryMobileIds.flatMap((id) =>
+  reviewerNavItems.filter((item) => item.id === id)
+);
+export const mobileDrawerItems = reviewerNavItems.filter((item) => !primaryMobileIds.includes(item.id));
 
 type SearchParamsLike = { get(name: string): string | null } | null | undefined;
 
@@ -222,8 +224,10 @@ export function resolveActiveNavId(
   const ids = new Set(items.map((item) => item.id));
   const inProposals = pathname === PROPOSALS_PATH || pathname.startsWith(`${PROPOSALS_PATH}/`);
   if (inProposals) {
+    // Sem a capability comercial, nenhuma aba representa Propostas (nem a conversa dela).
+    if (!ids.has('proposals')) return null;
     if (searchParams?.get('view') === 'conversation' && ids.has('chat')) return 'chat';
-    if (ids.has('proposals')) return 'proposals';
+    return 'proposals';
   }
   if (pathname === '/chat' || pathname.startsWith('/chat/')) return ids.has('chat') ? 'chat' : null;
   if (pathname === '/review-dashboard' || pathname === '/review-dashboard/') {

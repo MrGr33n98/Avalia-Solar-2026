@@ -60,7 +60,7 @@ export function TemplateEditor({
           : type === 'text'
           ? { html: '<p>Digite o texto do e-mail...</p>', text: 'Digite o texto do e-mail...' }
           : type === 'button'
-          ? { label: 'Clique aqui', url: 'https://avaliasolar.com.br', align: 'left' }
+          ? { label: 'Clique aqui', url: 'https://www.avaliasolar.com.br', align: 'left' }
           : type === 'image'
           ? { url: '', alt: 'Imagem do e-mail' }
           : type === 'spacer'

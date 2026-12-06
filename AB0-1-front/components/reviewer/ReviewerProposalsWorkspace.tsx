@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -349,6 +350,7 @@ function Comparison({ proposals }: { proposals: Lead[] }) {
 }
 
 function Detail({ proposal }: { proposal: Lead }) {
+  const { t } = useDashboardCopy();
   const company = companyOf(proposal);
   const status = statusOf(proposal.status);
   const canChat = company.id !== undefined && company.id !== null;
@@ -418,11 +420,11 @@ function Detail({ proposal }: { proposal: Lead }) {
         </div>
         <dl className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Empresa</dt>
+            <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">{t('Empresa')}</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-900">{company.name}</dd>
           </div>
           <div>
-            <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Status</dt>
+            <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">{t('Status')}</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-900">{status.label}</dd>
           </div>
           <div>
@@ -472,6 +474,7 @@ function Detail({ proposal }: { proposal: Lead }) {
 }
 
 export function ReviewerProposalsWorkspace() {
+  const { t } = useDashboardCopy();
   const dashboard = useOptionalDashboardContext();
   const standalone = useReviewerProposals({ enabled: !dashboard });
   const proposals = dashboard ? dashboard.leads : standalone.proposals;
@@ -530,7 +533,7 @@ export function ReviewerProposalsWorkspace() {
             Jornada de propostas
           </p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
-            Minhas propostas
+            {t('Minhas propostas')}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
             Acompanhe cada solicitação, compare empresas e avance somente quando houver uma proposta
@@ -542,7 +545,7 @@ export function ReviewerProposalsWorkspace() {
           onClick={() => void refetch()}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:border-blue-300 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Atualizar
+          <RefreshCw className="h-4 w-4" aria-hidden="true" /> {t('Atualizar')}
         </button>
       </header>
       {proposals.length === 0 ? (
@@ -588,7 +591,7 @@ export function ReviewerProposalsWorkspace() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.16em] text-blue-600">
-                    Visão geral
+                    {t('Visão geral')}
                   </p>
                   <h2 id="proposals-list-title" className="mt-1 text-xl font-black text-slate-950">
                     Solicitações recebidas

@@ -39,6 +39,7 @@ import { Banner, Category, Company } from '@/lib/api';
 import { buildCategoryNavigationCapabilities } from '@/lib/seo/category-schema';
 import { openQuoteWizard } from '@/lib/quote-wizard';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLocalizedContent } from '@/hooks/useLocalizedContent';
 
 type CategoryBanner = Banner & { company_id?: number | null };
 
@@ -60,7 +61,8 @@ export default function CategoryPageClient({
   const pathname = usePathname();
 
   const slug = initialCategory?.seo_url || initialCategory?.slug || '';
-  const categoryName = initialCategory?.name || '';
+  const localizedFields = useLocalizedContent({ resource: 'categories', id: initialCategory.id });
+  const categoryName = localizedFields?.name || initialCategory?.name || '';
   const categoryId = initialCategory?.id || '';
 
   // Initialise from URL params so filters are shareable / survive back-navigation
@@ -238,6 +240,8 @@ export default function CategoryPageClient({
     sidebarFilters.projectType,
   ].filter(Boolean).length;
 
+  const navigationItems = buildCategoryNavigationCapabilities(initialCategory, slug);
+
   return (
     <div className="min-h-screen bg-white">
       {isLoading ? (
@@ -262,7 +266,7 @@ export default function CategoryPageClient({
             name={categoryName}
             slug={initialCategory?.slug || initialCategory?.seo_url}
             description={
-              initialCategory?.short_description || initialCategory?.description || undefined
+              localizedFields?.short_description || localizedFields?.description || initialCategory?.short_description || initialCategory?.description || undefined
             }
             bannerUrl={initialCategory?.banner_url}
             parentCategory={initialCategory?.parent}
@@ -281,7 +285,7 @@ export default function CategoryPageClient({
             }
           />
 
-          <CategoryNavigation items={buildCategoryNavigationCapabilities(initialCategory, slug)} />
+          <CategoryNavigation items={navigationItems} activeHref={navigationItems[0]?.href} />
 
           <CategoryNichesCarousel niches={initialCategory?.subcategories || []} />
 
@@ -361,7 +365,7 @@ export default function CategoryPageClient({
                 {/* Toolbar & Listing Table */}
                 <div className="space-y-2 md:space-y-4">
                   {/* Search and Sort Toolbar */}
-                  <div className="relative z-10 min-w-0 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm md:sticky md:top-24 md:rounded-2xl md:p-3">
+                  <div className="relative z-10 min-w-0 rounded-xl border border-slate-200 bg-white p-1 shadow-sm md:sticky md:top-24 md:rounded-2xl md:p-3">
                     <div className="flex min-w-0 flex-nowrap items-center gap-2 md:gap-3">
                       <div className="relative min-w-0 flex-1 md:max-w-md">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />

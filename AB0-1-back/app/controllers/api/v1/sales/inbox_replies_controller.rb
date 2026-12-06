@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class InboxRepliesController < BaseController
+        sales_access_policy
         before_action :set_thread
 
         # POST /api/v1/sales/email_threads/:email_thread_id/replies

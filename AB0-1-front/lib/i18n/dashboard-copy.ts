@@ -397,6 +397,12 @@ const COPY: Record<string, readonly string[]> = {
     "Recolher menu",
     "收起菜单"
   ],
+  "Menu": [
+    "Menu",
+    "Menú",
+    "Menu",
+    "菜单"
+  ],
   "Mais opções": [
     "More options",
     "Más opciones",

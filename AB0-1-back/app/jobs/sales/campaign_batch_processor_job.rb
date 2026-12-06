@@ -2,7 +2,10 @@
 
 module Sales
   class CampaignBatchProcessorJob < ApplicationJob
-    queue_as :default
+    # Fila própria: um disparo grande não atrasa importações, sync e e-mails transacionais.
+    queue_as :campaigns
+
+    PROVIDER_FAILURE_LIMIT = 3
 
     def perform(campaign_id, recipient_ids)
       campaign = ::Sales::Campaign.find_by(id: campaign_id)
@@ -32,10 +35,10 @@ module Sales
 
       from_email = ENV['SALES_EMAIL_FROM'].presence || ENV['MAILER_FROM_EMAIL'].presence || campaign.company.try(:email).presence || 'growth@avaliasolar.com.br'
 
+      consecutive_failures = 0
       recipients.each do |recipient|
-        # Reload campaign status to respect pause/cancel in real-time
-        campaign.reload
-        break unless campaign.status == 'dispatching'
+        # Status lido por coluna (sem recarregar a campanha inteira) para respeitar pausa e cancelamento.
+        break unless current_status(campaign) == 'dispatching'
         unless ::Sales::Messaging::SendingGate.enabled?
           campaign.update!(status: 'paused')
           break
@@ -74,24 +77,57 @@ module Sales
             end
 
             # Send email
+            throttle!
             ::Sales::SendEmailJob.perform_now(email_message.id)
             email_message.reload
             if email_message.status == 'sent' || email_message.status == 'delivered'
+              consecutive_failures = 0
               recipient.mark_sent!(email_message)
-            elsif campaign.reload.status != 'dispatching'
+            elsif current_status(campaign) != 'dispatching'
               next
             elsif email_message.status == 'failed' && email_message.metadata.is_a?(Hash) && email_message.metadata['error'] == 'SUPPRESSED_AT_SEND_TIME'
               recipient.update!(status: 'unsubscribed', error_message: 'SUPPRESSED_AT_SEND_TIME')
             else
               err_msg = email_message.metadata.is_a?(Hash) ? email_message.metadata['error'] : nil
               recipient.mark_failed!(err_msg.presence || "Envio falhou com status '#{email_message.status}'")
+              consecutive_failures += 1
             end
+          end
+          if consecutive_failures >= PROVIDER_FAILURE_LIMIT
+            pause_for_provider_failure!(campaign)
+            break
           end
         rescue StandardError => e
           Rails.logger.error({ event: 'sales_campaign_recipient_send_failed', campaign_id: campaign.id,
                                recipient_id: recipient.id, error_class: e.class.name }.to_json)
           recipient.mark_failed!(e.class.name)
         end
+      end
+    end
+
+    def current_status(campaign)
+      ::Sales::Campaign.where(id: campaign.id).pick(:status)
+    end
+
+    # Falhas seguidas indicam problema no provedor: pausa em vez de trocar de provedor
+    # no meio da campanha ou queimar a lista.
+    def pause_for_provider_failure!(campaign)
+      campaign.update!(status: 'paused')
+      Rails.logger.error({ event: 'sales_campaign_paused_provider_failure', campaign_id: campaign.id,
+                           consecutive_failures: PROVIDER_FAILURE_LIMIT }.to_json)
+    end
+
+    # Limite global de e-mails por segundo (todas as campanhas), via contador no cache.
+    def throttle!
+      limit = ENV.fetch('SALES_CAMPAIGN_MAX_PER_SECOND', '10').to_i
+      return if limit <= 0
+
+      5.times do
+        second = Time.current.to_i
+        count = Rails.cache.increment("sales:campaign_send_rate:#{second}", 1, expires_in: 5.seconds)
+        return if count.nil? || count <= limit
+
+        sleep([1.0 - (Time.current.to_f % 1), 0.05].max)
       end
     end
 

@@ -1,0 +1,32 @@
+# TEMPLATE ONLY — do not install until domain ownership and TLS are confirmed.
+# Replace both server_name values and certificate paths for the approved domain.
+# Same existing Next.js upstream; do not route US public traffic to legacy Rails endpoints.
+server {
+    listen 443 ssl;
+    server_name avaliasolar.com www.avaliasolar.com;
+    ssl_certificate /etc/letsencrypt/live/avaliasolar.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/avaliasolar.com/privkey.pem;
+
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Cache-Control "no-store" always;
+
+    location = /api { return 404; }
+    location ^~ /api/ { return 404; }
+    location ^~ /admin/ { return 404; }
+    location ^~ /dashboard/ { return 404; }
+    location = /cable { return 404; }
+    location = /graphql { return 404; }
+    location = /mcp { return 404; }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Avalia-US-Shell "";
+        proxy_cache_bypass 1;
+        proxy_no_cache 1;
+    }
+}

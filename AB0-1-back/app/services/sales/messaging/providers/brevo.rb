@@ -36,7 +36,8 @@ module Sales
             to: to_addresses.map { |email| { email: email } },
             subject: email_message.subject.to_s,
             htmlContent: html_with_tracking.presence || "<p>#{email_message.body_text}</p>",
-            textContent: email_message.body_text.to_s
+            textContent: email_message.body_text.to_s,
+            headers: ::Sales::Messaging::UnsubscribeHeaders.for(email_message)
           }
 
           payload[:cc] = cc_addresses.map { |email| { email: email } } if cc_addresses.any?

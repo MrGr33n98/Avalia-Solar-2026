@@ -1,0 +1,175 @@
+{
+  "version": "1.1.0",
+  "artwork_count": 24,
+  "bytes_total": 470110,
+  "assets": [
+    {
+      "path": "/images/category-branding/v1/esg/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 29992,
+      "git_blob_sha": "cdfbebf1825787be459781c571dadb91ffec8092"
+    },
+    {
+      "path": "/images/category-branding/v1/esg/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 24674,
+      "git_blob_sha": "6ff585c38b139669531ba5fbc885730c52380f4e"
+    },
+    {
+      "path": "/images/category-branding/v1/esg/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 22236,
+      "git_blob_sha": "9041d448f8cfc16688a7908616c9c614981e68c2"
+    },
+    {
+      "path": "/images/category-branding/v1/finance/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 17450,
+      "git_blob_sha": "17618618b1cbb873e3d0fce2f0f1a9bb396447d9"
+    },
+    {
+      "path": "/images/category-branding/v1/finance/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 13214,
+      "git_blob_sha": "91621ea8f25d81d2c7c7a59507317d75ab120022"
+    },
+    {
+      "path": "/images/category-branding/v1/finance/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 12974,
+      "git_blob_sha": "8b81679748ab988d3e6e5928ac4799f69d55435b"
+    },
+    {
+      "path": "/images/category-branding/v1/fleet/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 33526,
+      "git_blob_sha": "9b62e1aa469a36215609ae858bdd33eb58904335"
+    },
+    {
+      "path": "/images/category-branding/v1/fleet/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 20478,
+      "git_blob_sha": "1734cf0e2b8a4220f474bcb3ed7f0f7b2764a2ba"
+    },
+    {
+      "path": "/images/category-branding/v1/fleet/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 23414,
+      "git_blob_sha": "96c4eb49a0d0f75f1617b15e0ac0613fbc6f5be2"
+    },
+    {
+      "path": "/images/category-branding/v1/home/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 30714,
+      "git_blob_sha": "db13373d6fdddd7f53cab91fcf05dc3b0f475926"
+    },
+    {
+      "path": "/images/category-branding/v1/home/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 28442,
+      "git_blob_sha": "3e1c8755176b241ad1945f183f5671633c33032a"
+    },
+    {
+      "path": "/images/category-branding/v1/home/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 22578,
+      "git_blob_sha": "96df870f6db1cde5427a2c9e42baf405da1d6c40"
+    },
+    {
+      "path": "/images/category-branding/v1/market/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 16020,
+      "git_blob_sha": "35ca00db31d7a4eefc7daede80b869bbfb291321"
+    },
+    {
+      "path": "/images/category-branding/v1/market/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 14888,
+      "git_blob_sha": "c860ef0b0975e9ef0c5764b71d41e01f0e65c73a"
+    },
+    {
+      "path": "/images/category-branding/v1/market/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 11336,
+      "git_blob_sha": "56bcac004cf7b9b621514cee631fb6761e3de00a"
+    },
+    {
+      "path": "/images/category-branding/v1/mobility/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 19402,
+      "git_blob_sha": "28e7a281f692df3a2daefe4641322c5570a98d75"
+    },
+    {
+      "path": "/images/category-branding/v1/mobility/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 14414,
+      "git_blob_sha": "2e64d595cd2f7866037af0a120be5e43d7ce43a8"
+    },
+    {
+      "path": "/images/category-branding/v1/mobility/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 14690,
+      "git_blob_sha": "083793cfd3c53da7feebb8220a59ea0547d8f1c9"
+    },
+    {
+      "path": "/images/category-branding/v1/software/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 9444,
+      "git_blob_sha": "7c38bba76c7a1cc25bfe0d54550954d2596a47ea"
+    },
+    {
+      "path": "/images/category-branding/v1/software/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 9704,
+      "git_blob_sha": "e700541819be5900b6f8fd1854518efc016d72c4"
+    },
+    {
+      "path": "/images/category-branding/v1/software/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 7560,
+      "git_blob_sha": "4f99c16befbdc489ca3c38238c31b645f0e2432c"
+    },
+    {
+      "path": "/images/category-branding/v1/solar/desktop.webp",
+      "width": 620,
+      "height": 300,
+      "bytes": 27840,
+      "git_blob_sha": "359a4bfdbbf0b4e77b15ac93d89cd6d1b72c22c7"
+    },
+    {
+      "path": "/images/category-branding/v1/solar/mobile.webp",
+      "width": 320,
+      "height": 300,
+      "bytes": 23484,
+      "git_blob_sha": "668094880849adf5c9350847abd7749b66b4f003"
+    },
+    {
+      "path": "/images/category-branding/v1/solar/tablet.webp",
+      "width": 480,
+      "height": 240,
+      "bytes": 21636,
+      "git_blob_sha": "547672a29ef8decafcfffa3f2cfd49b36881f2e5"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Contrato proposto do pack PI. Validar fixtures não aprova ingestão nem coleta de eventos.",
+  "title": "Proposed Product Intent Envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "schema_version",
+    "event_name",
+    "occurred_at",
+    "source",
+    "product_ids",
+    "market",
+    "locale"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "event_name": {
+      "enum": [
+        "product_viewed",
+        "product_compared",
+        "datasheet_downloaded",
+        "product_specs_expanded",
+        "compatibility_checked",
+        "alternative_product_viewed",
+        "distributor_searched",
+        "product_quote_requested",
+        "certification_viewed",
+        "product_favorited"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "enum": [
+        "web",
+        "pwa",
+        "mcp",
+        "api"
+      ]
+    },
+    "product_ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "market": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "locale": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "action_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "company_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "document_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "certification_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "spec_group": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "result_status": {
+      "enum": [
+        "verified",
+        "unknown",
+        "not_found",
+        "not_compatible"
+      ]
+    },
+    "origin_product_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target_product_id": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

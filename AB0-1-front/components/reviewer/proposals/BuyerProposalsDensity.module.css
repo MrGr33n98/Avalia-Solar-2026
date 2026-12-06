@@ -27,7 +27,7 @@
 .cardsGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--bp-space-3);
   align-items: start;
 }
 

@@ -60,21 +60,23 @@ export function OverviewPerformanceChart({ rows }: OverviewPerformanceChartProps
           wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
         />
         <Line
-          type="monotone"
+          type="linear"
           dataKey="views"
           name="Visualizações"
           stroke="hsl(var(--dashboard-chart-1))"
           strokeWidth={2.5}
           dot={false}
+          isAnimationActive={false}
           activeDot={{ r: 4 }}
         />
         <Line
-          type="monotone"
+          type="linear"
           dataKey="clicks"
           name="Interações (CTAs)"
           stroke="hsl(var(--dashboard-chart-2))"
           strokeWidth={2.25}
           dot={false}
+          isAnimationActive={false}
           activeDot={{ r: 4 }}
         />
       </LineChart>
@@ -96,8 +98,9 @@ export function OverviewSourcesChart({ sources }: OverviewSourcesChartProps) {
           nameKey="name"
           cx="50%"
           cy="50%"
-          innerRadius={38}
-          outerRadius={58}
+          innerRadius="58%"
+          outerRadius="92%"
+          isAnimationActive={false}
           paddingAngle={2}
         >
           {sources.map((source) => (

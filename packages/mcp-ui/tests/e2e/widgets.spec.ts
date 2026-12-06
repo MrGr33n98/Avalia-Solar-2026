@@ -139,3 +139,26 @@ test('interactive search -> compare flow works via host bridge in real compiled 
   await expect(page.getByText(/sem vencedor absoluto/i)).toBeVisible();
 });
 
+
+for (const width of [320, 375, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`two-company compare fits ${width}px in ${theme} without hiding criteria`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript(({ fixture, theme }) => {
+        window.__AVALIA_MCP_HARNESS__ = {
+          toolOutput: { ...fixture, data: { ...fixture.data, companies: fixture.data.companies.slice(0, 2) } },
+          theme,
+          displayMode: 'inline',
+        };
+      }, { fixture: FIXTURE_COMPARE, theme });
+      await page.goto('/compare.v1.html');
+      await expect(page.getByRole('heading', { name: /Comparação \(2 integradores\)/i })).toBeVisible();
+      const table = page.locator('.as-table-wrap');
+      await expect(table).toBeVisible();
+      expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await expect(page.getByRole('columnheader', { name: 'Critério' })).toBeVisible();
+      await expect(page.getByRole('columnheader')).toHaveCount(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    });
+  }
+}

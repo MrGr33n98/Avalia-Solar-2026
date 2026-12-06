@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useMemo, useState, useEffect } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import {
@@ -68,6 +69,7 @@ const sectionAliasMap: Record<string, WorkspaceTab> = {
 };
 
 export default function TrackingAttributionWorkspace({ companyId, company }: Props) {
+  const { t } = useDashboardCopy();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -136,17 +138,17 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
   }, [data?.status, isTagMissing, isInactive, isUnavailable]);
 
   return (
-    <main className="space-y-6" aria-labelledby="tracking-workspace-title">
+    <section className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]" aria-labelledby="tracking-workspace-title">
       {/* Workspace Header & Shell Breadcrumb */}
-      <header className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-5">
+      <header className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="max-w-3xl space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-[hsl(var(--dashboard-muted))]">
                 Performance &gt;
               </span>
               <span className="text-xs font-semibold text-[hsl(var(--dashboard-ink))]">
-                Track Your Prospects
+                {t('Track Your Prospects')}
               </span>
               {company?.name && (
                 <Badge variant="outline" className="text-xs rounded-md">
@@ -160,9 +162,9 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
 
             <h1
               id="tracking-workspace-title"
-              className="text-2xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))] sm:text-3xl"
+              className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]"
             >
-              Track Your Prospects
+              {t('Track Your Prospects')}
             </h1>
 
             <p className="text-sm leading-relaxed text-[hsl(var(--dashboard-muted))]">
@@ -182,7 +184,7 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
                   setPreset(opt);
                   setPage(1);
                 }}
-                className="h-8 rounded-lg text-xs"
+                className="min-h-11 rounded-lg text-xs"
               >
                 {opt}
               </Button>
@@ -194,18 +196,18 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
               variant="outline"
               onClick={() => query.refetch()}
               disabled={query.isFetching}
-              className="h-8 rounded-lg text-xs gap-1.5"
+              className="min-h-11 rounded-lg text-xs gap-1.5"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${query.isFetching ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              Atualizar
+              {t('Atualizar')}
             </Button>
           </div>
         </div>
 
-        <p role="status" className="mt-4 text-xs font-medium text-[hsl(var(--dashboard-muted))]">
+        <p role="status" className="mt-2 text-xs font-medium text-[hsl(var(--dashboard-muted))]">
           {intentSyncSelected ? 'Intent Sync: gestão de audiências da empresa, independente da telemetria.' : statusDescription}
         </p>
       </header>
@@ -213,7 +215,7 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
       {/* 6 Tabs Navigation */}
       <nav
         aria-label="Abas do Track Your Prospects"
-        className="overflow-x-auto border-b border-[hsl(var(--dashboard-border))]"
+        className="max-w-full overflow-x-auto border-b border-[hsl(var(--dashboard-border))]"
       >
         <div className="flex min-w-max gap-1" role="tablist">
           {tabs.map((tab) => {
@@ -226,7 +228,7 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
                 role="tab"
                 aria-selected={isCurrent}
                 onClick={() => handleTabChange(tab.id)}
-                className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                   isCurrent
                     ? 'border-[hsl(var(--dashboard-accent))] text-[hsl(var(--dashboard-accent))] font-semibold'
                     : 'border-transparent text-[hsl(var(--dashboard-muted))] hover:text-[hsl(var(--dashboard-ink))]'
@@ -337,6 +339,6 @@ export default function TrackingAttributionWorkspace({ companyId, company }: Pro
           />
         </>
       ) : null}
-    </main>
+    </section>
   );
 }

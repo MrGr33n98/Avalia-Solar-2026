@@ -192,7 +192,7 @@ export default function SponsoredBanner({
                 <a
                   href={`/api/v1/banner_clicks/${banner.id}`}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="sponsored nofollow noopener noreferrer"
                   onClick={() => trackClick(banner)}
                   className="block w-full h-full"
                 >
@@ -208,7 +208,7 @@ export default function SponsoredBanner({
                   <a
                     href={`/api/v1/banner_clicks/${banner.id}`}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="sponsored nofollow noopener noreferrer"
                     onClick={() => trackClick(banner)}
                   >
                     Saiba mais
@@ -227,7 +227,7 @@ export default function SponsoredBanner({
           <a
             href={`/api/v1/banner_clicks/${banner.id}`}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="sponsored nofollow noopener noreferrer"
             onClick={() => trackClick(banner)}
             className="block w-full h-full"
           >

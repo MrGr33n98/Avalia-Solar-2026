@@ -60,6 +60,8 @@ class Review < ApplicationRecord
   before_validation :capture_initial_manual_rating, prepend: true
   before_save :persist_granular_scores_snapshot
   before_save :sync_approved_at_timestamp
+  include IndexNowNotifiable
+
   after_commit :track_analytics_event, on: :create
   after_commit :notify_slack, on: :create
   after_commit :invalidate_social_proof_cache
@@ -429,5 +431,16 @@ class Review < ApplicationRecord
 
   def enqueue_gamification_reevaluation
     Gamification::ReevaluateUserJob.perform_later(user_id, 'review_status_changed')
+  end
+
+  def should_notify_index_now?
+    company&.slug.present? && (approved? || saved_change_to_status? || destroyed?)
+  end
+
+  def index_now_urls
+    base = IndexNow::Client.frontend_base_url
+    return [] if base.blank? || company&.slug.blank?
+
+    ["#{base}/companies/#{company.slug}"]
   end
 end

@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class ForecastController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
         before_action :require_internal_sales
 

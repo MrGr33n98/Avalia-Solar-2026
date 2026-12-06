@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class ContactListsController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
         before_action :set_contact_list, only: %i[show update destroy add_contacts remove_contacts]
 

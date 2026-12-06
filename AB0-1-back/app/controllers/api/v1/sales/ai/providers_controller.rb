@@ -5,6 +5,7 @@ module Api
     module Sales
       module Ai
         class ProvidersController < BaseController
+          sales_access_policy
           before_action :require_crm_admin!, only: %i[update_openrouter_credentials test_openrouter]
 
           # GET /api/v1/sales/ai/providers

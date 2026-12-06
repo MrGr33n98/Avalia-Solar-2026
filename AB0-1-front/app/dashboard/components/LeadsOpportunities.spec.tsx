@@ -35,6 +35,8 @@ describe('LeadsOpportunities — solicitações recebidas da empresa', () => {
     render(<LeadsOpportunities companyId="372" />);
     expect(await screen.findByText('1 solicitação encontrada')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '6 meses' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '6 meses' })).toHaveClass('min-h-11');
+    expect(screen.getByLabelText('E-mail contém')).toHaveClass('text-base');
     expect(screen.getAllByText('Contato Solar').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Energia Solar').length).toBeGreaterThan(0);
     expect(getLeads).toHaveBeenCalledWith('372', expect.objectContaining({

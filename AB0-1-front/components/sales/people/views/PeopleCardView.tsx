@@ -162,7 +162,7 @@ export default function PeopleCardView({
               : `Selecionar todos (${contacts.length})`}
           </span>
         </label>
-        <span className="text-[11px] text-slate-400">Layout Prospecting Card (Nutshell Bento)</span>
+        <span className="text-[11px] text-slate-400">Cartões de prospecção</span>
       </div>
 
       {/* Cards List */}

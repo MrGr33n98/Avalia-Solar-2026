@@ -11,6 +11,7 @@
   - [mailers, 40]           # Email delivery
   - [sales_email_sync, 30]  # Zoho Mail / CRM Inbox bidirectional sync
   - [default, 20]           # Default queue
+  - [campaigns, 16]         # Disparo de campanhas do CRM (isolado da default)
   - [notifications, 18]     # In-app and push notifications
   - [analytics, 15]         # Analytics processing
   - [maintenance, 10]       # Maintenance & retention jobs

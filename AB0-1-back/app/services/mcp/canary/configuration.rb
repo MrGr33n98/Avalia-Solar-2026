@@ -20,7 +20,13 @@ module Mcp
 
       DISCOVERY_PHASE = 'discovery'
       READ_ONLY_PHASE = 'read_only'
-      VALID_PHASES = [DISCOVERY_PHASE, READ_ONLY_PHASE].freeze
+      # Abertura geral das ferramentas públicas de leitura: qualquer cliente OAuth
+      # registrado e qualquer usuário autenticado, mantendo PKCE, recurso canônico,
+      # token opaco, escopo público e a lista fechada de PUBLIC_TOOLS.
+      GENERAL_AVAILABILITY_PHASE = 'general_availability'
+      VALID_PHASES = [DISCOVERY_PHASE, READ_ONLY_PHASE, GENERAL_AVAILABILITY_PHASE].freeze
+      EXECUTION_PHASES = [READ_ONLY_PHASE, GENERAL_AVAILABILITY_PHASE].freeze
+      SUBJECT_FORMAT = /\Auser:\d+\z/
       PUBLIC_TOOLS = %w[
         list_integrators
         show_integrator_profile
@@ -120,7 +126,11 @@ module Mcp
       end
 
       def execution_enabled?
-        configured? && phase == READ_ONLY_PHASE && ENV['MCP_PUBLIC_TOOLS_EXECUTION_ENABLED'] == 'true'
+        configured? && EXECUTION_PHASES.include?(phase) && ENV['MCP_PUBLIC_TOOLS_EXECUTION_ENABLED'] == 'true'
+      end
+
+      def general_availability?
+        phase == GENERAL_AVAILABILITY_PHASE
       end
 
       def resource_exact?
@@ -144,15 +154,23 @@ module Mcp
       end
 
       def allowlists_configured?
+        return true if general_availability?
+
         allowlisted_client_ids.any? && allowlisted_subjects.any?
       end
 
       def client_allowed?(client_id)
-        client_id.is_a?(String) && allowlisted_client_ids.include?(client_id)
+        return false unless client_id.is_a?(String) && client_id.present?
+        return true if general_availability?
+
+        allowlisted_client_ids.include?(client_id)
       end
 
       def subject_allowed?(subject)
-        subject.is_a?(String) && allowlisted_subjects.include?(subject)
+        return false unless subject.is_a?(String)
+        return SUBJECT_FORMAT.match?(subject) if general_availability?
+
+        allowlisted_subjects.include?(subject)
       end
 
       def configured?

@@ -23,12 +23,12 @@ export function FeaturedPostsSection({ posts }: FeaturedPostsSectionProps) {
   const sidePosts = posts.slice(1, 4);
 
   return (
-    <section className="mb-10">
+    <section className="min-w-0">
       {/* Section header estilo Suíço */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2.5">
           <span className="block w-1 h-5 rounded-full bg-[#FFD21F]" aria-hidden="true" />
-          <h2 className="text-xl font-bold text-[#101114] tracking-tight">
+          <h2 className="text-[22px] font-semibold text-[#101114] tracking-tight">
             Em Destaque
           </h2>
         </div>
@@ -36,11 +36,11 @@ export function FeaturedPostsSection({ posts }: FeaturedPostsSectionProps) {
           href="/blog"
           className="text-xs font-semibold text-[#155EEF] hover:text-blue-700 flex items-center gap-1 transition-colors"
         >
-          Ver todos os destaques <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          Ver todos <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-5 items-stretch">
         {/* Post Principal */}
         <div className={sidePosts.length > 0 ? "lg:col-span-7 xl:col-span-8 flex flex-col" : "lg:col-span-12"}>
           <FeaturedSplitPost post={mainPost} />
@@ -48,7 +48,7 @@ export function FeaturedPostsSection({ posts }: FeaturedPostsSectionProps) {
 
         {/* Side Posts Secundários empilhados lado direito */}
         {sidePosts.length > 0 && (
-          <div className="lg:col-span-5 xl:col-span-4 flex flex-col justify-between gap-3.5">
+          <div className="lg:col-span-5 xl:col-span-4 grid grid-cols-1 min-[375px]:grid-cols-2 lg:flex lg:flex-col gap-3">
             {sidePosts.map((post, index) => {
               const slugOrId = post.slug || String(post.id);
               const link = buildArticleLink({
@@ -71,7 +71,7 @@ export function FeaturedPostsSection({ posts }: FeaturedPostsSectionProps) {
                 <Link
                   key={post.id}
                   href={link.url}
-                  className="group flex flex-1 gap-4 bg-white border border-[#E8EAED] rounded-2xl hover:border-slate-300 hover:shadow-[0_8px_24px_rgba(16,17,20,0.04)] transition-all p-3.5 sm:p-4 items-center"
+                  className="group flex min-w-0 flex-col-reverse lg:flex-row gap-2 lg:gap-3 bg-white border border-[#E8EAED] rounded-xl hover:border-slate-300 transition-colors p-2.5 lg:p-3 lg:items-center"
                   onClick={() =>
                     track('blog_article_click', {
                       post_id: post.id,
@@ -100,7 +100,7 @@ export function FeaturedPostsSection({ posts }: FeaturedPostsSectionProps) {
                         {post.title}
                       </h4>
                     </div>
-                    <div className="mt-2.5 flex items-center gap-3 text-xs text-[#667085]">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#667085]">
                       <span suppressHydrationWarning className="flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-slate-400" aria-hidden="true" />
                         {format(
@@ -118,13 +118,13 @@ export function FeaturedPostsSection({ posts }: FeaturedPostsSectionProps) {
                   </div>
 
                   {/* Thumbnail à direita ou à esquerda (à direita dá respiro ao texto como na Stripe/Swiss) */}
-                  <div className="relative w-24 h-20 sm:w-28 sm:h-22 shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-100">
+                  <div className="relative w-full aspect-video lg:w-24 lg:aspect-[4/3] shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-100">
                     <Image
                       src={imageUrl}
                       alt={post.title}
                       fill
-                      sizes="112px"
-                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                      sizes="(max-width: 374px) 100vw, (max-width: 1023px) 50vw, 112px"
+                      className="object-cover"
                     />
                   </div>
                 </Link>

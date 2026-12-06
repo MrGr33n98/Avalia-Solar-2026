@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class TrackingSessionsController < BaseController
+        sales_access_policy
         MAX_PAYLOAD_BYTES = 16.kilobytes
 
         def create

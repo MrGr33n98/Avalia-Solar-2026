@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -148,6 +149,7 @@ function CompanyAvatar({ proposal }: { proposal: MarketplaceProposal }) {
 
 
 export function MarketplaceProposalsWorkspace() {
+  const { t } = useDashboardCopy();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -419,7 +421,7 @@ export function MarketplaceProposalsWorkspace() {
             Meu painel / Propostas
           </div>
           <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            Minhas propostas
+            {t('Minhas propostas')}
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500 font-normal sm:font-medium">
             Acompanhe as respostas das empresas e escolha com mais segurança.
@@ -435,7 +437,7 @@ export function MarketplaceProposalsWorkspace() {
           className="shrink-0 h-9 gap-1.5 rounded-xl border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
         >
           <RefreshCw className={cn('h-3.5 w-3.5 text-slate-500', refreshing && 'animate-spin')} />
-          <span className="hidden sm:inline">Atualizar</span>
+          <span className="hidden sm:inline">{t('Atualizar')}</span>
         </Button>
       </header>
 
@@ -614,7 +616,7 @@ export function MarketplaceProposalsWorkspace() {
                   onClick={() => navigate(null)}
                   className="rounded-xl font-bold border-slate-300 hover:bg-slate-100"
                 >
-                  Minhas propostas
+                  {t('Minhas propostas')}
                 </Button>
                 {detailErrorState.config.secondaryAction?.href && (
                   <Button
@@ -700,7 +702,7 @@ export function MarketplaceProposalsWorkspace() {
         </div>
       ) : (
         /* ── VISUALIZAÇÃO PRINCIPAL DE PROPOSTAS ── */
-        <div className="space-y-3 sm:space-y-4">
+        <div className="space-y-2 sm:space-y-3">
           {error && (
             <div
               role="alert"
@@ -764,10 +766,10 @@ export function MarketplaceProposalsWorkspace() {
 
           {/* ── CABEÇALHO DO PROJETO / RFP DO COMPRADOR ── */}
           {activeProject && (
-            <div data-testid="buyer-project-header" className="rounded-xl border border-slate-200 bg-white p-3 shadow-none sm:p-4">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div data-testid="buyer-project-header" className="rounded-lg border border-slate-200 bg-white p-2.5 shadow-none sm:p-3">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-0">
                     {projectGroups.length > 1 ? (
                       <button
                         type="button"
@@ -815,7 +817,7 @@ export function MarketplaceProposalsWorkspace() {
               </div>
 
               {/* Etapas compactas; rolagem limitada ao stepper em telas estreitas. */}
-              <div className="mt-3 border-t border-slate-100 pt-2.5 sm:mt-4 sm:pt-3">
+              <div className="mt-2 border-t border-slate-100 pt-2 sm:mt-3 sm:pt-2">
                 <ProjectJourneyStepper
                   steps={[
                     { id: 1, label: 'Solicitação enviada', shortLabel: 'Enviada', done: true, active: false },
@@ -854,19 +856,19 @@ export function MarketplaceProposalsWorkspace() {
 
           {/* Banner de Comparação Direta do Projeto */}
           {activeProject && activeProject.receivedCount >= 1 && (
-            <div data-testid="buyer-proposal-alert" className="flex flex-col items-start justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-2.5 sm:flex-row sm:items-center sm:p-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600 sm:h-9 sm:w-9">
+            <div data-testid="buyer-proposal-alert" className="flex flex-col items-start justify-between gap-1.5 rounded-lg border border-blue-100 bg-blue-50/60 p-2 sm:flex-row sm:items-center sm:px-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-100 text-blue-600">
                   <GitCompareArrows className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-[13px] font-semibold leading-[18px] text-slate-900 sm:text-sm">
                     {activeProject.receivedCount === 1
-                      ? '1 empresa enviou proposta para o seu projeto'
-                      : `${activeProject.receivedCount} empresas enviaram propostas para o seu projeto`}
+                      ? '1 proposta recebida'
+                      : `${activeProject.receivedCount} propostas recebidas`}
                   </h4>
                   <p className="mt-0.5 text-xs leading-[18px] text-slate-600">
-                    Compare os valores, garantias e potência antes de tomar uma decisão.
+                    Compare valor, garantia e potência.
                   </p>
                 </div>
               </div>
@@ -895,7 +897,7 @@ export function MarketplaceProposalsWorkspace() {
           {/* ── VISÃO GERAL (STATUS RESUMO COM 3 COLUNAS FIXAS NO PWA) ── */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>Visão geral</span>
+              <span>{t('Visão geral')}</span>
               <span className="text-[11px] font-normal text-slate-500">Todas as propostas</span>
             </div>
             <ProposalStatusSummary
@@ -906,7 +908,7 @@ export function MarketplaceProposalsWorkspace() {
           </div>
 
           {/* ── EMPRESAS E PROPOSTAS ── */}
-          <div className="space-y-2.5 pt-0 sm:space-y-3">
+          <div className="space-y-1.5 pt-0 sm:space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
               <span>Empresas e propostas</span>
               {(filter !== 'all' || Boolean(searchQuery.trim()) || regionFilter !== 'all' || companyFilter !== 'all' || sortBy !== 'recent') && (
@@ -930,7 +932,7 @@ export function MarketplaceProposalsWorkspace() {
             </div>
 
             {/* Abas em Pílula com rolagem horizontal controlada */}
-            <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 scrollbar-none">
+            <div role="group" aria-label="Filtrar propostas por status" className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 scrollbar-none">
               {filterTabs.map((tab) => {
                 const isActive = filter === tab.id;
                 return (
@@ -938,8 +940,9 @@ export function MarketplaceProposalsWorkspace() {
                     key={tab.id}
                     type="button"
                     onClick={() => handleFilterChange(tab.id)}
+                    aria-pressed={isActive}
                     className={cn(
-                      'h-11 !min-h-11 shrink-0 rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap sm:px-4 sm:text-sm',
+                      'h-11 !min-h-11 shrink-0 rounded-md px-2.5 text-xs font-semibold transition-colors whitespace-nowrap sm:h-9 sm:!min-h-9 sm:px-3 sm:text-xs',
                       isActive
                         ? 'bg-blue-600 text-white'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -960,8 +963,9 @@ export function MarketplaceProposalsWorkspace() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Buscar empresa ou proposta"
                   placeholder="Buscar empresa ou proposta..."
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 />
                 {searchQuery && (
                   <button
@@ -1067,7 +1071,7 @@ export function MarketplaceProposalsWorkspace() {
                     className="h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-8 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 focus:border-blue-500 focus:outline-none cursor-pointer"
                   >
                     <option value="recent">Mais recentes</option>
-                    <option value="oldest">Mais antigas</option>
+                    <option value="oldest">{t('Mais antigas')}</option>
                     <option value="highest">Maior valor</option>
                     <option value="lowest">Menor valor</option>
                   </select>
@@ -1125,10 +1129,10 @@ export function MarketplaceProposalsWorkspace() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-5 py-3.5">Empresa</th>
+                    <th className="px-5 py-3.5">{t('Empresa')}</th>
                     <th className="px-5 py-3.5">Sistema / Local</th>
                     <th className="px-5 py-3.5">Valor total</th>
-                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5">{t('Status')}</th>
                     <th className="px-5 py-3.5 text-right">Ações</th>
                   </tr>
                 </thead>

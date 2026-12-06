@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import type { EmailTemplate } from '../types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +23,7 @@ export function TemplateCard({
   onArchive,
   onTestSend,
 }: TemplateCardProps) {
+  const { t } = useDashboardCopy();
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
@@ -91,7 +93,7 @@ export function TemplateCard({
         </div>
 
         {template.status !== 'archived' && (
-          <Button variant="ghost" size="sm" onClick={() => onArchive(template)} className="h-8 px-2 text-muted-foreground hover:text-destructive" title="Arquivar">
+          <Button variant="ghost" size="sm" onClick={() => onArchive(template)} className="h-8 px-2 text-muted-foreground hover:text-destructive" title={t('Arquivar')}>
             <Archive className="h-4 w-4" />
           </Button>
         )}

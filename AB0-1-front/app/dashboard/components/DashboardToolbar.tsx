@@ -2,7 +2,7 @@
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
-import { HelpCircle, PanelLeft, Settings } from 'lucide-react';
+import { HelpCircle, PanelLeft, QrCode, Settings } from 'lucide-react';
 import { AnimatedCompareIcon } from '@/components/icons/AnimatedCompareIcon';
 import { CommandMenu } from './CommandMenu';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -26,6 +26,9 @@ interface DashboardToolbarProps {
   navigationOpen?: boolean;
   themeToggle?: React.ReactNode;
   onHelpClick?: () => void;
+  visibleTabIds?: readonly string[];
+  lockedTabIds?: ReadonlySet<string>;
+  onLockedTabClick?: (tabId: string) => void;
 }
 
 export default function DashboardToolbar({
@@ -35,9 +38,14 @@ export default function DashboardToolbar({
   navigationOpen = false,
   themeToggle,
   onHelpClick,
+  visibleTabIds,
+  lockedTabIds,
+  onLockedTabClick,
 }: DashboardToolbarProps) {
   const { t } = useDashboardCopy();
   const { user } = useAuth();
+  const canCollect = !visibleTabIds || visibleTabIds.includes('review-forms');
+  const collect = () => lockedTabIds?.has('review-forms') ? onLockedTabClick?.('review-forms') : onTabChange('review-forms');
   const userInitials =
     user?.name
       ?.split(' ')
@@ -47,8 +55,8 @@ export default function DashboardToolbar({
       .toUpperCase() || 'U';
 
   return (
-    <header className="sticky top-0 z-30 mb-4 border-b border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel)/0.96)] pt-[var(--safe-area-inset-top)] backdrop-blur md:static md:mb-5 md:pt-0">
-      <div className="flex min-h-14 min-w-0 items-center justify-between gap-2 px-3 sm:px-4">
+    <header className="sticky top-0 z-30 mb-2 border-b border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel)/0.96)] pt-[var(--safe-area-inset-top)] backdrop-blur md:static md:mb-3 md:pt-0">
+      <div className="flex min-h-[52px] min-w-0 items-center justify-between gap-2 px-3 sm:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <button
             type="button"
@@ -60,18 +68,17 @@ export default function DashboardToolbar({
             <PanelLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="flex items-center gap-2 md:hidden">
-            <BrandLogo className="h-7 w-auto max-w-[148px] min-[360px]:max-w-[176px]" />
-            {company?.plan_tier ? <CompanyPlanBadge planTier={company.plan_tier} compact /> : null}
+            <BrandLogo className="h-6 w-auto max-w-[104px] min-[390px]:max-w-[132px]" />
+            {company?.plan_tier ? <span className="hidden min-[430px]:inline-flex"><CompanyPlanBadge planTier={company.plan_tier} compact /></span> : null}
           </div>
           
           <CompanySwitcher className="hidden sm:flex" />
 
-          <div className="hidden w-full max-w-[240px] md:block lg:max-w-[320px]">
-            <CommandMenu onSelectTab={onTabChange} />
-          </div>
+
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <CommandMenu onSelectTab={onTabChange} visibleTabIds={visibleTabIds} lockedTabIds={lockedTabIds} onLockedTabClick={onLockedTabClick} responsive />
           {process.env.NEXT_PUBLIC_I18N_DASHBOARD_PREVIEW === 'true' && <LanguageSwitcher />}
           {themeToggle && (
             <div className="hidden md:flex items-center mr-2">
@@ -140,6 +147,7 @@ export default function DashboardToolbar({
                 </div>
               )}
               <DropdownMenuSeparator />
+              {canCollect && <DropdownMenuItem onSelect={collect}><QrCode className="mr-2 h-4 w-4" aria-hidden="true" />{t('Coletar QR')}</DropdownMenuItem>}
               {themeToggle && (
                 <div className="flex min-h-11 items-center justify-between rounded-xl px-3 py-1.5 text-sm font-medium">
                   <span>{t('Aparência')}</span>
@@ -159,18 +167,6 @@ export default function DashboardToolbar({
         </div>
       </div>
 
-      <div className="flex min-h-12 min-w-0 items-center gap-2 border-t border-[hsl(var(--dashboard-border))] px-3 sm:hidden">
-        <div className="min-w-0 flex-1">
-          <CommandMenu onSelectTab={onTabChange} mobile />
-        </div>
-        <button
-          type="button"
-          onClick={() => onTabChange('review-forms')}
-          className="inline-flex h-8 shrink-0 items-center rounded-lg bg-[hsl(var(--dashboard-accent))] px-3 text-xs font-bold text-[hsl(var(--dashboard-accent-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--dashboard-ring))]"
-        >
-          {t('Coletar QR')}
-        </button>
-      </div>
     </header>
   );
 }

@@ -2,33 +2,96 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { productsApiSafe } from '@/lib/api-client';
+import {
+  productsApiSafe,
+  type ProductComparisonReason,
+  type ProductComparisonResponse,
+} from '@/lib/api-client';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
+const EMPTY_COMPARISON: ProductComparisonResponse = {
+  products: [],
+  comparisons: [],
+  non_comparable: [],
+};
+
+const COMPARISON_REASON_LABELS: Record<ProductComparisonReason, string> = {
+  conditions_unverified: 'As condições de medição não estão registradas.',
+  template_not_shared: 'A especificação não está disponível para todos os produtos.',
+  unit_unverified: 'A unidade de medida não está comprovada.',
+  unit_mismatch: 'Os produtos usam unidades diferentes.',
+  value_unknown: 'Há valores desconhecidos para esta especificação.',
+};
+
+function parseProductIds(value: string): number[] | null {
+  const entries = value.split(',').map((entry) => entry.trim());
+  if (entries.length < 2 || entries.length > 4 || entries.some((entry) => !/^\d+$/.test(entry))) {
+    return null;
+  }
+
+  const ids = entries.map(Number);
+  if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) {
+    return null;
+  }
+
+  return ids;
+}
+
 function CompareContent() {
   const searchParams = useSearchParams();
-  const initialIds = searchParams.get('ids')?.split(',').map((v) => parseInt(v, 10)).filter(Boolean) || [];
-  const [ids, setIds] = useState<number[]>(initialIds);
-  const [input, setInput] = useState(initialIds.join(','));
-  const [data, setData] = useState<{ products: any[]; comparisons: any[] }>({ products: [], comparisons: [] });
-
-  const fetchData = async (targetIds: number[]) => {
-    if (!targetIds.length) return;
-    const res = await productsApiSafe.compare(targetIds);
-    setData({ products: res.products || [], comparisons: res.comparisons || [] });
-  };
+  const initialQuery = searchParams.get('ids') || '';
+  const initialIds = initialQuery ? parseProductIds(initialQuery) : null;
+  const [ids, setIds] = useState<number[]>(initialIds || []);
+  const [input, setInput] = useState(initialQuery);
+  const [data, setData] = useState<ProductComparisonResponse>(EMPTY_COMPARISON);
+  const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState(
+    initialQuery && !initialIds ? 'Informe de dois a quatro IDs distintos e positivos.' : ''
+  );
+  const [requestError, setRequestError] = useState('');
 
   useEffect(() => {
-    fetchData(ids);
+    if (!ids.length) {
+      setData(EMPTY_COMPARISON);
+      setRequestError('');
+      return;
+    }
+
+    let current = true;
+    setLoading(true);
+    setRequestError('');
+    void productsApiSafe
+      .compare(ids)
+      .then((response) => {
+        if (!current) return;
+        setData(response);
+        if (response.error) setRequestError('Não foi possível carregar esta comparação.');
+      })
+      .catch(() => {
+        if (current) setRequestError('Não foi possível carregar esta comparação.');
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+
+    return () => {
+      current = false;
+    };
   }, [ids]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = input.split(',').map((v) => parseInt(v.trim(), 10)).filter(Boolean);
-    setIds(parsed.slice(0, 4)); // limit to 4
+    const parsed = parseProductIds(input);
+    if (!parsed) {
+      setValidationError('Informe de dois a quatro IDs distintos e positivos.');
+      return;
+    }
+
+    setValidationError('');
+    setIds(parsed);
   };
 
   return (
@@ -38,35 +101,59 @@ function CompareContent() {
         <Input value={input} onChange={(e) => setInput(e.target.value)} placeholder="IDs separados por vírgula (ex: 1,2,3)" />
         <Button type="submit">Comparar</Button>
       </form>
+      {validationError ? <p role="alert" className="mb-4 text-sm text-red-700">{validationError}</p> : null}
+      {requestError ? <p role="alert" className="mb-4 text-sm text-red-700">{requestError}</p> : null}
+      {loading ? <p role="status" className="mb-4 text-sm text-muted-foreground">Carregando comparação...</p> : null}
 
       {data.products.length > 0 ? (
         <Card className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Spec</TableHead>
-                {data.products.map((p) => (
-                  <TableHead key={p.id}>{p.name}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.comparisons.map((row) => (
-                <TableRow key={row.key}>
-                  <TableCell className="font-medium">
-                    {row.label} {row.unit ? `(${row.unit})` : ''}
-                  </TableCell>
-                  {row.values.map((val: any) => (
-                    <TableCell key={`${row.key}-${val.product_id}`}>{val.value ?? '-'}</TableCell>
+          {data.comparisons.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Especificação</TableHead>
+                  {data.products.map((product) => (
+                    <TableHead key={product.id}>{product.name}</TableHead>
                   ))}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {data.comparisons.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="font-medium">
+                      {row.label} {row.unit ? `(${row.unit})` : ''}
+                    </TableCell>
+                    {row.values.map((value) => (
+                      <TableCell key={`${row.key}-${value.product_id}`}>
+                        {value.value === null || value.value === undefined ? 'Desconhecido' : String(value.value)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p role="status" className="p-4 text-sm text-muted-foreground">
+              Nenhuma especificação tem unidades e condições suficientes para uma comparação validada.
+            </p>
+          )}
+          {data.non_comparable.length ? (
+            <section aria-labelledby="non-comparable-title" className="border-t p-4">
+              <h2 id="non-comparable-title" className="font-semibold">Dimensões sem comparação validada</h2>
+              <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+                {data.non_comparable.map((row) => (
+                  <li key={row.key}>
+                    <span className="font-medium text-foreground">{row.label}</span>
+                    {row.unit ? ` (${row.unit})` : ''}: {row.reason ? COMPARISON_REASON_LABELS[row.reason] : 'Critério não confirmado.'}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </Card>
-      ) : (
+      ) : !loading && !requestError ? (
         <p className="text-sm text-muted-foreground">Selecione pelo menos um produto para comparar.</p>
-      )}
+      ) : null}
     </div>
   );
 }

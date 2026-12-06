@@ -131,8 +131,9 @@
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-inset-left: env(safe-area-inset-left, 0px);
   --app-navbar-height: calc(56px + var(--safe-area-inset-top));
-  --mobile-nav-height: 56px;
-  --reviewer-mobile-nav-height: calc(64px + var(--safe-area-inset-bottom));
+  /* Barra pública: pílula de 64px + 12px de margem inferior (MobileBottomNav). */
+  --mobile-nav-height: 76px;
+  --reviewer-mobile-nav-height: calc(76px + var(--safe-area-inset-bottom));
 }
 
 @media (min-width: 1280px) {
@@ -273,12 +274,24 @@
     --border-radius-md: 0.875rem;
     --border-radius-lg: 1rem;
 
+    /* === STATUS + BRAND TOKENS (Review Dashboard A+++) === */
+    --success: 142 72% 29%; /* #15803D */
+    --success-foreground: 0 0% 100%;
+    --warning: 26 90% 37%; /* #B45309 */
+    --warning-foreground: 0 0% 100%;
+    --danger: 0 72% 42%; /* #B91C1C */
+    --danger-foreground: 0 0% 100%;
+    --highlight: 43 96% 56%; /* Amarelo Avalia #FBBF24 */
+    --highlight-foreground: 222 47% 11%;
+
     /* === DASHBOARD SEMANTIC TOKENS (PWA-TASK-008) === */
     --dashboard-ink: 222 47% 11%;
     --dashboard-panel: 0 0% 100%;
     --dashboard-surface: 210 40% 98%;
     --dashboard-muted: 215 16% 47%;
     --dashboard-accent: 221 83% 53%;
+    /* Active glass navigation text: AA contrast against the tinted translucent lens. */
+    --dashboard-nav-active-ink: 221 83% 39%;
     --dashboard-accent-foreground: 210 40% 98%;
     --dashboard-cyan: 190 90% 50%;
     --dashboard-positive: 142 71% 45%;
@@ -293,6 +306,14 @@
   }
 
   .dark {
+    --success: 142 69% 58%; /* #4ADE80 */
+    --success-foreground: 222 47% 11%;
+    --warning: 43 96% 56%; /* #FBBF24 */
+    --warning-foreground: 222 47% 11%;
+    --danger: 0 91% 71%; /* #F87171 */
+    --danger-foreground: 222 47% 11%;
+    --highlight: 43 96% 56%;
+    --highlight-foreground: 222 47% 11%;
     --background: 222 47% 7%;
     --foreground: 210 40% 98%;
 
@@ -439,6 +460,7 @@
     --dashboard-border: 70 8% 22%;
     --dashboard-rail: 70 8% 10%;
     --dashboard-accent: 329 100% 60%;
+    --dashboard-nav-active-ink: 329 100% 80%;
     --dashboard-accent-foreground: 60 30% 96%;
     --dashboard-chart-1: 192 100% 65%;
     --dashboard-chart-2: 38 100% 60%;
@@ -507,6 +529,7 @@
     --dashboard-border: 217 33% 22%;
     --dashboard-rail: 222 47% 8%;
     --dashboard-accent: 209 100% 55%;
+    --dashboard-nav-active-ink: 209 100% 76%;
     --dashboard-accent-foreground: 210 40% 98%;
     --dashboard-chart-1: 209 100% 55%;
     --dashboard-chart-2: 270 95% 75%;
@@ -516,11 +539,20 @@
 
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 */
 .dashboard-theme-shell {
+  --dashboard-section-gap: 8px;
+  --dashboard-card-padding: 10px;
+  --dashboard-card-radius: 10px;
   --background: 210 40% 98%; --foreground: 222 47% 11%;
   --card: 0 0% 100%; --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%; --popover-foreground: 222 47% 11%;
   --muted: 210 40% 96%; --muted-foreground: 215 16% 47%;
   --border: 214 32% 91%; --input: 214 32% 91%;
+}
+@media (min-width: 768px) {
+  .dashboard-theme-shell { --dashboard-section-gap: 12px; --dashboard-card-padding: 12px; }
+}
+@media (min-width: 1180px) {
+  .dashboard-theme-shell { --dashboard-section-gap: 16px; --dashboard-card-padding: 16px; --dashboard-card-radius: 12px; }
 }
 .dark .dashboard-theme-shell {
   --background: 222 47% 7%; --foreground: 210 40% 98%;
@@ -1410,3 +1442,27 @@ html, body, #__next, main {
 }
 
 
+
+/* Superfícies de vidro (barra inferior pública): fallback sólido quando o usuário
+   pede menos transparência ou o navegador não suporta backdrop-filter. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface {
+    background-color: hsl(var(--card)) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-surface {
+    background-color: hsl(var(--card)) !important;
+  }
+}
+
+/* Fundo do menu ☰: escurece e desfoca a página; sem desfoque com menos transparência. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-scrim {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgb(15 23 42 / 0.55) !important;
+  }
+}

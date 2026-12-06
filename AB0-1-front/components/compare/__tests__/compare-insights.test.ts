@@ -88,4 +88,13 @@ describe('compare insights', () => {
     expect(recommended.map((r) => r.id)).toEqual([3]);
     expect(recommended.some((r) => r.name.includes('Banco'))).toBe(false);
   });
+
+  it('does not interpret unmentioned specialties as negative or ranking score as delivered projects', () => {
+    const mapped = company({ services_offered: ['Energia solar residencial'], delivered_projects_score: 85 });
+    expect(mapped.specialties.residentialSolar).toBe(true);
+    expect(mapped.specialties.batteryStorage).toBeNull();
+    expect(mapped.deliveredProjects).toBeNull();
+    expect(company({ delivered_projects_count: 0 }).deliveredProjects).toBe(0);
+  });
+
 });

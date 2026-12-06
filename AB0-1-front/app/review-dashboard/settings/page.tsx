@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useState, useCallback } from 'react';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
 import { SectionHeader } from '@/components/review-dashboard/SectionHeader';
@@ -21,6 +22,7 @@ const tabs = [
 type TabId = (typeof tabs)[number]['id'];
 
 export default function ConfiguraçõesPage() {
+  const { t } = useDashboardCopy();
   const { loading } = useDashboardContext();
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [revoking, setRevoking] = useState(false);
@@ -54,7 +56,7 @@ export default function ConfiguraçõesPage() {
   return (
     <div className="space-y-6">
       <ReviewerPageHeader
-        title="Configurações"
+        title={t('Configurações')}
         description="Gerencie suas preferências, conta e segurança."
         breadcrumbs={[
           { label: 'Dashboard', href: '/review-dashboard' },
@@ -183,7 +185,7 @@ export default function ConfiguraçõesPage() {
 
               <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
                 <SectionHeader title="Seus Direitos como Titular de Dados" />
-                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-[#17468D]">
+                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-primary">
                   <ShieldCheck className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <p>
                     Em conformidade com a LGPD (Lei 13.709/2018), você possui total controle sobre suas autodeclarações de marcas, projetos e dados pessoais. Você pode editar, alternar visibilidade ou excluir qualquer declaração factual a qualquer momento.

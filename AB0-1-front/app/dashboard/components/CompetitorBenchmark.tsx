@@ -1,5 +1,6 @@
 'use client';
 
+import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -39,6 +40,7 @@ interface Competitor {
 }
 
 export default function CompetitorBenchmark({ companyId }: CompetitorBenchmarkProps) {
+  const { t } = useDashboardCopy();
   // State for real API data
   const [rankingData, setRankingData] = useState<RankingData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -235,11 +237,11 @@ export default function CompetitorBenchmark({ companyId }: CompetitorBenchmarkPr
                 <caption className="sr-only">Tabela comparativa de competidores no setor solar</caption>
                 <thead>
                   <tr className="border-b border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-surface))] text-[hsl(var(--dashboard-muted))]">
-                    <th scope="col" className="px-5 py-3 text-left font-semibold">Empresa</th>
+                    <th scope="col" className="px-5 py-3 text-left font-semibold">{t('Empresa')}</th>
                     <th scope="col" className="px-4 py-3 text-center font-semibold">Visão</th>
                     <th scope="col" className="px-4 py-3 text-center font-semibold">Execução</th>
-                    <th scope="col" className="px-4 py-3 text-center font-semibold">Reputação</th>
-                    <th scope="col" className="px-5 py-3 text-right font-semibold">Status</th>
+                    <th scope="col" className="px-4 py-3 text-center font-semibold">{t('Reputação')}</th>
+                    <th scope="col" className="px-5 py-3 text-right font-semibold">{t('Status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[hsl(var(--dashboard-border))]">

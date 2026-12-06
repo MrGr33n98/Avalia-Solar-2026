@@ -34,30 +34,22 @@ export const CompareView: React.FC<CompareViewProps> = ({
   onBack,
 }) => {
   const { t } = useWidgetCopy();
-  if (loading && !payload) {
-    return (
-      <AppFrame label={t("Comparador de integradores")} busy>
-        <SectionHeader title={t("Comparador de Integradores")} subtitle={t("Montando matriz comparativa...")} />
-        <SkeletonList count={2} />
-      </AppFrame>
-    );
-  }
-
-  if (errorMessage && !payload) {
-    return (
-      <AppFrame label={t("Comparador de integradores")}>
-        <ErrorState message={errorMessage} onRetry={onRetry} />
-      </AppFrame>
-    );
-  }
-
   if (!payload) {
     return (
-      <AppFrame label={t("Comparador de integradores")}>
-        <EmptyState
+      <AppFrame label={t("Comparador de integradores")} busy={loading}>
+        {loading ? (
+          <>
+            <SectionHeader title={t("Comparador de Integradores")} subtitle={t("Montando matriz comparativa...")} />
+            <SkeletonList count={2} />
+          </>
+        ) : errorMessage ? (
+          <ErrorState message={errorMessage} onRetry={onRetry} />
+        ) : (
+          <EmptyState
           title={t("Nenhuma comparação carregada")}
           description={t("Selecione de 2 a 3 empresas ativas para comparar lado a lado.")}
         />
+        )}
       </AppFrame>
     );
   }

@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class QuoteItemsController < BaseController
+        sales_access_policy
         def create
           quote = current_tenant_scope.quotes.includes(:opportunity).find(params[:quote_id])
           opportunity = current_tenant_scope.opportunities.find(quote.opportunity_id)

@@ -266,7 +266,7 @@ export default function PeopleProspectingTopBar({
                 ? 'bg-white text-sky-900 shadow-2xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
-            title="Visualização em Cartões (Nutshell Bento)"
+            title="Visualização em cartões"
           >
             <Layers className="w-3.5 h-3.5" />
             Cards

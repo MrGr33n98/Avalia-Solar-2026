@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { COMPANY_PROFILE_COPY } from '@/lib/i18n/company-profile-copy';
 import Link from 'next/link';
 import { ReactNode } from 'react';
 import { MapPin, Star, Truck, Calendar, Globe, ExternalLink, Heart, Share2 } from 'lucide-react';
@@ -16,6 +18,7 @@ import { buildCompanySubPath } from '@/lib/slug';
 
 import CompanyViewCounter from './CompanyViewCounter';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
+import OutboundWebsiteButton from '@/components/company/OutboundWebsiteButton';
 
 interface CompanyIdentityCardProps {
   company: Company;
@@ -39,10 +42,12 @@ export default function CompanyIdentityCard({
   children,
   compareControl,
 }: CompanyIdentityCardProps) {
+  const { locale } = useLocale();
+  const copy = COMPANY_PROFILE_COPY[locale];
   const [badgeImageError, setBadgeImageError] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const { isFavorite, toggleFavorite } = useFavorites();
   const companyIdNum = Number(company.id);
+  const { isFavorite, toggleFavorite, loading: favoritesLoading } = useFavorites(companyIdNum);
   const isFav = isFavorite(companyIdNum);
   const reviewPath = buildCompanySubPath(company.slug, company.name, 'review', company.id);
 
@@ -52,12 +57,7 @@ export default function CompanyIdentityCard({
       company_name: company.name,
       action: isFav ? 'remove' : 'add',
     });
-    toggleFavorite(companyIdNum);
-    if (isFav) {
-      toast.info('Empresa removida dos favoritos.');
-    } else {
-      toast.success('Empresa adicionada aos favoritos!');
-    }
+    void toggleFavorite(companyIdNum);
   };
 
   const handleShare = async () => {
@@ -133,7 +133,7 @@ export default function CompanyIdentityCard({
     };
     const serviceAreas = company.service_areas || [];
     const national = serviceAreas.some((area) => area.coverage_type === 'national') || Boolean(extCompany.coverage_national);
-    if (national) return 'Atua em todo o Brasil';
+    if (national) return copy.national;
 
     const statesList: string[] = Array.isArray(extCompany.coverage_states)
       ? extCompany.coverage_states
@@ -141,7 +141,7 @@ export default function CompanyIdentityCard({
       ? [extCompany.coverage_states]
       : serviceAreas.filter((a) => a.coverage_type === 'state').map((a) => a.state_code).filter((s): s is string => Boolean(s));
 
-    if (statesList.length > 0) return `Atende ${statesList.slice(0, 3).join(', ')}`;
+    if (statesList.length > 0) return copy.serves.replace('{value}', statesList.slice(0, 3).join(', '));
 
     const citiesList: string[] = Array.isArray(extCompany.coverage_cities)
       ? extCompany.coverage_cities
@@ -149,10 +149,10 @@ export default function CompanyIdentityCard({
       ? [extCompany.coverage_cities]
       : serviceAreas.filter((a) => a.coverage_type === 'city').map((a) => a.city_name).filter((c): c is string => Boolean(c));
 
-    if (citiesList.length > 0) return `Atende ${citiesList.slice(0, 2).join(', ')}`;
+    if (citiesList.length > 0) return copy.serves.replace('{value}', citiesList.slice(0, 2).join(', '));
     if (company.city && company.state) return 'Atuação regional';
     return null;
-  }, [company]);
+  }, [copy, company]);
 
   const numericRating = Number.parseFloat(companyStats.rating);
   const hasReviews = companyStats.reviewCount > 0;
@@ -269,8 +269,10 @@ export default function CompanyIdentityCard({
             <button
               type="button"
               onClick={handleToggleFavorite}
-              aria-label={isFav ? 'Remover dos favoritos' : 'Favoritar empresa'}
-              title={isFav ? 'Remover dos favoritos' : 'Favoritar empresa'}
+              disabled={favoritesLoading}
+              aria-pressed={isFav}
+              aria-label={isFav ? copy.remove : copy.favorite}
+              title={isFav ? copy.remove : copy.favorite}
               className="group inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-xl md:h-11 md:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
             >
               <span className={cn(
@@ -286,8 +288,8 @@ export default function CompanyIdentityCard({
               type="button"
               onClick={handleShare}
               disabled={isSharing}
-              aria-label="Compartilhar empresa"
-              title="Compartilhar empresa"
+              aria-label={copy.share}
+              title={copy.share}
               className="group inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-xl md:h-11 md:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
             >
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-[9px] border border-slate-200/90 md:h-9 md:w-9 md:rounded-xl bg-white text-slate-700 transition-colors group-hover:border-slate-300 group-hover:bg-slate-50">
@@ -348,7 +350,7 @@ export default function CompanyIdentityCard({
               {company.founded_year && (
                 <div className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                  <span>Fundada em {company.founded_year}</span>
+                  <span>{copy.founded.replace('{value}', String(company.founded_year))}</span>
                 </div>
               )}
             </div>
@@ -359,15 +361,14 @@ export default function CompanyIdentityCard({
                 <>
                   <div className="flex items-center gap-1">
                     <Globe className="h-3.5 w-3.5 text-blue-600 shrink-0" aria-hidden="true" />
-                    <a
-                      href={`/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=profile`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                    <OutboundWebsiteButton
+                      companyId={company.id}
+                      sourceContext="profile"
+                      className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <span>{cleanWebsite}</span>
                       <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
+                    </OutboundWebsiteButton>
                   </div>
                   <span className="text-slate-300 select-none" aria-hidden="true">·</span>
                 </>

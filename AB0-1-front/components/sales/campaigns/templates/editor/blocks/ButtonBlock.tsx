@@ -31,7 +31,7 @@ export function ButtonBlock({ block, onChange }: BlockProps) {
           type="url"
           value={url}
           onChange={(e) => onChange({ url: e.target.value })}
-          placeholder="https://avaliasolar.com.br"
+          placeholder="https://www.avaliasolar.com.br"
           className="text-xs"
         />
       </div>

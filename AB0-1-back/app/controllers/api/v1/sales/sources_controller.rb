@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class SourcesController < BaseController
+        sales_access_policy
         def index
           sources = ::Sales::Source.active.order(:name)
           if sources.empty?

@@ -12,6 +12,8 @@ module Mcp
     HEADER_MISMATCH = -32_020
     UNSUPPORTED_VERSION = -32_022
     MAX_HEADER_LENGTH = 512
+    INSTRUCTIONS = 'Avalia Solar public directory (read-only). Tools query public data about Brazilian solar ' \
+                   'integrators, categories and reviews. Requires OAuth authorization with scope mcp:public:read.'
 
     def initialize(headers:, message:, auth_context: nil)
       @headers = headers
@@ -69,7 +71,7 @@ module Mcp
           supportedVersions: [VERSION, LEGACY_VERSION],
           capabilities: capabilities,
           _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'avalia-solar-mcp-preview', version: '0.2.0' } },
-          instructions: 'Private preview only. Tool execution is disabled until OAuth authorization is implemented.',
+          instructions: INSTRUCTIONS,
           ttlMs: 0, cacheScope: 'private'
         })
       when 'tools/list'
@@ -120,7 +122,7 @@ module Mcp
         return error(id, -32_602, 'Unexpected resources/list parameters.', :bad_request)
       end
 
-      success(id, { resources: ::Mcp::Ui::ResourceRegistry.list, ttlMs: 0, cacheScope: 'private' })
+      success(id, { resources: ::Mcp::Ui::ResourceRegistry.public_list, ttlMs: 0, cacheScope: 'private' })
     end
 
     def handle_resources_read(id, params)
@@ -129,7 +131,7 @@ module Mcp
       uri = params['uri']
       return error(id, -32_602, 'Resource URI is required.', :bad_request) unless uri.is_a?(String) && uri.present?
 
-      content = ::Mcp::Ui::ResourceRegistry.read(uri)
+      content = ::Mcp::Ui::ResourceRegistry.public_read(uri)
       return error(id, -32_602, 'Resource not found.', :not_found) unless content
 
       success(id, { contents: [content], ttlMs: 0, cacheScope: 'private' })

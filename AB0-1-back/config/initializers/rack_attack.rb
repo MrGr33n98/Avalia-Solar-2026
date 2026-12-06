@@ -127,6 +127,11 @@ class Rack::Attack
     req.ip if req.post? && req.path.start_with?('/api/v1/mcp/tools/')
   end
 
+  # Registro dinâmico de clientes OAuth do MCP (RFC 7591): evita criação em massa.
+  throttle('oauth_register/ip', limit: 10, period: 1.hour) do |req|
+    req.ip if req.post? && req.path == '/oauth/register'
+  end
+
   # OmniAuth social login initiation & callbacks (auth.avaliasolar.com.br)
   throttle('omniauth/ip', limit: 20, period: 1.minute) do |req|
     req.ip if req.path.start_with?('/users/auth/')

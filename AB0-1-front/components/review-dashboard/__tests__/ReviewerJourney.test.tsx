@@ -21,28 +21,30 @@ import { ReviewerIdentityCard } from '../layout/ReviewerIdentityCard';
 const mockedUseAuth = useAuth as jest.Mock;
 
 describe('Reviewer Dashboard — navegação integrada (MVP)', () => {
-  it('oferece as quatro rotas autorizadas no desktop, sem Creator, CRM ou placeholder', () => {
+  it('oferece as rotas autorizadas no desktop, com Chat e sem Creator, CRM ou placeholder', () => {
     expect(reviewerNavItems.map(item => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'favorites',
+      'chat',
       'solutions',
+      'achievements',
       'profile',
     ]);
     expect(reviewerNavItems.map(item => item.href)).toEqual([
       '/review-dashboard',
       '/review-dashboard/reviews',
+      '/review-dashboard/favorites',
+      '/chat',
       '/review-dashboard/solutions',
+      '/review-dashboard/achievements',
       '/review-dashboard/profile',
     ]);
   });
 
-  it('preserva três destinos no bottom nav e soluções no drawer mobile', () => {
-    expect(mobileBottomNavItems.map(item => item.id)).toEqual([
-      'dashboard',
-      'reviews',
-      'profile',
-    ]);
-    expect(mobileDrawerItems.map(item => item.id)).toEqual(['solutions']);
+  it('mantém Início e Chat no bottom nav e o restante no drawer mobile', () => {
+    expect(mobileBottomNavItems.map(item => item.id)).toEqual(['dashboard', 'chat']);
+    expect(mobileDrawerItems.map(item => item.id)).toEqual(['reviews', 'favorites', 'solutions', 'achievements', 'profile']);
   });
 
   it('destaca a página ativa sem tratar páginas filhas como overview', () => {

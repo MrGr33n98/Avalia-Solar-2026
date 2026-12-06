@@ -71,6 +71,8 @@ export function normalizeSolutions(response: unknown): EquipmentItem[] {
       verified: item.verified === true,
       status: text(item.status) || 'active',
       companyId: item.companyId != null ? String(item.companyId) : null,
+      logo_url: text(item.logo_url) || text((item.brand as { logo_url?: unknown } | null)?.logo_url) || null,
+      brandName: text((item.brand as { name?: unknown } | null)?.name) || null,
       created_at: typeof item.created_at === 'string' ? item.created_at : null,
     }))
     .filter((item) => item.id && item.name);

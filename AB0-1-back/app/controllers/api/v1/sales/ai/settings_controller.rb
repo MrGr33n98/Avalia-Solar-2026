@@ -5,6 +5,7 @@ module Api
     module Sales
       module Ai
         class SettingsController < BaseController
+          sales_access_policy
           before_action :require_crm_admin!, only: %i[update]
 
           # GET /api/v1/sales/ai/settings

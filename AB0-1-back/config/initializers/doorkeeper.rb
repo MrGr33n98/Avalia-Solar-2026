@@ -40,7 +40,8 @@ Doorkeeper.configure do
   # custom_access_token_attributes. O controller OAuth exige correspondência
   # exata com MCP_OAUTH_RESOURCE antes de o Doorkeeper emitir qualquer token.
   custom_access_token_attributes [:resource]
-  access_token_expires_in 10.minutes
+  mcp_access_token_ttl_days = ENV.fetch('MCP_OAUTH_ACCESS_TOKEN_TTL_DAYS', '180').to_i
+  access_token_expires_in [mcp_access_token_ttl_days, 1].max.days
 
   # If you didn't skip applications controller from Doorkeeper routes in your application routes.rb
   # file then you need to declare this block in order to restrict access to the web interface for
@@ -329,6 +330,10 @@ Doorkeeper.configure do
   # force_ssl_in_redirect_uri !Rails.env.development?
   #
   # force_ssl_in_redirect_uri { |uri| uri.host != 'localhost' }
+  #
+  # Avalia Solar: exige HTTPS, exceto loopback para clientes nativos (RFC 8252 §7.3),
+  # como o Claude Code, que recebem o callback em http://localhost:<porta>.
+  force_ssl_in_redirect_uri { |uri| !%w[localhost 127.0.0.1 [::1] ::1].include?(uri.host.to_s) }
 
   # Specify what redirect URI's you want to block during Application creation.
   # Any redirect URI is allowed by default.

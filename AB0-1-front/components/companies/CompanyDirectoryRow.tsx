@@ -13,6 +13,7 @@ import { useComparison } from '@/hooks/useComparison';
 import { buildCompanyPath } from '@/lib/slug';
 import { track } from '@/lib/analytics/consolidated';
 import { cn } from '@/lib/utils';
+import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
 export interface CompanyDirectoryRowProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,6 +29,7 @@ export function CompanyDirectoryRow({
   index,
   selectedState,
 }: CompanyDirectoryRowProps) {
+  const { t } = useHomeCopy();
   const data: CompanyCardData = React.useMemo(
     () => normalizeCompanyData(company),
     [company]
@@ -59,8 +61,8 @@ export function CompanyDirectoryRow({
 
   const location = isDifferentState
     ? rawLocation
-      ? `Sede em ${rawLocation} • Atende ${normTargetState}`
-      : `Atende ${normTargetState}`
+      ? t('Sede em {location} • Atende {state}', { location: rawLocation, state: normTargetState || '' })
+      : t('Atende {state}', { state: normTargetState || '' })
     : rawLocation;
 
   return (
@@ -75,7 +77,7 @@ export function CompanyDirectoryRow({
       <Link
         href={href}
         title={data.name}
-        aria-label={'Ver perfil de ' + data.name}
+        aria-label={t('Ver perfil de {name}', { name: data.name })}
         onClick={handleRowClick}
         className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       />
@@ -112,7 +114,7 @@ export function CompanyDirectoryRow({
               )}
               {Boolean(company?.sponsored || data.sponsored) && (
                 <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                  Patrocinado
+                  {t('Patrocinado')}
                 </span>
               )}
             </div>
@@ -133,7 +135,7 @@ export function CompanyDirectoryRow({
                   <span className="text-slate-400">({count})</span>
                 </>
               ) : (
-                <span className="text-slate-400">Sem avaliações</span>
+                <span className="text-slate-400">{t('Sem avaliações')}</span>
               )}
             </div>
           </div>

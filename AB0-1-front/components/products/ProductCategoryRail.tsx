@@ -9,6 +9,7 @@ import {
   CarouselItem,
   type CarouselApi,
 } from '@/components/ui/carousel';
+import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import {
@@ -32,6 +33,7 @@ export function ProductCategoryRail({
   onCategoryChange,
   isLoading = false,
 }: ProductCategoryRailProps) {
+  const labels = useCatalogUi();
   const items = React.useMemo(() => resolveQuickProductCategories(categories), [categories]);
   const prefersReducedMotion = usePrefersReducedMotion();
   const [api, setApi] = React.useState<CarouselApi>();
@@ -61,11 +63,11 @@ export function ProductCategoryRail({
 
   return (
     <section
-      aria-label="Categorias de produtos"
+      aria-label={labels.railTitle}
       data-testid="product-category-rail"
       className="w-full border-y border-slate-200/70 bg-white"
     >
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 lg:px-8">
         <Carousel
           setApi={setApi}
           opts={{
@@ -74,22 +76,24 @@ export function ProductCategoryRail({
             loop: false,
             duration: prefersReducedMotion ? 0 : 20,
           }}
-          aria-label="Navegar pelas seis categorias de produtos"
+          aria-label={labels.railNavigate}
         >
           <CarouselContent className="-ml-2 md:-ml-[10px] lg:-ml-3">
             {items.map((category) => (
               <CarouselItem
                 key={category.key}
-                className="basis-[116px] pl-2 md:basis-[134px] md:pl-[10px] lg:basis-1/6 lg:pl-3"
+                className="basis-[132px] pl-2 md:basis-[148px] md:pl-[10px] lg:basis-1/6 lg:pl-3"
               >
                 {isLoading ? (
                   <div
                     aria-hidden="true"
-                    className="flex h-[108px] flex-col items-center rounded-xl border border-slate-200 px-2 py-2 sm:h-[112px] lg:h-[116px]"
+                    className="flex min-h-[64px] items-center gap-1 rounded-lg border border-slate-200 p-1.5 md:min-h-[72px] lg:min-h-[76px]"
                   >
-                    <Skeleton className="h-10 w-10 rounded-lg" />
-                    <Skeleton className="mt-2 h-3 w-16" />
-                    <Skeleton className="mt-auto h-2.5 w-14" />
+                    <Skeleton className="h-7 w-7 shrink-0 rounded-lg md:h-10 md:w-10" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Skeleton className="h-3 w-full" />
+                      <Skeleton className="h-2.5 w-3/4" />
+                    </div>
                   </div>
                 ) : (
                   <ProductCategoryCard
@@ -109,7 +113,7 @@ export function ProductCategoryRail({
             <button
               type="button"
               onClick={() => api?.scrollPrev()}
-              aria-label="Ver categorias anteriores"
+              aria-label={labels.railPrevious}
               className="absolute -left-2 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm focus-visible:ring-2 focus-visible:ring-blue-600 md:flex"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -119,7 +123,7 @@ export function ProductCategoryRail({
             <button
               type="button"
               onClick={() => api?.scrollNext()}
-              aria-label="Ver próximas categorias"
+              aria-label={labels.railNext}
               className="absolute -right-2 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm focus-visible:ring-2 focus-visible:ring-blue-600 md:flex"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -129,15 +133,15 @@ export function ProductCategoryRail({
 
         {snapCount > 1 && (
           <div
-            className="mt-1 flex min-h-6 items-center justify-center gap-0.5"
+            className="flex min-h-6 items-center justify-center gap-0.5"
             role="group"
-            aria-label="Páginas de categorias"
+            aria-label={labels.railPages}
           >
             {Array.from({ length: snapCount }, (_, index) => (
               <button
                 key={index}
                 type="button"
-                aria-label={`Ir para página ${index + 1} de categorias`}
+                aria-label={labels.railPage.replace('{page}', String(index + 1))}
                 aria-current={index === selectedSnap ? 'true' : undefined}
                 onClick={() => api?.scrollTo(index)}
                 className="flex h-6 w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"

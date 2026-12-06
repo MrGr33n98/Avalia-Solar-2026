@@ -20,6 +20,7 @@ import {
   MAX_RENDERED_GEOGRAPHY_OPTIONS,
   normalizeGeographySearch,
 } from '@/lib/geography/search';
+import { usePublicNavigationCopy } from '@/components/i18n/usePublicNavigationCopy';
 
 interface LocationSearchProps {
   className?: string;
@@ -28,6 +29,7 @@ interface LocationSearchProps {
 }
 
 export default function LocationSearch({ className, ariaLabelledBy, onLocationSelect }: LocationSearchProps) {
+  const t = usePublicNavigationCopy();
   const {
     selectedState: contextState,
     selectedCity: contextCity,
@@ -38,7 +40,7 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
   const [open, setOpen] = React.useState(false);
   const [selectedCity, setSelectedCity] = React.useState('');
   const [searchValue, setSearchValue] = React.useState('');
-  const [selectedLabel, setSelectedLabel] = React.useState('Localização');
+  const [selectedLabel, setSelectedLabel] = React.useState(() => t('Localização'));
   const popoverId = React.useId();
   const [selectedState, setSelectedState] = React.useState<string | null>(null);
   
@@ -76,15 +78,15 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
       setSelectedState(contextState);
       setSelectedCity(contextCity);
     } else if (contextState) {
-      setSelectedLabel(`Todo ${contextState}`);
+      setSelectedLabel(t('Todo {state}', { state: contextState }));
       setSelectedState(contextState);
       setSelectedCity('');
     } else {
-      setSelectedLabel('Todo Brasil');
+      setSelectedLabel(t('Todo Brasil'));
       setSelectedState(null);
       setSelectedCity('');
     }
-  }, [contextState, contextCity]);
+  }, [contextState, contextCity, t]);
 
   const handleStateSelect = (state: string) => {
     setSelectedState(state);
@@ -142,7 +144,7 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
           role="combobox"
           aria-expanded={open}
           aria-controls={open ? popoverId : undefined}
-          aria-label={ariaLabelledBy ? undefined : `${selectedLabel}: selecionar localização`}
+          aria-label={ariaLabelledBy ? undefined : t('{label}: selecionar localização', { label: selectedLabel })}
           aria-labelledby={ariaLabelledBy}
           className={cn(
             "h-[40px] w-full justify-between rounded-lg border-slate-200 bg-white px-3 text-left text-sm text-foreground shadow-none transition-colors",
@@ -161,15 +163,15 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
       <PopoverContent id={popoverId} className="w-[280px] rounded-[1.35rem] border border-slate-200/80 bg-white/96 p-0 shadow-[0_24px_48px_-28px_rgba(15,23,42,0.35)] dark:border-white/10 dark:bg-[#0b1d31]/96 dark:text-white">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder={view === 'states' ? "Buscar estado..." : "Buscar cidade..."}
-              aria-label={view === 'states' ? "Buscar estado" : "Buscar cidade"}
+              placeholder={view === 'states' ? t('Buscar estado...') : t('Buscar cidade...')}
+              aria-label={view === 'states' ? t('Buscar estado') : t('Buscar cidade')}
               value={searchValue}
               onValueChange={setSearchValue}
             />
             <CommandList className="max-h-[300px] overflow-y-auto">
             {loadingStates && view === 'states' && (
               <div className="p-4 text-sm text-center text-muted-foreground animate-pulse">
-                Carregando estados...
+                {t('Carregando estados...')}
               </div>
             )}
             
@@ -180,14 +182,14 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
             )}
 
             <CommandEmpty>
-              {!loadingStates && !loadingCities && "Nenhum resultado encontrado."}
+              {!loadingStates && !loadingCities && t('Nenhum resultado encontrado.')}
             </CommandEmpty>
             
             {view === 'states' && !loadingStates && (
-              <CommandGroup heading="Estados">
+              <CommandGroup heading={t('Estados')}>
                  <CommandItem
                   onSelect={() => {
-                    setSelectedLabel("Todo Brasil");
+                    setSelectedLabel(t('Todo Brasil'));
                     setOpen(false);
                     setContextState('');
                     setContextCity(null);
@@ -195,7 +197,7 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
                   }}
                 >
                   <MapPin className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Todo Brasil
+                  {t('Todo Brasil')}
                 </CommandItem>
                 {filteredStates.map((state) => (
                   <CommandItem
@@ -220,7 +222,7 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
             )}
 
             {view === 'cities' && (
-              <CommandGroup heading={`Cidades de ${selectedState}`}>
+              <CommandGroup heading={t('Cidades de {state}', { state: selectedState || '' })}>
                 <CommandItem
                   onSelect={() => {
                     setView('states');
@@ -228,25 +230,25 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
                   }}
                   className="font-medium text-muted-foreground"
                 >
-                  ← Voltar para Estados
+                  {t('← Voltar para Estados')}
                 </CommandItem>
                 
                 {loadingCities ? (
                   <div className="p-4 text-sm text-center text-muted-foreground animate-pulse">
-                    Carregando cidades...
+                    {t('Carregando cidades...')}
                   </div>
                 ) : citiesError ? (
                   <div className="flex flex-col items-center gap-2 p-4 text-sm text-center text-destructive" role="alert">
                     <span>{citiesError}</span>
                     <button type="button" className="underline underline-offset-2" onClick={() => void fetchCities(selectedState || '', true)}>
-                      Tentar novamente
+                      {t('Tentar novamente')}
                     </button>
                   </div>
                 ) : (
                   <>
                     <CommandItem
                       onSelect={() => {
-                        setSelectedLabel(`Todo ${selectedState}`);
+                        setSelectedLabel(t('Todo {state}', { state: selectedState || '' }));
                         setOpen(false);
                         setSearchValue('');
                         if (selectedState) {
@@ -257,7 +259,7 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
                       }}
                     >
                       <Check className="mr-2 h-4 w-4 opacity-0" aria-hidden="true" />
-                      Todas em {selectedState}
+                      {t('Todas em {state}', { state: selectedState || '' })}
                     </CommandItem>
                     {visibleCities.map((city) => (
                       <CommandItem
@@ -279,14 +281,17 @@ export default function LocationSearch({ className, ariaLabelledBy, onLocationSe
                     ))}
                     {filteredCities.length > visibleCities.length && (
                       <p className="px-3 py-2 text-xs text-muted-foreground" role="status">
-                        Exibindo {visibleCities.length} de {filteredCities.length} cidades. Refine a busca para encontrar outras.
+                        {t('Exibindo {shown} de {total} cidades. Refine a busca para encontrar outras.', {
+                          shown: visibleCities.length,
+                          total: filteredCities.length,
+                        })}
                       </p>
                     )}
                   </>
                 )}
                 {citiesStale && (
                   <p className="sr-only" role="status">
-                    Lista de cidades salva localmente; pode estar desatualizada.
+                    {t('Lista de cidades salva localmente; pode estar desatualizada.')}
                   </p>
                 )}
               </CommandGroup>

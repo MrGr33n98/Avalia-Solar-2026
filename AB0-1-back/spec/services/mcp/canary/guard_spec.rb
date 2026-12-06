@@ -175,4 +175,53 @@ RSpec.describe Mcp::Canary::Guard do
         .to raise_error(described_class::Failure) { |error| expect(error.type).to eq(:forbidden) }
     end
   end
+
+  describe 'fase general_availability' do
+    before do
+      allow(ENV).to receive(:fetch).with('MCP_CANARY_PHASE', 'disabled').and_return('general_availability')
+      allow(ENV).to receive(:[]).with('MCP_CANARY_ALLOWED_CLIENT_IDS').and_return(nil)
+      allow(ENV).to receive(:[]).with('MCP_CANARY_ALLOWED_SUBJECTS').and_return(nil)
+    end
+
+    let(:open_context) { context.merge(client_id: 'claude-dynamic-client', subject: 'user:9001') }
+
+    it 'permite qualquer cliente registrado e usuário autenticado listar e chamar ferramentas públicas' do
+      expect(described_class.authorize!(method: 'tools/list', auth_context: open_context)).to be(true)
+      expect(described_class.authorize!(method: 'tools/call', auth_context: open_context,
+                                        tool_name: 'list_integrators')).to be(true)
+    end
+
+    it 'continua bloqueando ferramentas fora da lista pública' do
+      expect do
+        described_class.authorize!(method: 'tools/call', auth_context: open_context, tool_name: 'delete_company')
+      end
+        .to raise_error(described_class::Failure) { |error| expect(error.type).to eq(:tool_not_allowed) }
+    end
+
+    it 'continua exigindo escopo público, recurso canônico e token opaco' do
+      [
+        open_context.merge(scopes: ['mcp:company:read']),
+        open_context.merge(resource: 'https://evil.example.com/mcp'),
+        open_context.merge(token_format: 'jwt')
+      ].each do |ctx|
+        expect { described_class.authorize!(method: 'tools/list', auth_context: ctx) }
+          .to raise_error(described_class::Failure) { |error| expect(error.type).to eq(:forbidden) }
+      end
+    end
+
+    it 'rejeita cliente vazio e subject fora do formato user:<id>' do
+      invalid = [open_context.merge(client_id: ''), open_context.merge(subject: 'admin'),
+                 open_context.merge(subject: nil)]
+      invalid.each do |ctx|
+        expect { described_class.authorize!(method: 'tools/list', auth_context: ctx) }
+          .to raise_error(described_class::Failure) { |error| expect(error.type).to eq(:forbidden) }
+      end
+    end
+
+    it 'aceita a autorização OAuth com PKCE S256 e recusa outro método' do
+      allowed = ->(method) { described_class.oauth_request_allowed?(client_id: 'x', subject: 'user:5', code_challenge_method: method) }
+      expect(allowed.call('S256')).to be(true)
+      expect(allowed.call('plain')).to be(false)
+    end
+  end
 end

@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class IntegrationsController < BaseController
+        sales_access_policy admin_only: %i[create]
         def index
           integrations = ::Sales::Integration.order(created_at: :desc)
           integrations = integrations.where(company_id: current_user.company_id) unless current_user.admin?
