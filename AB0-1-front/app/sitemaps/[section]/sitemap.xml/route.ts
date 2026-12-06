@@ -1,25 +1,19 @@
 import {
-  getSitemapEntriesBySection,
+  getSitemapEntriesForRoute,
   serializeSitemapUrlset,
-  SITEMAP_SECTIONS,
-  type SitemapSection,
 } from '@/lib/seo/sitemap-builders';
 
 export const revalidate = 3600;
-
-const isSitemapSection = (section: string): section is SitemapSection =>
-  SITEMAP_SECTIONS.includes(section as SitemapSection);
 
 export async function GET(
   _request: Request,
   { params }: { params: { section: string } }
 ) {
-  if (!isSitemapSection(params.section)) {
-    return new Response('Not found', { status: 404 });
-  }
-
   try {
-    const entries = await getSitemapEntriesBySection(params.section);
+    const entries = await getSitemapEntriesForRoute(params.section);
+    if (!entries) {
+      return new Response('Not found', { status: 404 });
+    }
 
     return new Response(serializeSitemapUrlset(entries), {
       status: 200,

@@ -33,17 +33,62 @@ module Api
                          .order('id ASC')
 
         records = scope.limit(per_page).offset((page - 1) * per_page)
-                       .pluck(:id, :slug, :name, :updated_at)
+                       .pluck(:id, :slug, :name, :updated_at, :logo_url)
+        last_modified = records.filter_map { |row| row[3] }.max&.iso8601
 
         response.headers['Cache-Control'] = 'public, max-age=1800, stale-while-revalidate=86400'
         render json: {
-          data: records.map do |id, slug, name, updated_at|
-            { id: id, slug: slug, name: name, updated_at: updated_at }
-          end
+          data: records.map do |id, slug, name, updated_at, logo_url|
+            {
+              id: id,
+              slug: slug,
+              name: name,
+              updated_at: updated_at,
+              logo_url: safe_https_url(logo_url)
+            }
+          end,
+          meta: { count: records.size, page: page, per_page: per_page, last_modified: last_modified }
         }, status: :ok
       rescue StandardError => e
         Rails.logger.error("[SitemapsController#companies] #{e.class}: #{e.message}")
+        response.headers['Cache-Control'] = 'no-store'
         render json: { data: [] }, status: :service_unavailable
+      end
+
+      def products
+        page = [params[:page].to_i, 1].max
+        per_page = [[params[:per_page].to_i, 1].max, 1000].min
+
+        payload = Rails.cache.fetch("sitemap_products_p#{page}_#{per_page}", expires_in: 30.minutes) do
+          scope = ::Product.joins(:company)
+                           .where(products: { status: 'active' }, companies: { status: 'active' })
+                           .order('products.id ASC')
+
+          records = scope.limit(per_page).offset((page - 1) * per_page)
+                         .pluck('products.id', 'products.name', 'products.updated_at', 'products.image_url')
+          last_modified = records.filter_map { |row| row[2] }.max&.iso8601
+
+          {
+            data: records.map do |id, name, updated_at, image_url|
+              slug_part = name.to_s.parameterize.presence || 'produto'
+              {
+                id: id,
+                slug: "#{id}-#{slug_part}",
+                name: name,
+                updated_at: updated_at,
+                image_url: safe_https_url(image_url)
+              }
+            end,
+            meta: { count: records.size, page: page, per_page: per_page, last_modified: last_modified }
+          }
+        end
+
+        response.headers['Cache-Control'] = 'public, max-age=1800, stale-while-revalidate=86400'
+        render json: payload, status: :ok
+      rescue StandardError => e
+        Rails.logger.error("[SitemapsController#products] #{e.class}: #{e.message}")
+        response.headers['Cache-Control'] = 'no-store'
+        render json: { error: 'Products sitemap temporarily unavailable' }, status: :service_unavailable
       end
 
       def local_rankings
@@ -51,8 +96,9 @@ module Api
           data = Rails.cache.fetch('sitemap_local_rankings', expires_in: 1.hour) do
             fetch_local_rankings
           end
+          last_modified = data.filter_map { |row| row[:updated_at] }.max&.iso8601
 
-          render json: { data: data }, status: :ok
+          render json: { data: data, meta: { count: data.size, last_modified: last_modified } }, status: :ok
         rescue StandardError => e
           Rails.logger.error("[SitemapsController] Failed to generate local rankings: #{e.message}")
           response.headers['Cache-Control'] = 'no-store'
@@ -65,8 +111,9 @@ module Api
           data = Rails.cache.fetch('sitemap_group_posts', expires_in: 1.hour) do
             fetch_group_posts_data
           end
+          last_modified = data.filter_map { |row| row[:updated_at] }.max&.iso8601
 
-          render json: { data: data }, status: :ok
+          render json: { data: data, meta: { count: data.size, last_modified: last_modified } }, status: :ok
         rescue StandardError => e
           Rails.logger.error("[SitemapsController] Failed to generate group posts sitemap: #{e.message}")
           response.headers['Cache-Control'] = 'no-store'
@@ -85,12 +132,13 @@ module Api
 
         records = scope.limit(per_page).offset((page - 1) * per_page)
                        .pluck('companies.slug', 'company_services.slug', 'company_services.updated_at')
-        render json: {
-          data: records.filter_map do |company_slug, service_slug, updated_at|
-            next if company_slug.blank? || service_slug.blank?
-            { company_slug: company_slug, service_slug: service_slug, updated_at: updated_at }
-          end
-        }, status: :ok
+        items = records.filter_map do |company_slug, service_slug, updated_at|
+          next if company_slug.blank? || service_slug.blank?
+
+          { company_slug: company_slug, service_slug: service_slug, updated_at: updated_at }
+        end
+        last_modified = items.filter_map { |row| row[:updated_at] }.max&.iso8601
+        render json: { data: items, meta: { count: items.size, last_modified: last_modified } }, status: :ok
       rescue StandardError => e
         Rails.logger.error("[SitemapsController#services] #{e.class}: #{e.message}")
         render json: { data: [] }, status: :service_unavailable
@@ -148,6 +196,10 @@ module Api
                        updated_at: updated_at
                      }
                    end
+      end
+      def safe_https_url(value)
+        url = value.to_s.strip
+        url.start_with?('https://') ? url : nil
       end
     end
   end

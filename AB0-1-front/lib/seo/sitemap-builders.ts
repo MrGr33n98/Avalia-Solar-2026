@@ -10,7 +10,7 @@ import { buildCategorySegment } from '@/lib/seo/companies-category-url';
 import { CAPITAL_COVERAGE_REPORT } from '@/lib/seo/sector-reports';
 import { TRUST_PAGES } from '@/lib/seo/trust-pages';
 import { SITE, STATIC_SITEMAP_LAST_MODIFIED, absoluteUrl } from '@/lib/site';
-import { buildCompanyPath } from '@/lib/slug';
+import { buildCompanyPath, buildProductPath } from '@/lib/slug';
 
 export const SITEMAP_SECTIONS = [
   'static',
@@ -19,6 +19,7 @@ export const SITEMAP_SECTIONS = [
   'company-categories',
   'local-rankings',
   'companies',
+  'products',
   'services',
   'local-solar',
   'creators',
@@ -29,7 +30,9 @@ export type SitemapSection = (typeof SITEMAP_SECTIONS)[number];
 
 type ApiRecord = Record<string, unknown>;
 
-type SitemapEntry = MetadataRoute.Sitemap[number];
+export type SitemapEntry = MetadataRoute.Sitemap[number] & {
+  images?: string[];
+};
 
 const SITEMAP_FETCH_TIMEOUT_MS = 6_000;
 const MAX_URLS_PER_SITEMAP = 50_000;
@@ -119,9 +122,9 @@ const appendQuery = (endpoint: string, params: Record<string, string | number>) 
   return `${endpoint}${endpoint.includes('?') ? '&' : '?'}${query.toString()}`;
 };
 
-const normalizeSitemapEntries = (entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap => {
+const normalizeSitemapEntries = (entries: SitemapEntry[]): SitemapEntry[] => {
   const seen = new Set<string>();
-  const normalized: MetadataRoute.Sitemap = [];
+  const normalized: SitemapEntry[] = [];
 
   for (const entry of entries) {
     if (normalized.length >= MAX_URLS_PER_SITEMAP) break;
@@ -475,8 +478,8 @@ export async function getLocalRankingSitemapEntries(): Promise<MetadataRoute.Sit
   );
 }
 
-export async function getCompanySitemapEntries(): Promise<MetadataRoute.Sitemap> {
-  const entries: MetadataRoute.Sitemap = [];
+export async function getCompanySitemapEntries(): Promise<SitemapEntry[]> {
+  const entries: SitemapEntry[] = [];
   const pageSize = 500;
   let useDedicatedFeed = true;
 
@@ -498,6 +501,7 @@ export async function getCompanySitemapEntries(): Promise<MetadataRoute.Sitemap>
           lastModified: getString(company, 'updated_at') || STATIC_SITEMAP_LAST_MODIFIED,
           changeFrequency: 'daily' as const,
           priority: 0.9,
+          images: safeHttpsImages([getString(company, 'logo_url')]),
         });
       }
       if (!pageData.nextPage && (records.length < pageSize || (pageData.totalPages && page >= pageData.totalPages))) {
@@ -530,6 +534,7 @@ export async function getCompanySitemapEntries(): Promise<MetadataRoute.Sitemap>
           lastModified: getString(company, 'updated_at') || STATIC_SITEMAP_LAST_MODIFIED,
           changeFrequency: 'daily' as const,
           priority: 0.9,
+          images: safeHttpsImages([getString(company, 'logo_url')]),
         });
       }
     } catch (fallbackError) {
@@ -681,9 +686,55 @@ export async function getGroupSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   return normalizeSitemapEntries(entries);
 }
 
+const safeHttpsImages = (candidates: Array<string | undefined>): string[] | undefined => {
+  const unique = Array.from(
+    new Set(
+      candidates.filter(
+        (url): url is string => typeof url === 'string' && url.startsWith('https://')
+      )
+    )
+  );
+  return unique.length > 0 ? unique : undefined;
+};
+
+export async function getProductSitemapEntries(): Promise<SitemapEntry[]> {
+  const entries: SitemapEntry[] = [];
+  const pageSize = 500;
+
+  for (let page = 1; page <= 100; page += 1) {
+    const pageData = await fetchRecordsPage('sitemaps/products', page, pageSize, 1800);
+    const records = pageData.records;
+
+    for (const product of records) {
+      const id = getNumber(product, 'id');
+      const slug = getString(product, 'slug');
+      const name = getString(product, 'name');
+      const path = slug ? `/products/${slug}` : id ? buildProductPath(id, name) : undefined;
+      if (!path) continue;
+
+      entries.push({
+        url: absoluteUrl(path),
+        lastModified: getString(product, 'updated_at') || STATIC_SITEMAP_LAST_MODIFIED,
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+        images: safeHttpsImages([getString(product, 'image_url')]),
+      });
+    }
+
+    if (
+      !pageData.nextPage &&
+      (records.length < pageSize || (pageData.totalPages && page >= pageData.totalPages))
+    ) {
+      break;
+    }
+  }
+
+  return normalizeSitemapEntries(entries);
+}
+
 export async function getSitemapEntriesBySection(
   section: SitemapSection
-): Promise<MetadataRoute.Sitemap> {
+): Promise<SitemapEntry[]> {
   switch (section) {
     case 'static':
       return getStaticSitemapEntries();
@@ -697,6 +748,8 @@ export async function getSitemapEntriesBySection(
       return getLocalRankingSitemapEntries();
     case 'companies':
       return getCompanySitemapEntries();
+    case 'products':
+      return getProductSitemapEntries();
     case 'services':
       return getServiceSitemapEntries();
     case 'local-solar':
@@ -708,16 +761,84 @@ export async function getSitemapEntriesBySection(
   }
 }
 
+export function parseSitemapSectionSlug(
+  rawSection: string
+): { section: SitemapSection; page: number } | null {
+  if (SITEMAP_SECTIONS.includes(rawSection as SitemapSection)) {
+    return { section: rawSection as SitemapSection, page: 1 };
+  }
+  const match = rawSection.match(/^([a-z-]+)-(\d+)$/);
+  if (!match) return null;
+  const base = match[1];
+  const page = Number(match[2]);
+  if (!SITEMAP_SECTIONS.includes(base as SitemapSection) || !Number.isInteger(page) || page < 2) {
+    return null;
+  }
+  return { section: base as SitemapSection, page };
+}
+
+export async function getSitemapEntriesForRoute(
+  rawSection: string
+): Promise<SitemapEntry[] | null> {
+  const parsed = parseSitemapSectionSlug(rawSection);
+  if (!parsed) return null;
+  const all = await getSitemapEntriesBySection(parsed.section);
+  const start = (parsed.page - 1) * MAX_URLS_PER_SITEMAP;
+  return all.slice(start, start + MAX_URLS_PER_SITEMAP);
+}
+
 export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
-  const sections = await Promise.all(SITEMAP_SECTIONS.map(getSitemapEntriesBySection));
+  const enabledSections = SITEMAP_SECTIONS.filter(
+    (section) => section !== 'creators' || CREATOR_EXPERIENCE_ENABLED
+  );
+  const sections = await Promise.all(enabledSections.map(getSitemapEntriesBySection));
   return normalizeSitemapEntries(sections.flat());
 }
 
-export const getSitemapIndexEntries = () =>
-  SITEMAP_SECTIONS.map((section) => ({
-    loc: `${SITE.url}/sitemaps/${section}/sitemap.xml`,
-    lastmod: STATIC_SITEMAP_LAST_MODIFIED,
-  }));
+const maxLastModified = (entries: SitemapEntry[]): string => {
+  let latestMs = -Infinity;
+  let latestIso = STATIC_SITEMAP_LAST_MODIFIED;
+  for (const entry of entries) {
+    const raw = normalizeLastModified(entry.lastModified);
+    if (!raw) continue;
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+      latestIso = new Date(ms).toISOString();
+    }
+  }
+  return latestIso;
+};
+
+export async function getSitemapIndexEntries(): Promise<Array<{ loc: string; lastmod: string }>> {
+  const enabledSections = SITEMAP_SECTIONS.filter(
+    (section) => section !== 'creators' || CREATOR_EXPERIENCE_ENABLED
+  );
+  const sectionResults = await Promise.all(
+    enabledSections.map(async (section) => ({
+      section,
+      entries: await getSitemapEntriesBySection(section),
+    }))
+  );
+
+  const indexEntries: Array<{ loc: string; lastmod: string }> = [];
+  for (const { section, entries } of sectionResults) {
+    if (entries.length === 0) continue;
+    const totalChunks = Math.ceil(entries.length / MAX_URLS_PER_SITEMAP);
+    for (let chunk = 0; chunk < totalChunks; chunk += 1) {
+      const slice = entries.slice(
+        chunk * MAX_URLS_PER_SITEMAP,
+        (chunk + 1) * MAX_URLS_PER_SITEMAP
+      );
+      const suffix = chunk === 0 ? section : `${section}-${chunk + 1}`;
+      indexEntries.push({
+        loc: `${SITE.url}/sitemaps/${suffix}/sitemap.xml`,
+        lastmod: maxLastModified(slice),
+      });
+    }
+  }
+  return indexEntries;
+}
 
 const escapeXml = (value: string) =>
   value
@@ -733,16 +854,24 @@ const normalizeLastModified = (value: SitemapEntry['lastModified']) => {
   return String(value);
 };
 
-export function serializeSitemapUrlset(entries: MetadataRoute.Sitemap) {
+export function serializeSitemapUrlset(entries: SitemapEntry[]) {
   const urls = normalizeSitemapEntries(entries)
     .map((entry) => {
       const lastModified = normalizeLastModified(entry.lastModified);
+      const images = safeHttpsImages(
+        Array.isArray(entry.images) ? (entry.images as Array<string | undefined>) : []
+      );
+      const imageTags = (images || []).map(
+        (imageUrl) =>
+          `    <image:image>\n      <image:loc>${escapeXml(imageUrl)}</image:loc>\n    </image:image>`
+      );
       return [
         '  <url>',
         `    <loc>${escapeXml(entry.url)}</loc>`,
         lastModified ? `    <lastmod>${escapeXml(lastModified)}</lastmod>` : '',
         entry.changeFrequency ? `    <changefreq>${entry.changeFrequency}</changefreq>` : '',
         entry.priority !== undefined ? `    <priority>${entry.priority.toFixed(2)}</priority>` : '',
+        ...imageTags,
         '  </url>',
       ]
         .filter(Boolean)
@@ -750,11 +879,12 @@ export function serializeSitemapUrlset(entries: MetadataRoute.Sitemap) {
     })
     .join('\n');
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
 }
 
-export function serializeSitemapIndex() {
-  const sitemaps = getSitemapIndexEntries()
+export async function serializeSitemapIndex() {
+  const indexEntries = await getSitemapIndexEntries();
+  const sitemaps = indexEntries
     .map(
       (entry) =>
         `  <sitemap>\n    <loc>${escapeXml(entry.loc)}</loc>\n    <lastmod>${escapeXml(

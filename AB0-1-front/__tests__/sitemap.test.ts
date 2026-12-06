@@ -5,7 +5,6 @@ import {
   getSitemapEntriesBySection,
   getSitemapIndexEntries,
   serializeSitemapIndex,
-  SITEMAP_SECTIONS,
 } from '@/lib/seo/sitemap-builders';
 import { STATIC_SITEMAP_LAST_MODIFIED } from '@/lib/site';
 
@@ -64,14 +63,90 @@ describe('sitemap', () => {
     expect(staticEntries[0].lastModified).toBe(STATIC_SITEMAP_LAST_MODIFIED);
   });
 
-  it('exposes a sitemap index with every segmented sitemap', () => {
-    const indexEntries = getSitemapIndexEntries();
-    const indexXml = serializeSitemapIndex();
-
-    expect(indexEntries).toHaveLength(SITEMAP_SECTIONS.length);
-    SITEMAP_SECTIONS.forEach((section) => {
-      expect(indexXml).toContain(`https://www.avaliasolar.com.br/sitemaps/${section}/sitemap.xml`);
+  it('exposes a sitemap index with non-empty enabled sections and real lastmod', async () => {
+    jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('sitemaps/products')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                id: 10,
+                slug: '10-inversor-5kw',
+                name: 'Inversor 5kW',
+                updated_at: '2026-12-01T10:00:00Z',
+                image_url: 'https://cdn.avaliasolar.com.br/inv.png',
+              },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes('sitemaps/companies')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                id: 1,
+                slug: 'empresa-alpha',
+                name: 'Empresa Alpha',
+                updated_at: '2026-12-02T12:00:00Z',
+                logo_url: 'https://cdn.avaliasolar.com.br/logo.png',
+              },
+            ],
+          }),
+        } as Response;
+      }
+      return { ok: true, json: async () => ({ data: [] }) } as Response;
     });
+
+    const indexEntries = await getSitemapIndexEntries();
+    const indexXml = await serializeSitemapIndex();
+
+    const locs = indexEntries.map((e) => e.loc);
+    expect(locs).toContain('https://www.avaliasolar.com.br/sitemaps/static/sitemap.xml');
+    expect(locs).toContain('https://www.avaliasolar.com.br/sitemaps/products/sitemap.xml');
+    expect(locs).toContain('https://www.avaliasolar.com.br/sitemaps/companies/sitemap.xml');
+    expect(locs).not.toContain('https://www.avaliasolar.com.br/sitemaps/creators/sitemap.xml');
+    expect(locs).not.toContain('https://www.avaliasolar.com.br/sitemaps/services/sitemap.xml');
+
+    const productsEntry = indexEntries.find((e) => e.loc.endsWith('/sitemaps/products/sitemap.xml'));
+    expect(productsEntry?.lastmod).toBe('2026-12-01T10:00:00.000Z');
+    expect(indexXml).toContain('<lastmod>2026-12-01T10:00:00.000Z</lastmod>');
+  });
+
+  it('includes products and deduplicated HTTPS images in serialized XML', async () => {
+    const { serializeSitemapUrlset } = await import('@/lib/seo/sitemap-builders');
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 42,
+            slug: '42-painel-550w',
+            name: 'Painel 550W',
+            updated_at: '2026-12-01T00:00:00Z',
+            image_url: 'https://cdn.avaliasolar.com.br/painel.png',
+          },
+          {
+            id: 43,
+            slug: '43-inversor-http',
+            name: 'Inversor HTTP',
+            updated_at: '2026-12-01T00:00:00Z',
+            image_url: 'http://insecure.example/bad.png',
+          },
+        ],
+      }),
+    } as Response);
+
+    const entries = await getSitemapEntriesBySection('products');
+    const xml = serializeSitemapUrlset(entries);
+
+    expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+    expect(xml).toContain('https://www.avaliasolar.com.br/products/42-painel-550w');
+    expect(xml).toContain('<image:loc>https://cdn.avaliasolar.com.br/painel.png</image:loc>');
+    expect(xml).not.toContain('http://insecure.example/bad.png');
   });
 
   it('includes real company service URLs in a dedicated indexable sitemap', async () => {
