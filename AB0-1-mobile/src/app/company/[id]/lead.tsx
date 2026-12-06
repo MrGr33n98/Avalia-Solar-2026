@@ -17,7 +17,7 @@ import { ArrowLeft, User, Mail, Phone, MessageSquare, ClipboardList, Send, Check
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { companiesApi, leadsApi, categoriesApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useTracking } from '@/hooks/useTracking';

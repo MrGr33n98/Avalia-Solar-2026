@@ -15,7 +15,7 @@ import { ArrowLeft, Sun, Landmark, ShieldCheck, Zap, Layers, RefreshCw, ChevronR
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 const { width } = Dimensions.get('window');
 

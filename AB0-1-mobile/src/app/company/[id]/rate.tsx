@@ -18,7 +18,7 @@ import { Image } from 'expo-image';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { companiesApi, reviewsApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import * as ImagePicker from 'expo-image-picker';
