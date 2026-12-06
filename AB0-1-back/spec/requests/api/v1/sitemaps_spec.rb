@@ -304,4 +304,35 @@ RSpec.describe 'Sitemaps API', type: :request do
       expect(response.headers['Cache-Control']).to eq('no-store')
     end
   end
+
+  describe 'GET /api/v1/sitemaps/companies' do
+    it 'retorna empresas ativas com slug, updated_at real e meta.last_modified sem depender de colunas inexistentes' do
+      active_company = create(:company, status: 'active', name: 'Solar MT Ltda', slug: 'solar-mt-ltda')
+      create(:company, status: 'inactive', name: 'Inativa Solar', slug: 'inativa-solar')
+
+      get '/api/v1/sitemaps/companies', params: { page: 1, per_page: 50 }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Cache-Control']).to include('max-age=1800')
+      body = JSON.parse(response.body)
+      expect(body.dig('meta', 'last_modified')).to be_present
+      expect(body.fetch('data')).to include(
+        a_hash_including(
+          'id' => active_company.id,
+          'slug' => 'solar-mt-ltda',
+          'name' => 'Solar MT Ltda'
+        )
+      )
+      expect(body.fetch('data').map { |item| item['slug'] }).not_to include('inativa-solar')
+    end
+
+    it 'retorna 503 com Cache-Control no-store em caso de falha' do
+      allow(Company).to receive(:where).and_raise(StandardError, 'db down')
+
+      get '/api/v1/sitemaps/companies', params: { page: 1, per_page: 50 }
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.headers['Cache-Control']).to eq('no-store')
+    end
+  end
 end
