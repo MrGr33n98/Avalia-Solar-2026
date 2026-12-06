@@ -6,6 +6,7 @@ import L, { LatLngBoundsExpression } from 'leaflet';
 import { useTheme } from 'next-themes';
 import { MunicipalityLocationDTO } from '@/lib/api/sales/types';
 import { MunicipalityMarker } from './MunicipalityMarker';
+import { resolveMapTileProvider, trackMapTileIssue } from '@/lib/maps';
 import 'leaflet/dist/leaflet.css';
 
 export interface LeadsMapCanvasRef {
@@ -77,12 +78,21 @@ export const LeadsMapCanvas = forwardRef<LeadsMapCanvasRef, LeadsMapCanvasProps>
     }, []);
 
     const isDark = theme === 'dark';
-    const tileUrl = isDark
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    const tileProvider = resolveMapTileProvider({ isDark });
 
-    const tileAttribution =
-      '&copy; <a href="https://carto.com/attributions">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+    if (!tileProvider.url) {
+      trackMapTileIssue('LeadsMapCanvas', 'missing_api_key', { isDark });
+      return (
+        <div className={`relative w-full h-full min-h-[460px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 flex flex-col items-center justify-center p-6 text-center ${className}`}>
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Mapa territorial temporariamente indisponível
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            A lista de municípios e os indicadores de leads permanecem disponíveis.
+          </p>
+        </div>
+      );
+    }
 
     return (
       <div className={`relative w-full h-full min-h-[460px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 ${className}`}>
@@ -92,7 +102,15 @@ export const LeadsMapCanvas = forwardRef<LeadsMapCanvasRef, LeadsMapCanvasProps>
           scrollWheelZoom={true}
           className="w-full h-full z-0 font-sans"
         >
-          <TileLayer url={tileUrl} attribution={tileAttribution} />
+          <TileLayer
+            url={tileProvider.url}
+            attribution={tileProvider.attribution}
+            eventHandlers={{
+              tileerror: () => {
+                trackMapTileIssue('LeadsMapCanvas', 'tile_load_error', { provider: tileProvider.id });
+              },
+            }}
+          />
           <MapBoundsController ref={boundsControllerRef} locations={locations} />
 
           {locations.map((loc) => (

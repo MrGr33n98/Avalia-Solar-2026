@@ -7,6 +7,7 @@ import type { LatLngBounds } from 'leaflet';
 import { useTheme } from 'next-themes';
 import { getFullImageUrl } from '@/utils/image';
 import { CompareCheckboxControl } from '@/components/compare/CompareCheckboxControl';
+import { resolveMapTileProvider, trackMapTileIssue } from '@/lib/maps';
 
 // IMPORTAÇÃO CRÍTICA: Sem isso, o Leaflet renderiza de forma totalmente quebrada e os blocos de mapa ficam desalinhados.
 import 'leaflet/dist/leaflet.css';
@@ -166,12 +167,20 @@ export default function MapProvider({
   // Verifica se o tema atual é dark (incluindo detecção de sistema)
   const isDark = theme === 'dark' || (theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-  // Provedores de Tiles do CartoDB: Visual moderno, vetorial-like e limpo
-  const tileUrl = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-  const tileAttribution = '&copy; <a href="https://carto.com/attributions">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const tileProvider = resolveMapTileProvider({ isDark });
+  if (!tileProvider.url) {
+    trackMapTileIssue('MapProvider', 'missing_api_key', { isDark });
+    return (
+      <div className={`${className} flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-2xl p-6 text-center`}>
+        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+          Mapa temporariamente indisponível
+        </p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
+          Continue navegando pela lista de empresas, filtros e comparador normalmente.
+        </p>
+      </div>
+    );
+  }
 
   // Criação dos marcadores circulares de luxo estilizados
   const getCompanyIcon = (company: MapCompany) => {
@@ -236,8 +245,13 @@ export default function MapProvider({
       zoomControl={true}
     >
       <TileLayer
-        attribution={tileAttribution}
-        url={tileUrl}
+        attribution={tileProvider.attribution}
+        url={tileProvider.url}
+        eventHandlers={{
+          tileerror: () => {
+            trackMapTileIssue('MapProvider', 'tile_load_error', { provider: tileProvider.id });
+          },
+        }}
       />
       <BoundsWatcher onBoundsChanged={onBoundsChanged} />
       <ClusterWatcher onZoomChange={setMapZoom} />

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import { resolveMapTileProvider, trackMapTileIssue } from '@/lib/maps';
 
 interface PersonLeafletMapProps {
   lat: number;
@@ -44,10 +45,17 @@ export default function PersonLeafletMap({
     );
   }
 
-  const tileUrl =
-    mapType === 'satellite'
-      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+  const tileProvider = resolveMapTileProvider({ mapType });
+
+  if (!tileProvider.url) {
+    trackMapTileIssue('PersonLeafletMap', 'missing_api_key', { mapType });
+    return (
+      <div className="w-full h-full bg-slate-100 flex flex-col items-center justify-center p-4 text-center">
+        <strong className="text-xs text-slate-700">{name}</strong>
+        <span className="text-[11px] text-slate-500 mt-0.5">{locationLabel}</span>
+      </div>
+    );
+  }
 
   return (
     <MapContainer
@@ -58,7 +66,15 @@ export default function PersonLeafletMap({
       attributionControl={false}
       className="w-full h-full z-0 filter saturate-95"
     >
-      <TileLayer url={tileUrl} />
+      <TileLayer
+        url={tileProvider.url}
+        attribution={tileProvider.attribution}
+        eventHandlers={{
+          tileerror: () => {
+            trackMapTileIssue('PersonLeafletMap', 'tile_load_error', { provider: tileProvider.id });
+          },
+        }}
+      />
       <Marker position={[lat, lng]}>
         <Popup>
           <div className="text-xs font-sans p-1">
