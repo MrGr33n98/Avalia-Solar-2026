@@ -989,7 +989,7 @@ module Api
 
       def company_params
         permitted = [
-          :name, :description, :website, :phone, :address, :state, :city,
+          :name, :description, :website, :phone, :address, :state, :city, :country_code,
           :founded_year, :employees_count,
           :cnpj, :email, :email_public, :instagram, :facebook, :linkedin,
           :working_hours, :payment_methods, :certifications,

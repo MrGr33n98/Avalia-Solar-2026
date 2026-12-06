@@ -18,6 +18,11 @@
           "path": "src/design/motion.css",
           "type": "registry:file",
           "target": "src/avalia-solar/design/motion.css"
+        },
+        {
+          "path": "src/design/widgets-v1.css",
+          "type": "registry:file",
+          "target": "src/avalia-solar/design/widgets-v1.css"
         }
       ],
       "meta": {
@@ -650,6 +655,11 @@
           "path": "src/sdk/contracts.ts",
           "type": "registry:file",
           "target": "src/avalia-solar/sdk/contracts.ts"
+        },
+        {
+          "path": "src/sdk/domain.ts",
+          "type": "registry:file",
+          "target": "src/avalia-solar/sdk/domain.ts"
         }
       ],
       "meta": {

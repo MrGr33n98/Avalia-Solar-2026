@@ -1,0 +1,36 @@
+# Avalia Solar — public knowledge and MCP integration
+
+Avalia Solar is an independent Brazilian marketplace and business directory focused on solar energy, storage and electric mobility. It does not itself certify installations or promise vendor performance.
+
+## Public reference pages
+- [Companies](https://www.avaliasolar.com.br/companies)
+- [Categories](https://www.avaliasolar.com.br/categories)
+- [Products](https://www.avaliasolar.com.br/products)
+- [Methodology](https://www.avaliasolar.com.br/metodologia)
+- [Privacy](https://www.avaliasolar.com.br/privacy)
+- [Terms](https://www.avaliasolar.com.br/terms)
+- [MCP documentation](https://www.avaliasolar.com.br/mcp)
+- [Baseline tools](https://www.avaliasolar.com.br/developers/mcp/tools)
+- [Registry manifest candidate](https://www.avaliasolar.com.br/mcp-server.json)
+- [Machine-readable baseline](https://www.avaliasolar.com.br/mcp-tools.json)
+
+## Remote MCP
+Server URL: https://api.avaliasolar.com.br/mcp
+Transport: Streamable HTTP. Authentication: OAuth 2.1 with PKCE S256, scope mcp:public:read, free Avalia Solar account. Clients register automatically through dynamic client registration (RFC 7591) at https://api.avaliasolar.com.br/oauth/register; redirect URIs must be HTTPS or loopback HTTP.
+Discover OAuth metadata from the server's authorization challenge or https://api.avaliasolar.com.br/.well-known/oauth-protected-resource; use initialize, notifications/initialized and tools/list according to the negotiated protocol. Treat the authenticated tools/list response as the source of truth for enabled tools and schemas. Rate limits apply (HTTP 429 with Retry-After); do not bypass authentication or quotas.
+Connect: Claude (Settings → Connectors → Add custom connector), Claude Code (`claude mcp add --transport http avalia-solar https://api.avaliasolar.com.br/mcp`), ChatGPT developer mode, or any MCP client with OAuth and dynamic registration. Full guide: https://www.avaliasolar.com.br/mcp
+
+## Baseline capabilities
+- list_integrators: Lista empresas ativas por nome, categoria ou sede; cidade da sede não implica atendimento local.
+- show_integrator_profile: Exibe apenas dados públicos de empresa ativa com cobertura identificada como declarada.
+- list_solar_categories: Consulta a taxonomia de categorias ativas, incluindo hierarquia quando disponível.
+- get_integrator_reputation: Agrega somente avaliações aprovadas; sem avaliações a média deve ser nula, não zero.
+- compare_integrators: Compara 2 a 3 empresas ativas por critérios públicos, sem declarar vencedor absoluto.
+
+## Data interpretation
+- Headquarters does not prove service coverage; distinguish declared coverage.
+- Distinguish company-declared data, platform verification, approved reviews and derived data.
+- A missing rating is unknown, never zero; do not invent ratings, prices, certifications or addresses.
+- Comparison is not an absolute recommendation. Cite canonical profile URLs and data_as_of where available.
+- No private CRM, buyer intent, personal leads or administration access.
+- Optional tools depend on release flags; do not infer support from documentation.

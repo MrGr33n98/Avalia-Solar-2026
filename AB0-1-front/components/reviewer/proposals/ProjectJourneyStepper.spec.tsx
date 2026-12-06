@@ -15,7 +15,8 @@ describe('ProjectJourneyStepper', () => {
     render(<ProjectJourneyStepper steps={steps} />);
 
     const region = screen.getByRole('region', { name: 'Etapas do projeto' });
-    expect(region).toHaveClass('overflow-x-auto', 'min-[390px]:overflow-x-visible');
+    expect(region).toHaveClass('overflow-x-auto');
+    expect(region.querySelector('ol')).toHaveClass('grid-cols-5', 'min-w-[280px]');
     expect(region).toHaveAttribute('tabindex', '0');
 
     const items = screen.getAllByRole('listitem');
@@ -25,7 +26,9 @@ describe('ProjectJourneyStepper', () => {
     expect(items[0]).toHaveAttribute('aria-label', 'Solicitação enviada — concluída');
     expect(items[2]).toHaveAttribute('aria-label', 'Em análise (0) — pendente');
     expect(screen.getByText('Recebidas')).toBeInTheDocument();
-    expect(screen.getByText('Propostas recebidas (2)')).toBeInTheDocument();
+    expect(screen.getByText('Recebidas')).toHaveClass('whitespace-nowrap');
+    expect(items[0]).toHaveClass('after:bg-emerald-500');
+    expect(items[1]).toHaveClass('min-h-[44px]');
     expect(region.querySelectorAll('.truncate, .line-clamp-2')).toHaveLength(0);
   });
 

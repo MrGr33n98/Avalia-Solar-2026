@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { checkBudget, policy } from './bundle-budget.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(__dirname, '..');
@@ -14,7 +15,6 @@ const DIST_DIR = path.join(PKG_ROOT, 'dist');
 const BACKEND_PUBLIC_DIR =
   process.env.MCP_UI_OUT_DIR || path.join(REPO_ROOT, 'AB0-1-back', 'public', 'mcp-ui');
 
-const MAX_GZIP_BYTES = 120 * 1024; // 120 KB gzip budget per self-contained entry
 
 const SURFACES = [
   { id: 'search', entry: 'entries/search.html', uri: 'ui://avalia-solar/search/v1.html' },
@@ -77,6 +77,10 @@ async function run() {
   await fs.mkdir(BACKEND_PUBLIC_DIR, { recursive: true });
 
   const resources = {};
+  const surfaceIds = new Set(SURFACES.map(({ id }) => id));
+  if (Object.keys(policy.surfaces).some((id) => !surfaceIds.has(id))) {
+    throw new Error('MCP UI bundle budget policy contains an unknown surface');
+  }
 
   for (const surface of SURFACES) {
     const surfaceOutDir = path.join(DIST_DIR, surface.id);
@@ -111,10 +115,9 @@ async function run() {
     const gzipBytes = zlib.gzipSync(html, { level: 9 }).byteLength;
     const sha256 = crypto.createHash('sha256').update(html).digest('hex');
 
-    if (gzipBytes > MAX_GZIP_BYTES) {
-      throw new Error(
-        `Bundle budget exceeded for ${surface.id}: ${gzipBytes} B gzip > ${MAX_GZIP_BYTES} B limit`
-      );
+    const { limit, warning } = checkBudget(surface.id, gzipBytes);
+    if (warning) {
+      console.warn(`[mcp-ui budget] ${surface.id}: ${gzipBytes} B gzip exceeds optimization target (${policy.warningKiB} KiB); hard limit ${limit} B`);
     }
 
     const backendFile = path.join(BACKEND_PUBLIC_DIR, `${surface.id}.v1.html`);
@@ -127,6 +130,9 @@ async function run() {
       sha256,
       rawBytes,
       gzipBytes,
+      budgetGzipBytes: limit,
+      optimizationTargetGzipBytes: policy.warningKiB * 1024,
+      optimizationWarning: warning,
     };
 
     console.log(

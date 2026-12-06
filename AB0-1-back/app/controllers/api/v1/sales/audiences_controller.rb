@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class AudiencesController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
 
         def index

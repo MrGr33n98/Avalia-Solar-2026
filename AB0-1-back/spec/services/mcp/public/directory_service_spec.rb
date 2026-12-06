@@ -43,6 +43,18 @@ RSpec.describe Mcp::Public::DirectoryService do
     expect(public_data.fetch(:headquarters)).to be_a(Hash)
   end
 
+  it 'returns the canonical logo and image version in the profile and directory' do
+    company = create(:company, name: 'Solar Logo Teste', status: :active)
+    url = 'https://avalia-backups.nyc3.digitaloceanspaces.com/test-logo'
+    allow(Mcp::Public::CompanyIdentity).to receive(:safe_logo_url).and_return(url)
+    allow(Mcp::Public::CompanyIdentity).to receive(:image_version).and_return('version-1')
+
+    profile = service.call(name: 'show_integrator_profile', arguments: { 'company_id' => company.id })
+    search = service.call(name: 'list_integrators', arguments: { 'query' => 'Solar Logo Teste' })
+    expect(profile.dig(:data, :integrator)).to include(logo_url: url, image_version: 'version-1')
+    expect(search.dig(:data, :integrators).first).to include(logo_url: url, image_version: 'version-1')
+  end
+
   it 'preserves the legacy profile contract when the new hero flag is off' do
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with('MCP_BRAND_PROFILE_HERO_ENABLED').and_return('false')

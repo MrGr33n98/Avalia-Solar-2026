@@ -133,6 +133,23 @@ describe('CompareTable (Correção 02, 03, 04)', () => {
     expect(profileLinks).toHaveLength(2);
   });
 
+  it('filtra diferenças conhecidas sem transformar ausência de dados em diferença', () => {
+    const comp1 = makeCompany({ id: 1, name: 'Empresa A', rating_avg: 4.5, rating_count: 50 });
+    const comp2 = makeCompany({ id: 2, name: 'Empresa B', rating_avg: 4.0, rating_count: 50 });
+    render(<CompareTable companies={[comp1, comp2]} onRemove={jest.fn()} onQuote={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Diferenças' }));
+    const toggle = screen.getByRole('button', { name: /Avaliação geral/i });
+    fireEvent.click(toggle);
+    expect(screen.getByText('Nota geral')).toBeInTheDocument();
+    expect(screen.queryByText('Total de avaliações')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recomendação')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resumo' }));
+    expect(screen.getByRole('heading', { name: 'Resumo da comparação' })).toBeInTheDocument();
+    expect(screen.getByText('Empresa A')).toBeInTheDocument();
+    expect(screen.getByText('Empresa B')).toBeInTheDocument();
+  });
+
   it('expande e recolhe seções do accordion preservando critérios', () => {
     const comp1 = makeCompany({ id: 1 });
     const comp2 = makeCompany({ id: 2 });
@@ -146,14 +163,50 @@ describe('CompareTable (Correção 02, 03, 04)', () => {
     );
 
     const sectionToggle = screen.getByRole('button', { name: /Avaliação geral/i });
-    expect(sectionToggle).toHaveAttribute('aria-expanded', 'true');
-
-    // Clica para recolher
-    fireEvent.click(sectionToggle);
+    const trustToggle = screen.getByRole('button', { name: /Confiança/i });
     expect(sectionToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(trustToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Total de avaliações')).not.toBeInTheDocument();
 
-    // Clica para expandir novamente
     fireEvent.click(sectionToggle);
     expect(sectionToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Total de avaliações')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+
+    fireEvent.click(trustToggle);
+    expect(sectionToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(trustToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+
+    fireEvent.click(trustToggle);
+    expect(trustToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
   });
+
+  it('advances one criterion at a time and retains explored sections', () => {
+    render(<CompareTable companies={[makeCompany({ id: 1 }), makeCompany({ id: 2 })]} onRemove={jest.fn()} onQuote={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avaliação geral/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo critério' }));
+    expect(screen.getByRole('button', { name: /Avaliação geral/i })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /Confiança/i })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Resumo' }));
+    expect(screen.getByText('Seções exploradas: 2 de 6')).toBeInTheDocument();
+  });
+
+  it('prioritizes up to three groups without opening them or changing company values', () => {
+    const { container } = render(<CompareTable companies={[makeCompany({ id: 1 }), makeCompany({ id: 2 })]} onRemove={jest.fn()} onQuote={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Personalizar prioridades/i }));
+    const priorityGroup = screen.getByRole('group', { name: 'Personalizar prioridades' });
+    const controls = Array.from(priorityGroup.querySelectorAll('button'));
+    for (const index of [4, 2, 0]) fireEvent.click(controls[index]);
+    expect(controls[1]).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Personalizar prioridades/i }));
+    const groups = container.querySelectorAll('button[aria-controls*="comparison-group-"]');
+    expect(groups[0]).toHaveTextContent('Comercial e Execução');
+    expect(groups[1]).toHaveTextContent('Atendimento e Orçamento');
+    expect(Array.from(groups).every(group => group.getAttribute('aria-expanded') === 'false')).toBe(true);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+
 });

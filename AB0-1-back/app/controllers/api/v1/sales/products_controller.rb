@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class ProductsController < BaseController
+        sales_access_policy
         def index
           products = ::Sales::Product.where(active: true).order(:name)
           render json: { products: products.map { |p| serialize(p) } }

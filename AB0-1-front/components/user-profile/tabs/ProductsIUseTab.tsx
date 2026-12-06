@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Box, Plus, Star, Filter, Trash2, ExternalLink, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import { EquipmentItem } from '../types';
+import { SolutionIdentityAvatar } from '@/components/review-dashboard/solutions/SolutionIdentityAvatar';
 
 interface ProductsIUseTabProps {
   /** `null` = falha ao carregar a lista real. */
@@ -246,11 +247,19 @@ export function ProductsIUseTab({
                     )}
                   </div>
 
-                  <h4 className="text-base font-bold text-slate-900 dark:text-white break-words">{item.name}</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {TYPE_LABELS[item.type] || item.type}
-                    {addedAt ? ` · Adicionado em ${addedAt}` : ''}
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <SolutionIdentityAvatar name={item.brandName || item.name} logoUrl={item.logo_url} size="lg" />
+                    <div className="min-w-0">
+                      <h4 className="text-base font-bold text-slate-900 dark:text-white break-words">{item.name}</h4>
+                      {item.brandName && item.brandName.toLowerCase() !== item.name.toLowerCase() && (
+                        <p className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words">{item.brandName}</p>
+                      )}
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {TYPE_LABELS[item.type] || item.type}
+                        {addedAt ? ` · Adicionado em ${addedAt}` : ''}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">

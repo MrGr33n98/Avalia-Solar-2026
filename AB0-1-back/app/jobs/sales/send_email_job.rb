@@ -46,9 +46,12 @@ module Sales
       dispatch_source = nil
 
       # A. Se o vendedor possui conta de e-mail conectada (Zoho Mail - Opção A)
+      # Caixa Zoho conectada só para e-mail 1:1. Campanha nunca sai pela caixa pessoal
+      # do vendedor: limite diário do Zoho, sem List-Unsubscribe e risco ao domínio.
+      campaign_email = email.sales_campaign_id.present?
       connected_account = ::Sales::EmailAccount.connected.find_by(
         user_id: email.sender_user_id
-      ) if email.sender_user_id.present?
+      ) if email.sender_user_id.present? && !campaign_email
 
       if connected_account.present? && connected_account.provider_account_id.present?
         begin
@@ -104,12 +107,16 @@ module Sales
             dispatch_source = 'aws_ses_api'
           else
             Rails.logger.warn("[SendEmailJob] Envio SES falhou: #{ses_result.error_message}. Tentando Brevo fallback.")
+            result = ses_result if campaign_email
           end
         end
       end
 
-      # C. Fallback: Brevo API (SMTP) quando SES não configurado ou falhou
-      if (result.nil? || !result.success?) && ENV['BREVO_API_KEY'].present?
+      # C. Fallback: Brevo API (SMTP) quando SES não configurado ou falhou.
+      # Campanha não troca de provedor no meio do envio (um remetente por campanha):
+      # só usa Brevo quando o SES nem está configurado.
+      brevo_allowed = !campaign_email || result.nil?
+      if (result.nil? || !result.success?) && brevo_allowed && ENV['BREVO_API_KEY'].present?
         brevo_provider = ::Sales::Messaging::Providers::Brevo.new
         brevo_result = brevo_provider.send_message(email)
         if brevo_result.success?

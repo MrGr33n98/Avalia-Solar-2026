@@ -1,7 +1,6 @@
 'use client';
 
 import { Company } from '@/lib/api';
-import { isFeatureEnabled } from '@/lib/feature-access';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
 
 interface CompanyVerificationBadgeProps {
@@ -15,12 +14,9 @@ export default function CompanyVerificationBadge({
   className,
   size = 'md',
 }: CompanyVerificationBadgeProps) {
-  const isVerifiedEnabled = isFeatureEnabled(company?.feature_access, 'verified_product');
-  const isVerified = Boolean(
-    company?.verified ||
-    company?.trust?.verification_status === 'verified' ||
-    isVerifiedEnabled
-  );
+  // Commercial entitlement alone is not evidence of company verification.
+  const isVerified = company?.verified === true ||
+    company?.trust?.verification_status === 'verified';
 
   if (!isVerified) {
     return null;

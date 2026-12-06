@@ -9,7 +9,7 @@ module Api
           return head :not_found unless configuration.configured? || configuration.private_configured?
 
           response.headers['Cache-Control'] = 'no-store'
-          render json: {
+          metadata = {
             issuer: configuration.issuer,
             authorization_endpoint: configuration.authorization_endpoint,
             token_endpoint: configuration.token_endpoint,
@@ -20,6 +20,10 @@ module Api
             scopes_supported: [configuration::REQUIRED_SCOPE, configuration::PRIVATE_REQUIRED_SCOPE],
             token_endpoint_auth_methods_supported: %w[none client_secret_basic client_secret_post]
           }
+          if configuration.dynamic_registration_enabled?
+            metadata[:registration_endpoint] = configuration.registration_endpoint
+          end
+          render json: metadata
         end
       end
     end

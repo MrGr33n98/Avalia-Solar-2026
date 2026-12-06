@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class ContactMethodsController < BaseController
+        sales_access_policy
         before_action :set_contact
         before_action :set_contact_method, only: %i[update destroy primary]
 

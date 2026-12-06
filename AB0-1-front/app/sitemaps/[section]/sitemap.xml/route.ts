@@ -1,21 +1,30 @@
 import {
   getSitemapEntriesForRoute,
+  parseSitemapSectionSlug,
   serializeSitemapUrlset,
 } from '@/lib/seo/sitemap-builders';
 
 export const revalidate = 3600;
 
+// Última versão válida de cada seção neste processo. Se a API falhar ou demorar, servimos
+// essa cópia (marcada como stale) em vez de 503, para o robô não receber erro.
+const lastGoodXml = new Map<string, string>();
+
 export async function GET(
   _request: Request,
   { params }: { params: { section: string } }
 ) {
+  if (!parseSitemapSectionSlug(params.section)) {
+    return new Response('Not found', { status: 404 });
+  }
+
   try {
     const entries = await getSitemapEntriesForRoute(params.section);
-    if (!entries) {
-      return new Response('Not found', { status: 404 });
-    }
+    if (!entries || entries.length === 0) return new Response('Not found', { status: 404 });
+    const xml = serializeSitemapUrlset(entries);
+    lastGoodXml.set(params.section, xml);
 
-    return new Response(serializeSitemapUrlset(entries), {
+    return new Response(xml, {
       status: 200,
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
@@ -24,6 +33,17 @@ export async function GET(
     });
   } catch (error) {
     console.error(`[SitemapRoute] Failed to build section=${params.section}:`, error);
+    const stale = lastGoodXml.get(params.section);
+    if (stale) {
+      return new Response(stale, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+          'X-Sitemap-Stale': '1',
+        },
+      });
+    }
     return new Response('Service Unavailable', {
       status: 503,
       headers: {

@@ -16,7 +16,7 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     expect(described_class.tool_meta('list_integrators')).to be_nil
   end
 
-  it 'lists all five versioned MCP Apps resources with strict CSP when enabled' do
+  it 'lists exactly five versioned MCP Apps resources by default with strict CSP when enabled' do
     allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
     allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return(
       'https://www.avaliasolar.com.br,https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com,http://insecure.local,*'
@@ -37,9 +37,32 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
     expect(search.dig('_meta', 'ui', 'csp', 'connectDomains')).to eq([])
     expect(search.dig('_meta', 'ui', 'csp', 'resourceDomains')).to eq([
       'https://www.avaliasolar.com.br',
-      'https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com'
+      'https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com'
     ])
     expect(search.dig('_meta', 'openai/ui', 'availableDisplayModes')).to eq(%w[inline fullscreen])
+  end
+
+  it 'publica as superfícies v2 (spec-032) somente quando cada flag canary é ligada' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    v2_flags = described_class::CANARY_FLAGS - %w[MCP_UI_STOREFRONT_ENABLED]
+    v2_flags.each { |flag| allow(ENV).to receive(:[]).with(flag).and_return('true') }
+
+    uris = described_class.list.map { |r| r.fetch('uri') }
+    expect(uris.length).to eq(15)
+    expect(uris).to include(
+      'ui://avalia-solar/battlecard/v2.html',
+      'ui://avalia-solar/market-radar/v2.html',
+      'ui://avalia-solar/reputation-intelligence/v2.html',
+      'ui://avalia-solar/company-copilot/v2.html',
+      'ui://avalia-solar/company-operations/v2.html',
+      'ui://avalia-solar/enterprise-analytics/v2.html',
+      'ui://avalia-solar/enterprise-simulator/v2.html',
+      'ui://avalia-solar/enterprise-review/v2.html',
+      'ui://avalia-solar/public-commerce-match/v2.html',
+      'ui://avalia-solar/public-quote-analyzer/v2.html'
+    )
   end
 
   it 'reads compiled HTML strictly from allowlisted URIs and rejects path traversal' do
@@ -104,6 +127,40 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
         }
       }
     )
+  end
+
+  it 'inclui o SPACES_CDN_HOST usado nas logos no resourceDomains' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')
+    allow(ENV).to receive(:[]).with('SPACES_CDN_HOST').and_return('cdn.avaliasolar.com.br')
+
+    search = described_class.list.find { |r| r['uri'] == 'ui://avalia-solar/search/v1.html' }
+    expect(search.dig('_meta', 'ui', 'csp', 'resourceDomains')).to include('https://cdn.avaliasolar.com.br')
+  end
+
+  it 'allows live logo origins on compare resources even with a legacy explicit allowlist' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_RESOURCE_DOMAINS').and_return('https://www.avaliasolar.com.br')
+
+    resource = described_class.read('ui://avalia-solar/compare/v1.html')
+    expect(resource.dig('_meta', 'ui', 'csp', 'resourceDomains')).to include(
+      'https://avalia-backups.nyc3.digitaloceanspaces.com',
+      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com'
+    )
+    expect(resource.dig('_meta', 'ui', 'csp', 'connectDomains')).to eq([])
+  end
+
+  it 'publishes the same restricted CSP for standard and legacy profile hosts' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    resource = described_class.read('ui://avalia-solar/profile/v1.html')
+    standard = resource.dig('_meta', 'ui', 'csp')
+    legacy = resource.dig('_meta', 'openai/widgetCSP')
+    expect(legacy).to eq(
+      'connect_domains' => [],
+      'resource_domains' => standard.fetch('resourceDomains'),
+      'frame_domains' => []
+    )
+    expect(legacy.fetch('resource_domains')).to include('https://avalia-backups.nyc3.digitaloceanspaces.com')
   end
 
   it 'includes configured Spaces bucket origins in resourceDomains so company logos render in ChatGPT' do

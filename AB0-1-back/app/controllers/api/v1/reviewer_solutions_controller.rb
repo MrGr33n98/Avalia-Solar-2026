@@ -4,7 +4,7 @@ module Api
       def index
         solutions = current_user.reviewer_solutions
                                  .where.not(status: 'disabled')
-                                 .includes(:brand, :product)
+                                 .includes(:product, brand: { logo_attachment: :blob }, company: { logo_attachment: :blob })
                                  .order(created_at: :desc)
         render json: solutions
       end

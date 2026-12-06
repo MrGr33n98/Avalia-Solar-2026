@@ -32,8 +32,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { CampaignTopBanner } from '@/components/banners/CampaignTopBanner';
-import BestMatchCard from '@/components/compare/BestMatchCard';
-import CompareSummary from '@/components/compare/CompareSummary';
 import CompareTable from '@/components/compare/CompareTable';
 import ComparisonTableSkeleton from '@/components/compare/ComparisonTableSkeleton';
 import RecommendedCompanies from '@/components/compare/RecommendedCompanies';
@@ -355,44 +353,59 @@ function ComparePageContent() {
           <PageErrorState onRetry={() => setRetryVersion((version) => version + 1)} />
         ) : (
           <div className="space-y-3.5 md:space-y-6">
-            <SelectedCompaniesPanel
-              companies={companies}
-              maxComparison={maxComparison}
-              onRemove={removeFromComparison}
-              onClear={clearComparison}
-            />
+            {companies.length < 2 && (
+              <SelectedCompaniesPanel
+                companies={companies}
+                maxComparison={maxComparison}
+                onRemove={removeFromComparison}
+                onClear={clearComparison}
+              />
+            )}
 
             <div className="grid items-start gap-3 md:gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-              {/* Coluna Principal: Best Match -> Resumo -> Tabela Detalhada -> Banner Inline */}
+              {/* One company identity surface for active comparisons. */}
               <div className={`min-w-0 space-y-3 md:space-y-5 ${companies.length < 2 ? 'order-2 md:order-1' : 'order-1'}`}>
-                {companies.length > 1 && (
-                  <BestMatchCard companies={companies} city={contextCity} onQuote={handleQuote} />
-                )}
-
-                {companies.length > 0 && <div className="hidden md:block"><CompareSummary companies={companies} /></div>}
-
                 {companies.length > 0 ? (
-                  <section aria-labelledby="side-by-side-title" className={companies.length === 1 ? 'hidden space-y-3.5 md:block' : 'space-y-3.5'}>
-                    <div className="flex items-end justify-between gap-3">
-                      <div>
-                        <h2 id="side-by-side-title" className="text-lg sm:text-xl font-bold tracking-tight text-slate-950">
+                  <section aria-labelledby="side-by-side-title" className={companies.length === 1 ? 'hidden' : 'space-y-2'}>
+                    <div
+                      data-testid="compare-active-toolbar"
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                    >
+                      <div className="min-w-0">
+                        <h2 id="side-by-side-title" className="break-words text-sm font-semibold leading-tight tracking-tight text-slate-950 sm:text-lg">
                           {t('Comparação lado a lado')}
                         </h2>
-                        <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+                        <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 sm:text-sm">
                           {t('{count} de {max} empresas selecionadas', { count: companies.length, max: maxComparison })}
                         </p>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleShare}
-                        aria-label={t('Compartilhar comparação')}
-                        className="rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold"
-                      >
-                        <Share2 className="mr-2 h-4 w-4" aria-hidden="true" /> {t('Compartilhar')}
-                      </Button>
+                      <div data-testid="compare-active-actions" className="flex shrink-0 flex-nowrap items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={clearComparison}
+                          aria-label={t('Limpar comparação')}
+                          className="h-11 min-w-11 shrink-0 rounded-lg px-2 text-xs text-slate-600"
+                        >
+                          <span className="md:hidden">{t('Limpar')}</span>
+                          <span className="hidden md:inline">{t('Limpar comparação')}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          onClick={handleShare}
+                          aria-label={t('Compartilhar comparação')}
+                          className="h-11 w-11 shrink-0 rounded-lg border-slate-200 p-0 text-slate-700 shadow-none hover:bg-slate-50 md:w-auto md:gap-1.5 md:px-2.5"
+                        >
+                          <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="hidden md:inline">{t('Compartilhar')}</span>
+                        </Button>
+                      </div>
                     </div>
                     <CompareTable
+                      key={comparedSelectionKey}
                       companies={companies}
                       onRemove={removeFromComparison}
                       onQuote={handleQuote}
@@ -420,6 +433,7 @@ function ComparePageContent() {
                   searchError={searchQuery.isError}
                   canAddMore={canAddMore}
                   onAdd={handleAdd}
+                  onReplace={handleReplace}
                   onRemove={removeFromComparison}
                   onClear={clearComparison}
                 />
@@ -648,6 +662,7 @@ interface SearchPanelProps {
   searchError: boolean;
   canAddMore: boolean;
   onAdd: (company: CompareCompany) => void;
+  onReplace: (id: number, replacement: CompareCompany) => void;
   onRemove: (id: number) => void;
   onClear: () => void;
 }
@@ -662,6 +677,7 @@ function CompanySearchPanel({
   searchError,
   canAddMore,
   onAdd,
+  onReplace,
   onRemove,
 }: SearchPanelProps) {
   const { t } = useCompareCopy();
@@ -674,7 +690,7 @@ function CompanySearchPanel({
       aria-labelledby="company-search-title"
     >
       <h2 id="company-search-title" className="text-base font-bold text-slate-950">
-        {t('Adicionar empresa')}
+        {t(canAddMore ? 'Adicionar empresa' : 'Substituir empresa')}
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-slate-500">
         {t('Busque e selecione até {max} empresas para comparar lado a lado.', { max: maxComparison })}
@@ -704,11 +720,7 @@ function CompanySearchPanel({
       </div>
 
       {!canAddMore && (
-        <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/80 p-3 text-xs leading-relaxed text-blue-900">
-          <strong>{t('Limite de empresas atingido ({max}).', { max: maxComparison })}</strong>
-          <br />
-          {t('Remova uma empresa para adicionar outra.')}
-        </div>
+        <p className="mt-2 text-xs text-slate-600">{t('Escolha uma empresa para substituir.')}</p>
       )}
 
       {query.trim().length >= 2 && (
@@ -741,7 +753,12 @@ function CompanySearchPanel({
                   </span>
                 </span>
               </div>
-              <CompareCheckboxControl
+              {!canAddMore && !selectedCompanies.some(c => c.id === company.id) ? (
+                <select aria-label={`${t('Substituir empresa')}: ${company.name}`} value="" onChange={event => { const id = Number(event.target.value); if (selectedCompanies.some(c => c.id === id)) onReplace(id, company); }} className="min-h-11 max-w-[45%] min-w-0 rounded-lg border border-slate-200 bg-white px-1 text-xs text-slate-700">
+                  <option value="" disabled>{t('Substituir empresa')}</option>
+                  {selectedCompanies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              ) : <CompareCheckboxControl
                 companyName={company.name}
                 checked={selectedCompanies.some((c) => c.id === company.id)}
                 disabled={!selectedCompanies.some((c) => c.id === company.id) && !canAddMore}
@@ -750,7 +767,7 @@ function CompanySearchPanel({
                   else onRemove(company.id);
                 }}
                 density="compact"
-              />
+              />}
             </div>
           ))}
         </div>

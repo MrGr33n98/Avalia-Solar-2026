@@ -37,6 +37,23 @@ RSpec.describe 'MCP Observability & Performance Tools API', type: :request do
     end
   end
 
+  describe 'Chave de API com escopo' do
+    it 'DENY: chave só de leitura de um admin não executa tool de admin' do
+      _key, raw = Sales::ApiKey.issue!(user: admin_user, name: 'leitura', scopes: %w[mcp:read])
+      post '/api/v1/mcp/tools/diagnose_performance', params: { arguments: {} },
+                                                     headers: { 'Authorization' => "Bearer #{raw}", 'Accept' => 'application/json' }
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body.dig('error', 'code')).to eq('insufficient_scope')
+    end
+
+    it 'chave com escopo de admin passa da checagem de escopo' do
+      _key, raw = Sales::ApiKey.issue!(user: admin_user, name: 'admin', scopes: %w[mcp:admin])
+      post '/api/v1/mcp/tools/diagnose_performance', params: { arguments: {} },
+                                                     headers: { 'Authorization' => "Bearer #{raw}", 'Accept' => 'application/json' }
+      expect(response.parsed_body.dig('error', 'code')).not_to eq('insufficient_scope')
+    end
+  end
+
   describe 'Tool Executions by Authorized Staff' do
     it 'ALLOW: Admin executes diagnose_performance and receives golden diagnostic contract' do
       post '/api/v1/mcp/tools/diagnose_performance', params: { arguments: { window_minutes: 15 } }, headers: auth_headers(admin_user)

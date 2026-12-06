@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node --test scripts/bundle-budget.test.mjs && vitest run",
     "test:watch": "vitest",
     "build": "node scripts/build.mjs",
     "test:e2e": "playwright test",

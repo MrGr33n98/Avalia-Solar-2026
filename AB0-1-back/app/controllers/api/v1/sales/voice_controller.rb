@@ -8,6 +8,7 @@ module Api
   module V1
     module Sales
       class VoiceController < BaseController
+        sales_access_policy
         E164_PHONE_REGEX = /\A\+[1-9]\d{9,14}\z/
 
         skip_before_action :authenticate_api_user, only: %i[twiml call_status]

@@ -7,6 +7,7 @@ import { absoluteUrl } from '@/lib/site';
 import { BreadcrumbSchema } from '@/components/seo/BreadcrumbSchema';
 
 import { buildGeoOtherMeta } from '@/lib/seo/geo-metadata';
+import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 
 interface LocalRankingPageProps {
   params: { category_slug: string; state: string; city: string };
@@ -119,9 +120,9 @@ export default async function LocalRankingPage({ params, searchParams }: LocalRa
             'telephone': company.phone || undefined,
             'address': {
               '@type': 'PostalAddress',
-              'addressLocality': company.city || cityName,
+              'addressLocality': cleanCityName(company.city) || cityName,
               'addressRegion': company.state || stateName,
-              'addressCountry': 'BR'
+              'addressCountry': resolveCompanyCountryCode(company)
             },
             ...(company.rating_avg && company.rating_avg > 0 && company.rating_count && company.rating_count > 0 ? {
               'aggregateRating': {

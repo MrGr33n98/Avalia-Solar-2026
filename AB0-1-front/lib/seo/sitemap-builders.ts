@@ -34,7 +34,9 @@ export type SitemapEntry = MetadataRoute.Sitemap[number] & {
   images?: string[];
 };
 
-const SITEMAP_FETCH_TIMEOUT_MS = 6_000;
+// 6 s deixava sem folga os feeds mais lentos (categorias ~4 s, blog ~6 s) e qualquer
+// lentidão logo após um deploy virava 503. Robôs de busca toleram respostas mais lentas.
+const SITEMAP_FETCH_TIMEOUT_MS = 15_000;
 const MAX_URLS_PER_SITEMAP = 50_000;
 const CATEGORY_SITEMAP_PAGE_SIZE = 200;
 const CATEGORY_SITEMAP_MAX_PAGES = 250;
@@ -122,12 +124,12 @@ const appendQuery = (endpoint: string, params: Record<string, string | number>) 
   return `${endpoint}${endpoint.includes('?') ? '&' : '?'}${query.toString()}`;
 };
 
-const normalizeSitemapEntries = (entries: SitemapEntry[]): SitemapEntry[] => {
+const normalizeSitemapEntries = (entries: SitemapEntry[], limit = MAX_URLS_PER_SITEMAP): SitemapEntry[] => {
   const seen = new Set<string>();
   const normalized: SitemapEntry[] = [];
 
   for (const entry of entries) {
-    if (normalized.length >= MAX_URLS_PER_SITEMAP) break;
+    if (normalized.length >= limit) break;
 
     try {
       const parsed = new URL(entry.url);
@@ -272,6 +274,9 @@ export function getStaticSitemapEntries(): MetadataRoute.Sitemap {
     { route: '/about', priority: 0.65, changeFrequency: 'monthly' as const },
     { route: '/contact', priority: 0.7, changeFrequency: 'monthly' as const },
     { route: '/help', priority: 0.65, changeFrequency: 'monthly' as const },
+    { route: '/mcp', priority: 0.65, changeFrequency: 'monthly' as const },
+    { route: '/developers', priority: 0.6, changeFrequency: 'monthly' as const },
+    { route: '/developers/mcp/tools', priority: 0.6, changeFrequency: 'monthly' as const },
     ...Object.values(TRUST_PAGES).map((page) => ({
       route: `/${page.slug}`,
       priority: 0.65,
@@ -296,33 +301,13 @@ export function getStaticSitemapEntries(): MetadataRoute.Sitemap {
 }
 
 export async function getBlogSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+  // A listagem já devolve só artigos publicados. Antes cada artigo era buscado de novo
+  // (N+1): deixava o sitemap lento e o `show` da API incrementava views_count a cada geração.
   const posts = await fetchRecords('articles?per_page=100');
-  const validPosts = await Promise.all(
-    posts.map(async (post) => {
-      const slug = getString(post, 'slug');
-      if (!slug) return null;
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), SITEMAP_FETCH_TIMEOUT_MS);
-
-      try {
-        const response = await fetch(buildApiUrl(`articles/${encodeURIComponent(slug)}`), {
-          method: 'GET',
-          next: { revalidate: 3600 },
-          signal: controller.signal,
-        });
-        return response.ok ? post : null;
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timeout);
-      }
-    })
-  );
 
   return normalizeSitemapEntries(
-    validPosts
-      .filter((post): post is ApiRecord => Boolean(post))
+    posts
+      .filter((post) => Boolean(getString(post, 'slug')))
       .map((post) => ({
         url: absoluteUrl(`/blog/${getString(post, 'slug')}`),
         lastModified: getString(post, 'updated_at') || STATIC_SITEMAP_LAST_MODIFIED,
@@ -701,7 +686,7 @@ export async function getProductSitemapEntries(): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = [];
   const pageSize = 500;
 
-  for (let page = 1; page <= 100; page += 1) {
+  for (let page = 1; page <= PAGINATED_SITEMAP_MAX_PAGES; page += 1) {
     const pageData = await fetchRecordsPage('sitemaps/products', page, pageSize, 1800);
     const records = pageData.records;
 
@@ -725,11 +710,11 @@ export async function getProductSitemapEntries(): Promise<SitemapEntry[]> {
       !pageData.nextPage &&
       (records.length < pageSize || (pageData.totalPages && page >= pageData.totalPages))
     ) {
-      break;
+      return normalizeSitemapEntries(entries, Infinity);
     }
   }
 
-  return normalizeSitemapEntries(entries);
+  throw new SitemapUpstreamError('products', 'Paginação de produtos excedeu o limite seguro', 503);
 }
 
 export async function getSitemapEntriesBySection(

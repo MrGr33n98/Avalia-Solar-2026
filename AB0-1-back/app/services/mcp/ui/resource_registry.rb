@@ -64,6 +64,96 @@ module Mcp
           description: 'Vitrine digital completa do integrador solar com catálogo de produtos, projetos executados e simulador.',
           flag: 'MCP_UI_STOREFRONT_ENABLED',
           display_modes: %w[fullscreen inline]
+        }.freeze,
+        'compare_battlecard' => {
+          key: 'battlecard',
+          file: 'battlecard.v1.html',
+          uri: 'ui://avalia-solar/battlecard/v2.html',
+          name: 'Avalia Solar Battlecard',
+          description: 'Matriz comparativa v2 lado a lado entre integradores e marcas solares com evidências verificadas.',
+          flag: 'MCP_UI_BATTLECARD_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_market_radar' => {
+          key: 'market-radar',
+          file: 'market-radar.v1.html',
+          uri: 'ui://avalia-solar/market-radar/v2.html',
+          name: 'Avalia Solar Market Radar',
+          description: 'Radar competitivo de mercado solar com quadrantes de reputação, catálogo e cobertura regional.',
+          flag: 'MCP_UI_MARKET_RADAR_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_reputation_intelligence' => {
+          key: 'reputation-intelligence',
+          file: 'reputation-intelligence.v1.html',
+          uri: 'ui://avalia-solar/reputation-intelligence/v2.html',
+          name: 'Avalia Solar Reputation Intelligence',
+          description: 'Benchmark de reputação e confiança da marca solar frente à coorte da categoria.',
+          flag: 'MCP_UI_REPUTATION_INTELLIGENCE_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_company_copilot' => {
+          key: 'company-copilot',
+          file: 'company-copilot.v1.html',
+          uri: 'ui://avalia-solar/company-copilot/v2.html',
+          name: 'Avalia Solar Company Copilot',
+          description: 'Copiloto executivo da empresa com resumo operacional, alertas de perfil e plano de ação.',
+          flag: 'MCP_UI_COMPANY_COPILOT_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_company_operations' => {
+          key: 'company-operations',
+          file: 'company-operations.v1.html',
+          uri: 'ui://avalia-solar/company-operations/v2.html',
+          name: 'Avalia Solar Company Operations',
+          description: 'Painel operacional de leads, catálogo, saúde da Brand Page e recomendações acionáveis.',
+          flag: 'MCP_UI_COMPANY_OPERATIONS_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_enterprise_analytics' => {
+          key: 'enterprise-analytics',
+          file: 'enterprise-analytics.v1.html',
+          uri: 'ui://avalia-solar/enterprise-analytics/v2.html',
+          name: 'Avalia Solar Enterprise Analytics',
+          description: 'Inteligência competitiva de lacunas frente a concorrentes diretos da mesma categoria.',
+          flag: 'MCP_UI_ENTERPRISE_ANALYTICS_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_enterprise_simulator' => {
+          key: 'enterprise-simulator',
+          file: 'enterprise-simulator.v1.html',
+          uri: 'ui://avalia-solar/enterprise-simulator/v2.html',
+          name: 'Avalia Solar Enterprise Simulator',
+          description: 'Simulador interativo de conversão, volume de visitas e ticket médio para integradores solares.',
+          flag: 'MCP_UI_ENTERPRISE_SIMULATOR_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'get_enterprise_review' => {
+          key: 'enterprise-review',
+          file: 'enterprise-review.v1.html',
+          uri: 'ui://avalia-solar/enterprise-review/v2.html',
+          name: 'Avalia Solar Enterprise Review',
+          description: 'Revisão executiva de valor da assinatura, KPIs verificados e histórico de performance.',
+          flag: 'MCP_UI_ENTERPRISE_REVIEW_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'smart_company_match' => {
+          key: 'public-commerce-match',
+          file: 'public-commerce-match.v1.html',
+          uri: 'ui://avalia-solar/public-commerce-match/v2.html',
+          name: 'Avalia Solar Commerce Match',
+          description: 'Correspondência inteligente de empresas e marcas solares com cobertura regional e critérios.',
+          flag: 'MCP_UI_COMMERCE_MATCH_ENABLED',
+          display_modes: %w[fullscreen inline]
+        }.freeze,
+        'analyze_solar_quote' => {
+          key: 'public-quote-analyzer',
+          file: 'public-quote-analyzer.v1.html',
+          uri: 'ui://avalia-solar/public-quote-analyzer/v2.html',
+          name: 'Avalia Solar Quote Analyzer',
+          description: 'Analisador de orçamento solar com detecção de marcas no catálogo e checklist de compatibilidade.',
+          flag: 'MCP_UI_QUOTE_ANALYZER_ENABLED',
+          display_modes: %w[fullscreen inline]
         }.freeze
       }.freeze
 
@@ -72,7 +162,20 @@ module Mcp
       ).freeze
       URI_INDEX = SURFACES.values.index_by { |entry| entry[:uri] }.freeze
 
-      CANARY_FLAGS = %w[MCP_UI_STOREFRONT_ENABLED].freeze
+      # Superfícies novas ficam desligadas até o canary (ENV == 'true').
+      CANARY_FLAGS = %w[
+        MCP_UI_STOREFRONT_ENABLED
+        MCP_UI_BATTLECARD_ENABLED
+        MCP_UI_MARKET_RADAR_ENABLED
+        MCP_UI_REPUTATION_INTELLIGENCE_ENABLED
+        MCP_UI_COMPANY_COPILOT_ENABLED
+        MCP_UI_COMPANY_OPERATIONS_ENABLED
+        MCP_UI_ENTERPRISE_ANALYTICS_ENABLED
+        MCP_UI_ENTERPRISE_SIMULATOR_ENABLED
+        MCP_UI_ENTERPRISE_REVIEW_ENABLED
+        MCP_UI_COMMERCE_MATCH_ENABLED
+        MCP_UI_QUOTE_ANALYZER_ENABLED
+      ].freeze
 
       class << self
         def enabled?
@@ -119,6 +222,18 @@ module Mcp
           end
         end
 
+        # Public transport must never discover tenant-scoped resource bundles, even
+        # when their independent canary flags are enabled.
+        def public_list
+          list.select { |resource| public_resource_uris.include?(resource['uri']) }
+        end
+
+        def public_read(uri)
+          return nil unless public_resource_uris.include?(uri)
+
+          read(uri)
+        end
+
         def read(uri)
           return nil unless enabled? && uri.is_a?(String)
 
@@ -159,6 +274,15 @@ module Mcp
 
         private
 
+        def public_resource_uris
+          Mcp::PublicToolRegistry.names.flat_map do |name|
+            entry = SURFACES[name]
+            next [] unless surface_enabled?(entry)
+
+            [entry[:uri], surface_for(name)[:uri]]
+          end.uniq
+        end
+
         def profile_v2_enabled?
           %w[
             MCP_BRAND_PROFILE_HERO_ENABLED MCP_BRAND_PROFILE_PORTFOLIO_ENABLED
@@ -193,11 +317,12 @@ module Mcp
         end
 
         def resource_meta(entry)
+          resource_domains = allowed_resource_domains
           ui_meta = {
             'prefersBorder' => true,
             'csp' => {
               'connectDomains' => [],
-              'resourceDomains' => allowed_resource_domains,
+              'resourceDomains' => resource_domains,
               'frameDomains' => []
             }
           }
@@ -206,6 +331,11 @@ module Mcp
 
           {
             'ui' => ui_meta,
+            'openai/widgetCSP' => {
+              'connect_domains' => [],
+              'resource_domains' => resource_domains,
+              'frame_domains' => []
+            },
             'openai/ui' => { 'availableDisplayModes' => entry[:display_modes] },
             'openai/widgetPrefersBorder' => true,
             'openai/widgetDescription' => entry[:description]
@@ -217,11 +347,22 @@ module Mcp
             safe_https_origin(raw)
           end
           derived = derived_storage_resource_domains
-          (configured + derived).uniq
+          (configured + derived + public_logo_resource_domains).uniq
+        end
+
+        # Explicit public asset origins returned by the live company catalog, even when
+        # a deployment still supplies an older MCP_UI_RESOURCE_DOMAINS value.
+        def public_logo_resource_domains
+          %w[
+            https://avalia-backups.nyc3.digitaloceanspaces.com
+            https://avalia-backups.nyc3.cdn.digitaloceanspaces.com
+          ]
         end
 
         def derived_storage_resource_domains
-          candidates = [ENV.fetch('SPACES_ENDPOINT', nil), ENV.fetch('ACTIVE_STORAGE_HOST', nil)]
+          # SPACES_CDN_HOST é o host que Company#direct_public_spaces_url usa nas logos; fora
+          # do CSP o host MCP bloqueia o <img> e o widget mostra só as iniciais.
+          candidates = [ENV.fetch('SPACES_ENDPOINT', nil), ENV.fetch('ACTIVE_STORAGE_HOST', nil), cdn_origin]
           bucket = ENV['SPACES_BUCKET'].to_s.strip
           region = ENV['SPACES_REGION'].to_s.strip.presence || 'nyc3'
           if bucket.present? && region.present?
@@ -229,6 +370,13 @@ module Mcp
             candidates << "https://#{bucket}.#{region}.cdn.digitaloceanspaces.com"
           end
           candidates.filter_map { |raw| safe_https_origin(raw) }
+        end
+
+        def cdn_origin
+          host = ENV['SPACES_CDN_HOST'].to_s.strip
+          return nil if host.empty?
+
+          host.match?(%r{\Ahttps?://}i) ? host : "https://#{host}"
         end
 
         def safe_https_origin(raw)

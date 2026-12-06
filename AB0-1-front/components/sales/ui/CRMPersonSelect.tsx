@@ -213,7 +213,7 @@ export default function CRMPersonSelect({
                 <div className="py-1">
                   {filteredContacts.map((contact) => {
                     const fullName = contact.name || `${contact.first_name} ${contact.last_name || ''}`.trim();
-                    const subtitle = contact.account_name || contact.job_title || contact.email || 'Nutshell Contact';
+                    const subtitle = contact.account_name || contact.job_title || contact.email || 'Contato';
                     const initials = getInitials(fullName);
                     const bgColor = getAvatarColor(fullName);
                     const isSelected = activeContact?.id === contact.id;

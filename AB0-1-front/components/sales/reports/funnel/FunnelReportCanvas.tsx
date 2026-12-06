@@ -143,7 +143,7 @@ export default function FunnelReportCanvas() {
   const exportCSV = () => {
     if (!analytics || funnelItems.length === 0) return;
     const lines = [
-      'Relatório de Funil de Vendas (IBM Carbon / Nutshell Style) - Avalia Solar',
+      'Relatório de Funil de Vendas - Avalia Solar',
       `Funil: ${analytics.pipeline?.name || 'Padrão'}`,
       `Período: ${filters.period}`,
       '',
@@ -260,7 +260,7 @@ export default function FunnelReportCanvas() {
           <div className="flex items-center justify-between mb-3 border-b border-slate-100 dark:border-slate-800 pb-2">
             <div>
               <h2 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider font-mono">
-                Conversão Etapa a Etapa (Nutshell Funnel)
+                Conversão etapa a etapa
               </h2>
               <p className="text-[11px] text-slate-400">
                 Clique nos blocos, taxas de avanço ou desfechos para abrir o drilldown de leads

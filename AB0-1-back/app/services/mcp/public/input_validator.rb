@@ -20,11 +20,11 @@ module Mcp
           raise Invalid, 'Unknown argument.' if (args.keys - schema.fetch('properties').keys).any?
 
           case name
-          when 'list_integrators'
+          when 'list_integrators', 'smart_company_match'
             with_locale(search(args), args)
-          when 'show_integrator_profile'
-            with_locale(reference(args), args)
-          when 'get_integrator_reputation', 'show_storefront_profile'
+          when 'show_integrator_profile', 'get_integrator_reputation', 'show_storefront_profile',
+               'get_reputation_intelligence', 'get_company_copilot', 'get_company_operations',
+               'get_enterprise_analytics', 'get_enterprise_simulator', 'get_enterprise_review'
             with_locale(reference(args), args)
           when 'get_company_services'
             result = reference(args)
@@ -34,8 +34,12 @@ module Mcp
             with_locale(result.merge('limit' => limit), args)
           when 'list_solar_categories'
             with_locale(categories(args), args)
-          when 'compare_integrators'
+          when 'compare_integrators', 'compare_battlecard'
             with_locale(comparison(args), args)
+          when 'get_market_radar'
+            with_locale(optional_search(args), args)
+          when 'analyze_solar_quote'
+            with_locale(quote_input(args), args)
           else
             raise Invalid, 'Unknown public tool.'
           end
@@ -159,6 +163,50 @@ module Mcp
                                                               criteria.uniq == criteria && (criteria - allowed).empty?
 
           { 'company_ids' => normalized, 'criteria' => criteria }
+        end
+
+        def optional_search(args)
+          result = {}
+          %w[query category_slug state headquarters_city].each do |key|
+            next unless args.key?(key)
+
+            val = args[key]
+            raise Invalid, "Invalid #{key}." unless val.is_a?(String) && val.strip.length.between?(1, MAX_STRING)
+
+            result[key] = val.strip
+          end
+          if args.key?('limit')
+            limit = args['limit']
+            raise Invalid, 'Limit must be between 1 and 20.' unless limit.is_a?(Integer) && limit.between?(1, MAX_LIMIT)
+
+            result['limit'] = limit
+          end
+          result
+        end
+
+        def quote_input(args)
+          result = {}
+          if args.key?('query')
+            val = args['query']
+            raise Invalid, 'Invalid query.' unless val.is_a?(String) && val.strip.length.between?(1, MAX_STRING)
+
+            result['query'] = val.strip
+          end
+          %w[total_value_brl power_kwp].each do |num_key|
+            next unless args.key?(num_key)
+
+            val = args[num_key]
+            raise Invalid, "Invalid #{num_key}." unless val.is_a?(Numeric) && val >= 0
+
+            result[num_key] = val.to_f
+          end
+          if args.key?('raw_notes')
+            notes = args['raw_notes']
+            raise Invalid, 'Invalid raw_notes.' unless notes.is_a?(String) && notes.length <= 2000
+
+            result['raw_notes'] = notes
+          end
+          result
         end
       end
     end

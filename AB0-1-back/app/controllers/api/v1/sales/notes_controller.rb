@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class NotesController < BaseController
+        sales_access_policy
         def index
           notes = current_tenant_scope.notes
           notes = notes.where(account_id: params[:account_id]) if params[:account_id].present?

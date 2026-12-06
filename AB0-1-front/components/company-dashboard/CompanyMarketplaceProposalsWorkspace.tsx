@@ -77,6 +77,7 @@ export function CompanyMarketplaceProposalsWorkspace({
 
   // Wizard & Success
   const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [wizardMode, setWizardMode] = useState<'native' | 'pdf'>('native');
   const [publishedSuccessProposal, setPublishedSuccessProposal] =
     useState<MarketplaceProposal | null>(null);
 
@@ -257,7 +258,7 @@ export function CompanyMarketplaceProposalsWorkspace({
   };
 
   // Criação explícita de proposta a partir de distribuição confirmada
-  const handleCreateProposal = async (distributionId: number) => {
+  const handleCreateProposal = async (distributionId: number, mode: 'native' | 'pdf' = 'native') => {
     if (!effectiveCompanyId) return;
     setIsCreatingLeadProposal(true);
     setError(null);
@@ -271,11 +272,14 @@ export function CompanyMarketplaceProposalsWorkspace({
         ...current.filter((item) => item.id !== response.proposal.id),
       ]);
       setSelectedProposal(response.proposal);
+      setWizardMode(mode);
       setIsWizardOpen(true);
       setPublishedSuccessProposal(null);
       updateUrlParams({ id: String(response.proposal.id), pane: null });
     } catch {
-      setError('Não foi possível criar a proposta para a oportunidade selecionada.');
+      const message = 'Não foi possível criar a proposta para a oportunidade selecionada.';
+      setError(message);
+      throw new Error(message);
     } finally {
       setIsCreatingLeadProposal(false);
     }
@@ -295,6 +299,7 @@ export function CompanyMarketplaceProposalsWorkspace({
       setProposals((cur) => cur.map((p) => (p.id === updated.id ? updated : p)));
       setSelectedProposal(updated);
       // Abre o editor imediatamente no novo rascunho de versão
+      setWizardMode('native');
       setIsWizardOpen(true);
       setPublishedSuccessProposal(null);
     } catch {
@@ -313,6 +318,7 @@ export function CompanyMarketplaceProposalsWorkspace({
   // Abrir wizard de edição
   const handleOpenEditor = (prop: MarketplaceProposal) => {
     setSelectedProposal(prop);
+    setWizardMode('native');
     setIsWizardOpen(true);
     setPublishedSuccessProposal(null);
   };
@@ -326,7 +332,7 @@ export function CompanyMarketplaceProposalsWorkspace({
 
   // Distribuições elegíveis que ainda não possuem proposta
   const eligibleDistributionsCount = distributions.filter(
-    (d) => !proposals.some((p) => p.lead_distribution_id === d.id)
+    (d) => ['sent', 'viewed', 'accepted'].includes(d.status) && !proposals.some((p) => p.lead_distribution_id === d.id)
   ).length;
 
   // Telas de carregamento e estado vazio de empresa
@@ -369,8 +375,10 @@ export function CompanyMarketplaceProposalsWorkspace({
     return (
       <div className="h-full w-full overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
         <ProposalWizardEditor
+          key={selectedProposal.id}
           proposal={selectedProposal}
           companyId={effectiveCompanyId}
+          initialMode={wizardMode}
           onSaved={(updated) => {
             setProposals((cur) => cur.map((p) => (p.id === updated.id ? updated : p)));
             setSelectedProposal(updated);
@@ -394,15 +402,15 @@ export function CompanyMarketplaceProposalsWorkspace({
   }
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden">
+    <div className="flex min-w-0 flex-col h-full w-full">
       {/* Workspace Header Bar */}
-      <header className="mb-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-4">
-          <div>
+      <header className={cn("mb-[var(--dashboard-section-gap,8px)] flex min-w-0 flex-wrap items-center justify-between gap-2 shrink-0", activeWorkspaceTab === "proposals" && mobileView === "details" && "hidden lg:flex")}>
+        <div className="flex min-w-0 w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+          <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
               Portal da empresa
             </span>
-            <h1 className="mt-0.5 text-xl font-black text-slate-950 sm:text-2xl">
+            <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
               Propostas para clientes
             </h1>
           </div>
@@ -411,7 +419,7 @@ export function CompanyMarketplaceProposalsWorkspace({
           <div
             role="tablist"
             aria-label="Área de propostas"
-            className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200/80"
+            className="grid min-w-0 max-w-full w-full grid-cols-2 gap-1 rounded-lg bg-[hsl(var(--dashboard-surface))] p-0.5 border border-[hsl(var(--dashboard-border))] sm:w-auto"
           >
             <button
               type="button"
@@ -419,10 +427,10 @@ export function CompanyMarketplaceProposalsWorkspace({
               aria-selected={activeWorkspaceTab === 'proposals'}
               onClick={() => setActiveWorkspaceTab('proposals')}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                'min-w-0 min-h-[48px] rounded-lg px-2 py-1 text-xs font-semibold leading-4 break-words transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 activeWorkspaceTab === 'proposals'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[hsl(var(--dashboard-panel))] text-[hsl(var(--dashboard-accent))] shadow-xs'
+                  : 'text-[hsl(var(--dashboard-muted))] hover:text-[hsl(var(--dashboard-ink))]'
               )}
             >
               Minhas propostas
@@ -433,10 +441,10 @@ export function CompanyMarketplaceProposalsWorkspace({
               aria-selected={activeWorkspaceTab === 'settings'}
               onClick={() => setActiveWorkspaceTab('settings')}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
+                'min-w-0 min-h-[48px] rounded-lg px-2 py-1 text-xs font-semibold leading-4 break-words transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 activeWorkspaceTab === 'settings'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[hsl(var(--dashboard-panel))] text-[hsl(var(--dashboard-accent))] shadow-xs'
+                  : 'text-[hsl(var(--dashboard-muted))] hover:text-[hsl(var(--dashboard-ink))]'
               )}
             >
               Modelos e configurações
@@ -449,7 +457,7 @@ export function CompanyMarketplaceProposalsWorkspace({
             <button
               type="button"
               onClick={() => setIsCreateDialogOpen(true)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>Nova proposta</span>
@@ -556,17 +564,17 @@ export function CompanyMarketplaceProposalsWorkspace({
           <div className="lg:hidden flex-1 flex flex-col min-h-0 w-full">
             {/* Barra de Navegação Progressiva */}
             {mobileView !== 'list' && (
-              <div className="mb-2 flex items-center justify-between border-b border-slate-200/80 bg-white px-3 py-2 rounded-xl shadow-xs shrink-0">
+              <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border bg-background px-2">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileView('list');
                     updateUrlParams({ id: null, pane: null });
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600"
+                  aria-label="Voltar para lista de propostas" className="inline-flex min-h-12 min-w-12 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  <span>Voltar para lista de propostas</span>
+                  <span>Propostas</span>
                 </button>
               </div>
             )}
@@ -631,7 +639,7 @@ export function CompanyMarketplaceProposalsWorkspace({
         proposal={leadDetailTarget?.proposal || null}
         onOpenProposal={({ proposal: p, distributionId }) => {
           if (p) handleOpenEditor(p);
-          else if (distributionId) void handleCreateProposal(distributionId);
+          else if (distributionId) void handleCreateProposal(distributionId).catch(() => undefined);
         }}
       />
 

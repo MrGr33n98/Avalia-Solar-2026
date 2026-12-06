@@ -1,6 +1,7 @@
 'use client';
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
@@ -151,9 +152,9 @@ export default function EmailCenterPage({ hideLayoutWrapper = false }: { hideLay
 
   useEffect(() => {
     fetchMessages();
-    const interval = window.setInterval(fetchMessages, 10000);
-    return () => window.clearInterval(interval);
   }, [activeFolder, fetchMessages]);
+  // Atualização periódica só com a aba visível.
+  useVisibleInterval(fetchMessages, 10000);
 
   useEffect(() => {
     if (selectedId == null) {
@@ -161,9 +162,10 @@ export default function EmailCenterPage({ hideLayoutWrapper = false }: { hideLay
       return;
     }
     fetchDetail(selectedId);
-    const interval = window.setInterval(() => fetchDetail(selectedId), 15000);
-    return () => window.clearInterval(interval);
   }, [selectedId, fetchDetail]);
+  useVisibleInterval(() => {
+    if (selectedId != null) fetchDetail(selectedId);
+  }, selectedId == null ? null : 15000);
 
   // Detalhe (quando já carregado para o id atual) sobrepõe os dados leves da listagem.
   useEffect(() => {

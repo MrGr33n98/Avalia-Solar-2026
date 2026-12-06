@@ -28,7 +28,7 @@ const CompanyCopilotStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="CD00"
-    moduleLabel="Company Dashboard"
+    moduleLabel="Painel da empresa"
     fallbackTitle="Copiloto B2B"
   />
 );

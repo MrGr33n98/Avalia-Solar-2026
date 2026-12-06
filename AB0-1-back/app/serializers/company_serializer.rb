@@ -5,7 +5,7 @@ class CompanySerializer < ActiveModel::Serializer
 
   attributes :id, :name, :description, :website,
              :slug, :seo_title, :seo_description, :meta_description, :seo_keywords,
-             :state, :city, :address, :phone, :whatsapp, :latitude, :longitude,
+             :state, :city, :country_code, :address, :phone, :whatsapp, :latitude, :longitude,
              :coverage_states, :coverage_cities, :service_areas, :canonical_coverage, :local_solar_path,
              :email_public, :featured, :verified, :claimed,
              :media_upload_allowed,

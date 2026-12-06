@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { getFullImageUrl } from '@/utils/image';
 import { RightChatSidebar } from './components/RightChatSidebar';
 import { ConversationList } from './components/ConversationList';
+import { ReviewerMobileNav } from '@/components/review-dashboard/layout/ReviewerMobileNav';
 import { MessageTimeline, type OptimisticMessage } from './components/MessageTimeline';
 import { MessageComposer, type PendingAttachment } from './components/MessageComposer';
 import { SLABadge } from './components/SLABadge';
@@ -315,6 +316,9 @@ export default function ChatClient() {
     }
   };
 
+  const exitHref = viewerRole === 'Company' ? '/dashboard' : viewerRole === 'User' ? '/review-dashboard' : '/';
+  const showReviewerNav = isAuthenticated && viewerRole === 'User' && !isMobileOpen;
+
   const partnerName =
     viewerRole === 'Company'
       ? activeConversation?.user?.name || activeConversation?.user_name || 'Cliente'
@@ -332,6 +336,7 @@ export default function ChatClient() {
       <div
         className={cn(
           'w-full md:w-80 lg:w-96 shrink-0 h-full',
+          showReviewerNav && 'pb-[76px] md:pb-0',
           isMobileOpen ? 'hidden md:block' : 'block'
         )}
       >
@@ -345,6 +350,7 @@ export default function ChatClient() {
             setIsMobileOpen(true);
           }}
           onRefresh={() => fetchConversations()}
+          exitHref={exitHref}
         />
       </div>
 
@@ -458,6 +464,8 @@ export default function ChatClient() {
           </div>
         )}
       </div>
+
+      {showReviewerNav && <div className="md:hidden"><ReviewerMobileNav /></div>}
 
       {/* Right Sidebar Details */}
       {activeConversation && (

@@ -227,6 +227,12 @@ class Api::V1::ProductsController < Api::V1::BaseController
                    .distinct
     end
     scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
+    if params[:supplier_verified] == 'true'
+      scope = scope.where(company_id: Company.where(verified: true).select(:id))
+    end
+    if %w[2 3 4 5].include?(params[:supplier_min_rating].to_s)
+      scope = scope.where(company_id: Company.where('rating_avg >= ?', params[:supplier_min_rating].to_i).select(:id))
+    end
     scope = scope.where(featured: ActiveModel::Type::Boolean.new.cast(params[:featured])) if params.key?(:featured)
     scope = scope.where('products.price >= ?', params[:price_min].to_d) if params[:price_min].present?
     scope = scope.where('products.price <= ?', params[:price_max].to_d) if params[:price_max].present?

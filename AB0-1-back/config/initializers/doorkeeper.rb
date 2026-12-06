@@ -330,6 +330,10 @@ Doorkeeper.configure do
   # force_ssl_in_redirect_uri !Rails.env.development?
   #
   # force_ssl_in_redirect_uri { |uri| uri.host != 'localhost' }
+  #
+  # Avalia Solar: exige HTTPS, exceto loopback para clientes nativos (RFC 8252 §7.3),
+  # como o Claude Code, que recebem o callback em http://localhost:<porta>.
+  force_ssl_in_redirect_uri { |uri| !%w[localhost 127.0.0.1 [::1] ::1].include?(uri.host.to_s) }
 
   # Specify what redirect URI's you want to block during Application creation.
   # Any redirect URI is allowed by default.

@@ -6,10 +6,19 @@ module Api
       skip_before_action :authorize_request, raise: false
 
       def categories
-        result = ::CategoryDiscovery::SitemapExporter.call(
-          cursor: params[:cursor],
-          limit: params[:limit] || params[:per_page]
-        )
+        # O exportador avalia a indexabilidade categoria a categoria e levava ~4 s, perto do
+        # timeout de 6 s do front; logo após um deploy (app frio) estourava e o sitemap saía 503.
+        # Cache curto, versionado pela última alteração de categoria.
+        cache_key = [
+          'sitemap_categories/v1', ::Category.maximum(:updated_at)&.to_i,
+          params[:cursor].to_s, (params[:limit] || params[:per_page]).to_s
+        ]
+        result = Rails.cache.fetch(cache_key, expires_in: 10.minutes) do
+          ::CategoryDiscovery::SitemapExporter.call(
+            cursor: params[:cursor],
+            limit: params[:limit] || params[:per_page]
+          )
+        end
 
         Rails.logger.info(
           "[SitemapsController#categories] count=#{result.dig(:meta, :count)} " \

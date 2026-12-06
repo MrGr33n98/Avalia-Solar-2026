@@ -22,7 +22,7 @@ const PublicQuoteAnalyzerStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="PC03"
-    moduleLabel="Public Commerce"
+    moduleLabel="Comércio público"
     fallbackTitle="Analisador de Orçamento Solar"
   />
 );
