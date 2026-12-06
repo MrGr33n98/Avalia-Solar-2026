@@ -424,6 +424,7 @@ Rails.application.routes.draw do
       get 'sitemaps/group_posts', to: 'sitemaps#group_posts'
       get 'sitemaps/services', to: 'sitemaps#services'
       get 'sitemaps/local_solar_pages', to: 'sitemaps#local_solar_pages'
+      get 'sitemaps/aeo_summary', to: 'sitemaps#aeo_summary'
 
       resources :articles do
         collection do

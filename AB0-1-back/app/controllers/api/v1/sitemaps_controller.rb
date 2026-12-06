@@ -106,19 +106,51 @@ module Api
         render json: { error: 'Local solar sitemap temporarily unavailable' }, status: :service_unavailable
       end
 
+      def aeo_summary
+        payload = Rails.cache.fetch('sitemap_aeo_summary_v1', expires_in: 1.day) do
+          top_categories = ::Category.where(status: 'active')
+                                     .order(companies_count: :desc, id: :asc)
+                                     .limit(12)
+                                     .pluck(:id, :name, :seo_url, :companies_count)
+                                     .map do |id, name, seo_url, count|
+                                       { id: id, name: name, slug: seo_url, companies_count: count.to_i }
+                                     end
+
+          {
+            data: {
+              reference_date: Date.current.iso8601,
+              companies_count: ::Company.where(status: 'active').count,
+              categories_count: ::Category.where(status: 'active').count,
+              approved_reviews_count: ::Review.approved_only.count,
+              top_categories: top_categories,
+              local_rankings: fetch_local_rankings.first(50)
+            }
+          }
+        end
+
+        response.headers['Cache-Control'] = 'public, max-age=3600, stale-while-revalidate=86400'
+        render json: payload, status: :ok
+      rescue StandardError => e
+        Rails.logger.error("[SitemapsController#aeo_summary] #{e.class}: #{e.message}")
+        response.headers['Cache-Control'] = 'no-store'
+        render json: { error: 'AEO summary temporarily unavailable' }, status: :service_unavailable
+      end
+
       private
 
       def fetch_local_rankings
-        # Combinações categoria × UF × cidade com pelo menos 3 empresas ativas.
-        # Os dois `where.not` precisam ser separados: com um hash único o Rails (>= 6.1)
-        # gera NOT (city vazia AND state vazio), deixando passar empresas com cidade e sem
-        # UF (ex.: empresas internacionais), o que derrubava o sitemap inteiro com 503.
+        min_companies = ENV.fetch('SEO_LOCAL_RANKING_MIN_COMPANIES', 3).to_i
+        min_reviews = ENV.fetch('SEO_LOCAL_RANKING_MIN_REVIEWS', 1).to_i
+
+        # Combinações categoria × UF × cidade com pelo menos min_companies empresas ativas
+        # e min_reviews avaliações aprovadas acumuladas (critério anti-thin-page).
         results = ::Company.joins(:categories)
                            .where(companies: { status: 'active' }, categories: { status: 'active' })
                            .where.not(companies: { city: [nil, ''] })
                            .where.not(companies: { state: [nil, ''] })
                            .group('categories.seo_url', 'companies.state', 'companies.city')
-                           .having('COUNT(companies.id) >= 3')
+                           .having('COUNT(companies.id) >= ? AND COALESCE(SUM(companies.rating_count), 0) >= ?',
+                                   min_companies, min_reviews)
                            .pluck('categories.seo_url', 'companies.state', 'companies.city', 'MAX(companies.updated_at)')
 
         # A página /melhores-empresas/:categoria/:uf/:cidade consulta por UF: somente

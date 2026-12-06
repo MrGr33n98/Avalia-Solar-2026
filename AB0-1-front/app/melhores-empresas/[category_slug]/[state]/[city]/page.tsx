@@ -5,6 +5,7 @@ import { fetchCategoryBySlug, categoriesApi } from '@/lib/api';
 import CategoryClientComponent from '@/app/categories/[slug]/CategoryClientComponent';
 import { absoluteUrl } from '@/lib/site';
 import { BreadcrumbSchema } from '@/components/seo/BreadcrumbSchema';
+import LocalDirectAnswerBlock, { computeLocalAggregateStats } from '@/components/seo/LocalDirectAnswerBlock';
 
 import { buildGeoOtherMeta } from '@/lib/seo/geo-metadata';
 
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: LocalRankingPageProps): Promi
 
     // Busca rápida para melhorar a description
     const companiesResponse = await categoriesApi.getCompaniesPaginated(category.id, {
-      status: 'active', state: stateName, city: cityName, per_page: 3
+      status: 'active', state: stateName, city: cityName, per_page: 20
     });
     const topNames = companiesResponse?.companies?.slice(0,3).map(c => c.name).join(', ');
 
@@ -42,6 +43,7 @@ export async function generateMetadata({ params }: LocalRankingPageProps): Promi
     const canonicalUrl = absoluteUrl(`/melhores-empresas/${category.seo_url || params.category_slug}/${params.state.toLowerCase()}/${params.city.toLowerCase()}`);
 
     const totalCount = companiesResponse?.meta?.total_count || companiesResponse?.companies?.length || 0;
+    const aggregateStats = computeLocalAggregateStats(companiesResponse?.companies || [], totalCount);
 
     const geoMeta = buildGeoOtherMeta({
       city: cityName,
@@ -55,19 +57,22 @@ export async function generateMetadata({ params }: LocalRankingPageProps): Promi
       alternates: {
         canonical: canonicalUrl,
       },
-      robots: totalCount >= 3 ? { index: true, follow: true } : { index: false, follow: true },
+      robots:
+        totalCount >= 3 && aggregateStats.approvedReviewsCount >= 1
+          ? { index: true, follow: true }
+          : { index: false, follow: true },
       openGraph: {
         title,
         description,
         type: 'website',
       },
     };
-  } catch (error) {
+  } catch {
     return { title: 'Avalia Solar' };
   }
 }
 
-export default async function LocalRankingPage({ params, searchParams }: LocalRankingPageProps) {
+export default async function LocalRankingPage({ params, searchParams: _searchParams }: LocalRankingPageProps) {
   try {
     const category = await fetchCategoryBySlug(params.category_slug);
     const cityName = unslugify(params.city);
@@ -89,6 +94,11 @@ export default async function LocalRankingPage({ params, searchParams }: LocalRa
     if (companies.length === 0) {
       notFound();
     }
+
+    const aggregateStats = computeLocalAggregateStats(
+      companies,
+      paginationMeta?.total_count ?? paginationMeta?.total ?? companies.length
+    );
 
     const getCategorySchemaType = (slug: string): string => {
       const s = slug.toLowerCase();
@@ -181,6 +191,17 @@ export default async function LocalRankingPage({ params, searchParams }: LocalRa
           </div>
         </div>
 
+        <div className="container mx-auto px-4 pt-8">
+          <LocalDirectAnswerBlock
+            city={cityName}
+            state={stateName}
+            categoryName={category.name}
+            companiesCount={aggregateStats.companiesCount}
+            approvedReviewsCount={aggregateStats.approvedReviewsCount}
+            averageRating={aggregateStats.averageRating}
+          />
+        </div>
+
         <Suspense fallback={<div className="container mx-auto px-4 py-8 text-center">Carregando empresas...</div>}>
           {/* Reusa o Client Component da categoria, mas injetando os dados da cidade */}
           <CategoryClientComponent
@@ -193,7 +214,7 @@ export default async function LocalRankingPage({ params, searchParams }: LocalRa
         </Suspense>
       </div>
     );
-  } catch (error) {
+  } catch {
     notFound();
   }
 }
