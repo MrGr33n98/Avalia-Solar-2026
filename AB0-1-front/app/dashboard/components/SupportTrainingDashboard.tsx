@@ -262,9 +262,9 @@ export default function SupportTrainingDashboard({
 
   return (
     <TooltipProvider>
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
         {/* ═══════════════════════════════ HEADER ═══════════════════════════════ */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-2">
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-primary mb-1">
               <HeadphonesIcon className="h-4 w-4" />
@@ -272,7 +272,7 @@ export default function SupportTrainingDashboard({
                 Canais e Atendimento
               </span>
             </div>
-            <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-slate-900 leading-none">
+            <h2 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))] leading-tight">
               Suporte e <span className="text-primary">Treinamento</span>
             </h2>
             <p className="text-sm text-slate-500 max-w-lg font-medium leading-relaxed">
@@ -316,7 +316,7 @@ export default function SupportTrainingDashboard({
         </div>
 
         {/* ═══════════════════════ METRICS (REAL DATA) ═══════════════════════ */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <MetricCard
             title="Cliques WhatsApp"
             value={analyticsLoading ? '...' : whatsappClicks30d}
@@ -387,7 +387,7 @@ export default function SupportTrainingDashboard({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* ═══════════════════ LEFT COLUMN — FORMS ═══════════════════ */}
-          <div className="lg:col-span-8 space-y-8">
+          <div className="lg:col-span-8 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
             {/* ── CANAIS DE ATENDIMENTO ── */}
             <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
               <CardHeader className="pb-4 border-b border-slate-100">
@@ -399,7 +399,7 @@ export default function SupportTrainingDashboard({
                   Configure os canais pelos quais seus clientes podem entrar em contato.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-6 space-y-6">
+              <CardContent className="p-[var(--dashboard-card-padding,10px)] space-y-3">
                 {/* WhatsApp Section */}
                 <div className="space-y-4 p-4 rounded-xl bg-emerald-50/50 border border-emerald-100">
                   <div className="flex items-center justify-between">
@@ -507,7 +507,7 @@ export default function SupportTrainingDashboard({
                   Defina quando sua equipe atende e o SLA de primeira resposta. Essas informações aparecem no seu perfil público.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-6 space-y-6">
+              <CardContent className="p-[var(--dashboard-card-padding,10px)] space-y-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-slate-600">Horário comercial</Label>
                   <Select
@@ -596,7 +596,7 @@ export default function SupportTrainingDashboard({
                   Informe ao cliente o que ele pode esperar depois da instalação. Empresas com pós-venda ativo recebem mais avaliações positivas.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-6 space-y-6">
+              <CardContent className="p-[var(--dashboard-card-padding,10px)] space-y-3">
                 {/* Post-sales toggle */}
                 <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-100">
                   <div className="space-y-0.5">
@@ -680,9 +680,9 @@ export default function SupportTrainingDashboard({
           </div>
 
           {/* ═══════════════════ RIGHT COLUMN — PREVIEW + TIPS ═══════════════════ */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-4 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
             {/* ── PUBLIC PROFILE PREVIEW ── */}
-            <Card className="rounded-2xl border-slate-200 bg-white shadow-sm sticky top-6">
+            <Card className="rounded-xl border-slate-200 bg-white shadow-sm lg:sticky lg:top-6">
               <CardHeader className="pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <Eye className="h-4 w-4 text-slate-500" />
@@ -833,7 +833,7 @@ export default function SupportTrainingDashboard({
 
             {/* ── TIPS CARD ── */}
             <Card className="rounded-2xl border-blue-100 bg-blue-50/50">
-              <CardContent className="p-5 space-y-3">
+              <CardContent className="p-[var(--dashboard-card-padding,10px)] space-y-3">
                 <div className="flex items-center gap-2">
                   <Info className="h-4 w-4 text-blue-600" />
                   <p className="text-sm font-bold text-blue-900">Dicas de suporte</p>

@@ -182,4 +182,31 @@ describe('CompareTable (Correção 02, 03, 04)', () => {
     expect(trustToggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
   });
+
+  it('advances one criterion at a time and retains explored sections', () => {
+    render(<CompareTable companies={[makeCompany({ id: 1 }), makeCompany({ id: 2 })]} onRemove={jest.fn()} onQuote={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avaliação geral/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo critério' }));
+    expect(screen.getByRole('button', { name: /Avaliação geral/i })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /Confiança/i })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Resumo' }));
+    expect(screen.getByText('Seções exploradas: 2 de 6')).toBeInTheDocument();
+  });
+
+  it('prioritizes up to three groups without opening them or changing company values', () => {
+    const { container } = render(<CompareTable companies={[makeCompany({ id: 1 }), makeCompany({ id: 2 })]} onRemove={jest.fn()} onQuote={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Personalizar prioridades/i }));
+    const priorityGroup = screen.getByRole('group', { name: 'Personalizar prioridades' });
+    const controls = Array.from(priorityGroup.querySelectorAll('button'));
+    for (const index of [4, 2, 0]) fireEvent.click(controls[index]);
+    expect(controls[1]).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Personalizar prioridades/i }));
+    const groups = container.querySelectorAll('button[aria-controls*="comparison-group-"]');
+    expect(groups[0]).toHaveTextContent('Comercial e Execução');
+    expect(groups[1]).toHaveTextContent('Atendimento e Orçamento');
+    expect(Array.from(groups).every(group => group.getAttribute('aria-expanded') === 'false')).toBe(true);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+
 });

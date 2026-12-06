@@ -404,7 +404,7 @@ function SectionCard({
 
   return (
     <Card className={cn('min-w-0 overflow-hidden rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-xs', className)}>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[hsl(var(--dashboard-border))] px-5 py-4 sm:px-6">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-[hsl(var(--dashboard-border))] px-[var(--dashboard-card-padding,10px)] py-3">
         <div className="min-w-0">
           <CardTitle className="break-words text-[17px] font-bold leading-6 tracking-tight text-[hsl(var(--dashboard-ink))]">{title}</CardTitle>
           {description && <p className="mt-1 text-[12px] leading-[18px] text-[hsl(var(--dashboard-muted))]">{description}</p>}
@@ -425,7 +425,7 @@ function SectionCard({
         </div>
       </CardHeader>
       {isOpen ? (
-        <CardContent id={contentId} className="p-5 sm:px-6 sm:py-5">
+        <CardContent id={contentId} className="p-[var(--dashboard-card-padding,10px)]">
           {children}
         </CardContent>
       ) : null}
@@ -892,7 +892,7 @@ export default function CompanyInfo({ companyId }: CompanyInfoProps) {
   const primaryLocation = [currentData.city, currentData.state].filter(Boolean).join(', ') || TO_DEFINE;
 
   return (
-    <div className="mx-auto w-full max-w-7xl min-w-0 space-y-5 pb-24">
+    <div className="mx-auto w-full max-w-7xl min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
       <AnimatePresence>
         {pendingApproval && (
           <motion.div
@@ -920,7 +920,7 @@ export default function CompanyInfo({ companyId }: CompanyInfoProps) {
               {publicationLabel(currentData.status)}
             </Badge>
           </div>
-          <h2 className="break-words text-2xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))]">Informações gerais</h2>
+          <h2 className="break-words text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">Informações gerais</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[hsl(var(--dashboard-muted))]">
             Gerencie o perfil público, a identidade da marca e os dados apresentados aos compradores.
             Alterações podem passar por revisão antes da publicação.
@@ -962,7 +962,7 @@ export default function CompanyInfo({ companyId }: CompanyInfoProps) {
         onRefresh={handleSellerRefresh}
       />
 
-      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-[var(--dashboard-section-gap,8px)] lg:grid-cols-3">
         <SectionCard
           title="Ativo Corporativo da Marca"
           description={`Atualizado em: ${formatDateTime(currentData.updated_at)}`}
@@ -1053,7 +1053,7 @@ export default function CompanyInfo({ companyId }: CompanyInfoProps) {
         </SectionCard>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-[var(--dashboard-section-gap,8px)] xl:grid-cols-2">
         <SectionCard
           title="Canais de contato"
           description="Telefone, e-mail e presença digital da empresa."

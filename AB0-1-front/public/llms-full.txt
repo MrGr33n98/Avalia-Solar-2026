@@ -15,9 +15,10 @@ Avalia Solar is an independent Brazilian marketplace and business directory focu
 - [Machine-readable baseline](https://www.avaliasolar.com.br/mcp-tools.json)
 
 ## Remote MCP
-Configured target: https://api.avaliasolar.com.br/mcp
-Transport: Streamable HTTP. Authentication: OAuth 2.1, scope mcp:public:read. Availability depends on deployment, release gates and client authorization. This document is not proof of registry publication or access.
-Discover OAuth metadata from the server's authorization challenge; use initialize, notifications/initialized and tools/list according to the negotiated protocol. Treat the authenticated tools/list response as the source of truth for enabled tools and schemas. Do not bypass authentication or quotas.
+Server URL: https://api.avaliasolar.com.br/mcp
+Transport: Streamable HTTP. Authentication: OAuth 2.1 with PKCE S256, scope mcp:public:read, free Avalia Solar account. Clients register automatically through dynamic client registration (RFC 7591) at https://api.avaliasolar.com.br/oauth/register; redirect URIs must be HTTPS or loopback HTTP.
+Discover OAuth metadata from the server's authorization challenge or https://api.avaliasolar.com.br/.well-known/oauth-protected-resource; use initialize, notifications/initialized and tools/list according to the negotiated protocol. Treat the authenticated tools/list response as the source of truth for enabled tools and schemas. Rate limits apply (HTTP 429 with Retry-After); do not bypass authentication or quotas.
+Connect: Claude (Settings → Connectors → Add custom connector), Claude Code (`claude mcp add --transport http avalia-solar https://api.avaliasolar.com.br/mcp`), ChatGPT developer mode, or any MCP client with OAuth and dynamic registration. Full guide: https://www.avaliasolar.com.br/mcp
 
 ## Baseline capabilities
 - list_integrators: Lista empresas ativas por nome, categoria ou sede; cidade da sede não implica atendimento local.

@@ -23,7 +23,7 @@ export function ReviewerPageHeader({
   const displayDescription = description ? t(description) : undefined;
 
   return (
-    <div className="mb-5">
+    <div className="mb-2 sm:mb-5">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav
           aria-label={t('Trilha de navegação')}
@@ -48,7 +48,7 @@ export function ReviewerPageHeader({
         </nav>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
           {eyebrow && (
             <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -63,7 +63,7 @@ export function ReviewerPageHeader({
           )}
         </div>
 
-        {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+        {action && <div className="flex min-w-0 max-w-full flex-wrap gap-2">{action}</div>}
       </div>
     </div>
   );

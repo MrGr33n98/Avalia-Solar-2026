@@ -178,10 +178,10 @@ export default function WebhooksManagement({ companyId }: WebhooksManagementProp
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
         <div>
-          <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">Integrações (Webhooks)</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))] mb-1">Integrações (Webhooks)</h2>
           <p className="text-sm text-white/40">Conecte seus sistemas para receber eventos do Avalia Solar em tempo real.</p>
         </div>
         <Button onClick={() => handleOpenModal()} className="shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground">

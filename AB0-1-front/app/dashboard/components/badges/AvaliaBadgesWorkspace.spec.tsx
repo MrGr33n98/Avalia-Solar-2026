@@ -29,6 +29,7 @@ describe('AvaliaBadgesWorkspace — sete selos / gamificação inicial', () => {
     await waitFor(() => expect(screen.getByTestId('earned-count')).toHaveTextContent('0'));
 
     expect(screen.getByTestId('badge-catalog-grid').querySelectorAll('button')).toHaveLength(7);
+    expect(screen.getByTestId('avalia-badges-workspace')).toHaveClass('space-y-[var(--dashboard-section-gap,8px)]');
     expect(screen.getByTestId('badge-card-pioneira-2026')).toBeInTheDocument();
     expect(screen.getByTestId('badge-card-lider-de-categoria')).toBeInTheDocument();
     expect(screen.getByTestId('badge-card-lider-de-crescimento')).toBeInTheDocument();
