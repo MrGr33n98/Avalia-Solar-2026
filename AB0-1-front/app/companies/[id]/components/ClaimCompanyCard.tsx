@@ -33,6 +33,7 @@ export default function ClaimCompanyCard({ company }: ClaimCompanyCardProps) {
       >
         <Link
           href={`/companies/${company.id}/claim`}
+          rel="nofollow"
           className="flex items-center justify-center gap-2"
         >
           <span>Reivindicar Perfil Grátis</span>

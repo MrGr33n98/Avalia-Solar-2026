@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isInternationalPreviewPath, localeFromPath } from '@/lib/i18n/routes';
 import { resolveSurfaceFromHost } from '@/lib/host-context';
 import { SURFACE_ORIGINS, isCanonicalSurfaceHost } from '@/lib/routing/surface-origins';
+import { resolveSubdomainSeoDecision } from '@/lib/seo/subdomain-guard';
 import { suspendedSocialDestination } from '@/lib/mvp-reviews';
 import { parseUsOrigin, isUsMarketHost, usHostDecision, US_PREVIEW_PATH } from '@/lib/markets/domain-registry';
 import { usBrand } from '@/lib/markets/us-brand';
@@ -320,6 +321,20 @@ export async function middleware(request: NextRequest) {
   const surface = resolveSurfaceFromHost(host);
   const search = request.nextUrl.search;
 
+  // Isolamento SEO dos subdomínios app. e crm.: redireciona rotas públicas para www e aplica X-Robots-Tag
+  const subdomainSeo = resolveSubdomainSeoDecision(surface, pathname, search);
+  const applySubdomainRobotsHeader = (response: NextResponse) => {
+    if (subdomainSeo.noindexHeader) {
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    }
+    return response;
+  };
+  if (subdomainSeo.redirectUrl) {
+    return applySubdomainRobotsHeader(
+      applyNoStoreHeaders(NextResponse.redirect(subdomainSeo.redirectUrl, 308))
+    );
+  }
+
   if (pathname === '/markets/us' || pathname.startsWith('/markets/us/')) {
     const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
     if (pathname !== '/markets/us' || surface !== 'public' || process.env.US_MARKET_PREVIEW_ENABLED !== 'true') {
@@ -499,7 +514,9 @@ export async function middleware(request: NextRequest) {
   }
 
   // Continue with the request
-  return maybeAttachHomeHeroExperimentCookie(applyNoStoreHeaders(NextResponse.next()));
+  return applySubdomainRobotsHeader(
+    maybeAttachHomeHeroExperimentCookie(applyNoStoreHeaders(NextResponse.next()))
+  );
 }
 
 // Configure which paths the middleware should run on

@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import CompanyDetailClient from './CompanyDetailClient';
 import { getCompanyForInitialRender } from '@/lib/server/performance/company';
 import { buildCompanyFaqJsonLd } from '@/lib/seo/company-jsonld';
+import { buildCompanySeoDescription, buildCompanySeoTitle } from '@/lib/seo/company-metadata';
 import CompanyReviewsSection from './components/CompanyReviewsSection';
 import { buildGeoOtherMeta } from '@/lib/seo/geo-metadata';
 import { buildCompanyPath } from '@/lib/slug';
@@ -34,18 +35,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const canonicalUrl = absoluteUrl(canonicalPath);
 
   const locationLabel = [company.city, company.state].filter(Boolean).join(' - ');
-  const seoTitle = company.seo_title || `${company.name} - Avaliações e Orçamento | Avalia Solar`;
-  const fallbackDescription = [
-    `Veja avaliações, telefone, endereço e solicite orçamento para ${company.name} no Avalia Solar.`,
-    company.description,
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const seoDescription = (
-    company.seo_description ||
-    company.meta_description ||
-    fallbackDescription
-  ).slice(0, 160);
+  const seoTitle = buildCompanySeoTitle(company);
+  const seoDescription = buildCompanySeoDescription(company);
   const seoKeywords =
     company.seo_keywords ||
     ['energia solar', company.name, 'avaliação solar', 'orçamento solar', locationLabel]

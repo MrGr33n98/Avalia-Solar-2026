@@ -250,7 +250,7 @@ export default function Navbar() {
                   variant="outline"
                   className="h-[38px] xl:h-[40px] rounded-md border-blue-300 px-2 xl:px-3 text-[11px] xl:text-xs font-semibold text-blue-700 shadow-none"
                 >
-                  <Link href="/register">{messages.forCompanies}</Link>
+                  <Link href="/register" rel="nofollow">{messages.forCompanies}</Link>
                 </Button>
               </>
             ) : (

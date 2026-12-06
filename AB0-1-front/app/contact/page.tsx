@@ -4,24 +4,24 @@ import { absoluteUrl, SITE } from '@/lib/site';
 import ContactPageClient from './ContactPageClient';
 
 export const metadata: Metadata = {
-  title: 'Contato | Avalia Solar',
+  title: 'Fale Conosco — Suporte, Parcerias e Imprensa',
   description:
-    'Fale com Felipe, com a equipe da Avalia Solar ou use nossos canais oficiais para suporte, parcerias, imprensa e dúvidas operacionais.',
+    'Entre em contato com nossa equipe pelos canais oficiais para suporte técnico, parcerias comerciais, imprensa e dúvidas operacionais.',
   alternates: {
     canonical: absoluteUrl('/contact'),
   },
   openGraph: {
-    title: 'Contato | Avalia Solar',
+    title: 'Fale Conosco — Suporte, Parcerias e Imprensa',
     description:
-      'Fale com Felipe, com a equipe da Avalia Solar ou use nossos canais oficiais para suporte, parcerias e imprensa.',
+      'Entre em contato com nossa equipe pelos canais oficiais para suporte, parcerias comerciais e imprensa.',
     url: absoluteUrl('/contact'),
     images: [SITE.ogImagePath],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Contato | Avalia Solar',
+    title: 'Fale Conosco — Suporte, Parcerias e Imprensa',
     description:
-      'Fale com Felipe, com a equipe da Avalia Solar ou use nossos canais oficiais para suporte, parcerias e imprensa.',
+      'Entre em contato com nossa equipe pelos canais oficiais para suporte, parcerias comerciais e imprensa.',
     images: [SITE.ogImagePath],
   },
 };

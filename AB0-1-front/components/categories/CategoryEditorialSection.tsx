@@ -115,6 +115,7 @@ export default function CategoryEditorialSection({
               <div className="pt-1">
                 <Link
                   href={`${canonicalPath}/solutions`}
+                  rel="nofollow"
                   className="inline-flex items-center text-xs font-bold text-blue-700 hover:underline"
                 >
                   Explorar especificações das soluções de {category.name} →
