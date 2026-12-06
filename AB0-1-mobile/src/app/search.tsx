@@ -15,7 +15,7 @@ import { ArrowLeft, Search as SearchIcon, X, Clock, Sparkles } from 'lucide-reac
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export default function SearchScreen() {
   const scheme = useColorScheme();

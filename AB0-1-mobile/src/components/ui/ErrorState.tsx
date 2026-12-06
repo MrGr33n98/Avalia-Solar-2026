@@ -3,7 +3,7 @@ import { Colors } from '@/constants/theme';
 import { StyleSheet, View, TouchableOpacity , useColorScheme } from 'react-native';
 import { AlertCircle, RefreshCw } from 'lucide-react-native';
 import { ThemedText } from '../themed-text';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 interface ErrorStateProps {
   title?: string;

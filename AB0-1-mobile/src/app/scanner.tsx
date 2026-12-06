@@ -16,7 +16,7 @@ import { ArrowLeft, Camera, FileText, Upload, Sparkles, CheckCircle2, ChevronRig
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export default function ScannerScreen() {
   const scheme = useColorScheme();

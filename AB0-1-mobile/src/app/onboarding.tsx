@@ -17,7 +17,7 @@ import { Compass, Calculator, Star, ArrowRight, Sun } from 'lucide-react-native'
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 const { width } = Dimensions.get('window');
 

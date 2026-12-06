@@ -7,7 +7,7 @@ import { ArrowLeft, Zap, MapPin, CheckCircle, Send, ShieldCheck, Mail, User, Pho
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { fetchApi } from '@/lib/api';
 
 export default function RequestQuoteScreen() {
