@@ -168,11 +168,11 @@ RSpec.describe 'Sitemaps API', type: :request do
 
     before { Rails.cache.delete('sitemap_local_rankings') }
 
-    def companies_in(city:, state:, count: 3)
+    def companies_in(city:, state:, count: 3, rating_count: 1)
       Array.new(count) do
         company = create(:company, status: 'active', city: 'São Paulo', state: 'SP')
         # update_columns reproduz dados legados/importados sem passar por normalizações.
-        company.update_columns(state: state, city: city)
+        company.update_columns(state: state, city: city, rating_count: rating_count)
         company.categories << ranking_category
         company
       end
@@ -200,6 +200,50 @@ RSpec.describe 'Sitemaps API', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(JSON.parse(response.body).fetch('data').map { |entry| entry['city_slug'] }).not_to include('amsterda')
+    end
+
+    it 'exclui combinacoes sem avaliacoes aprovadas (criterio anti-thin-page)' do
+      companies_in(city: 'Campinas', state: 'SP', count: 3, rating_count: 0)
+
+      get '/api/v1/sitemaps/local_rankings'
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).fetch('data').map { |entry| entry['city_slug'] }).not_to include('campinas')
+    end
+  end
+
+  describe 'GET /api/v1/sitemaps/aeo_summary' do
+    it 'retorna contagens reais de empresas, categorias e avaliacoes aprovadas' do
+      Rails.cache.delete('sitemap_aeo_summary_v1')
+      category = Category.create!(name: "Solar #{SecureRandom.hex(4)}", description: 'Solar', status: 'active')
+      company = create(:company, status: 'active', city: 'São Paulo', state: 'SP', categories: [category])
+      user = User.create!(
+        name: 'Avaliador',
+        email: "eval-#{SecureRandom.hex(4)}@example.com",
+        password: 'Password123!',
+        city: 'São Paulo',
+        state: 'SP',
+        terms_accepted: true
+      )
+      user2 = User.create!(
+        name: 'Avaliador 2',
+        email: "eval2-#{SecureRandom.hex(4)}@example.com",
+        password: 'Password123!',
+        city: 'São Paulo',
+        state: 'SP',
+        terms_accepted: true
+      )
+      Review.create!(company: company, user: user, rating: 5, comment: 'Excelente atendimento', status: :approved, capture_flow_source: 'profile')
+      Review.create!(company: company, user: user2, rating: 1, comment: 'Pendente', status: :pending, capture_flow_source: 'profile')
+
+      get '/api/v1/sitemaps/aeo_summary'
+
+      expect(response).to have_http_status(:ok)
+      data = JSON.parse(response.body).fetch('data')
+      expect(data['companies_count']).to be >= 1
+      expect(data['categories_count']).to be >= 1
+      expect(data['approved_reviews_count']).to eq(1)
+      expect(data['reference_date']).to be_present
     end
   end
 
