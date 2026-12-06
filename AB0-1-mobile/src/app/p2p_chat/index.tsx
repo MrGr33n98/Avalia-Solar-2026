@@ -352,9 +352,15 @@ export default function P2PChatScreen() {
       return;
     }
 
-    loadConversations();
-    
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        void loadConversations();
+      }
+    });
+
     return () => {
+      cancelled = true;
       if (channelRef.current) {
         channelRef.current.unsubscribe();
       }
