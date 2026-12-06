@@ -360,6 +360,36 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/advertise',
+        destination: '/pricing',
+        permanent: true,
+      },
+      {
+        source: '/categories/:slug/reviews',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
+      {
+        source: '/categories/:slug/guides',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
+      {
+        source: '/categories/:slug/about',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
+      {
+        source: '/companies/:slug/reviews',
+        destination: '/companies/:slug',
+        permanent: true,
+      },
+      {
+        source: '/blog/www.avaliasolar.com.br',
+        destination: '/',
+        permanent: true,
+      },
+      {
         source: '/quote-wizard',
         destination: '/companies',
         permanent: true,

@@ -188,7 +188,13 @@ RSpec.describe 'Sitemaps API', type: :request do
       expect(response).to have_http_status(:ok)
       entries = JSON.parse(response.body).fetch('data')
       expect(entries).to include(
-        a_hash_including('category_slug' => ranking_category.seo_url, 'state' => 'sp', 'city_slug' => 'sao-paulo')
+        a_hash_including(
+          'category_slug' => ranking_category.seo_url,
+          'state' => 'sp',
+          'city_slug' => 'sao-paulo',
+          'city_name' => 'São Paulo',
+          'companies_count' => 3
+        )
       )
       expect(entries.map { |entry| entry['city_slug'] }).not_to include('amsterda', 'ljubljana')
     end
