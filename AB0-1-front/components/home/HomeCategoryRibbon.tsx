@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { ChevronLeft, ChevronRight, ChevronDown, Heart } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/lib/api';
 import { preloadCategoriesTree } from '@/hooks/useCategoriesTree';
@@ -290,9 +290,12 @@ export function HomeCategoryRibbon({ className }: HomeCategoryRibbonProps) {
             )}
           >
             <div className="relative h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center shrink-0">
-              <Heart
-                className="h-7 w-7 text-rose-500 fill-rose-500 drop-shadow-sm group-hover:scale-105 transition-transform duration-150"
-                aria-hidden="true"
+              <Image
+                src="/assets/icons/avalia-3d/favoritos.webp"
+                alt=""
+                width={32}
+                height={32}
+                className="object-contain group-hover:scale-105 transition-transform duration-150"
               />
             </div>
             <span
