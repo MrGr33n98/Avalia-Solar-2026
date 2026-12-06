@@ -173,10 +173,10 @@ export default function RankingPerformanceTab({ company, stats: _stats, themeMod
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-7 pb-20">
+    <div className="mx-auto min-w-0 max-w-[1400px] space-y-[var(--dashboard-section-gap,8px)]">
       {isError && (
         <Card className="border-red-200 bg-red-50 dark:border-red-900/40 dark:bg-red-950/20" role="alert">
-          <CardContent className="flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center">
+          <CardContent className="flex flex-col justify-between gap-2 p-[var(--dashboard-card-padding,10px)] sm:flex-row sm:items-center">
             <div className="flex items-start gap-3"><AlertCircle className="mt-0.5 h-5 w-5 text-red-600" /><div>
               <p className="font-semibold text-red-900 dark:text-red-200">{errorMessage}</p>
               <p className="mt-1 text-sm text-red-800/80 dark:text-red-200/80">Não foi possível atualizar o ranking; os dados anteriores só aparecem quando disponíveis.</p>

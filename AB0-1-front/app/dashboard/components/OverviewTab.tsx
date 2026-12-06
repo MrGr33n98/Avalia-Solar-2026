@@ -14,7 +14,6 @@ import {
   Download,
   Eye,
   FileText,
-  Lightbulb,
   MessageCircle,
   MousePointerClick,
   PackageOpen,
@@ -33,7 +32,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { companyDashboardApi, fetchApi, type FeatureAccessEntry } from '@/lib/api';
 import AttributionOverview from './analytics/AttributionOverview';
 import { cn } from '@/lib/utils';
-import { formatDate, formatNumber, formatRange } from '../lib/overview-format';
+import { formatDate, formatNumber } from '../lib/overview-format';
+import { reportingRange, rowsInRange, measuredNumber, conversionPercent } from '../lib/enterprise-reporting-range';
+const displayMetric = (value: number | null) => value === null ? '—' : formatNumber(value);
 
 // Lazy load dos gráficos com Recharts para evitar travar a thread de cold load (Spec 022 D2/B3)
 const OverviewPerformanceChart = dynamic(
@@ -86,6 +87,7 @@ type OverviewTabProps = {
   featureAccess?: Record<string, FeatureAccessEntry>;
   themeMode?: 'light' | 'dark';
   onNavigateToReviews?: () => void;
+  reputationSummary?: React.ReactNode;
   onNavigateToTab?: (tab: string) => void;
   health?: {
     score: number;
@@ -195,7 +197,7 @@ function statusLabel(status?: string) {
     proposal_sent: 'Proposta enviada',
     proposal_failed: 'Atenção',
   };
-  return labels[status || ''] || 'Novo';
+  return labels[status || ''] || 'Não identificado';
 }
 
 function statusTone(status?: string) {
@@ -232,16 +234,16 @@ function MetricCard({
   const displaySubtitle = subtitle || (available ? 'vs. período anterior' : 'Ainda não mensurado');
 
   return (
-    <section className="min-w-0 rounded-2xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5">
-      <div className="flex items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[hsl(var(--dashboard-surface))] text-[hsl(var(--dashboard-accent))]">
+    <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+      <div className="flex items-center gap-1.5">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-xl bg-[hsl(var(--dashboard-surface))] text-[hsl(var(--dashboard-accent))]">
           <Icon className="h-4 w-4" />
         </span>
         <p className="text-xs font-semibold text-[hsl(var(--dashboard-ink))]">{title}</p>
       </div>
-      <div className="mt-4 flex items-end gap-2">
+      <div className="mt-2 flex flex-wrap items-end gap-1.5">
         <strong className={cn(
-          "text-3xl leading-none tracking-tight text-[hsl(var(--dashboard-ink))]",
+          "text-[22px] font-semibold tabular-nums leading-tight tracking-tight [overflow-wrap:anywhere] text-[hsl(var(--dashboard-ink))]",
           !available && "text-xl font-medium text-[hsl(var(--dashboard-muted))]"
         )}>
           {value}
@@ -267,15 +269,15 @@ function MetricCard({
           </span>
         )}
       </div>
-      <div className="mt-2 flex min-h-4 items-center justify-between gap-2">
-        <p className="text-[11px] text-[hsl(var(--dashboard-muted))] truncate" title={displaySubtitle}>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-1">
+        <p className="text-xs text-[hsl(var(--dashboard-muted))]" title={displaySubtitle}>
           {displaySubtitle}
         </p>
         {(href || onAction) && (
           <button
             type="button"
             onClick={onAction || href}
-            className="shrink-0 text-[11px] font-semibold text-[hsl(var(--dashboard-accent))] hover:underline"
+            className="min-h-11 text-xs font-semibold text-[hsl(var(--dashboard-accent))] hover:underline"
           >
             {actionLabel || (available ? 'Ver detalhes' : 'Configurar')}
           </button>
@@ -287,7 +289,7 @@ function MetricCard({
 
 function EmptyChart({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid h-[242px] place-items-center text-center text-sm text-[hsl(var(--dashboard-muted))]">
+    <div className="grid min-h-[72px] place-items-center text-center text-sm text-[hsl(var(--dashboard-muted))]">
       {children}
     </div>
   );
@@ -321,28 +323,33 @@ export default function OverviewTab({
   company,
   featureAccess,
   onNavigateToTab,
+  reputationSummary,
   health,
   nextBestActions,
 }: OverviewTabProps) {
   const { t } = useDashboardCopy();
   const { user } = useAuth();
   const [period, setPeriod] = useState<Period>(30);
+  const [showAllActions, setShowAllActions] = useState(false);
+  const range = reportingRange(period);
+  const rangeLabel = `${range.from.split('-').reverse().join('/')} — ${range.to.split('-').reverse().join('/')}`;
+  const rangeParams = { from: range.from, to: range.to, timezone: range.timezone, preset: 'custom' as const };
 
   const analyticsQuery = useQuery({
-    queryKey: ['overview-analytics', companyId],
-    queryFn: () => companyDashboardApi.getAnalyticsOverview(companyId),
+    queryKey: ['overview-analytics', companyId, range.from, range.to],
+    queryFn: () => companyDashboardApi.getAnalyticsOverview(companyId, rangeParams),
     enabled: Boolean(companyId),
   });
   const seriesQuery = useQuery({
-    queryKey: ['overview-series', companyId, period],
-    queryFn: () => companyDashboardApi.getAnalyticsTimeseries(companyId, Math.min(period * 2, 180)),
+    queryKey: ['overview-series', companyId, range.previousFrom, range.to],
+    queryFn: () => companyDashboardApi.getAnalyticsTimeseries(companyId, { ...rangeParams, from: range.previousFrom }),
     enabled: Boolean(companyId),
   });
   const campaignsQuery = useQuery({
-    queryKey: ['overview-campaigns', companyId],
+    queryKey: ['overview-campaigns', companyId, range.from, range.to],
     queryFn: () =>
       fetchApi<{ campaigns?: CampaignOverview[] }>('/company_dashboard/analytics/top_campaigns', {
-        params: { company_id: companyId, limit: 20 },
+        params: { company_id: companyId, limit: 20, ...rangeParams },
       }),
     enabled: Boolean(companyId),
     retry: false,
@@ -365,10 +372,10 @@ export default function OverviewTab({
   });
 
   const series = useMemo(() => normalizeSeries(seriesQuery.data), [seriesQuery.data]);
-  const currentRows = useMemo(() => series.slice(-period), [period, series]);
-  const previousRows = useMemo(() => series.slice(-period * 2, -period), [period, series]);
+  const currentRows = useMemo(() => rowsInRange(series, range.from, range.to), [series, range.from, range.to]);
+  const previousRows = useMemo(() => rowsInRange(series, range.previousFrom, range.previousTo), [series, range.previousFrom, range.previousTo]);
   const overview = analyticsQuery.data;
-  const detailedAnalyticsAvailable = overview?.is_premium_analytics !== false;
+  const detailedAnalyticsAvailable = overview?.is_premium_analytics === true;
 
   const calculated = useMemo(
     () => ({
@@ -383,20 +390,19 @@ export default function OverviewTab({
   );
 
   const metrics = useMemo(() => {
-    const useOverview = period === 30 && Boolean(overview);
-    const views = useOverview ? number(overview?.views_30d) : calculated.views;
-    const clicks = useOverview ? number(overview?.cta_clicks_30d) : calculated.clicks;
-    const leads = useOverview ? number(overview?.leads_30d) : calculated.leads;
+    const views = measuredNumber(overview?.views ?? overview?.views_30d);
+    const clicks = measuredNumber(overview?.cta_clicks ?? overview?.cta_clicks_30d);
+    const leads = measuredNumber(overview?.leads ?? overview?.leads_30d);
     return {
       views,
       clicks,
       leads,
-      conversion: views ? (leads / views) * 100 : 0,
-      viewsTrend: trend(views, calculated.previousViews),
-      clicksTrend: trend(clicks, calculated.previousClicks),
-      leadsTrend: trend(leads, calculated.previousLeads),
+      conversion: conversionPercent(views, leads),
+      viewsTrend: views !== null && previousRows.length ? trend(views, calculated.previousViews) : null,
+      clicksTrend: clicks !== null && previousRows.length ? trend(clicks, calculated.previousClicks) : null,
+      leadsTrend: leads !== null && previousRows.length ? trend(leads, calculated.previousLeads) : null,
     };
-  }, [calculated, overview, period]);
+  }, [calculated, overview, previousRows.length]);
 
   const profileHealth = useMemo(() => {
     const requirements = [
@@ -414,6 +420,7 @@ export default function OverviewTab({
 
   const actions = useMemo(() => {
     const list: Array<{
+      id: string;
       title: string;
       description: string;
       icon: typeof PackageOpen;
@@ -422,6 +429,7 @@ export default function OverviewTab({
     }> = [];
     if (!company?.logo?.url && !company?.logo_url)
       list.push({
+        id: 'add_logo',
         title: 'Adicione a logo da empresa',
         description: 'Um perfil reconhecível transmite mais confiança.',
         icon: UserRound,
@@ -430,6 +438,7 @@ export default function OverviewTab({
       });
     if (!company?.description)
       list.push({
+        id: 'add_description',
         title: 'Complete as informações básicas',
         description: 'Perfis completos ajudam clientes a decidir.',
         icon: FileText,
@@ -438,6 +447,7 @@ export default function OverviewTab({
       });
     if (!company?.website && !company?.website_url && !company?.whatsapp && !company?.phone)
       list.push({
+        id: 'add_contact_info',
         title: 'Ative um canal de orçamento',
         description: 'Assim visitantes poderão entrar em contato.',
         icon: PhoneCall,
@@ -446,14 +456,16 @@ export default function OverviewTab({
       });
     if (number(company?.reviews_count) < 5)
       list.push({
+        id: 'invite_reviews',
         title: 'Convide clientes para avaliar',
         description: 'Avaliações reforçam confiança e conversão.',
         icon: Star,
         tab: 'reviews',
         color: 'text-violet-600 bg-violet-50',
       });
-    if (number(metrics.leads) > 0)
+    if (metrics.leads !== null && metrics.leads > 0)
       list.push({
+        id: 'follow_up_leads',
         title: `Faça follow-up de ${metrics.leads} lead${metrics.leads === 1 ? '' : 's'}`,
         description: 'Responder cedo aumenta a chance de conversão.',
         icon: Clock3,
@@ -462,6 +474,7 @@ export default function OverviewTab({
       });
     if (!list.length)
       list.push({
+        id: 'profile_in_good_shape',
         title: 'Seu perfil está em dia',
         description: 'Continue acompanhando seus dados e oportunidades.',
         icon: CheckCircle2,
@@ -470,6 +483,13 @@ export default function OverviewTab({
       });
     return list.slice(0, 4);
   }, [company, metrics.leads]);
+
+  const prioritizedActions = useMemo(() => {
+    const result = new Map<string, (typeof actions)[number]>();
+    for (const action of nextBestActions || []) result.set(action.id, { id: action.id, title: action.title, description: action.description, icon: getActionIcon(action.id), tab: action.action_params?.tab || 'product-general', color: getActionColor(action.severity) });
+    for (const action of actions) if (!result.has(action.id) && (action.id !== 'profile_in_good_shape' || result.size === 0)) result.set(action.id, action);
+    return [...result.values()];
+  }, [nextBestActions, actions]);
 
   const sources = useMemo(() => {
     const grouped = new Map<string, number>();
@@ -524,16 +544,16 @@ export default function OverviewTab({
   const exportDashboard = () => {
     const rows = [
       ['Métrica', 'Valor'],
-      ['Período', formatRange(period)],
-      ['Visualizações do perfil', String(metrics.views)],
+      ['Período', rangeLabel],
+      ['Visualizações do perfil', displayMetric(metrics.views)],
       [
         'Interações (CTAs)',
-        detailedAnalyticsAvailable ? String(metrics.clicks) : 'Indisponível no plano',
+        detailedAnalyticsAvailable ? displayMetric(metrics.clicks) : 'Indisponível no plano',
       ],
-      ['Leads', detailedAnalyticsAvailable ? String(metrics.leads) : 'Indisponível no plano'],
+      ['Leads', detailedAnalyticsAvailable ? displayMetric(metrics.leads) : 'Indisponível no plano'],
       [
         'Taxa de conversão',
-        detailedAnalyticsAvailable ? `${metrics.conversion.toFixed(2)}%` : 'Indisponível no plano',
+        detailedAnalyticsAvailable ? (metrics.conversion !== null ? `${metrics.conversion.toFixed(2)}%` : 'Não calculável') : 'Indisponível no plano',
       ],
     ];
     const csv = rows
@@ -547,32 +567,27 @@ export default function OverviewTab({
   };
 
   const displayName = user?.name?.split(' ')[0] || 'você';
-  const isLoading = analyticsQuery.isLoading || seriesQuery.isLoading;
+  const isLoading = analyticsQuery.isLoading;
 
   if (isLoading) {
     return <OverviewSkeleton />;
   }
 
   return (
-    <div className="space-y-4 pb-10 text-[hsl(var(--dashboard-ink))]">
-      <AttributionOverview
-        companyId={companyId}
-        days={period}
-        premium={detailedAnalyticsAvailable}
-        onTabChange={onNavigateToTab}
-      />
-      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+    <div data-testid="enterprise-overview" className="space-y-[var(--dashboard-section-gap,8px)] text-[hsl(var(--dashboard-ink))]">
+      <header className="flex flex-col justify-between gap-2 lg:flex-row lg:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Olá, {displayName}!</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight">Olá, {displayName}!</h1>
           <p className="mt-1 text-sm text-[hsl(var(--dashboard-muted))]">
-            Veja o desempenho do seu perfil e as oportunidades que precisam da sua atenção.
+            Desempenho e oportunidades do seu perfil.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex h-10 items-center gap-2 rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-xs font-semibold text-[hsl(var(--dashboard-ink))]">
+          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-3 text-xs font-semibold text-[hsl(var(--dashboard-ink))]">
             <CalendarDays className="h-4 w-4 text-[hsl(var(--dashboard-muted))]" />
             <span className="hidden sm:inline">Período:</span>
             <select
+              aria-label="Período do relatório"
               value={period}
               onChange={(event) => setPeriod(Number(event.target.value) as Period)}
               className="bg-transparent text-xs font-semibold outline-none"
@@ -588,27 +603,27 @@ export default function OverviewTab({
             type="button"
             variant="outline"
             onClick={exportDashboard}
-            className="h-10 gap-2 border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] text-xs font-semibold text-[hsl(var(--dashboard-ink))] hover:bg-[hsl(var(--dashboard-surface))]"
+            className="min-h-11 gap-2 border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] text-xs font-semibold text-[hsl(var(--dashboard-ink))] hover:bg-[hsl(var(--dashboard-surface))]"
           >
             <Download className="h-4 w-4" /> Exportar relatório
           </Button>
         </div>
       </header>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
-        <div className="space-y-4">
-          <div className="hidden lg:grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid min-w-0 gap-[var(--dashboard-section-gap,8px)] xl:grid-cols-[minmax(0,1fr)_310px]">
+        <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
+          <div data-testid="enterprise-executive-kpis" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <MetricCard
               icon={Eye}
               title="Visualizações do perfil"
-              value={formatNumber(metrics.views)}
+              value={displayMetric(metrics.views)}
               comparison={metrics.viewsTrend}
               href={() => onNavigateToTab?.('analytics')}
             />
             <MetricCard
               icon={MousePointerClick}
               title="Interações (CTAs)"
-              value={formatNumber(metrics.clicks)}
+              value={detailedAnalyticsAvailable ? displayMetric(metrics.clicks) : '—'}
               comparison={metrics.clicksTrend}
               available={detailedAnalyticsAvailable}
               href={() => onNavigateToTab?.('analytics')}
@@ -616,7 +631,7 @@ export default function OverviewTab({
             <MetricCard
               icon={UsersRound}
               title={t('Leads')}
-              value={formatNumber(metrics.leads)}
+              value={detailedAnalyticsAvailable ? displayMetric(metrics.leads) : '—'}
               comparison={metrics.leadsTrend}
               available={detailedAnalyticsAvailable}
               href={() => onNavigateToTab?.('leads')}
@@ -624,17 +639,18 @@ export default function OverviewTab({
             <MetricCard
               icon={TrendingUp}
               title="Taxa de conversão"
-              value={`${metrics.conversion.toFixed(2).replace('.', ',')}%`}
-              comparison={trend(
+              value={detailedAnalyticsAvailable && metrics.conversion !== null ? `${metrics.conversion.toFixed(2).replace('.', ',')}%` : '—'}
+              comparison={metrics.conversion !== null && calculated.previousViews > 0 ? trend(
                 metrics.conversion,
                 calculated.previousViews
                   ? (calculated.previousLeads / calculated.previousViews) * 100
                   : 0
-              )}
+              ) : null}
               available={detailedAnalyticsAvailable}
+              subtitle={metrics.conversion === null ? 'Não calculável sem dados suficientes' : undefined}
               href={() => onNavigateToTab?.('analytics')}
             />
-            <MetricCard
+            <div className="col-span-full"><MetricCard
               icon={Clock3}
               title="Tempo médio de resposta"
               value={company?.response_time ? `${company.response_time} min` : 'Não configurado'}
@@ -642,129 +658,33 @@ export default function OverviewTab({
               subtitle={company?.response_time ? 'Tempo médio no canal oficial' : 'Canal de chat sem histórico'}
               actionLabel="Configurar canal"
               onAction={() => onNavigateToTab?.('product-general')}
-            />
+            /></div>
           </div>
+          {reputationSummary}
 
-          <section className="flex flex-col gap-3 rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] px-4 py-3 sm:flex-row sm:items-center">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[hsl(var(--dashboard-surface))] text-[hsl(var(--dashboard-accent))] shadow-sm">
-              <Lightbulb className="h-5 w-5" />
-            </span>
-            <p className="flex-1 text-sm text-[hsl(var(--dashboard-ink))]">
-              <strong className="text-[hsl(var(--dashboard-accent))]">Dica personalizada:</strong>{' '}
-              {actions[0]?.description}
-            </p>
-            <Button
+          <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="border-b border-[hsl(var(--dashboard-border))] px-4 py-3">
+              <h2 className="text-sm font-bold">Ações prioritárias</h2>
+            </div>
+            <div className="space-y-1 p-2">
+              {prioritizedActions.slice(0, showAllActions ? undefined : 3).map(action => {
+                const Icon = action.icon;
+                return <button key={action.id} type="button" onClick={() => onNavigateToTab?.(action.tab)} className="flex min-h-11 w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-[hsl(var(--dashboard-surface))]">
+                  <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', action.color)}><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1"><strong className="block text-xs text-[hsl(var(--dashboard-ink))]">{action.title}</strong><small className="block text-xs leading-snug text-[hsl(var(--dashboard-muted))]">{action.description}</small></span>
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>;
+              })}
+              {prioritizedActions.length > 3 && <button type="button" aria-expanded={showAllActions} onClick={() => setShowAllActions(v => !v)} className="min-h-11 w-full text-xs font-semibold text-[hsl(var(--dashboard-accent))]">{showAllActions ? 'Mostrar menos' : 'Mostrar todas as recomendações'}</button>}
+            </div>
+            <button
               type="button"
-              variant="outline"
-              onClick={() => onNavigateToTab?.(actions[0]?.tab || 'product-general')}
-              className="h-9 shrink-0 border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] text-xs font-semibold text-[hsl(var(--dashboard-accent))] hover:bg-[hsl(var(--dashboard-surface))]"
+              onClick={() => onNavigateToTab?.('product-general')}
+              className="flex w-full items-center justify-center gap-2 border-t border-[hsl(var(--dashboard-border))] py-3 text-xs font-semibold text-blue-600"
             >
-              Ver recomendações
-            </Button>
+              Ver todas as ações <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </section>
-
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
-            <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold">Desempenho ao longo do tempo</h2>
-                  <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">
-                    Visualizações e interações no período selecionado.
-                  </p>
-                </div>
-                <span className="rounded-md bg-[hsl(var(--dashboard-surface))] px-2 py-1 text-[11px] font-semibold text-[hsl(var(--dashboard-muted))]">
-                  {formatRange(period)}
-                </span>
-              </div>
-              {currentRows.length ? (
-                <div className="h-[242px]">
-                  <div className="sr-only">
-                    <table aria-label="Histórico de desempenho de visualizações e interações">
-                      <thead>
-                        <tr>
-                          <th scope="col">Data</th>
-                          <th scope="col">Visualizações</th>
-                          <th scope="col">Interações</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {currentRows.map((row) => (
-                          <tr key={row.date}>
-                            <td>{formatDate(row.date)}</td>
-                            <td>{row.views}</td>
-                            <td>{row.clicks}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <OverviewPerformanceChart rows={currentRows} />
-                </div>
-              ) : (
-                <EmptyChart>
-                  Os dados diários ainda estão sendo processados para este período.
-                </EmptyChart>
-              )}
-            </section>
-
-            <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold">Fontes rastreadas</h2>
-                <CircleHelp className="h-3.5 w-3.5 text-[hsl(var(--dashboard-muted))]" />
-              </div>
-              <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">
-                Origem baseada em campanhas UTM registradas.
-              </p>
-              {sources.length ? (
-                <div className="mt-4 flex items-center gap-3">
-                  <div className="sr-only">
-                    <table aria-label="Distribuição de fontes de tráfego rastreadas">
-                      <thead>
-                        <tr>
-                          <th scope="col">Fonte</th>
-                          <th scope="col">Visitas</th>
-                          <th scope="col">Percentual</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sources.map((source) => (
-                          <tr key={source.name}>
-                            <td>{source.name}</td>
-                            <td>{source.visits}</td>
-                            <td>{source.percentage}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="h-32 w-32 shrink-0">
-                    <OverviewSourcesChart sources={sources} />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    {sources.slice(0, 5).map((source) => (
-                      <div
-                        key={source.name}
-                        className="flex items-center justify-between gap-2 text-[11px]"
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5 truncate text-[hsl(var(--dashboard-muted))]">
-                          <i
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ backgroundColor: source.color }}
-                          />
-                          {source.name}
-                        </span>
-                        <strong className="shrink-0 text-[hsl(var(--dashboard-ink))]">
-                          {source.percentage}%
-                        </strong>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <EmptyChart>Nenhuma campanha UTM com visitas registradas ainda.</EmptyChart>
-              )}
-            </section>
-          </div>
 
           <section className="overflow-hidden rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-center justify-between border-b border-[hsl(var(--dashboard-border))] px-4 py-3.5">
@@ -772,7 +692,7 @@ export default function OverviewTab({
                 <h2 className="text-sm font-bold">Oportunidades recentes</h2>
                 {recentLeads.length > 0 && (
                   <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600">
-                    {recentLeads.length} recente{recentLeads.length === 1 ? '' : 's'}
+                    {recentLeads.length} no resumo
                   </span>
                 )}
               </div>
@@ -796,8 +716,8 @@ export default function OverviewTab({
                 {/* Mobile cards */}
                 <div className="divide-y divide-slate-100 lg:hidden">
                   {recentLeads.map((lead) => (
-                    <div key={lead.id} className="flex items-start gap-3 p-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700">
+                    <div key={lead.id} className="flex items-start gap-2 p-2.5">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700">
                         {(lead.name || '?').slice(0, 2).toUpperCase()}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -919,7 +839,7 @@ export default function OverviewTab({
                 </div>
               </>
             ) : (
-              <div className="grid min-h-[190px] place-items-center px-5 text-center">
+              <div className="grid min-h-[100px] place-items-center p-3 text-center">
                 <div>
                   <PackageOpen className="mx-auto h-7 w-7 text-[hsl(var(--dashboard-muted))]" />
                   <p className="mt-3 text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
@@ -936,10 +856,124 @@ export default function OverviewTab({
               </div>
             )}
           </section>
+          <div className="grid min-w-0 gap-[var(--dashboard-section-gap,8px)] lg:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)]">
+            <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+              <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold">Desempenho ao longo do tempo</h2>
+                  <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">
+                    Visualizações e interações no período selecionado.
+                  </p>
+                </div>
+                <span className="rounded-md bg-[hsl(var(--dashboard-surface))] px-2 py-1 text-[11px] font-semibold text-[hsl(var(--dashboard-muted))]">
+                  {rangeLabel}
+                </span>
+              </div>
+              {seriesQuery.isLoading ? <Skeleton className="h-[180px] md:h-[220px] w-full" /> : currentRows.length ? (
+                <div className="h-[180px] md:h-[220px]">
+                  <div className="sr-only">
+                    <table aria-label="Histórico de desempenho de visualizações e interações">
+                      <thead>
+                        <tr>
+                          <th scope="col">Data</th>
+                          <th scope="col">Visualizações</th>
+                          <th scope="col">Interações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {currentRows.map((row) => (
+                          <tr key={row.date}>
+                            <td>{formatDate(row.date)}</td>
+                            <td>{row.views}</td>
+                            <td>{row.clicks}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <OverviewPerformanceChart rows={currentRows} />
+                </div>
+              ) : (
+                <EmptyChart>
+                  {seriesQuery.isError ? 'Não foi possível carregar os dados diários.' : seriesQuery.data?.data_status === 'locked' ? 'Histórico disponível em planos avançados.' : 'Nenhum dado diário disponível para este período.'}
+                </EmptyChart>
+              )}
+            </section>
+
+            <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold">Fontes rastreadas</h2>
+                <CircleHelp className="h-3.5 w-3.5 text-[hsl(var(--dashboard-muted))]" />
+              </div>
+              <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">
+                Visitas nas campanhas UTM retornadas (até 20) no período selecionado.
+              </p>
+              {sources.length ? (
+                <div className="mt-4 flex items-center gap-3">
+                  <div className="sr-only">
+                    <table aria-label="Distribuição de fontes de tráfego rastreadas">
+                      <thead>
+                        <tr>
+                          <th scope="col">Fonte</th>
+                          <th scope="col">Visitas</th>
+                          <th scope="col">Percentual</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sources.map((source) => (
+                          <tr key={source.name}>
+                            <td>{source.name}</td>
+                            <td>{source.visits}</td>
+                            <td>{source.percentage}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="h-24 w-24 shrink-0 sm:h-32 sm:w-32">
+                    <OverviewSourcesChart sources={sources} />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    {sources.map((source) => (
+                      <div
+                        key={source.name}
+                        className="flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5 truncate text-[hsl(var(--dashboard-muted))]">
+                          <i
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: source.color }}
+                          />
+                          {source.name}
+                        </span>
+                        <strong className="shrink-0 text-[hsl(var(--dashboard-ink))]">
+                          {source.percentage}%
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <EmptyChart>Nenhuma campanha UTM com visitas registradas ainda.</EmptyChart>
+              )}
+            </section>
+          </div>
+
+      <AttributionOverview
+        key={companyId}
+        companyId={companyId}
+        from={range.from}
+        to={range.to}
+        rangeLabel={rangeLabel}
+        days={period}
+        premium={detailedAnalyticsAvailable}
+        onTabChange={onNavigateToTab}
+      />
+
         </div>
 
-        <aside className="space-y-4">
-          <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <aside className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
+          <section className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
             <h2 className="text-sm font-bold">Status do perfil</h2>
             <div className="mt-4 flex items-center gap-4">
               <div
@@ -1013,84 +1047,7 @@ export default function OverviewTab({
             </Button>
           </section>
 
-          <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="border-b border-[hsl(var(--dashboard-border))] px-4 py-3">
-              <h2 className="text-sm font-bold">Próximas ações recomendadas</h2>
-            </div>
-            <div className="space-y-1 p-2">
-              {nextBestActions && nextBestActions.length > 0
-                ? nextBestActions.map((action) => {
-                    const Icon = getActionIcon(action.id);
-                    const colorClass = getActionColor(action.severity);
-                    return (
-                      <button
-                        key={action.id}
-                        type="button"
-                        onClick={() =>
-                          onNavigateToTab?.(action.action_params?.tab || 'product-general')
-                        }
-                        className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition hover:bg-[hsl(var(--dashboard-surface))]"
-                      >
-                        <span
-                          className={cn(
-                            'grid h-8 w-8 shrink-0 place-items-center rounded-lg',
-                            colorClass
-                          )}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <strong className="block text-xs text-[hsl(var(--dashboard-ink))]">
-                            {action.title}
-                          </strong>
-                          <small className="mt-0.5 block text-[10px] leading-snug text-[hsl(var(--dashboard-muted))]">
-                            {action.description}
-                          </small>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--dashboard-muted))]" />
-                      </button>
-                    );
-                  })
-                : actions.map((action) => {
-                    const Icon = action.icon;
-                    return (
-                      <button
-                        key={action.title}
-                        type="button"
-                        onClick={() =>
-                          onNavigateToTab?.(action.tab === 'info' ? 'product-general' : action.tab)
-                        }
-                        className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition hover:bg-[hsl(var(--dashboard-surface))]"
-                      >
-                        <span
-                          className={cn(
-                            'grid h-8 w-8 shrink-0 place-items-center rounded-lg',
-                            action.color
-                          )}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <strong className="block text-xs text-[hsl(var(--dashboard-ink))]">
-                            {action.title}
-                          </strong>
-                          <small className="mt-0.5 block text-[10px] leading-snug text-[hsl(var(--dashboard-muted))]">
-                            {action.description}
-                          </small>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--dashboard-muted))]" />
-                      </button>
-                    );
-                  })}
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigateToTab?.('product-general')}
-              className="flex w-full items-center justify-center gap-2 border-t border-[hsl(var(--dashboard-border))] py-3 text-xs font-semibold text-blue-600"
-            >
-              Ver todas as ações <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </section>
+
 
           <section className="rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-center gap-2 border-b border-[hsl(var(--dashboard-border))] px-4 py-3">
@@ -1099,7 +1056,9 @@ export default function OverviewTab({
                 Beta
               </span>
             </div>
-            {intentQuery.isLoading ? (
+            {!hasIntentScoresAccess ? (
+              <div className="p-3 text-xs text-[hsl(var(--dashboard-muted))]">{t('Indisponível no plano')}</div>
+            ) : intentQuery.isLoading ? (
               <div className="space-y-3 p-4">
                 <Skeleton className="h-12 w-full" />
                 <Skeleton className="h-12 w-full" />
@@ -1151,12 +1110,12 @@ export default function OverviewTab({
 
       <footer className="flex flex-wrap items-center justify-center gap-3 pt-1 text-[11px] text-[hsl(var(--dashboard-muted))]">
         <span>
-          Dados atualizados em{' '}
+          Última atualização:{' '}
           {overview?.last_aggregated_at
             ? new Date(overview.last_aggregated_at).toLocaleString('pt-BR')
-            : 'tempo real ou última consolidação disponível'}
+            : 'não informada'}
         </span>
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        
         <span>Dados da plataforma</span>
       </footer>
     </div>
@@ -1165,12 +1124,12 @@ export default function OverviewTab({
 
 function OverviewSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <Skeleton className="h-16 w-full" />
       {/* Mobile-first KPI skeleton: 2×2 em telas pequenas, desktop expandido */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {Array.from({ length: 5 }, (_, index) => (
-          <Skeleton key={index} className="h-24 sm:h-32 lg:h-40" />
+          <Skeleton key={index} className={cn('h-28', index === 4 && 'col-span-full')} />
         ))}
       </div>
       <Skeleton className="h-16 w-full" />

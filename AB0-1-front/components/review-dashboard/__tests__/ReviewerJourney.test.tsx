@@ -42,14 +42,9 @@ describe('Reviewer Dashboard — navegação integrada (MVP)', () => {
     ]);
   });
 
-  it('mantém Chat e Perfil no bottom nav e o restante no drawer mobile', () => {
-    expect(mobileBottomNavItems.map(item => item.id)).toEqual([
-      'dashboard',
-      'reviews',
-      'chat',
-      'profile',
-    ]);
-    expect(mobileDrawerItems.map(item => item.id)).toEqual(['favorites', 'solutions', 'achievements']);
+  it('mantém Início e Chat no bottom nav e o restante no drawer mobile', () => {
+    expect(mobileBottomNavItems.map(item => item.id)).toEqual(['dashboard', 'chat']);
+    expect(mobileDrawerItems.map(item => item.id)).toEqual(['reviews', 'favorites', 'solutions', 'achievements', 'profile']);
   });
 
   it('destaca a página ativa sem tratar páginas filhas como overview', () => {

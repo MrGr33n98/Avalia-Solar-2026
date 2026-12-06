@@ -2,6 +2,14 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Personalizar prioridades": ["Customize priorities","Personalizar prioridades","Personalizar prioridades","自定义优先事项"],
+  "Escolha até três grupos. A ordem muda, não a pontuação das empresas.": ["Choose up to three groups. This changes their order, not company scores.","Elige hasta tres grupos. Cambia el orden, no la puntuación de las empresas.","Escolha até três grupos. A ordem muda, não a classificação das empresas.","最多选择三组。仅调整顺序，不改变企业评分。"],
+  "Seções exploradas: {count} de {max}": ["Sections explored: {count} of {max}","Secciones exploradas: {count} de {max}","Secções exploradas: {count} de {max}","已查看 {count}/{max} 个部分"],
+  "{count} diferenças · {known}/{max} completos": ["{count} differences · {known}/{max} complete","{count} diferencias · {known}/{max} completos","{count} diferenças · {known}/{max} completos","{count} 项差异 · {known}/{max} 项完整"],
+  "Próximo critério": ["Next criterion","Siguiente criterio","Próximo critério","下一项标准"],
+  "Ver resumo da comparação": ["View comparison summary","Ver resumen de la comparación","Ver resumo da comparação","查看比较摘要"],
+  "Substituir empresa": ["Replace company","Sustituir empresa","Substituir empresa","替换企业"],
+  "Escolha uma empresa para substituir.": ["Choose a company to replace.","Elige una empresa para sustituir.","Escolha uma empresa para substituir.","选择要替换的企业。"],
   "Comparação": ["Comparison","Comparación","Comparação","比较"],
   "Resumo": ["Summary","Resumen","Resumo","摘要"],
   "Diferenças": ["Differences","Diferencias","Diferenças","差异"],

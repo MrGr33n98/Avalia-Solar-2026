@@ -651,15 +651,14 @@ export default function ProductsManagement({
   /* ------------------------------------------------------------------------ */
 
   return (
-    <section className="mx-auto w-full max-w-[1600px] space-y-6 pb-20">
+    <section className="mx-auto min-w-0 w-full max-w-[1600px] space-y-[var(--dashboard-section-gap,8px)]">
       {/* ------------------------------------------------------------------ */}
       {/* HEADER                                                             */}
       {/* ------------------------------------------------------------------ */}
 
-      <header className="relative overflow-hidden rounded-[28px] border border-slate-200/70 bg-white px-5 py-5 shadow-[0_12px_40px_rgba(15,23,42,0.04)] sm:px-6 lg:px-7">
-        <div className="pointer-events-none absolute right-0 top-0 h-40 w-40 rounded-full bg-blue-100/40 blur-3xl" />
+      <header className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
 
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 shadow-sm sm:flex">
               <Package
@@ -681,11 +680,11 @@ export default function ProductsManagement({
                 </span>
               </div>
 
-              <h1 className="text-[26px] font-bold tracking-[-0.035em] text-slate-950 sm:text-[30px]">
+              <h1 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
                 Catálogo de Produtos
               </h1>
 
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
                 Organize, publique e mantenha
                 atualizado o catálogo comercial da
                 sua empresa.
@@ -693,7 +692,7 @@ export default function ProductsManagement({
             </div>
           </div>
 
-          <Button
+          {activeCatalogSubTab === 'products' && <Button
             onClick={openCreate}
             className={cn(
               'h-11 shrink-0 gap-2 rounded-xl px-5',
@@ -705,19 +704,20 @@ export default function ProductsManagement({
           >
             <Plus className="h-4 w-4" />
             Cadastrar produto
-          </Button>
+          </Button>}
         </div>
       </header>
 
       {/* ------------------------------------------------------------------ */}
       {/* INTERNAL SUB-TABS: PRODUTOS / SERVIÇOS                             */}
       {/* ------------------------------------------------------------------ */}
-      <div className="flex items-center gap-2 border-b border-slate-200/80 pb-3">
+      <div className="flex flex-wrap items-center gap-1 border-b border-[hsl(var(--dashboard-border))] pb-2">
         <button
           type="button"
+          aria-pressed={activeCatalogSubTab === 'products'}
           onClick={() => setActiveCatalogSubTab('products')}
           className={cn(
-            'flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition',
+            'flex min-h-11 items-center gap-2 rounded-lg px-3 py-1 text-sm font-semibold transition-colors',
             activeCatalogSubTab === 'products'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
@@ -739,9 +739,10 @@ export default function ProductsManagement({
 
         <button
           type="button"
+          aria-pressed={activeCatalogSubTab === 'services'}
           onClick={() => setActiveCatalogSubTab('services')}
           className={cn(
-            'flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition',
+            'flex min-h-11 items-center gap-2 rounded-lg px-3 py-1 text-sm font-semibold transition-colors',
             activeCatalogSubTab === 'services'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
@@ -760,8 +761,8 @@ export default function ProductsManagement({
           {/* SUMMARY                                                            */}
           {/* ------------------------------------------------------------------ */}
 
-          <div className="rounded-[28px] border border-slate-200/70 bg-slate-50/50 p-3 sm:p-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-surface))] p-[var(--dashboard-card-padding,10px)]">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 min-[1600px]:grid-cols-8">
           <MetricCard
             label="Publicados"
             value={stats.published}
@@ -859,7 +860,7 @@ export default function ProductsManagement({
       <Card className="overflow-hidden rounded-[28px] border-slate-200/70 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.04)]">
         {/* FILTER BAR */}
 
-        <CardContent className="border-b border-slate-100 bg-white p-4 sm:p-5">
+        <CardContent className="border-b border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -868,11 +869,11 @@ export default function ProductsManagement({
                 </span>
 
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                     Filtros do catálogo
                   </h2>
 
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[hsl(var(--dashboard-muted))]">
                     Encontre rapidamente os produtos
                     que precisam de atenção.
                   </p>
@@ -891,7 +892,7 @@ export default function ProductsManagement({
             )}
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(250px,1.8fr)_repeat(4,minmax(135px,1fr))_auto]">
+          <div className="grid min-w-0 gap-2 md:grid-cols-2 xl:grid-cols-3 min-[1600px]:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(0,1fr))_auto]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
@@ -1065,7 +1066,7 @@ export default function ProductsManagement({
 
         {/* TABLE */}
 
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto" tabIndex={0} aria-label="Tabela do catálogo de produtos">
           <Table className="min-w-[1200px]">
             <TableHeader>
               <TableRow className="border-slate-100 bg-slate-50/80 hover:bg-slate-50/80">

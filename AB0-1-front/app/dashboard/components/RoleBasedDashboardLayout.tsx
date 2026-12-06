@@ -1,5 +1,7 @@
 "use client";
 
+import { DASHBOARD_TAB_FEATURE_KEYS, ALWAYS_VISIBLE_TABS } from '../lib/dashboard-access';
+
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { ReactNode, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -22,6 +24,7 @@ import DashboardHeader from "./DashboardHeader";
 // Company Layout Components
 import EnterpriseSidebar from "./EnterpriseSidebar";
 import DashboardToolbar from "./DashboardToolbar";
+import MobileBottomNavigation from "./MobileBottomNavigation";
 
 interface RoleBasedDashboardLayoutProps {
   children: ReactNode;
@@ -29,22 +32,7 @@ interface RoleBasedDashboardLayoutProps {
   activeTab?: string;
 }
 
-const DASHBOARD_TAB_FEATURE_KEYS: Record<string, string> = {
-  analytics: 'advanced_analytics',
-  leads: 'leads_marketplace',
-  integrations: 'webhooks',
-  'product-banner': 'promo_banner',
-  'product-sponsored-description': 'sponsored_description',
-  'product-downloads': 'downloadable_materials',
-  materials: 'downloadable_materials',
-  'product-videos': 'media_gallery',
-  'product-images': 'media_gallery',
-  media: 'media_gallery',
-  chat: 'p2p_chat',
-  'live-inbox': 'ai_live_inbox',
-};
 
-const ALWAYS_VISIBLE_TABS = new Set<string>(['media']);
 
 /**
  * Envelopa páginas do dashboard que estão "soltas" (como /dashboard/notifications),
@@ -119,7 +107,7 @@ export default function RoleBasedDashboardLayout({
   };
 
   return (
-    <div className="flex min-h-screen bg-[hsl(var(--clay-bg))]">
+    <div className={cn("flex min-h-dvh", isAdmin ? "bg-[hsl(var(--clay-bg))]" : "dashboard-theme-shell bg-[hsl(var(--dashboard-surface))] text-[hsl(var(--dashboard-ink))]")}>
       {/* SIDEBAR DINÂMICA */}
       {isAdmin ? (
         <DashboardSidebar />
@@ -145,23 +133,28 @@ export default function RoleBasedDashboardLayout({
         {isAdmin ? (
           <DashboardHeader />
         ) : (
-          <div className="border-b border-slate-200 bg-white px-6 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/80">
+          <div className="min-w-0 px-3 md:px-4 dashboard:px-6">
             <DashboardToolbar 
               company={activeCompany}
               onTabChange={handleTabChange}
               navigationOpen={isSidebarOpen}
+              visibleTabIds={visibleTabIds}
+              lockedTabIds={lockedTabIds}
+              onLockedTabClick={() => router.push("/dashboard?tab=product-pricing")}
               onToggleNavigation={() => setIsSidebarOpen((prev) => !prev)}
             />
           </div>
         )}
         
         <main className={cn(
-          "flex-1 p-4 lg:p-8 overflow-auto",
+          "flex-1 min-w-0 overflow-auto",
+          isAdmin ? "p-4 lg:p-8" : "p-3 md:p-4 dashboard:p-6 pb-[calc(var(--mobile-nav-height)+var(--safe-area-inset-bottom)+16px)] md:pb-4",
           className
         )}>
           {children}
         </main>
       </div>
+      {!isAdmin && <MobileBottomNavigation activeTab={activeTab} onTabChange={handleTabChange} onOpenNavigation={() => setIsSidebarOpen(true)} pendingReviewsCount={stats?.pendingReviewsCount || 0} visibleTabIds={visibleTabIds} lockedTabIds={lockedTabIds} onLockedTabClick={() => router.push("/dashboard?tab=product-pricing")} />}
     </div>
   );
 }

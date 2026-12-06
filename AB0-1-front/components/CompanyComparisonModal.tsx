@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
+import { hasAnalyticsConsent } from '@/lib/analytics/consent';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,7 +13,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { X, Building2, Plus, FileText } from 'lucide-react';
+import { X, Building2, Plus, FileText, ChevronDown } from 'lucide-react';
 import { getFullImageUrl } from '@/utils/image';
 import { canUsePaidConversion, type FeatureAccessMap } from '@/lib/feature-access';
 import { openLeadModal } from '@/lib/lead-engine';
@@ -498,10 +500,37 @@ const CRITERIA_ROWS: CriterionConfig[] = [
 ];
 
 // The modal is a decision preview. /compare remains the full report.
-const CORE_CRITERION_IDS = new Set([
-  'ratings', 'verification', 'region', 'quote_turnaround',
-  'technical_visit', 'financing', 'warranty', 'quote_cta',
-]);
+const MODAL_GROUPS = [
+  { id: 'rating', label: 'Avaliação geral', rows: ['ratings'] },
+  { id: 'trust', label: 'Confiança', rows: ['verification'] },
+  { id: 'service', label: 'Atendimento e Orçamento', rows: ['quote_turnaround', 'technical_visit'] },
+  { id: 'coverage', label: 'Atuação', rows: ['region'] },
+  { id: 'commercial', label: 'Comercial e Execução', rows: ['payment_methods', 'financing', 'installation', 'maintenance', 'after_sales', 'installation_team', 'system_monitoring', 'warranty'] },
+  { id: 'specialties', label: 'Especialidades', rows: ['services_offered'] },
+];
+
+function ModalCriteriaJourney({ active, onToggle, renderRow }: {
+  active: string | null;
+  onToggle: (id: string) => void;
+  renderRow: (row: CriterionConfig) => React.ReactNode;
+}) {
+  const id = useId();
+  const { t } = useCompareCopy();
+  return <>
+    {MODAL_GROUPS.map((group, index) => <div key={group.id} className="border-b border-slate-200">
+      <button type="button" aria-expanded={active === group.id} aria-controls={`${id}-${group.id}`} onClick={() => onToggle(group.id)} className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left text-xs font-semibold text-slate-800 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600">
+        <span>{t(group.label)}</span><ChevronDown className={cn('h-4 w-4 shrink-0', active === group.id && 'rotate-180')} aria-hidden="true" />
+      </button>
+      <div id={`${id}-${group.id}`} hidden={active !== group.id}>
+        {active === group.id && <>
+          {CRITERIA_ROWS.filter(row => group.rows.includes(row.id)).map(renderRow)}
+          {index < MODAL_GROUPS.length - 1 && <button type="button" onClick={() => onToggle(MODAL_GROUPS[index + 1].id)} className="min-h-11 w-full px-2 text-xs font-semibold text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-600">{t('Próximo critério')}</button>}
+        </>}
+      </div>
+    </div>)}
+    {CRITERIA_ROWS.filter(row => row.id === 'quote_cta').map(renderRow)}
+  </>;
+}
 
 export function CompanyComparisonModal({
   isOpen,
@@ -513,18 +542,17 @@ export function CompanyComparisonModal({
 }: CompanyComparisonModalProps) {
   const router = useRouter();
   const [servicesModalCompany, setServicesModalCompany] = useState<ComparisonCompany | null>(null);
-  const [showAllCriteria, setShowAllCriteria] = useState(false);
-  const rowsToDisplay = showAllCriteria
-    ? CRITERIA_ROWS
-    : CRITERIA_ROWS.filter((row) => CORE_CRITERION_IDS.has(row.id));
-  const extraCriteriaCount = CRITERIA_ROWS.filter((row) => !CORE_CRITERION_IDS.has(row.id)).length;
-
+  const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const selectionKey = companies.map(company => company.id).join('-');
   useEffect(() => {
-    if (!isOpen) {
-      setShowAllCriteria(false);
-      setServicesModalCompany(null);
-    }
-  }, [isOpen]);
+    setActiveGroup(null);
+    setServicesModalCompany(null);
+  }, [isOpen, selectionKey]);
+  const toggleGroup = (id: string) => {
+    const next = activeGroup === id ? null : id;
+    setActiveGroup(next);
+    if (next && hasAnalyticsConsent()) track('comparison_section_opened', { source: 'comparison_modal', section_id: id, comparison_size: companies.length });
+  };
 
   const handleQuoteClick = (companyId: number) => {
     const company = companies.find((item) => item.id === companyId);
@@ -728,7 +756,7 @@ export function CompanyComparisonModal({
 
             {/* Tabela dos 14 Critérios + Linha Final de CTA */}
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-white overflow-hidden shadow-xs">
-              {rowsToDisplay.map((row) => (
+              <ModalCriteriaJourney active={activeGroup} onToggle={toggleGroup} renderRow={(row) => (
                 <div
                   key={`mobile-row-${row.id}`}
                   className={cn(
@@ -764,16 +792,8 @@ export function CompanyComparisonModal({
                     );
                   })}
                 </div>
-              ))}
+              )} />
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAllCriteria((value) => !value)}
-              aria-expanded={showAllCriteria}
-              className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {showAllCriteria ? 'Mostrar menos critérios' : `Ver mais ${extraCriteriaCount} critérios`}
-            </button>
           </div>
 
           {/* ═══════════════════════════════════════════════════════════════════════
@@ -864,7 +884,7 @@ export function CompanyComparisonModal({
 
               {/* Tabela Desktop: Mesmos 14 Critérios + Linha Final de CTA */}
               <div className="divide-y divide-slate-100">
-                {rowsToDisplay.map((row) => (
+                <ModalCriteriaJourney active={activeGroup} onToggle={toggleGroup} renderRow={(row) => (
                   <div
                     key={`desktop-row-${row.id}`}
                     className={cn(
@@ -900,17 +920,9 @@ export function CompanyComparisonModal({
                       );
                     })}
                   </div>
-                ))}
+                )} />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAllCriteria((value) => !value)}
-              aria-expanded={showAllCriteria}
-              className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {showAllCriteria ? 'Mostrar menos critérios' : `Ver mais ${extraCriteriaCount} critérios`}
-            </button>
           </div>
 
             </>

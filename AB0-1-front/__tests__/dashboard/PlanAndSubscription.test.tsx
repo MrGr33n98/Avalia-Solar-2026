@@ -71,6 +71,7 @@ describe('Plano e Assinatura — contrato e permissões', () => {
     expect(await screen.findByText('05 de maio de 2027')).toBeInTheDocument();
     expect(screen.getByText('Ativa')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gerenciar pagamento' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gerenciar pagamento' })).toHaveClass('min-h-11');
   });
 
   it('shows current subscription to a manager without payment portal permissions', async () => {

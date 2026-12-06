@@ -168,3 +168,71 @@ test('empresa recebe proposta publicada e cria nova versão com histórico', asy
   );
   expect(hasNoHorizontalOverflow).toBe(true);
 });
+
+
+test('configurações de proposta: switch compacto, alvo acessível e edição sem corte no mobile', async ({ page }) => {
+  await mockCompanyShell(page);
+  await page.route('**/api/v1/company_dashboard/proposal_settings**', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ proposal_settings: {
+      selected_model: 'modelo_1',
+      pdf_sections: [
+        { id: 's1', key: 'sobre_empresa', label: 'Sobre a empresa', enabled: true, content: '' },
+        { id: 's2', key: 'titulo', label: 'Título', enabled: true, content: 'Proposta Comercial de Energia Solar com descrição muito extensa' },
+      ],
+    } }),
+  }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dashboard/proposals');
+  await page.getByRole('tab', { name: 'Modelos e configurações' }).click();
+  const rows = page.getByTestId('proposal-settings-section-row');
+  await expect(rows.first()).toBeVisible();
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => rows.evaluateAll(elements => elements.every(row => {
+      const target = row.querySelector('[role="switch"]')?.getBoundingClientRect();
+      const track = row.querySelector('[data-testid="compact-switch-track"]')?.getBoundingClientRect();
+      const edit = row.querySelector('button:not([role="switch"])')?.getBoundingClientRect();
+      const bounds = row.getBoundingClientRect();
+      return !!target && !!track && !!edit &&
+        target.width >= 48 && target.height >= 48 &&
+        Math.abs(track.width - 44) <= 1 && Math.abs(track.height - 24) <= 1 &&
+        edit.width >= 48 && edit.height >= 48 &&
+        target.left >= bounds.left && edit.right <= bounds.right + 1 &&
+        row.scrollWidth <= row.clientWidth + 1;
+    }))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  }
+});
+
+
+test('Proposal Studio V3: oito abas em uma linha, switches compactos e sem overflow', async ({ page }) => {
+  test.setTimeout(120000);
+  await mockCompanyShell(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dashboard/proposals?id=10');
+  const pane = page.locator('[data-testid="proposal-details-pane"]:visible');
+  await expect(pane).toBeVisible({ timeout: 25000 });
+  const rail = pane.getByTestId('proposal-studio-tab-rail');
+  const tabs = rail.getByRole('tab');
+  await expect(tabs).toHaveCount(8);
+  for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => tabs.evaluateAll(elements => {
+      const y = elements[0].getBoundingClientRect().top;
+      return elements.every(el => Math.abs(el.getBoundingClientRect().top - y) <= 1);
+    })).toBe(true);
+    for (const tab of ['Resumo', 'Itens & Técnico', 'Formulário', 'Template PDF', 'Proposta Digital', 'Condições Comerciais', 'Documentos', 'Histórico']) {
+      await rail.getByRole('tab', { name: new RegExp('^' + tab) }).click();
+      const panel = pane.getByTestId('proposal-studio-panel');
+      await expect(panel).toBeVisible();
+      await expect.poll(() => panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await expect.poll(() => panel.getByRole('switch').evaluateAll(elements => elements.every(el => {
+        const target = el.getBoundingClientRect();
+        const track = el.querySelector('[data-testid="compact-switch-track"]')?.getBoundingClientRect();
+        return !!track && target.width >= 48 && target.height >= 48 && Math.abs(track.width - 44) <= 1 && Math.abs(track.height - 24) <= 1;
+      }))).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    }
+  }
+});

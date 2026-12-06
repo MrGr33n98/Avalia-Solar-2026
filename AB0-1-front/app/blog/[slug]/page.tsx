@@ -293,27 +293,28 @@ export default async function ArticlePage({ params }: { params: { slug: string }
       <BlogIntentTracker articleId={article.id} articleSlug={articleSlug} />
       <StickyShareBar title={article.title} slug={articleSlug} />
 
-      <main className="container mx-auto px-4 py-8 md:py-12 max-w-7xl">
+      <main className="container mx-auto max-w-7xl px-4 pt-4 pb-8 md:px-6 md:pt-8 md:pb-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
           {/* Main Content Column */}
-          <div className="lg:col-span-8">
+          <div className="min-w-0 lg:col-span-8">
             <PostHeader article={article} />
 
             {/* Banner Image */}
             {article.image_url && (
-              <div className="relative w-full mb-10 rounded-xl overflow-hidden shadow-sm aspect-[16/9] bg-slate-100">
+              <div data-testid="article-hero" className="relative mb-6 aspect-[1200/630] w-full overflow-hidden rounded-xl bg-slate-100 md:mb-10 md:rounded-2xl">
                 <Image
                   src={getFullImageUrl(article.image_url) || ''}
                   alt={article.title}
                   fill
-                  className="object-cover"
+                  className="object-contain"
+                  sizes="(min-width: 1024px) 66vw, 100vw"
                   priority
                 />
               </div>
             )}
 
             {/* Mobile TOC (Accordion) */}
-            <div className="lg:hidden mb-8 border rounded-lg p-2 bg-slate-50">
+            <div className="lg:hidden mb-6 border rounded-lg p-2 bg-slate-50">
               <Accordion type="single" collapsible>
                 <AccordionItem value="toc" className="border-none">
                   <AccordionTrigger className="py-2 px-2 hover:no-underline">
@@ -333,16 +334,16 @@ export default async function ArticlePage({ params }: { params: { slug: string }
 
             {/* Article Content */}
             <article
-              className="prose prose-lg prose-slate max-w-none leading-loose text-slate-700
-              prose-headings:font-bold prose-headings:text-slate-900 prose-headings:tracking-tight prose-headings:mt-10 prose-headings:mb-6
-              prose-p:text-slate-600 prose-p:leading-loose prose-p:mb-8
+              className="prose prose-base md:prose-lg prose-slate max-w-none break-words leading-relaxed text-slate-700
+              prose-headings:font-bold prose-headings:text-slate-900 prose-headings:tracking-tight prose-headings:mt-6 prose-headings:mb-3 md:prose-headings:mt-10 md:prose-headings:mb-6
+              prose-p:text-slate-600 prose-p:leading-[1.65] prose-p:mb-4 md:prose-p:mb-6
               prose-a:text-primary prose-a:no-underline hover:prose-a:underline prose-a:font-medium
               prose-strong:text-slate-900 prose-strong:font-bold
-              prose-img:rounded-xl prose-img:shadow-md prose-img:my-10
-              prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:bg-slate-50 prose-blockquote:py-6 prose-blockquote:px-8 prose-blockquote:rounded-r-lg prose-blockquote:not-italic prose-blockquote:text-slate-700
-              prose-ul:list-disc prose-ul:pl-6 prose-ul:mb-8 prose-ul:text-slate-600 prose-ul:space-y-3
-              prose-ol:list-decimal prose-ol:pl-6 prose-ol:mb-8 prose-ol:text-slate-600 prose-ol:space-y-3
-              prose-li:leading-loose
+              prose-img:rounded-xl prose-img:shadow-md prose-img:my-6 md:prose-img:my-10
+              prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:bg-slate-50 prose-blockquote:py-4 prose-blockquote:px-4 md:prose-blockquote:py-6 md:prose-blockquote:px-8 prose-blockquote:rounded-r-lg prose-blockquote:not-italic prose-blockquote:text-slate-700
+              prose-ul:list-disc prose-ul:pl-6 prose-ul:mb-4 md:prose-ul:mb-6 prose-ul:text-slate-600 prose-ul:space-y-3
+              prose-ol:list-decimal prose-ol:pl-6 prose-ol:mb-4 md:prose-ol:mb-6 prose-ol:text-slate-600 prose-ol:space-y-3
+              prose-li:leading-relaxed
               prose-hr:border-slate-200 prose-hr:my-12"
             >
               <ArticleHtmlRenderer content={article.content} articleSlug={articleSlug} />

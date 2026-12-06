@@ -64,9 +64,10 @@ export default function MobileBottomNav() {
     originalPath?.startsWith('/products/compare') ||
     originalPath?.startsWith('/companies/compare');
   const isSearchActive = originalPath === '/search' || originalPath?.startsWith('/search/');
+  const isCategoryActive = originalPath === '/categories' || originalPath?.startsWith('/categories/');
   const isExploreActive =
     !isCompareActive &&
-    (isSearchActive ||
+    (isSearchActive || isCategoryActive ||
       originalPath === '/companies' ||
       originalPath?.startsWith('/companies/') ||
       originalPath === '/products' ||
