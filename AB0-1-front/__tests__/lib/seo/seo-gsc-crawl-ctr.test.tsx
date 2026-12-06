@@ -13,7 +13,7 @@ import LocalMarketInsightsBlock, {
 } from '@/components/seo/LocalMarketInsightsBlock';
 
 describe('Fase 1: robots.ts e isolamento de subdomínios', () => {
-  it('bloqueia filtros facetados, paginação e sub-rotas noindex no robots.ts', () => {
+  it('bloqueia filtros facetados e sub-rotas noindex no robots.ts preservando paginação crawlable', () => {
     const config = robots();
     const rules = Array.isArray(config.rules) ? config.rules[0] : config.rules;
     const disallow = Array.isArray(rules.disallow) ? rules.disallow : [];
@@ -25,7 +25,7 @@ describe('Fase 1: robots.ts e isolamento de subdomínios', () => {
     expect(disallow).toContain('/categories/*/matching');
     expect(disallow).toContain('/*?*category_ids=*');
     expect(disallow).toContain('/*?*project_types=*');
-    expect(disallow).toContain('/*?*page=*');
+    expect(disallow).not.toContain('/*?*page=*');
   });
 
   it('redireciona rotas públicas em app./crm. para www e aplica X-Robots-Tag', () => {

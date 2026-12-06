@@ -39,7 +39,6 @@ export default function robots(): MetadataRoute.Robots {
         '/categories/*/matching',
         '/*?*category_ids=*',
         '/*?*project_types=*',
-        '/*?*page=*',
         '/*?*sort=*',
         '/*?*min_rating=*',
         '/*?*verified=*',
