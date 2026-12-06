@@ -33,16 +33,15 @@ export default function DashboardReviewsScreen() {
     enabled: !!user?.company_id,
   });
 
-  const [localReviews, setLocalReviews] = useState<any[]>([]);
-
-  // Update local state when API data changes
-  React.useEffect(() => {
-    if (reviewsData) {
-      setLocalReviews(reviewsData.map(r => ({ ...r, isReplying: false })));
-    }
-  }, [reviewsData]);
-
-  const activeReviews = localReviews.length > 0 ? localReviews : [];
+  const [reviewSource, setReviewSource] = useState(reviewsData);
+  const [localReviews, setLocalReviews] = useState<any[]>(() =>
+    (reviewsData ?? []).map(r => ({ ...r, isReplying: false }))
+  );
+  if (reviewSource !== reviewsData) {
+    setReviewSource(reviewsData);
+    setLocalReviews((reviewsData ?? []).map(r => ({ ...r, isReplying: false })));
+  }
+  const activeReviews = localReviews;
   const [activeReplyText, setActiveReplyText] = useState('');
 
   const toggleReplyInput = (id: string) => {
@@ -128,7 +127,7 @@ export default function DashboardReviewsScreen() {
 
               <ThemedText style={styles.reviewTitle}>{rev.title}</ThemedText>
               <ThemedText style={styles.reviewComment} themeColor="textSecondary">
-                "{rev.comment}"
+                &quot;{rev.comment}&quot;
               </ThemedText>
 
               {/* Exibe resposta se houver */}

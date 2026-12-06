@@ -18,7 +18,7 @@ import { Search, MapPin, Star, ShieldCheck, SlidersHorizontal, CheckCircle, Chev
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { companiesApi, categoriesApi, Company } from '@/lib/api';
 import { apolloClient } from '@/lib/apolloClient';
 import { gql } from '@apollo/client';
@@ -29,6 +29,7 @@ import { MobileSearchMap } from '@/components/search/MobileSearchMap';
 import { useTracking } from '@/hooks/useTracking';
 import { useCompareStore } from '@/store/compare';
 import { BannerSlot } from '@/components/BannerSlot';
+import { LoadingList } from '@/components/ui/LoadingList';
 
 const GET_COMPANIES_SEARCH_GRAPHQL = gql`
   query GetCompaniesSearch($q: String, $categoryId: ID, $state: String, $city: String, $verified: Boolean, $latitude: Float, $longitude: Float, $radiusKm: Int) {

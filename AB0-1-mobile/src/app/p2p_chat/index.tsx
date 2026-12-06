@@ -73,32 +73,6 @@ export default function P2PChatScreen() {
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    if (!user) {
-      router.replace('/profile');
-      return;
-    }
-
-    if (!canUseP2PChat) {
-      router.replace('/profile');
-      return;
-    }
-
-    loadConversations();
-    
-    return () => {
-      if (channelRef.current) {
-        channelRef.current.unsubscribe();
-      }
-      if (listChannelRef.current) {
-        listChannelRef.current.unsubscribe();
-      }
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-    };
-  }, [canUseP2PChat, company_id, conversation_id, user?.id]);
-
   const loadConversations = async () => {
     try {
       setLoading(true);
@@ -365,6 +339,32 @@ export default function P2PChatScreen() {
       },
     ]);
   };
+
+  useEffect(() => {
+    if (!user) {
+      router.replace('/profile');
+      return;
+    }
+
+    if (!canUseP2PChat) {
+      router.replace('/profile');
+      return;
+    }
+
+    loadConversations();
+    
+    return () => {
+      if (channelRef.current) {
+        channelRef.current.unsubscribe();
+      }
+      if (listChannelRef.current) {
+        listChannelRef.current.unsubscribe();
+      }
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+    };
+  }, [canUseP2PChat, company_id, conversation_id, user?.id]);
 
   if (!user || !canUseP2PChat) {
     return <ThemedView style={styles.container}><ActivityIndicator color={colors.tint} style={{marginTop: 50}} /></ThemedView>;

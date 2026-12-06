@@ -209,7 +209,7 @@ export default function DashboardLeadsScreen() {
                 {lead.message ? (
                   <View style={[styles.messageBox, { backgroundColor: colors.background }]}>
                     <ThemedText style={styles.messageText} themeColor="textSecondary">
-                      "{isPremiumLocked ? 'Mensagem oculta no plano Gratuito' : lead.message}"
+                      &quot;{isPremiumLocked ? 'Mensagem oculta no plano Gratuito' : lead.message}&quot;
                     </ThemedText>
                   </View>
                 ) : null}

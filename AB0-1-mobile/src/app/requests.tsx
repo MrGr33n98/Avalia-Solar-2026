@@ -16,7 +16,7 @@ import { ClipboardList, MessageSquare, Phone, Mail, ChevronRight, UserPlus, Info
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/store/auth';
 import { leadsApi } from '@/lib/api';
 
@@ -147,7 +147,7 @@ export default function RequestsScreen() {
                       <View style={styles.messageRow}>
                         <MessageSquare size={14} color={colors.textSecondary} style={{ marginTop: 2 }} />
                         <ThemedText style={styles.messageText} themeColor="textSecondary">
-                          "{lead.message}"
+                          &quot;{lead.message}&quot;
                         </ThemedText>
                       </View>
                     )}
@@ -184,7 +184,7 @@ export default function RequestsScreen() {
                       <View style={styles.messageRow}>
                         <MessageSquare size={14} color={colors.textSecondary} style={{ marginTop: 2 }} />
                         <ThemedText style={styles.messageText} themeColor="textSecondary">
-                          Sua mensagem: "{lead.message}"
+                          Sua mensagem: &quot;{lead.message}&quot;
                         </ThemedText>
                       </View>
                     )}
