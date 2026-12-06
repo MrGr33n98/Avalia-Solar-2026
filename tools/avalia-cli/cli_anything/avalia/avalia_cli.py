@@ -5546,6 +5546,7 @@ register_enterprise_modules(
     billing_group=billing_group,
     leads_group=leads_group,
     ops_group=ops_group,
+    curation_group=curation_group,
     pass_ctx=pass_ctx,
     execute_command=execute_command,
 )
