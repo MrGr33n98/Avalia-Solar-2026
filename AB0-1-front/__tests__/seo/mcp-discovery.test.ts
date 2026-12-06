@@ -3,6 +3,7 @@ import { FOOTER_DISCOVERY_SECTIONS } from '@/lib/site';
 import { publicNavigationText } from '@/lib/i18n/public-navigation-copy';
 import manifest from '../../public/mcp-server.json';
 import catalog from '../../public/mcp-tools.json';
+import { MCP_ENDPOINT, MCP_SCOPE, MCP_TOOLS } from '@/lib/mcp/public-docs';
 
 describe('public MCP discovery', () => {
   it('documents the same remote endpoint and read-only baseline', () => {
@@ -27,5 +28,17 @@ describe('public MCP discovery', () => {
     const link = FOOTER_DISCOVERY_SECTIONS.support.find((item) => item.href === '/mcp');
     expect(link).toBeDefined();
     expect(publicNavigationText('en', link!.label)).toBe('MCP integration for AI');
+  });
+
+  it('documents parameters and an example for every catalog tool on /mcp', () => {
+    expect(MCP_ENDPOINT).toBe(catalog.endpoint);
+    expect(MCP_SCOPE).toBe(catalog.scope);
+    expect(MCP_TOOLS.map((tool) => tool.name)).toEqual(catalog.tools.map((tool) => tool.name));
+    for (const tool of MCP_TOOLS) {
+      expect(tool.params.length).toBeGreaterThan(0);
+      expect(tool.examplePrompt.length).toBeGreaterThan(10);
+    }
+    const compare = MCP_TOOLS.find((tool) => tool.name === 'compare_integrators');
+    expect(compare?.params.find((param) => param.required)?.name).toBe('company_ids');
   });
 });

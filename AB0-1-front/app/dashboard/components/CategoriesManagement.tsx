@@ -881,15 +881,14 @@ export default function CategoriesManagement({
   /* ------------------------------------------------------------------------ */
 
   return (
-    <section className="space-y-5 text-slate-950">
+    <section className="space-y-[var(--dashboard-section-gap,8px)] text-[hsl(var(--dashboard-ink))]">
       {/* ------------------------------------------------------------------ */}
       {/* HEADER                                                             */}
       {/* ------------------------------------------------------------------ */}
 
-      <header className="relative overflow-hidden rounded-[26px] border border-slate-200/80 bg-white px-5 py-5 shadow-[0_10px_36px_rgba(15,23,42,0.035)] sm:px-6">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-blue-100/50 blur-3xl" />
+      <header className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
 
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 shadow-sm sm:flex">
               <Grid2X2
@@ -903,11 +902,11 @@ export default function CategoriesManagement({
                 Dashboard / Categorias
               </p>
 
-              <h2 className="mt-1.5 text-[26px] font-bold tracking-[-0.035em] text-slate-950 sm:text-[30px]">
+              <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
                 Categorias da sua empresa
               </h2>
 
-              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+              <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
                 Selecione as categorias que melhor
                 representam os serviços oferecidos.
                 Alterações são enviadas para aprovação
@@ -948,8 +947,8 @@ export default function CategoriesManagement({
       {/* SUMMARY                                                            */}
       {/* ------------------------------------------------------------------ */}
 
-      <div className="rounded-[26px] border border-slate-200/80 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.03)] sm:p-5">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+      <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
+        <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-[0_8px_18px_rgba(37,99,235,0.18)]">
               <Grid2X2
@@ -959,18 +958,18 @@ export default function CategoriesManagement({
             </div>
 
             <div>
-              <h3 className="text-sm font-bold text-slate-950">
+              <h3 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                 Resumo da seleção
               </h3>
 
-              <p className="mt-1 text-sm font-semibold text-slate-700">
+              <p className="mt-1 text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                 {selectedIds.length}{' '}
                 {selectedIds.length === 1
                   ? 'categoria selecionada'
                   : 'categorias selecionadas'}
               </p>
 
-              <p className="mt-1 text-xs font-medium text-slate-500">
+              <p className="mt-1 text-xs font-medium text-[hsl(var(--dashboard-muted))]">
                 Limite do plano: {categoryLimitLabel}
               </p>
             </div>
@@ -1175,7 +1174,7 @@ export default function CategoriesManagement({
                         group,
                       )
                     }
-                    className="flex w-full items-center justify-between gap-4 bg-white px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 bg-[hsl(var(--dashboard-panel))] px-3 py-2 text-left transition-colors hover:bg-[hsl(var(--dashboard-surface))]"
                     aria-expanded={
                       groupOpen
                     }

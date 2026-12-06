@@ -4,12 +4,18 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import datetime
 import json
+import os
 import re
 import ssl
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -86,6 +92,11 @@ def xml_locs(body: str) -> list[str]:
     return [element.text.strip() for element in root.iter() if element.tag.endswith("loc") and element.text]
 
 
+def xml_lastmods(body: str) -> list[str]:
+    root = ET.fromstring(body)
+    return [element.text.strip() for element in root.iter() if element.tag.endswith("lastmod") and element.text]
+
+
 def canonical_href(body: str) -> str | None:
     for tag in re.findall(r"<link\b[^>]*>", body, flags=re.IGNORECASE):
         if re.search(r'\brel=["\']canonical["\']', tag, flags=re.IGNORECASE):
@@ -107,6 +118,175 @@ def check(name: str, passed: bool, **details: Any) -> dict[str, Any]:
     return {"name": name, "status": "pass" if passed else "fail", **details}
 
 
+GSC_DEFAULT_SITE_URL = "sc-domain:avaliasolar.com.br"
+GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
+GSC_REQUIRED_ACCESS = [
+    "Usuário Owner ou Full User na propriedade sc-domain:avaliasolar.com.br",
+    "Acesso de leitura a Performance, Indexação/Páginas e Sitemaps",
+    "Permissão para consultar os períodos de 7 e 28 dias e exportar métricas",
+]
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def load_gsc_credentials() -> dict[str, Any] | None:
+    raw_json = os.environ.get("GSC_SERVICE_ACCOUNT_JSON", "").strip()
+    if raw_json:
+        return json.loads(raw_json)
+
+    creds_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    if creds_path and Path(creds_path).is_file():
+        return json.loads(Path(creds_path).read_text(encoding="utf-8"))
+
+    return None
+
+
+def mint_gsc_access_token(creds: dict[str, Any], timeout: int = 20) -> str:
+    now = int(time.time())
+    token_uri = creds.get("token_uri") or "https://oauth2.googleapis.com/token"
+    header = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
+    claim = _b64url(
+        json.dumps(
+            {
+                "iss": creds["client_email"],
+                "scope": GSC_SCOPE,
+                "aud": token_uri,
+                "iat": now,
+                "exp": now + 3600,
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+    )
+    signing_input = f"{header}.{claim}".encode("ascii")
+
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=True) as key_file:
+        key_file.write(creds["private_key"])
+        key_file.flush()
+        proc = subprocess.run(
+            ["openssl", "dgst", "-sha256", "-sign", key_file.name],
+            input=signing_input,
+            capture_output=True,
+            check=True,
+        )
+    signature = _b64url(proc.stdout)
+    assertion = f"{header}.{claim}.{signature}"
+
+    body = urllib.parse.urlencode(
+        {
+            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            "assertion": assertion,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        token_uri,
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    return payload["access_token"]
+
+
+def gsc_api_request(url: str, token: str, payload: dict[str, Any] | None = None, timeout: int = 20) -> dict[str, Any]:
+    headers = {"Authorization": f"Bearer {token}", "User-Agent": USER_AGENT}
+    data = None
+    method = "GET"
+    if payload is not None:
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        data = json.dumps(payload).encode("utf-8")
+        method = "POST"
+
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def collect_gsc_metrics(site_url: str | None = None) -> dict[str, Any]:
+    target_site = (site_url or os.environ.get("GSC_SITE_URL") or GSC_DEFAULT_SITE_URL).strip()
+    try:
+        creds = load_gsc_credentials()
+    except (json.JSONDecodeError, OSError) as error:
+        return {
+            "status": "error",
+            "site_url": target_site,
+            "reason": f"Credencial GSC inválida: {error}",
+            "required_access": GSC_REQUIRED_ACCESS,
+        }
+
+    if not creds:
+        return {
+            "status": "not_collected",
+            "site_url": target_site,
+            "reason": "Nenhuma sessão autenticada ou service account do Google Search Console está disponível no runner.",
+            "required_access": GSC_REQUIRED_ACCESS,
+        }
+
+    try:
+        token = mint_gsc_access_token(creds)
+        encoded_site = urllib.parse.quote(target_site, safe="")
+        sitemaps_resp = gsc_api_request(
+            f"https://www.googleapis.com/webmasters/v3/sites/{encoded_site}/sitemaps",
+            token,
+        )
+
+        today = datetime.date.today()
+        end_date = (today - datetime.timedelta(days=1)).isoformat()
+        start_7d = (today - datetime.timedelta(days=7)).isoformat()
+        start_28d = (today - datetime.timedelta(days=28)).isoformat()
+
+        analytics_url = f"https://www.googleapis.com/webmasters/v3/sites/{encoded_site}/searchAnalytics/query"
+        queries_7d = gsc_api_request(
+            analytics_url,
+            token,
+            {"startDate": start_7d, "endDate": end_date, "dimensions": ["query"], "rowLimit": 20},
+        )
+        queries_28d = gsc_api_request(
+            analytics_url,
+            token,
+            {"startDate": start_28d, "endDate": end_date, "dimensions": ["query"], "rowLimit": 20},
+        )
+
+        sitemaps = []
+        for item in sitemaps_resp.get("sitemap", []):
+            sitemaps.append(
+                {
+                    "path": item.get("path"),
+                    "errors": int(item.get("errors", 0) or 0),
+                    "warnings": int(item.get("warnings", 0) or 0),
+                    "last_submitted": item.get("lastSubmitted"),
+                    "contents": item.get("contents", []),
+                }
+            )
+
+        return {
+            "status": "collected",
+            "site_url": target_site,
+            "reason": f"Métricas coletadas da propriedade {target_site} via Google Search Console API.",
+            "sitemaps": sitemaps,
+            "search_analytics_7d": {
+                "start_date": start_7d,
+                "end_date": end_date,
+                "rows": queries_7d.get("rows", []),
+            },
+            "search_analytics_28d": {
+                "start_date": start_28d,
+                "end_date": end_date,
+                "rows": queries_28d.get("rows", []),
+            },
+            "required_access": GSC_REQUIRED_ACCESS,
+        }
+    except (urllib.error.HTTPError, urllib.error.URLError, subprocess.SubprocessError, KeyError, json.JSONDecodeError) as error:
+        return {
+            "status": "error",
+            "site_url": target_site,
+            "reason": f"Falha ao consultar Google Search Console API: {error}",
+            "required_access": GSC_REQUIRED_ACCESS,
+        }
+
+
 def run(base_url: str, output_dir: Path) -> dict[str, Any]:
     base_url = base_url.rstrip("/")
     apex_url = base_url.replace("https://www.", "https://", 1)
@@ -116,15 +296,7 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
         "checks": [],
         "sitemaps": [],
         "performance": {},
-        "gsc": {
-            "status": "not_collected",
-            "reason": "Nenhuma sessão autenticada do Google Search Console está disponível no runner.",
-            "required_access": [
-                "Usuário Owner ou Full User na propriedade sc-domain:avaliasolar.com.br",
-                "Acesso de leitura a Performance, Indexação/Páginas e Sitemaps",
-                "Permissão para consultar os períodos de 7 e 28 dias e exportar métricas",
-            ],
-        },
+        "gsc": collect_gsc_metrics(),
     }
 
     apex_probe = "/seo-w0-redirect-probe?source=github-actions"
@@ -174,8 +346,10 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
 
     index = request(f"{base_url}/sitemap-index.xml")
     sitemap_urls: list[str] = []
+    index_lastmods: list[str] = []
     try:
         sitemap_urls = xml_locs(index.get("body", "")) if index.get("status") == 200 else []
+        index_lastmods = xml_lastmods(index.get("body", "")) if index.get("status") == 200 else []
         index_valid = bool(sitemap_urls)
     except ET.ParseError as error:
         index_valid = False
@@ -188,6 +362,21 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
                 status_code=index.get("status"),
                 sitemap_count=len(sitemap_urls),
                 duration_ms=index.get("duration_ms"),
+            )
+        )
+        report["checks"].append(
+            check(
+                "sitemap_products_present",
+                any("/sitemaps/products" in u for u in sitemap_urls),
+                sitemap_urls=sitemap_urls,
+            )
+        )
+        report["checks"].append(
+            check(
+                "sitemap_index_distinct_lastmods",
+                len(index_lastmods) > 1 and len(set(index_lastmods)) > 1,
+                distinct_count=len(set(index_lastmods)),
+                total_lastmods=len(index_lastmods),
             )
         )
 
@@ -223,6 +412,13 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
             and all(item["status_code"] == 200 and item["xml_valid"] for item in report["sitemaps"]),
             section_count=len(report["sitemaps"]),
             failed_sections=[item["url"] for item in report["sitemaps"] if item["status_code"] != 200 or not item["xml_valid"]],
+        )
+    )
+    report["checks"].append(
+        check(
+            "sitemap_no_empty_sections",
+            bool(report["sitemaps"]) and all(item["url_count"] > 0 for item in report["sitemaps"]),
+            empty_sections=[item["url"] for item in report["sitemaps"] if item["url_count"] <= 0],
         )
     )
 

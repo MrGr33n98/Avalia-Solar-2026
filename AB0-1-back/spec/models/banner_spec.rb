@@ -170,7 +170,8 @@ RSpec.describe Banner, type: :model do
       context 'when company has active subscription' do
         it 'validates total active banners limit' do
           # Assume offer has max_total_active: 3
-          create_list(:banner, 3, company: company, active: true)
+          create_list(:banner, 2, company: company, active: true, position: 'navbar')
+          create(:banner, company: company, active: true, position: 'compare_hero')
 
           new_banner = build(:banner, company: company, active: true)
           expect(new_banner).not_to be_valid
@@ -194,7 +195,8 @@ RSpec.describe Banner, type: :model do
         end
 
         it 'does not validate limit for inactive banners' do
-          create_list(:banner, 3, company: company, active: true)
+          create_list(:banner, 2, company: company, active: true, position: 'navbar')
+          create(:banner, company: company, active: true, position: 'compare_hero')
 
           new_banner = build(:banner, company: company, active: false)
           expect(new_banner).to be_valid

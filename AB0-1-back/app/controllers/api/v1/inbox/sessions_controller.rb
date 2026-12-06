@@ -62,12 +62,21 @@ module Api
             return render json: serialize_message(existing), status: :ok if existing
           end
 
+          attachment = nil
+          if params[:file].present?
+            begin
+              attachment = ::Chat::UploadedAttachment.call(params[:file], max_size: ::Api::V1::Chat::AttachmentsController::MAX_FILE_SIZE, allowed_types: ::Api::V1::Chat::AttachmentsController::ALLOWED_CONTENT_TYPES)
+            rescue ::Chat::UploadedAttachment::Invalid => e
+              return render_error_response(message: e.message, status: :unprocessable_entity, code: 'INVALID_ATTACHMENT')
+            end
+          end
           message = ::Chat::AgentMessageService.call(
             session: @session,
             agent: current_user,
             content: params[:content],
             client_message_id: params[:client_message_id],
-            attachment_ids: params[:attachment_ids]
+            attachment_ids: params[:attachment_ids],
+            uploaded_attachment: attachment
           )
           render json: serialize_message(message), status: :created
         end

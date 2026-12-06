@@ -61,6 +61,7 @@ export default function Navbar() {
   const { user, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const reviewerMobileShell = isAuthenticated && user?.role === 'review' && !!pathname?.startsWith('/review-dashboard');
   const publicPath = (path: string) => publicNavigationPath(path, localeFromPath(pathname));
   const categoriesMegaMenuId = 'categories-mega-menu';
   const mobileCategoriesDrawerId = 'mobile-categories-drawer';
@@ -302,21 +303,21 @@ export default function Navbar() {
         </div>
 
         {/* Mobile Search Input Pill (estilo OLX / Marketplace) */}
-        <div className="flex flex-1 min-w-0 items-center px-1.5 sm:px-2 dashboard:hidden">
+        <div className={cn("flex flex-1 min-w-0 items-center px-1.5 sm:px-2 dashboard:hidden", reviewerMobileShell && "justify-end")}>
           <Link
             href="/search"
             aria-label={messages.mobileSearch}
-            className="flex h-9 w-full items-center gap-2 rounded-full border border-slate-200 bg-slate-50/90 px-3 text-xs text-slate-500 shadow-2xs transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className={cn("flex h-9 w-full items-center gap-2 rounded-full border border-slate-200 bg-slate-50/90 px-3 text-xs text-slate-500 shadow-2xs transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500", reviewerMobileShell && "max-lg:h-11 max-lg:w-11 max-lg:justify-center max-lg:px-0")}
           >
             <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span className="truncate">{messages.mobileSearch}</span>
+            <span className={cn("truncate", reviewerMobileShell && "max-lg:sr-only")}>{messages.mobileSearch}</span>
           </Link>
         </div>
 
         {/* Reviewer profile popover is also available in mobile/PWA.
             Other account roles retain their existing global navigation. */}
         {isAuthenticated && user?.role === 'review' && pathname?.startsWith('/review-dashboard') && (
-          <div className="flex shrink-0 items-center dashboard:hidden">
+          <div className="hidden shrink-0 items-center lg:flex dashboard:hidden">
             <UserAvatarDropdown compact />
           </div>
         )}
@@ -324,7 +325,7 @@ export default function Navbar() {
         <LanguageSwitcher compact />
 
         {/* Mobile Hamburger Menu Button */}
-        <div className="flex shrink-0 items-center dashboard:hidden">
+        <div className={cn("flex shrink-0 items-center dashboard:hidden", reviewerMobileShell && "max-lg:hidden")}>
           <Button
             type="button"
             variant="outline"

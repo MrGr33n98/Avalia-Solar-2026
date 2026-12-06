@@ -20,6 +20,7 @@ import BannerByLocation from '@/components/BannerByLocation';
 import PublicCompanyCard from '@/components/company/PublicCompanyCard';
 import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import AnswerBlock from '@/components/seo/AnswerBlock';
+import LocalDirectAnswerBlock, { computeLocalAggregateStats } from '@/components/seo/LocalDirectAnswerBlock';
 import LocalMarketInsightsBlock from '@/components/seo/LocalMarketInsightsBlock';
 import { buildHyperlocalSeoTitle } from '@/lib/seo/company-metadata';
 import { type Company, type LocalSolarPageResponse } from '@/lib/api-client';
@@ -610,6 +611,10 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
   const locationTitle = safeData.location.scope === 'city'
     ? safeData.location.city
     : safeData.location.state_name;
+  const aggregateStats = computeLocalAggregateStats(
+    safeData.companies || [],
+    safeData.stats?.total_companies
+  );
 
   return (
     <main className="min-h-screen bg-slate-50">
@@ -717,6 +722,15 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
                 ]}
                 href="/help"
                 linkLabel="Ver criterios para comparar propostas"
+              />
+
+              <LocalDirectAnswerBlock
+                city={locationTitle || safeData.location.state_name || safeData.location.state}
+                state={safeData.location.state}
+                categoryName={verticalNameFor(input.vertical)}
+                companiesCount={aggregateStats.companiesCount}
+                approvedReviewsCount={aggregateStats.approvedReviewsCount}
+                averageRating={aggregateStats.averageRating}
               />
 
               <LocalMarketInsightsBlock

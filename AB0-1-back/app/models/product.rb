@@ -28,6 +28,8 @@ class Product < ApplicationRecord
   has_many :favorites, as: :favoritable, dependent: :destroy
   has_many :reviewer_solutions, dependent: :nullify
 
+  include IndexNowNotifiable
+
   attr_accessor :category_ids_for_metrics_update
 
   before_save :capture_category_ids_for_metrics, prepend: true
@@ -364,5 +366,16 @@ class Product < ApplicationRecord
     when 'pro'
       'Upgrade para o plano Enterprise para fazer upload de até 10 imagens por produto'
     end
+  end
+
+  def should_notify_index_now?
+    slug.present? && (active_status? || saved_change_to_status? || destroyed?)
+  end
+
+  def index_now_urls
+    base = IndexNow::Client.frontend_base_url
+    return [] if base.blank? || slug.blank?
+
+    ["#{base}/products/#{slug}"]
   end
 end

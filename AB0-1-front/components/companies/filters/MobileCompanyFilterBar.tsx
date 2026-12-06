@@ -3,6 +3,7 @@
 import React from 'react';
 import { SlidersHorizontal, MapPin, ShieldCheck, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { mobileFilterChipClass, mobileFilterToolbarClass } from '@/components/ui/mobile-filter-toolbar';
 import type { CompanyFilters } from '@/components/filters/types';
 
 interface MobileCompanyFilterBarProps {
@@ -23,13 +24,6 @@ export function compactCompanyLocationLabel(label: string): string | null {
   const state = trimmed.match(/(?:^|,\s*)([A-Z]{2})$/);
   return state ? state[1] : null;
 }
-
-const baseChipClass =
-  'flex h-11 min-h-11 w-full min-w-0 items-center justify-center gap-0.5 rounded-full ' +
-  'border px-0 text-[10px] font-semibold leading-none whitespace-nowrap touch-manipulation ' +
-  'min-[350px]:gap-1 min-[350px]:px-0.5 ' +
-  'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
-  'focus-visible:ring-offset-1 min-[390px]:px-1 min-[390px]:text-[11px]';
 
 export default function MobileCompanyFilterBar({
   filters,
@@ -54,7 +48,7 @@ export default function MobileCompanyFilterBar({
   }, [filters]);
 
   const hasLocationActive =
-    filters.lat !== null || filters.state.length > 0 || filters.city.length > 0;
+    (filters.lat !== null && filters.lng !== null) || filters.state.length > 0 || filters.city.length > 0;
   const hasCategoryActive = filters.category_ids.length > 0;
 
   const fullLocationLabel = locationLabel?.trim() || 'Perto de mim';
@@ -69,22 +63,18 @@ export default function MobileCompanyFilterBar({
       id="mobile-company-filter-bar"
       data-testid="mobile-company-filter-bar"
       className={cn(
-        'grid w-full min-w-0 grid-cols-[minmax(0,1.25fr)_minmax(0,0.92fr)_minmax(0,1.04fr)_minmax(0,1.15fr)] ' +
-        'items-center gap-1 border-b border-slate-100 bg-white px-1.5 py-1.5 select-none',
+        mobileFilterToolbarClass,
+        'grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.92fr)_minmax(0,1.04fr)_minmax(0,1.15fr)]',
         className
       )}
     >
       <button
         type="button"
         onClick={onOpenFilters}
-        className={cn(
-          baseChipClass,
-          activeGroupsCount > 0
-            ? 'border-blue-600 bg-blue-600 font-bold text-white'
-            : 'border-slate-200 bg-white font-bold text-slate-700 hover:border-slate-300'
-        )}
+        aria-haspopup="dialog"
+        className={mobileFilterChipClass(activeGroupsCount > 0 ? 'primary-selected' : 'primary')}
       >
-        <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <SlidersHorizontal className="h-3 w-3 shrink-0 min-[390px]:h-3.5 min-[390px]:w-3.5" aria-hidden="true" />
         <span>Filtros</span>
         {activeGroupsCount > 0 && (
           <span
@@ -101,14 +91,9 @@ export default function MobileCompanyFilterBar({
         onClick={onOpenLocation}
         aria-label={'Localização: ' + fullLocationLabel}
         title={fullLocationLabel}
-        className={cn(
-          baseChipClass,
-          hasLocationActive
-            ? 'border-blue-200 bg-blue-50 font-bold text-blue-700'
-            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-        )}
+        className={mobileFilterChipClass(hasLocationActive ? 'selected' : 'default')}
       >
-        <MapPin className="h-3 w-3 shrink-0 text-blue-600" aria-hidden="true" />
+        <MapPin className="h-3 w-3 shrink-0 min-[390px]:h-3.5 min-[390px]:w-3.5" aria-hidden="true" />
         <span data-testid="location-label-narrow" aria-hidden="true" className="min-[375px]:hidden">
           {locationNarrowLabel}
         </span>
@@ -121,14 +106,10 @@ export default function MobileCompanyFilterBar({
       <button
         type="button"
         onClick={onOpenCategory}
+        aria-haspopup="dialog"
         aria-label={'Categoria: ' + fullCategoryLabel}
         title={fullCategoryLabel}
-        className={cn(
-          baseChipClass,
-          hasCategoryActive
-            ? 'border-blue-200 bg-blue-50 font-bold text-blue-700'
-            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-        )}
+        className={mobileFilterChipClass(hasCategoryActive ? 'selected' : 'default')}
       >
         <span data-testid="category-label-narrow" aria-hidden="true" className="min-[390px]:hidden">Cat.</span>
         <span data-testid="category-label-wide" aria-hidden="true" className="hidden min-[390px]:inline">Categoria</span>
@@ -140,15 +121,10 @@ export default function MobileCompanyFilterBar({
         aria-label="Verificadas"
         aria-pressed={filters.verified}
         onClick={onToggleVerified}
-        className={cn(
-          baseChipClass,
-          filters.verified
-            ? 'border-blue-200 bg-blue-50 font-bold text-blue-700'
-            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-        )}
+        className={mobileFilterChipClass(filters.verified ? 'selected' : 'default')}
       >
         <ShieldCheck
-          className={cn('h-3 w-3 shrink-0', filters.verified ? 'text-blue-700' : 'text-slate-400')}
+          className="h-3 w-3 shrink-0 min-[390px]:h-3.5 min-[390px]:w-3.5"
           aria-hidden="true"
         />
         <span data-testid="verified-label-narrow" aria-hidden="true" className="min-[390px]:hidden">Verif.</span>

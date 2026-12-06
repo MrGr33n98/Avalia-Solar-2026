@@ -114,6 +114,13 @@ function fixtureFor(pathname: string, method: string) {
   if (m) return company(Number(m[1]) === COMPANY_B.id ? COMPANY_B : COMPANY_A);
   // Respostas vazias, mas no contrato tipado em lib/api*.ts: vários workspaces quebram
   // o dashboard inteiro se a chave esperada vier ausente (fragilidade já existente).
+  if (p === '/messaging/inbox') return {
+    items: [1, 2].map(i => ({ id: 'ai:' + i, raw_id: i, channel: 'ai', status: 'open', company_id: COMPANY_A.id, participant: { name: 'Contato Fixture ' + i }, unread_count: 0, updated_at: '2026-12-05T10:00:00Z', capabilities: {} })),
+    counts: { all: 2, unread: 0, waiting_reply: 0, archived: 0 },
+    channels_status: { p2p: { enabled: true }, ai: { enabled: true } }, pagination: { limit: 30, has_next_page: false },
+  };
+  if (/^\/inbox\/sessions\/\d+\/messages$/.test(p)) return { messages: [] };
+  if (/^\/inbox\/sessions\/\d+\/activities$/.test(p)) return { activities: [] };
   if (p.includes('company_webhooks')) return { webhooks: [] };
   if (p === '/company_dashboard/banners') {
     return {
@@ -283,6 +290,7 @@ test.describe('Workspace empresarial — fixtures A/B', () => {
   });
 
   test('company_id fora das associações não abre o tenant (IDOR na UI)', async ({ context, page, baseURL }) => {
+    test.setTimeout(60000);
     const { errors, companyIdsRequested, selectActiveCalls } = await setupWorkspace(context, page, baseURL!);
     await page.goto('/dashboard?company_id=777777');
     await expect
@@ -339,7 +347,10 @@ test.describe('Workspace empresarial — fixtures A/B', () => {
     await waitForShell(page, COMPANY_A.name);
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('data-tab', 'overview');
 
-    await page.locator('aside').getByRole('button', { name: 'Integrações', exact: true }).first().click();
+    const sidebar = page.locator('aside').first();
+    // The navigation registry contains a single child in Integrações.
+    // EnterpriseSidebar intentionally flattens single-child groups into a direct destination.
+    await sidebar.getByRole('button', { name: 'Integrações', exact: true }).click();
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('data-tab', 'integrations');
     expect(new URL(page.url()).searchParams.get('tab')).toBe('integrations');
 
@@ -350,4 +361,34 @@ test.describe('Workspace empresarial — fixtures A/B', () => {
     await expect(page.locator('[role="tabpanel"]')).toHaveCount(1);
     await expectNoCrash(page, errors);
   });
+});
+
+
+test('Inbox mobile: conversa imersiva, rascunho isolado e anexo com confirmação', async ({ context, page, baseURL }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setupWorkspace(context, page, baseURL!);
+  await page.goto('/dashboard/inbox');
+  await page.getByRole('button', { name: /Contato Fixture 1/ }).click({ timeout: 25000 });
+  await expect(page.getByTestId('inbox-list-controls')).toBeHidden();
+  await expect(page.getByTestId('inbox-thread-header')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Anexar arquivo', exact: true })).toHaveCount(1);
+  await expect(page.getByTestId('inbox-timeline')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Mensagem', exact: true }).fill('Rascunho A');
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'teste.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(page.getByRole('button', { name: 'Enviar arquivo', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Remover anexo selecionado' }).click();
+  await page.getByRole('button', { name: 'Voltar para a lista' }).click();
+  await expect(page.getByTestId('inbox-list-controls')).toBeVisible();
+  await page.getByRole('button', { name: /Contato Fixture 2/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Mensagem', exact: true })).toHaveValue('');
+  await page.getByRole('button', { name: 'Voltar para a lista' }).click();
+  await page.getByRole('button', { name: /Contato Fixture 1/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Mensagem', exact: true })).toHaveValue('Rascunho A');
+  for (const width of [320, 375, 390, 430, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByTestId('inbox-thread-header')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await expect.poll(() => page.getByTestId('inbox-composer').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
 });

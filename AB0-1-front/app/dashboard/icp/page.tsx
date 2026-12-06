@@ -1,5 +1,8 @@
 'use client';
 
+import { DASHBOARD_TAB_FEATURE_KEYS, ALWAYS_VISIBLE_TABS } from '../lib/dashboard-access';
+import { resolveDashboardTab } from '../lib/dashboard-tabs';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
@@ -37,27 +40,10 @@ import { IcpSkeleton } from '@/components/dashboard/icp/IcpSkeleton';
 // Layout Components
 import EnterpriseSidebar from '../components/EnterpriseSidebar';
 import DashboardToolbar from '../components/DashboardToolbar';
-import MobileDashboardQuickAccess from '../components/MobileDashboardQuickAccess';
 import ThemeToggle from '../components/ThemeToggle';
 import { Lock, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCompanyDashboardCopy } from '@/components/i18n/useCompanyDashboardCopy';
-
-const DASHBOARD_TAB_FEATURE_KEYS: Record<string, string> = {
-  analytics: 'advanced_analytics',
-  leads: 'leads_marketplace',
-  integrations: 'webhooks',
-  'product-banner': 'promo_banner',
-  'product-sponsored-description': 'sponsored_description',
-  'product-downloads': 'downloadable_materials',
-  'product-videos': 'media_gallery',
-  'product-images': 'media_gallery',
-  media: 'media_gallery',
-  chat: 'p2p_chat',
-  'live-inbox': 'ai_live_inbox',
-};
-
-const ALWAYS_VISIBLE_TABS = new Set<string>([]);
 
 export default function IcpPage() {
   const { t } = useCompanyDashboardCopy();
@@ -226,15 +212,18 @@ export default function IcpPage() {
 
   if (!user) return null;
 
+  const navigate = (raw: string) => {
+    const resolved = resolveDashboardTab(raw);
+    if (resolved.kind === 'route') router.push(resolved.href);
+    else router.push(`/dashboard?tab=${resolved.tab}`);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#0B1F3A] flex flex-col md:flex-row">
+    <div className="dashboard-theme-shell min-h-dvh bg-[#F5F7FA] text-[#0B1F3A] flex flex-col md:flex-row">
       {/* Sidebar navigation */}
       <EnterpriseSidebar
         activeTab="icp-config"
-        onTabChange={(tab) => {
-          if (tab === 'live-inbox') router.push('/dashboard/inbox');
-          else router.push(`/dashboard?tab=${tab}`);
-        }}
+        onTabChange={navigate}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         pendingCount={stats?.pendingApprovals || 0}
@@ -245,19 +234,13 @@ export default function IcpPage() {
       />
 
       <div className="flex-1 pl-[var(--enterprise-sidebar-width,64px)] transition-[padding] duration-200 flex flex-col min-h-screen">
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto w-full space-y-6 pb-24 md:pb-8">
-          {/* Quick Access toolbar for Mobile */}
-          <MobileDashboardQuickAccess
-            activeTab="icp-config"
-            company={company}
-            stats={stats}
-            onTabChange={() => {}}
-            visibleTabIds={visibleTabIds}
-          />
-
+        <main className="flex-1 min-w-0 p-3 md:p-4 dashboard:p-6 max-w-[1400px] mx-auto w-full space-y-[var(--dashboard-section-gap,8px)] pb-24 md:pb-8">
           <DashboardToolbar
             company={company}
-            onTabChange={() => {}}
+            onTabChange={navigate}
+            visibleTabIds={visibleTabIds}
+            lockedTabIds={lockedTabIds}
+            onLockedTabClick={() => router.push('/dashboard?tab=product-pricing')}
             onToggleNavigation={() => setSidebarOpen((previous) => !previous)}
             navigationOpen={sidebarOpen}
             themeToggle={<ThemeToggle onThemeChange={handleThemeChange} />}

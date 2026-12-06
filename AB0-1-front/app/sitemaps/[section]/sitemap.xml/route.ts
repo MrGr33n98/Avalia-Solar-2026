@@ -1,29 +1,26 @@
 import {
-  getSitemapEntriesBySection,
+  getSitemapEntriesForRoute,
+  parseSitemapSectionSlug,
   serializeSitemapUrlset,
-  SITEMAP_SECTIONS,
-  type SitemapSection,
 } from '@/lib/seo/sitemap-builders';
 
 export const revalidate = 3600;
 
 // Última versão válida de cada seção neste processo. Se a API falhar ou demorar, servimos
 // essa cópia (marcada como stale) em vez de 503, para o robô não receber erro.
-const lastGoodXml = new Map<SitemapSection, string>();
-
-const isSitemapSection = (section: string): section is SitemapSection =>
-  SITEMAP_SECTIONS.includes(section as SitemapSection);
+const lastGoodXml = new Map<string, string>();
 
 export async function GET(
   _request: Request,
   { params }: { params: { section: string } }
 ) {
-  if (!isSitemapSection(params.section)) {
+  if (!parseSitemapSectionSlug(params.section)) {
     return new Response('Not found', { status: 404 });
   }
 
   try {
-    const entries = await getSitemapEntriesBySection(params.section);
+    const entries = await getSitemapEntriesForRoute(params.section);
+    if (!entries || entries.length === 0) return new Response('Not found', { status: 404 });
     const xml = serializeSitemapUrlset(entries);
     lastGoodXml.set(params.section, xml);
 

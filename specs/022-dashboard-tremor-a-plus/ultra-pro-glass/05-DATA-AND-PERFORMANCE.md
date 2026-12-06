@@ -1,0 +1,21 @@
+# Data integrity, contracts and performance
+## Observed calls (static)
+| Source | Existing call/key | Required evolution |
+|---|---|---|
+| Overview metrics | companyDashboardApi.getAnalyticsOverview(companyId); overview-analytics/companyId | verify 30d definition; retain feature access |
+| Series | getAnalyticsTimeseries(companyId, min(period*2,180)); overview-series/companyId/period | filter by actual dates, previous adjacent range |
+| Campaigns | /company_dashboard/analytics/top_campaigns, company_id, limit=20 | audit supported interval params; label denominator and truncation |
+| Recent leads | /leads, company_id, limit=6 | preview subset only, preserve full list and true count semantics |
+| Intent | getIntentSummary(companyId); gated overview-intent | preserve current eligibility; no scoring edits |
+| Attribution | getAnalyticsAttribution(companyId,{from,to,attribution_model,limit,preset,timezone}); analytics-attribution/companyId/from/to/preset/model | gate on resolved eligibility; cache and range canonical |
+No invented API paths or params. Audit typed API wrapper, Rails controller, authorization and payload fixtures before modifying request/response. Changes requiring new parameters/semantics must be versioned separately with contract tests.
+## Period
+Use civil dates in explicit reporting timezone (current attribution America/Sao_Paulo; confirm tenant/reporting rules). from/to inclusive; previous equal-length adjacent interval. Sort valid points; filter by date, not row count. Only fill missing day with zero if API contract explicitly guarantees no-event semantics. Label current/previous, chart tooltip and CSV from same range. If overview is fixed 30d or campaigns fixed range, label that range or omit misleading juxtaposition, never silently aggregate incompatible scopes. Do not use browser timezone accidentally for date-only ISO.
+## Metric semantics
+Zero is a measured value, null/undefined is unknown, 403/locked is not zero, error is retryable state. Conversion requires known positive denominator; views=0 -> not calculable, show dash + explanation. Attribution coverage denominator is eligible records, not site conversion. Campaign donut reflects returned campaign visits (top 20 if truncated), not all traffic; display source labels faithfully, normalized only with explicit map. Unknown lead status -> unknown, preserve raw code for authorized details. Data age based on timestamp; no generic green real-time claim. Export same actual range, units, filters and eligibility; preserve spreadsheet escaping and avoid formula injection.
+## Security / tenant
+Backend remains authority. Feature access loading/error must not default to premium allowed. Keys include tenant and relevant scope, cancel or ignore obsolete results when switch; no shared cache leakage, test tenant A->B and back, clear sensitive drafts safely. Preserve consent and current event contracts; no secret or PII in telemetry, fixtures or screenshots. Upgrade must not fetch locked data. Do not change billing/scoring/auth semantics.
+## Optimization
+Keep dynamic chart/workspace imports, active-only DashboardTabPanels, existing window.history navigation and cached Intl formatter strategy. Centralize command listeners. Deduplicate identical query keys, not semantically distinct requests. Load executive data first; gate detailed attribution/intent, consider chart lazy load on approach with stable reserved geometry; don't create waterfalls for essential data. Avoid blur on content, use transform/opacity for chrome, reduced-motion. Measure main-thread, bytes, requests, cache hits and memory on repeated tab/tenant switches; no new runtime dependency absent measured need.
+## Budgets (targets, not measured)
+LCP<=2.5s, INP<=200ms, CLS<=0.1; Lighthouse performance/accessibility >=95 in reproducible supported test; TTFB<=600ms as target under defined env. Baseline current compressed initial route JS and per-workspace chunks; no regression vs baseline without approved documented exception. Do not borrow MCP widget gzip policy for web app. Test cold/warm, throttled mobile, same data, at least 3 runs report median/spread; distinguish lab from field metrics. Record viewport, device, browser, commit, feature flags, anonymized fixtures and network profile.

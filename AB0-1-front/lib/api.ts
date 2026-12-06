@@ -3897,6 +3897,11 @@ export const conversationsApi = {
       method: 'POST',
       body: JSON.stringify({ body, ...(options || {}) }),
     }),
+  sendFile: (conversationId: number, file: File, clientMessageId: string) => {
+    const body = new FormData();
+    body.append('file', file); body.append('body', 'Arquivo anexado: ' + file.name); body.append('client_message_id', clientMessageId);
+    return fetchApi<DirectMessage>(`/conversations/${conversationId}/direct_messages`, { method: 'POST', body });
+  },
   markRead: (conversationId: number) =>
     fetchApi<Conversation>(`/conversations/${conversationId}/read`, { method: 'POST' }),
   resolve: (conversationId: number) =>

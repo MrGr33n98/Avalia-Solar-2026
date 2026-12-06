@@ -21,7 +21,20 @@ class Company < ApplicationRecord
 
 GEOCODING_STATUSES = %w[pending success failed city_fallback].freeze
 
+include IndexNowNotifiable
+
 after_commit :expire_local_pages_cache, on: %i[create update destroy]
+
+def should_notify_index_now?
+  slug.present? && (status == 'active' || saved_change_to_status? || destroyed?)
+end
+
+def index_now_urls
+  base = IndexNow::Client.frontend_base_url
+  return [] if base.blank? || slug.blank?
+
+  ["#{base}/companies/#{slug}"]
+end
 
 def expire_local_pages_cache
   begin
