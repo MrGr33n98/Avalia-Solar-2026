@@ -35,29 +35,15 @@ module Api
       # Feed leve e ultra-rápido de empresas para sitemaps, sem carregar relacionamentos pesados.
       def companies
         page = [params[:page].to_i, 1].max
-        per_page = [[params[:per_page].to_i, 1].max, 1000].min
+        per_page = (params[:per_page].presence || 500).to_i.clamp(1, 1000)
 
-        scope = ::Company.where(status: 'active')
-                         .where.not(slug: [nil, ''])
-                         .order('id ASC')
-
-        records = scope.limit(per_page).offset((page - 1) * per_page)
-                       .pluck(:id, :slug, :name, :updated_at, :logo_url)
-        last_modified = records.filter_map { |row| row[3] }.max&.iso8601
+        cache_key = ['sitemap_companies/v2', ::Company.maximum(:updated_at)&.to_i, page, per_page]
+        payload = Rails.cache.fetch(cache_key, expires_in: 30.minutes) do
+          build_companies_sitemap_payload(page: page, per_page: per_page)
+        end
 
         response.headers['Cache-Control'] = 'public, max-age=1800, stale-while-revalidate=86400'
-        render json: {
-          data: records.map do |id, slug, name, updated_at, logo_url|
-            {
-              id: id,
-              slug: slug,
-              name: name,
-              updated_at: updated_at,
-              logo_url: safe_https_url(logo_url)
-            }
-          end,
-          meta: { count: records.size, page: page, per_page: per_page, last_modified: last_modified }
-        }, status: :ok
+        render json: payload, status: :ok
       rescue StandardError => e
         Rails.logger.error("[SitemapsController#companies] #{e.class}: #{e.message}")
         response.headers['Cache-Control'] = 'no-store'
@@ -194,6 +180,23 @@ module Api
       end
 
       private
+
+      def build_companies_sitemap_payload(page:, per_page:)
+        scope = ::Company.where(status: 'active')
+                         .where.not(slug: [nil, ''])
+                         .order('id ASC')
+
+        records = scope.limit(per_page).offset((page - 1) * per_page)
+                       .pluck(:id, :slug, :name, :updated_at)
+        last_modified = records.filter_map { |row| row[3] }.max&.iso8601
+
+        {
+          data: records.map do |id, slug, name, updated_at|
+            { id: id, slug: slug, name: name, updated_at: updated_at, logo_url: nil }
+          end,
+          meta: { count: records.size, page: page, per_page: per_page, last_modified: last_modified }
+        }
+      end
 
       def fetch_local_rankings
         min_companies = ENV.fetch('SEO_LOCAL_RANKING_MIN_COMPANIES', 3).to_i
