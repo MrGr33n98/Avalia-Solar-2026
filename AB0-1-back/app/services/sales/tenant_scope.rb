@@ -245,12 +245,42 @@ module Sales
       true
     end
 
+    # Versão em lote de valid_relation? para listas: devolve os ids das oportunidades cujo
+    # contato principal é visível e ligado à conta, com número fixo de consultas
+    # (antes eram 4 ou 5 EXISTS por linha). As oportunidades já vêm do escopo do tenant.
+    def valid_primary_contact_opportunity_ids(opportunities)
+      opps = opportunities.to_a.select { |opp| opp.sales_account_id.present? && opp.primary_contact_id.present? }
+      return Set.new if opps.empty?
+
+      account_ids = accounts.where(id: opps.map(&:sales_account_id).uniq).pluck(:id).to_set
+      contact_ids = contacts.where(id: opps.map(&:primary_contact_id).uniq).pluck(:id).to_set
+      employment_pairs = current_employment_pairs(opps)
+
+      opps.each_with_object(Set.new) do |opp, ids|
+        next unless account_ids.include?(opp.sales_account_id) && contact_ids.include?(opp.primary_contact_id)
+
+        linked = opp.primary_contact&.sales_account_id == opp.sales_account_id ||
+                 employment_pairs.include?([opp.primary_contact_id, opp.sales_account_id])
+        ids << opp.id if linked
+      end
+    end
+
     def valid_employment?(contact:, account:)
       return false if contact.nil? || account.nil?
       return false unless contacts.exists?(id: contact.id)
       return false unless accounts.exists?(id: account.id)
 
       tenant_key_for(contact.account) == tenant_key_for(account) && tenant_key_for(account).present?
+    end
+
+    def current_employment_pairs(opps)
+      return Set.new unless defined?(::Sales::ContactEmployment)
+
+      ::Sales::ContactEmployment
+        .where(sales_contact_id: opps.map(&:primary_contact_id).uniq, sales_account_id: opps.map(&:sales_account_id).uniq,
+               is_current: true)
+        .pluck(:sales_contact_id, :sales_account_id)
+        .to_set
     end
 
     def contact_linked_to_account?(contact, account)

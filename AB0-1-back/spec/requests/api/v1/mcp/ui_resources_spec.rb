@@ -142,6 +142,31 @@ RSpec.describe 'MCP UI Resources and Tool UI Metadata', type: :request do
     expect(result.dig('content', 0, 'text')).to include('Solar MVP 018A')
   end
 
+  it 'keeps private and unexposed public resources out of both public transports even with UI flags enabled' do
+    %w[MCP_UI_COMPANY_COPILOT_ENABLED MCP_UI_ENTERPRISE_ANALYTICS_ENABLED MCP_UI_BATTLECARD_ENABLED].each do |flag|
+      allow(ENV).to receive(:[]).with(flag).and_return('true')
+    end
+    allow(ENV).to receive(:[]).with('MCP_PUBLIC_SDK_V2_ENABLED').and_return('false')
+    blocked = %w[
+      ui://avalia-solar/company-copilot/v2.html
+      ui://avalia-solar/enterprise-analytics/v2.html
+      ui://avalia-solar/battlecard/v2.html
+    ]
+    %i[legacy_rpc modern_rpc].each do |rpc|
+      public_send(rpc, 'resources/list')
+      expect(response.parsed_body.dig('result', 'resources').map { |r| r['uri'] } & blocked).to be_empty
+      blocked.each do |uri|
+        public_send(rpc, 'resources/read', params: { uri: uri })
+        expect(response.parsed_body['error']).to be_present
+      end
+    end
+    allow(ENV).to receive(:[]).with('MCP_PUBLIC_SDK_V2_ENABLED').and_return('true')
+    modern_rpc('resources/read', params: { uri: 'ui://avalia-solar/battlecard/v2.html' })
+    expect(response.parsed_body.dig('result', 'contents', 0, 'uri')).to eq('ui://avalia-solar/battlecard/v2.html')
+    modern_rpc('resources/read', params: { uri: 'ui://avalia-solar/company-copilot/v2.html' })
+    expect(response.parsed_body['error']).to be_present
+  end
+
   it 'keeps resources hidden when MCP_UI_ENABLED is false' do
     allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('false')
 

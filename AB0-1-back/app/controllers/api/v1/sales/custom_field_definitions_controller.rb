@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class CustomFieldDefinitionsController < BaseController
+        sales_access_policy
         def index
           scope = ::Sales::CustomFieldDefinition.order(:entity_type, :position, :label)
           scope = scope.where(entity_type: params[:entity_type]) if params[:entity_type].present?

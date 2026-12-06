@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Check, Building2, Info } from 'lucide-react';
 import Image from 'next/image';
+import { useProductImage } from '@/hooks/useProductImage';
 import type { Product } from '@/lib/api';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { track } from '@/lib/analytics/lazy';
@@ -26,7 +27,7 @@ export function ProductQuickView({ product, open, onOpenChange }: ProductQuickVi
   const priceValue = typeof product.price === 'number' ? product.price : parseFloat(product.price || '0');
   const priceAvailable = Number.isFinite(priceValue) && priceValue > 0;
   const companyName = product.company?.name || 'Fornecedor não informado';
-  const displayImage = product.image_url || '';
+  const { src: displayImage, direct: directImage, onError: handleImageError } = useProductImage(product);
   const companyLocation = [product.company?.city, product.company?.state].filter(Boolean).join(', ');
   const canRequestQuote = product.company
     ? canUsePaidConversion(product.company, 'quote')
@@ -56,6 +57,8 @@ export function ProductQuickView({ product, open, onOpenChange }: ProductQuickVi
                 {displayImage ? (
                   <Image
                     src={displayImage}
+                    onError={handleImageError}
+                    unoptimized={directImage || undefined}
                     alt={product.name}
                     fill
                     className="object-contain"

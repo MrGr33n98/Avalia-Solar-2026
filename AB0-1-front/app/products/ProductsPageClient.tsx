@@ -15,7 +15,7 @@ import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { Button } from '@/components/ui/button';
 import { Filter, Building2, ChevronRight, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -45,7 +45,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     const page = Number(searchParams.get('page'));
     return Number.isSafeInteger(page) && page > 0 ? page : 1;
   });
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list'); // Lista como padrão
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Grade compacta como padrão; lista continua disponível
   const itemsPerPage = 12;
 
   // Filter States — initialised from URL for shareability / back-navigation
@@ -56,13 +56,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     brand: searchParams.get('brand_id') || 'all',
     priceRange: [
       Number(searchParams.get('price_min') || 0),
-      Number(searchParams.get('price_max') || 50000)
+      Number(searchParams.get('price_max') || 0)
     ] as [number, number],
     sort: searchParams.get('sort') || 'relevance',
     specs: {} as Record<string, ProductSpecFilterValue>,
-    minRating: 'all' as string,
-    onlyVerified: false as boolean,
-    onlyTested: false as boolean
+    minRating: ['2','3','4','5'].includes(searchParams.get('supplier_min_rating') || '') ? searchParams.get('supplier_min_rating')! : 'all',
+    onlyVerified: searchParams.get('supplier_verified') === 'true',
   });
 
   // Debounce price range to avoid hammering the URL on every slider tick
@@ -83,13 +82,15 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
     brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
+    supplier_verified: filters.onlyVerified || undefined,
+    supplier_min_rating: filters.minRating !== 'all' ? Number(filters.minRating) : undefined,
     price_min: debouncedPriceRange[0] > 0 ? debouncedPriceRange[0] : undefined,
-    price_max: debouncedPriceRange[1] > 0 && debouncedPriceRange[1] !== 50000 ? debouncedPriceRange[1] : undefined,
+    price_max: debouncedPriceRange[1] > 0 ? debouncedPriceRange[1] : undefined,
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
     include_specs: hasActiveSpecFilters || undefined,
-  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
 
   const {
     products,
@@ -122,14 +123,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       ? 'Todas as categorias'
       : categoriesMeta.find((category) => String(category.id) === filters.category)?.name || 'Categoria selecionada';
 
-  // Update max price in filters when data loads
-  useEffect(() => {
-    if (maxPrice > 0 && filters.priceRange[1] === 50000) {
-      setFilters(prev => ({ ...prev, priceRange: [0, maxPrice] }));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxPrice]);
-
   // Sync filters to URL for shareability / back-navigation
   useEffect(() => {
     // On browser back/forward, the URL is authoritative. Never rewrite a
@@ -141,14 +134,16 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (filters.company !== 'all') params.set('company_id', filters.company);
     if (filters.brand !== 'all') params.set('brand_id', filters.brand);
     if (filters.sort !== 'relevance') params.set('sort', filters.sort);
+    if (filters.onlyVerified) params.set('supplier_verified', 'true');
+    if (filters.minRating !== 'all') params.set('supplier_min_rating', filters.minRating);
     if (currentPage > 1) params.set('page', String(currentPage));
     if (debouncedPriceRange[0] > 0) params.set('price_min', String(debouncedPriceRange[0]));
-    if (debouncedPriceRange[1] < maxPrice && debouncedPriceRange[1] !== 50000) params.set('price_max', String(debouncedPriceRange[1]));
+    if (debouncedPriceRange[1] > 0) params.set('price_max', String(debouncedPriceRange[1]));
     const nextUrl = `/products${params.toString() ? `?${params.toString()}` : ''}`;
     if (nextUrl !== `/products${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
       startTransition(() => router.replace(nextUrl, { scroll: false }));
     }
-  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage]);
+  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage]);
 
   // React to history navigation without clobbering an in-progress local filter edit.
   const previousUrlKey = useRef(searchParams.toString());
@@ -168,14 +163,17 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       const nextCompany = searchParams.get('company_id') || searchParams.get('company') || 'all';
       const nextBrand = searchParams.get('brand_id') || 'all';
       const nextSort = searchParams.get('sort') || 'relevance';
+      const rawRating = searchParams.get('supplier_min_rating') || '';
+      const nextRating = ['2','3','4','5'].includes(rawRating) ? rawRating : 'all';
+      const nextVerified = searchParams.get('supplier_verified') === 'true';
       const min = Number(searchParams.get('price_min') || 0);
-      const max = Number(searchParams.get('price_max') || (maxPrice > 0 ? maxPrice : 50000));
+      const max = Number(searchParams.get('price_max') || 0);
       const nextPriceRange: [number, number] = [
         Number.isFinite(min) && min >= 0 ? min : 0,
-        Number.isFinite(max) && max > 0 ? max : (maxPrice > 0 ? maxPrice : 50000),
+        Number.isFinite(max) && max > 0 ? max : 0,
       ];
       if (current.category === nextCategory && current.company === nextCompany &&
-          current.brand === nextBrand && current.sort === nextSort &&
+          current.brand === nextBrand && current.sort === nextSort && current.minRating === nextRating && current.onlyVerified === nextVerified &&
           current.priceRange[0] === nextPriceRange[0] && current.priceRange[1] === nextPriceRange[1]) {
         return current;
       }
@@ -185,35 +183,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         company: nextCompany,
         brand: nextBrand,
         sort: nextSort,
+        minRating: nextRating,
+        onlyVerified: nextVerified,
         priceRange: nextPriceRange,
       };
     });
   }, [searchParams, maxPrice]);
 
-  // Local filtering — price range, spec, rating, verified and tested filters applied client-side
-  // (search, category, sort are handled by the backend)
+  // Legacy technical filtering remains local until the family-specific API is integrated.
   const activeSpecFilters = useMemo(() => Object.entries(filters.specs || {}).filter(
     ([, value]) => value !== undefined && value !== null && value !== '' && value !== 'all'
   ), [filters.specs]);
 
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
-      // Minimum rating filter
-      if (filters.minRating && filters.minRating !== 'all') {
-        const rating = Number(product.company?.rating_avg || 0);
-        if (rating < Number(filters.minRating)) return false;
-      }
-
-      // Verified filter
-      if (filters.onlyVerified) {
-        if (!product.company?.verified) return false;
-      }
-
-      // Tested by specialists (featured) filter
-      if (filters.onlyTested) {
-        if (!product.featured) return false;
-      }
-
       // Dynamic spec filters
 
 
@@ -245,7 +228,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
       return true;
     });
-  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified, filters.onlyTested]);
+  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified]);
 
   const paginatedProducts = filteredProducts;
 
@@ -268,12 +251,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       category: 'all',
       company: 'all',
       brand: 'all',
-      priceRange: [0, maxPrice],
+      priceRange: [0, 0],
       sort: 'relevance',
       specs: {},
       minRating: 'all',
       onlyVerified: false,
-      onlyTested: false
     });
     setSearchQuery('');
     setCurrentPage(1);
@@ -303,7 +285,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       )}
       <ProductsHeader />
       {catalogLocale ? (
-        <p lang={catalogLocale} className="mx-auto max-w-7xl px-4 pt-3 text-xs text-slate-600">
+        <p lang={catalogLocale} className="mx-auto max-w-7xl px-3 py-1.5 text-xs leading-4 text-slate-600 sm:px-6">
           {PREVIEW_MESSAGES[catalogLocale].partial}
         </p>
       ) : null}
@@ -328,19 +310,19 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />
 
-      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
-        <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/50 pb-5">
-          <div className="text-left">
-            <span className="text-sm font-bold text-slate-500">
+      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 sm:py-4">
+        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-[390px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] sm:flex sm:justify-between sm:gap-3">
+          <div className="col-span-2 min-w-0 text-left min-[390px]:col-span-1 sm:mr-auto" role="status" aria-live="polite">
+            <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
               {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
             </span>
           </div>
 
-          <div className="flex w-full flex-wrap items-center justify-end gap-2 self-end sm:w-auto sm:gap-3 sm:self-auto">
-            <div className="flex items-center gap-2">
+          <div className="contents sm:flex sm:items-center sm:gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
               <Select value={filters.sort} onValueChange={(val) => handleFilterChange('sort', val)}>
-                <SelectTrigger className="h-10 w-36 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold shadow-sm sm:w-44">
+                <SelectTrigger aria-label={labels.sort} className="min-h-11 h-auto min-w-0 w-full gap-1 rounded-lg border-slate-200 bg-white px-1.5 py-1.5 text-left text-xs font-semibold leading-4 shadow-none [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:whitespace-normal [&>svg]:shrink-0 sm:w-44 sm:px-3">
                   <SelectValue placeholder={labels.relevance} />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,19 +339,22 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </div>
         </div>
 
-        <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
-          <div className="lg:hidden mb-4">
+          <div className="lg:hidden">
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 border-slate-200">
+                <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 !min-h-11 rounded-lg border-slate-200 bg-white text-xs font-semibold shadow-none">
                   <Filter className="w-4 h-4" />
                   {labels.orderFilter}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-[300px] sm:w-[400px] overflow-y-auto bg-white p-6">
-                <div className="py-4">
-                  <ProductsFilters 
+              <SheetContent side="left" className="flex h-[100dvh] w-[90vw] max-w-[400px] flex-col gap-0 overflow-hidden bg-white p-0" aria-describedby={undefined}>
+                <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] pr-16">
+                  <SheetTitle className="text-base font-semibold">{labels.filters}</SheetTitle>
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+                  <ProductsFilters hideHeading 
                     filters={filters}
                     onFilterChange={handleFilterChange}
                     activeSpecFilters={filters.specs}
@@ -385,13 +370,17 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     companiesCount={0}
                   />
                 </div>
+                <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <Button variant="outline" className="min-h-11 flex-1" onClick={clearFilters}>{labels.clear}</Button>
+                  <SheetClose asChild><Button className="min-h-11 flex-1">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</Button></SheetClose>
+                </footer>
               </SheetContent>
             </Sheet>
           </div>
 
           {/* Desktop Sidebar Filters */}
           <aside className="hidden w-64 flex-shrink-0 lg:block">
-            <div className="sticky top-24 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="sticky top-24 rounded-lg border border-slate-200 bg-white p-3 shadow-none">
               <ProductsFilters 
                 filters={filters}
                 onFilterChange={handleFilterChange}
@@ -411,20 +400,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </aside>
 
           {/* Product Grid / Main content */}
-          <main className="flex-1">
+          <main className="min-w-0 flex-1">
             {loading ? (
-              <div className={cn(
-                "gap-5",
+              <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
+                "gap-2 sm:gap-3",
                 viewMode === 'grid'
-                  ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+                  ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
                   : "flex flex-col w-full"
               )}>
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className={cn(
-                    "flex bg-white rounded-2xl border border-slate-200 p-5",
-                    viewMode === 'grid' ? "flex-col space-y-3" : "flex-row gap-5"
+                    "flex min-w-0 bg-white rounded-lg border border-slate-200 p-2",
+                    viewMode === 'grid' ? "flex-col space-y-2" : "flex-col gap-2 sm:flex-row sm:gap-3"
                   )}>
-                    <Skeleton className={cn("bg-slate-100 rounded-xl", viewMode === 'grid' ? "h-[190px] w-full" : "h-36 w-48 shrink-0")} />
+                    <Skeleton className={cn("bg-slate-100 rounded-xl", viewMode === 'grid' ? "h-32 w-full sm:h-40" : "h-32 w-full shrink-0 sm:w-48")} />
                     <div className="flex-1 space-y-3 py-1">
                       <Skeleton className="h-4 w-3/4 bg-slate-100" />
                       <Skeleton className="h-4 w-1/2 bg-slate-100" />
@@ -434,11 +423,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 ))}
               </div>
             ) : paginatedProducts.length > 0 ? (
-              <div className="space-y-8">
-                <div className={cn(
-                  "mb-8 gap-5",
+              <div className="space-y-3">
+                <div data-testid="products-results-grid" data-view={viewMode} className={cn(
+                  "gap-2 sm:gap-3",
                   viewMode === 'grid'
-                    ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+                    ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
@@ -446,6 +435,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                       key={product.id}
                       product={product}
                       layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
+                      density="compact"
                     />
                   ))}
                 </div>

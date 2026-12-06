@@ -167,4 +167,40 @@ RSpec.describe Mcp::Canary::Configuration do
       end
     end
   end
+
+  describe 'fase general_availability' do
+    before do
+      allow(ENV).to receive(:fetch).with('MCP_CANARY_PHASE', 'disabled').and_return('general_availability')
+      allow(ENV).to receive(:[]).with('MCP_PUBLIC_TOOLS_EXECUTION_ENABLED').and_return('true')
+      allow(ENV).to receive(:[]).with('MCP_CANARY_ALLOWED_CLIENT_IDS').and_return(nil)
+      allow(ENV).to receive(:[]).with('MCP_CANARY_ALLOWED_SUBJECTS').and_return(nil)
+    end
+
+    it 'fica configurada e executa sem listas de clientes e usuários' do
+      expect(described_class.phase_valid?).to be(true)
+      expect(described_class.general_availability?).to be(true)
+      expect(described_class.configured?).to be(true)
+      expect(described_class.execution_enabled?).to be(true)
+    end
+
+    it 'aceita qualquer cliente não vazio e subjects no formato user:<id>' do
+      expect(described_class.client_allowed?('qualquer-cliente')).to be(true)
+      expect(described_class.client_allowed?('')).to be(false)
+      expect(described_class.client_allowed?(nil)).to be(false)
+      expect(described_class.subject_allowed?('user:123')).to be(true)
+      expect(described_class.subject_allowed?('user:abc')).to be(false)
+      expect(described_class.subject_allowed?('service:1')).to be(false)
+    end
+
+    it 'continua exigindo o vínculo canônico de produção' do
+      allow(ENV).to receive(:[]).with('MCP_OAUTH_RESOURCE').and_return('https://evil.example.com/mcp')
+      expect(described_class.configured?).to be(false)
+      expect(described_class.execution_enabled?).to be(false)
+    end
+
+    it 'não executa ferramentas sem a flag de execução pública' do
+      allow(ENV).to receive(:[]).with('MCP_PUBLIC_TOOLS_EXECUTION_ENABLED').and_return('false')
+      expect(described_class.execution_enabled?).to be(false)
+    end
+  end
 end

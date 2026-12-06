@@ -29,6 +29,9 @@ class FavoriteSerializer
         slug: item.respond_to?(:slug) ? item.slug : nil,
         name: item.name,
         image_url: item.image_url,
+        image_urls: item.image_urls,
+        price_mode: item.price_mode,
+        price: %w[fixed starting_at].include?(item.price_mode) && item.price.to_f.positive? ? item.price : nil,
         company: item.company ? {
           id: item.company.id,
           slug: item.company.slug,

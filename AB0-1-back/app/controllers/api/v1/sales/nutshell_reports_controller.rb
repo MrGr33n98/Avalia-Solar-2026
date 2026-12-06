@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class NutshellReportsController < BaseController
+        sales_access_policy
         before_action :authenticate_api_user
         before_action :require_internal_sales
 

@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class SearchController < BaseController
+        sales_access_policy
         def index
           query = params[:q].to_s.strip
           return render json: { results: [] } if query.length < 2

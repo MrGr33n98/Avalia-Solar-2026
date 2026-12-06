@@ -16,6 +16,7 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
     expect(reviewerNavItems.map((item) => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'favorites',
       'chat',
       'solutions',
       'achievements',
@@ -32,13 +33,15 @@ describe('Reviewer Achievements navigation (G2-style)', () => {
     );
   });
 
-  it('keeps Chat and Perfil in the PWA bottom bar in reviews-only mode', () => {
-    expect(mobileBottomNavItems.map((item) => item.id)).toEqual([
-      'dashboard',
-      'reviews',
-      'chat',
-      'profile',
-    ]);
+  it('keeps Favorites in the drawer and outside the bottom bar', () => {
+    expect(mobileDrawerItems.some(item => item.id === 'favorites')).toBe(true);
+    expect(mobileBottomNavItems.some(item => item.id === 'favorites')).toBe(false);
+  });
+
+  it('keeps only Início and Chat in the PWA bottom bar', () => {
+    expect(mobileBottomNavItems.map((item) => item.id)).toEqual(['dashboard', 'chat']);
+    expect(mobileDrawerItems.map(item => item.id)).toEqual(['reviews', 'favorites', 'solutions', 'achievements', 'profile']);
+    expect([...mobileBottomNavItems, ...mobileDrawerItems].map(item => item.id).sort()).toEqual(reviewerNavItems.map(item => item.id).sort());
   });
 
   it('places Conquistas in mobile Mais without expanding the bottom bar', () => {

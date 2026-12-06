@@ -1,11 +1,11 @@
 import React from 'react';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  SDK_SCHEMA_VERSION,
-  type IntelligenceEnvelopeMeta,
-  type SdkSourceType,
-  type WidgetState,
+import type {
+  IntelligenceEnvelopeMeta,
+  SdkSourceType,
+  WidgetState,
 } from './contracts';
+import { SDK_SCHEMA_VERSION } from './domain';
 import { SDKWidgetShell } from './primitives';
 
 export type StandaloneWidgetComponent = React.ComponentType<Record<string, unknown>>;
@@ -61,7 +61,7 @@ export function buildFallbackMeta(
       currency: 'BRL',
     },
     evidence: [],
-    limitations: ['Aguardando dados estruturados do host MCP para exibir este módulo.'],
+    limitations: ['Aguardando dados do host MCP.'],
     execution_enabled: false,
   };
 }
@@ -105,10 +105,9 @@ export function useSdkStandaloneEnvelope(): {
 } {
   const { rawToolOutput, toolInput, status, errorMessage } = useHostBridge();
 
-  const record =
-    rawToolOutput && typeof rawToolOutput === 'object' && !Array.isArray(rawToolOutput)
-      ? (rawToolOutput as Record<string, unknown>)
-      : null;
+  const raw = (rawToolOutput && typeof rawToolOutput === 'object' ? rawToolOutput : null) as Record<string, unknown> | null;
+  const inner = (raw?.data && typeof raw.data === 'object' ? raw.data : null) as Record<string, unknown> | null;
+  const record = inner?.widget || inner?.props ? inner : raw;
 
   const widgetFromOutput =
     typeof record?.widget === 'string'
@@ -123,7 +122,7 @@ export function useSdkStandaloneEnvelope(): {
         ? toolInput.widget_id
         : null;
 
-  const meta = parseStandaloneMeta(record?.meta ?? record, status, errorMessage);
+  const meta = parseStandaloneMeta(record?.meta ?? raw, status, errorMessage);
 
   const props =
     record?.props && typeof record.props === 'object' && !Array.isArray(record.props)

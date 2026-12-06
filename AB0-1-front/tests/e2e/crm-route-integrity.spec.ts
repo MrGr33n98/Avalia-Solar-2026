@@ -34,4 +34,9 @@ test.describe('CRM Sidebar Route Integrity — Zero 404 Certification', () => {
       expect(pageText).not.toContain('404 | This page could not be found');
     });
   }
+
+  test('Rota duplicada /companies redireciona para /accounts', async ({ page }) => {
+    await page.goto('/dashboard/sales/companies', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/dashboard\/sales\/accounts/);
+  });
 });

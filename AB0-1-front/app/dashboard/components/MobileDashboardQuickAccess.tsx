@@ -16,6 +16,7 @@ interface MobileDashboardQuickAccessProps {
   } | null;
   onTabChange: (tabId: string) => void;
   visibleTabIds?: string[];
+  reputationOnly?: boolean;
 }
 
 const KPI_LIST = [
@@ -29,6 +30,29 @@ export default function MobileDashboardQuickAccess(props: MobileDashboardQuickAc
   const { company, stats, onTabChange } = props;
   const hasReputationData =
     Number(stats?.reviewsCount || 0) > 0 || Number(stats?.averageRating || 0) > 0;
+
+  if (props.reputationOnly) {
+    const canNavigate = (tab: string) => !props.visibleTabIds || props.visibleTabIds.includes(tab);
+    return (
+      <section data-testid="enterprise-reputation-compact" className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-2.5 text-[hsl(var(--dashboard-ink))]">
+        <div className="flex min-h-11 items-center gap-2">
+          <Star className="h-5 w-5 shrink-0 text-[hsl(var(--dashboard-accent))]" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{!stats ? 'Reputação' : hasReputationData ? `Nota ${stats.averageRating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} · ${stats.reviewsCount} avaliações` : 'Sua reputação começa aqui'}</p>
+            <p className="text-xs text-[hsl(var(--dashboard-muted))]">{!stats ? 'Indicadores indisponíveis' : hasReputationData ? 'Resumo do perfil' : 'Convide clientes para avaliar.'}</p>
+          </div>
+          {company?.verified && <CompanyVerifiedBadge size="sm" />}
+          {canNavigate(hasReputationData ? 'reviews' : 'review-forms') && <button type="button" onClick={() => onTabChange(hasReputationData ? 'reviews' : 'review-forms')} className="min-h-11 shrink-0 px-1 text-xs font-semibold text-[hsl(var(--dashboard-accent))]">{hasReputationData ? 'Avaliações' : 'Coletar QR'}</button>}
+        </div>
+        {stats && <details className="border-t border-[hsl(var(--dashboard-border))]">
+          <summary className="flex min-h-11 cursor-pointer items-center text-xs font-medium text-[hsl(var(--dashboard-muted))]">Indicadores do perfil (resumo original)</summary>
+          <dl className="grid grid-cols-2 gap-2 pb-1 text-xs">
+            {([['Visitas', stats.profileViews], ['Leads', stats.leadsReceived], ['Avaliações', stats.reviewsCount], ['Conversão', stats.conversionRate == null ? null : `${stats.conversionRate.toLocaleString('pt-BR', {maximumFractionDigits: 1})}%`]] as const).map(([label,value]) => <div key={label}><dt>{label}</dt><dd className="font-semibold tabular-nums">{value == null ? '—' : typeof value === 'number' ? value.toLocaleString('pt-BR') : value}</dd></div>)}
+          </dl>
+        </details>}
+      </section>
+    );
+  }
 
   if (!hasReputationData) {
     return (

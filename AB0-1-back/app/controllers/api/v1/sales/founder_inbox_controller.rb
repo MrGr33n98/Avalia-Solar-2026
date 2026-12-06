@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class FounderInboxController < BaseController
+        sales_access_policy
         before_action :require_read_access!
         before_action :set_item, only: %i[update acknowledge resolve]
 

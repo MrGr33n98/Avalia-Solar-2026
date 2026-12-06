@@ -32,6 +32,13 @@ sales_email_accounts_sync_job:
   description: 'Sincroniza caixas Zoho Mail conectadas ao Sales Inbox a cada 5 minutos'
   enabled: true
 
+sales_tracking_retention_job:
+  cron: '17 4 * * *'
+  class: Sales::TrackingRetentionJob
+  queue: maintenance
+  description: 'Apaga eventos de tracking do CRM com mais de 13 meses (SALES_TRACKING_RETENTION_MONTHS)'
+  enabled: true
+
 # Daily cache cleanup at 3 AM
 cache_cleanup_job:
   cron: '0 3 * * *'  # Every day at 3:00 AM

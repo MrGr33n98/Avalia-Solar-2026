@@ -129,83 +129,22 @@ export default async function BlogIndexPage({
           - maior densidade editorial
       ========================================================== */}
 
-      <section className="pt-4 pb-2 sm:pt-6 sm:pb-3">
+      <section className="pt-4 sm:pt-6">
         <div
           className="
             mx-auto
-            max-w-[1400px]
+            max-w-7xl
             px-4
             sm:px-6
             lg:px-8
           "
         >
-          <div
-            className="
-              blog-hero-surface
-              relative
-              overflow-hidden
-              rounded-[26px]
-              border
-              border-[#E8EAED]
-              shadow-[0_8px_30px_rgba(16,17,20,0.035)]
-            "
-          >
-            {/* Decorative subtle yellow glow */}
-            <div
-              aria-hidden="true"
-              className="
-                pointer-events-none
-                absolute
-                -left-16
-                -top-16
-                h-72
-                w-72
-                rounded-full
-                bg-[#FFD21F]/15
-                blur-3xl
-              "
-            />
-
-            {/* Decorative subtle dot-matrix pattern */}
-            <div
-              aria-hidden="true"
-              className="
-                pointer-events-none
-                absolute
-                -bottom-4
-                left-6
-                h-32
-                w-44
-                opacity-35
-              "
-              style={{
-                backgroundImage: 'radial-gradient(#FFD21F 2px, transparent 2px)',
-                backgroundSize: '12px 12px',
-              }}
-            />
-
-            {/* Hero content */}
-            <div
-              className="
-                relative
-                px-5
-                pb-5
-                pt-5
-                sm:px-7
-                sm:pb-6
-                sm:pt-6
-                lg:px-8
-                lg:pb-7
-                lg:pt-7
-                xl:px-9
-              "
-            >
-              <BlogHero />
-            </div>
+          <div data-testid="blog-editorial-hero" className="rounded-xl border border-[#E8EAED] bg-white p-4 sm:p-6">
+            <BlogHero />
           </div>
 
           {/* Integrated category navigation */}
-          <div className="mt-3 sm:mt-4">
+          <div className="mt-4">
             <CategoryHighlights />
           </div>
         </div>
@@ -218,13 +157,12 @@ export default async function BlogIndexPage({
       <main
         className="
           mx-auto
-          max-w-[1400px]
+          max-w-7xl
           px-4
-          py-7
+          py-5
           sm:px-6
-          sm:py-8
+          sm:py-6
           lg:px-8
-          lg:py-9
         "
       >
         {/* =======================================================
@@ -232,7 +170,7 @@ export default async function BlogIndexPage({
         ======================================================== */}
 
         {showFeatured && (
-          <section className="mb-9 lg:mb-11">
+          <section className="mb-8">
             <FeaturedPostsSection posts={featuredPosts} />
           </section>
         )}
@@ -265,7 +203,7 @@ export default async function BlogIndexPage({
           >
             {/* Section heading */}
 
-            <header className="mb-5 lg:mb-6">
+            <header className="mb-3 lg:mb-4">
               <div
                 className="
                   flex
@@ -277,15 +215,15 @@ export default async function BlogIndexPage({
                 "
               >
                 <div>
-                  <div className="flex items-center gap-2.5 mb-2">
+                  <div className="flex items-center gap-2">
                     <span className="block w-1 h-5 rounded-full bg-[#FFD21F]" aria-hidden="true" />
                     <h2
                       className="
-                        text-[26px]
+                        text-[22px]
                         font-bold
                         tracking-tight
                         text-[#101114]
-                        sm:text-[30px]
+                        sm:text-[28px]
                         [text-wrap:balance]
                       "
                     >
@@ -318,7 +256,7 @@ export default async function BlogIndexPage({
               fallback={
                 <div
                   className="
-                    h-14
+                    h-12
                     w-full
                     animate-pulse
                     rounded-2xl
@@ -342,8 +280,9 @@ export default async function BlogIndexPage({
                   className="
                     grid
                     grid-cols-1
-                    gap-5
-                    md:grid-cols-2
+                    min-[375px]:grid-cols-2
+                    gap-3
+                    md:gap-5
                     xl:gap-6
                   "
                 >
@@ -354,12 +293,7 @@ export default async function BlogIndexPage({
                         group
                         min-w-0
                         overflow-hidden
-                        rounded-[22px]
-                        transition
-                        duration-300
-                        ease-out
-                        hover:-translate-y-1
-                        hover:shadow-[0_18px_42px_rgba(15,23,42,0.07)]
+                        rounded-xl
                       "
                     >
                       <PostCard

@@ -24,7 +24,7 @@ const EnterpriseReviewStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="EI46"
-    moduleLabel="Enterprise Intelligence"
+    moduleLabel="Inteligência empresarial"
     fallbackTitle="Revisão Executiva"
   />
 );

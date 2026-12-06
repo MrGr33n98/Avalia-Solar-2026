@@ -60,6 +60,27 @@ def request(url: str, timeout: int = 30) -> dict[str, Any]:
         }
 
 
+RETRY_DELAYS_SECONDS = (10, 30)
+
+
+def request_with_retry(url: str, timeout: int = 30) -> dict[str, Any]:
+    """Repete falhas transitórias (sem resposta ou 5xx) logo após deploy.
+
+    Erros persistentes continuam reprovando a auditoria: a última tentativa é o resultado.
+    """
+    result = request(url, timeout=timeout)
+    attempts = 1
+    for delay in RETRY_DELAYS_SECONDS:
+        status = result.get("status")
+        if status is not None and status < 500:
+            break
+        time.sleep(delay)
+        result = request(url, timeout=timeout)
+        attempts += 1
+    result["attempts"] = attempts
+    return result
+
+
 def xml_locs(body: str) -> list[str]:
     root = ET.fromstring(body)
     return [element.text.strip() for element in root.iter() if element.tag.endswith("loc") and element.text]
@@ -172,7 +193,7 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
 
     all_urls: list[str] = []
     for sitemap_url in sitemap_urls:
-        result = request(sitemap_url)
+        result = request_with_retry(sitemap_url)
         try:
             locs = xml_locs(result.get("body", "")) if result.get("status") == 200 else []
             xml_valid = result.get("status") == 200
@@ -190,6 +211,7 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
                 "xml_valid": xml_valid,
                 "url_count": len(locs),
                 "duration_ms": result.get("duration_ms"),
+                "attempts": result.get("attempts", 1),
                 "error": error_text or result.get("error"),
             }
         )
@@ -245,7 +267,7 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
         )
     )
 
-    missing = request(f"{base_url}{MISSING_COMPANY_PATH}")
+    missing = request_with_retry(f"{base_url}{MISSING_COMPANY_PATH}")
     noindex = bool(re.search(r"noindex", missing.get("body", ""), flags=re.IGNORECASE))
     report["checks"].append(
         check(

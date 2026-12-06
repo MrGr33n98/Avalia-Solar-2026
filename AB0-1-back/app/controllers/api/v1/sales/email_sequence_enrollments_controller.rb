@@ -4,6 +4,7 @@ module Api
   module V1
     module Sales
       class EmailSequenceEnrollmentsController < BaseController
+        sales_access_policy
         def index
           enrollments = visible_enrollments.includes(:sequence, :contact, :account, :opportunity)
                                            .order(created_at: :desc).limit(200)

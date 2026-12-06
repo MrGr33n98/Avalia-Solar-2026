@@ -6,10 +6,6 @@
   opacity: 0.88;
 }
 
-.as-expand-panel {
-  transition: opacity 160ms ease-out;
-}
-
 @keyframes as-skeleton-pulse {
   0%,
   100% {
@@ -27,8 +23,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .as-transition,
-  .as-expand-panel {
+  .as-transition {
     transition: none;
   }
   .as-skeleton-block {

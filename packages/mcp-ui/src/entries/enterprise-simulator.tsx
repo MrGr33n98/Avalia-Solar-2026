@@ -17,7 +17,7 @@ const EnterpriseSimulatorStandaloneView: React.FC = () => (
   <StandaloneRegistryDispatcher
     registry={REGISTRY}
     defaultWidgetId="EI16"
-    moduleLabel="Enterprise Intelligence"
+    moduleLabel="Inteligência empresarial"
     fallbackTitle="Simulador Executivo"
   />
 );

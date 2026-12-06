@@ -174,7 +174,7 @@ export default function PlanAndSubscription({
 
   if (error || !data?.entitlements) {
     return (
-      <div className="space-y-6 pb-8">
+      <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
         <Alert className="rounded-lg border-red-200 bg-red-50 text-red-900" role="alert">
           <AlertTitle>Não foi possível carregar os recursos da empresa</AlertTitle>
           <AlertDescription className="mt-2 space-y-4">
@@ -210,25 +210,25 @@ export default function PlanAndSubscription({
   const cancellable = Boolean(subscription && billingAccess === 'available' && subscription.can_manage_billing === true);
 
   return (
-    <div className="space-y-7 pb-8">
-      <div className="border-b border-[hsl(var(--dashboard-border))] pb-5">
+    <div className="min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
+      <div className="border-b border-[hsl(var(--dashboard-border))] pb-2">
         <p className="text-xs font-semibold text-[hsl(var(--dashboard-accent))]">Conta empresarial / Assinatura</p>
-        <h2 className="mt-2 text-2xl lg:text-3xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))]">{t('Plano e Assinatura')}</h2>
+        <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">{t('Plano e Assinatura')}</h2>
         <p className="mt-1 max-w-2xl text-xs text-[hsl(var(--dashboard-muted))]">Veja seus recursos, compare opções e gerencie o plano da empresa com segurança.</p>
       </div>
 
       <Card className="overflow-hidden rounded-xl border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-xs">
         <div className="h-1 w-full bg-[hsl(var(--dashboard-accent))]" aria-hidden="true" />
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 border-b border-[hsl(var(--dashboard-border))] pb-6">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 border-b border-[hsl(var(--dashboard-border))] p-[var(--dashboard-card-padding,10px)]">
           <div>
             <p className="mb-1 text-xs font-medium text-[hsl(var(--dashboard-muted))]">Plano atual</p>
-            <CardTitle aria-label={`Plano atual: ${planName}`} className="text-2xl lg:text-3xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))]">{planName}</CardTitle>
+            <CardTitle aria-label={`Plano atual: ${planName}`} className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">{planName}</CardTitle>
             <p className="mt-1 text-xs text-[hsl(var(--dashboard-muted))]">O acesso aos recursos segue as permissões efetivas da empresa.</p>
           </div>
           <Badge variant="outline" className="rounded-md border-[hsl(var(--dashboard-border))] px-3 py-1 text-xs text-[hsl(var(--dashboard-ink))]">{status}</Badge>
         </CardHeader>
-        <CardContent className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <dl className="grid gap-5 text-sm sm:grid-cols-2">
+        <CardContent className="grid min-w-0 gap-3 p-[var(--dashboard-card-padding,10px)] lg:grid-cols-[minmax(0,1fr)_auto]">
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs text-[hsl(var(--dashboard-muted))]">Vigência do período atual</dt>
               <dd className="mt-1 font-semibold text-[hsl(var(--dashboard-ink))]">{endDate || (planTier === 'free' ? 'Sem vencimento' : 'Não disponível')}</dd>
@@ -244,16 +244,16 @@ export default function PlanAndSubscription({
           </dl>
           <div className="flex flex-wrap gap-2 lg:flex-col lg:items-end">
             {cancellable && (
-              <Button variant="outline" className="min-h-10 rounded-lg border-[hsl(var(--dashboard-border))] text-xs font-medium text-[hsl(var(--dashboard-ink))] hover:bg-[hsl(var(--dashboard-surface))]"
+              <Button variant="outline" className="min-h-11 rounded-lg border-[hsl(var(--dashboard-border))] text-xs font-medium text-[hsl(var(--dashboard-ink))] hover:bg-[hsl(var(--dashboard-surface))]"
                 disabled={portalLoading} onClick={() => void openBillingPortal()}>
                 {portalLoading ? 'Abrindo...' : 'Gerenciar pagamento'}
               </Button>
             )}
             {onOpenPlans && (
-              <Button className="min-h-10 rounded-lg bg-[hsl(var(--dashboard-accent))] text-white text-xs font-medium hover:bg-[hsl(var(--dashboard-accent))/0.9]"
+              <Button className="min-h-11 rounded-lg bg-[hsl(var(--dashboard-accent))] text-white text-xs font-medium hover:bg-[hsl(var(--dashboard-accent))/0.9]"
                 onClick={onOpenPlans}>Ver opções de upgrade</Button>
             )}
-            <Button asChild variant="ghost" className="min-h-10 rounded-lg text-xs font-medium text-[hsl(var(--dashboard-accent))]">
+            <Button asChild variant="ghost" className="min-h-11 rounded-lg text-xs font-medium text-[hsl(var(--dashboard-accent))]">
               <Link href="/pricing">Ver condições comerciais</Link>
             </Button>
           </div>

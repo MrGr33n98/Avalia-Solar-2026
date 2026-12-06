@@ -17,6 +17,7 @@ describe('Buyer commerce capability (Spec 034)', () => {
     expect(nav.reviewerNavItems.map((item) => item.id)).toEqual([
       'dashboard',
       'reviews',
+      'favorites',
       'chat',
       'solutions',
       'achievements',
@@ -32,21 +33,14 @@ describe('Buyer commerce capability (Spec 034)', () => {
       'proposals',
       'chat',
       'reviews',
+      'favorites',
       'solutions',
       'achievements',
       'profile',
     ]);
-    expect(nav.mobileBottomNavItems.map((item) => item.id)).toEqual([
-      'dashboard',
-      'proposals',
-      'chat',
-      'reviews',
-    ]);
-    expect(nav.mobileDrawerItems.map((item) => item.id)).toEqual([
-      'solutions',
-      'achievements',
-      'profile',
-    ]);
+    expect(nav.mobileBottomNavItems.map((item) => item.id)).toEqual(['dashboard', 'chat']);
+    expect(nav.mobileDrawerItems.map((item) => item.id)).toEqual(['proposals', 'reviews', 'favorites', 'solutions', 'achievements', 'profile']);
+    expect([...nav.mobileBottomNavItems, ...nav.mobileDrawerItems].map(item => item.id).sort()).toEqual(nav.reviewerNavItems.map(item => item.id).sort());
   });
 
   it('resolve o item ativo pela query, não só pelo pathname', () => {

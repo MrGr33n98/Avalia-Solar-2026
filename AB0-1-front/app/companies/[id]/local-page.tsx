@@ -18,6 +18,7 @@ import {
 
 import BannerByLocation from '@/components/BannerByLocation';
 import PublicCompanyCard from '@/components/company/PublicCompanyCard';
+import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import AnswerBlock from '@/components/seo/AnswerBlock';
 import LocalDirectAnswerBlock, { computeLocalAggregateStats } from '@/components/seo/LocalDirectAnswerBlock';
 import { type Company, type LocalSolarPageResponse } from '@/lib/api-client';
@@ -287,9 +288,9 @@ function jsonLdFor(data: LocalSolarPageResponse, vertical: string) {
           url: absoluteUrl(`/companies/${company.slug || company.id}`),
           address: {
             '@type': 'PostalAddress',
-            addressLocality: company.city,
-            addressRegion: company.state,
-            addressCountry: 'BR',
+            addressLocality: cleanCityName(company.city),
+            addressRegion: company.state || undefined,
+            addressCountry: resolveCompanyCountryCode(company),
           },
         },
       })),

@@ -1,4 +1,5 @@
 import { fetchApiSafe } from '@/lib/api-client';
+import { fetchApi } from '@/lib/api';
 
 export type InboxMode = 'bot_only' | 'human_manual' | 'hybrid';
 export type InboxStatus = 'active' | 'waiting_agent' | 'in_progress' | 'archived';
@@ -239,6 +240,10 @@ export const inboxApi = {
       }),
       noCache: true,
     }),
+  sendFile: (companyId: number, sessionId: number, file: File, clientMessageId: string) => {
+    const body = new FormData(); body.append('file', file); body.append('content', 'Arquivo anexado: ' + file.name); body.append('client_message_id', clientMessageId);
+    return fetchApi<InboxMessage>(`/inbox/sessions/${sessionId}/messages`, { method: 'POST', body, params: { company_id: companyId }, noCache: true });
+  },
   updateMode: (companyId: number, sessionId: number, mode: InboxMode) =>
     fetchApiSafe<InboxSession>(`inbox/sessions/${sessionId}/mode?company_id=${companyId}`, {
       method: 'PATCH',

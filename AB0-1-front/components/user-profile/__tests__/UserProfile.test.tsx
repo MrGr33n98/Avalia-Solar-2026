@@ -135,6 +135,17 @@ describe('UserProfile Components (Production Hardened — Real Data Only)', () =
       expect(data.equipments).toEqual([]);
     });
 
+    it('preserva o logo canônico da empresa ou marca no equipamento', () => {
+      const [brand, company, legacy] = normalizeSolutions([
+        { id: 1, name: 'Inversor', brand: { name: 'GoodWe', logo_url: '/goodwe.png' } },
+        { id: 2, name: 'Empresa', logo_url: '/company.png' },
+        { id: 3, name: 'Sem vínculo' },
+      ]);
+      expect(brand).toMatchObject({ brandName: 'GoodWe', logo_url: '/goodwe.png' });
+      expect(company.logo_url).toBe('/company.png');
+      expect(legacy.logo_url).toBeNull();
+    });
+
     it('normalizeSolutions filtra soluções desabilitadas e inválidas', () => {
       const raw = [
         { id: 10, name: 'Inversor X', type: 'product', category: 'Inversor', status: 'active', verified: true },
@@ -314,6 +325,15 @@ describe('UserProfile Components (Production Hardened — Real Data Only)', () =
       render(<ProductsIUseTab equipments={null} />);
       expect(screen.getByTestId('products-load-error')).toBeInTheDocument();
       expect(screen.getByText(/Não foi possível carregar seus equipamentos/i)).toBeInTheDocument();
+    });
+
+    it('renderiza o logo oficial e utiliza iniciais quando não há logo', () => {
+      render(<ProductsIUseTab equipments={[
+        { id: '1', name: 'Inversor X', type: 'product', category: 'Inversor', verified: false, status: 'active', brandName: 'GoodWe', logo_url: '/goodwe.png' },
+        { id: '2', name: 'Sem marca', type: 'product', category: 'Inversor', verified: false, status: 'active' },
+      ]} />);
+      expect(screen.getByLabelText('Solução: GoodWe').querySelector('img')).toHaveAttribute('src', expect.stringContaining('goodwe.png'));
+      expect(screen.getByLabelText('Solução: Sem marca')).toHaveTextContent('SM');
     });
 
     it('lista equipamentos reais com status e categoria', () => {

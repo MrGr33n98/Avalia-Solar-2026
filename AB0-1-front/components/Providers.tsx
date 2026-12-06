@@ -38,6 +38,7 @@ import { RouteVitalsReporter } from '@/components/performance/RouteVitalsReporte
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isBlogIndex = pathname === '/blog' || pathname === '/blog/';
   const isAppSurface = Boolean(
     pathname?.startsWith('/chat') || pathname?.startsWith('/review-dashboard')
   );
@@ -212,6 +213,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
               {!isAppSurface && <CookieConsent />}
               {isFeatureFlagEnabled('CHAT') &&
                 !isAppSurface &&
+                !isBlogIndex &&
                 hasCookieDecision &&
                 (pathname?.startsWith('/dashboard') ? <MobiVoltSuccessWidget /> : <ChatWidget />)}
             </LocationProvider>

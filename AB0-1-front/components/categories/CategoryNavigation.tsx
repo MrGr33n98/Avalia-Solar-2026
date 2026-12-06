@@ -1,46 +1,51 @@
+'use client';
+
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { CATEGORY_NAVIGATION_COPY } from '@/lib/i18n/category-navigation-copy';
+import type { CategoryNavCapability } from '@/lib/seo/category-schema';
 
-export interface CategoryNavigationItem {
-  label: string;
-  href: string;
-}
-
-const MOBILE_LABELS: Record<string, string> = {
-  Empresas: 'Empresas',
-  'Sobre a categoria': 'Sobre',
-  'Dúvidas frequentes': 'FAQ',
-  'Tipos de soluções': 'Soluções',
-  'Comparar soluções': 'Comparar',
-  'Empresas para seu projeto': 'Projeto',
-};
+export type CategoryNavigationItem = CategoryNavCapability;
 
 export default function CategoryNavigation({ items, activeHref }: { items: CategoryNavigationItem[]; activeHref?: string }) {
+  const { enabled, locale } = useLocale();
+  const copy = CATEGORY_NAVIGATION_COPY[enabled ? locale : 'pt-BR'];
+
   return (
     <nav
-      aria-label="Navegação da categoria"
+      aria-label={copy.navigation}
       data-testid="category-navigation"
-      className="no-scrollbar mx-auto flex max-w-[1280px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-4 py-1 sm:px-6 md:snap-none md:gap-2 md:py-3"
+      className="no-scrollbar mx-auto flex w-full min-w-0 max-w-[1280px] gap-1.5 overflow-x-auto px-4 sm:px-6 md:gap-2"
     >
-      {items.map(({ label, href }) => (
-        <Link
-          key={href}
-          href={href}
-          aria-label={label}
-          aria-current={href === activeHref ? 'page' : undefined}
-          className={cn(
-            "flex h-11 min-h-11 basis-[calc(33.333%_-_4px)] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-lg border px-1.5 py-1 text-center text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 md:h-auto md:min-h-11 md:basis-auto md:rounded-xl md:px-4 md:py-2 md:text-sm",
-            href === activeHref
-              ? "border-blue-900 bg-blue-900 text-white md:border-slate-200 md:bg-white md:text-slate-700"
-              : "border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700"
-          )}
-        >
-          <span aria-hidden="true" className="md:hidden">
-            {MOBILE_LABELS[label] || label}
-          </span>
-          <span className="hidden md:inline">{label}</span>
-        </Link>
-      ))}
+      {items.map(({ id, href }) => {
+        const [shortLabel, fullLabel] = copy.labels[id];
+        const active = href === activeHref;
+
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-label={fullLabel}
+            aria-current={active ? 'page' : undefined}
+            className="flex h-11 min-h-11 min-w-11 w-auto basis-auto shrink-0 items-center justify-center whitespace-nowrap rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+          >
+            <span
+              aria-hidden="true"
+              data-testid="category-navigation-surface"
+              className={cn(
+                'flex h-9 min-w-11 items-center justify-center rounded-lg border px-3 text-center text-[13px] font-semibold leading-tight motion-safe:transition-colors md:px-3.5',
+                active
+                  ? 'border-blue-900 bg-blue-900 text-white'
+                  : 'border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700'
+              )}
+            >
+              <span className="md:hidden">{shortLabel}</span>
+              <span className="hidden md:inline">{fullLabel}</span>
+            </span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

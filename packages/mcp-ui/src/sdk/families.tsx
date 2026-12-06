@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { sanitizeExternalHttpsUrl } from '../bridge/capabilities';
 import { useHostBridge } from '../bridge/host-adapter';
-import {
-  computeCohortBestDelta,
-  type CompanyIdentity,
-  type IntelligenceMetric,
-  type MetricStatus,
+import type {
+  CompanyIdentity,
+  IntelligenceMetric,
+  MetricStatus,
 } from './contracts';
+import { computeCohortBestDelta } from './domain';
 import { ASCompanyAvatar, ASMetricTile, ASNumericValue } from './primitives';
 
 /**
@@ -115,9 +115,12 @@ export const ComparisonMatrixView: React.FC<{
                   data-num="true"
                   aria-current={focalCompanyId === company.company_id ? 'true' : undefined}
                 >
-                  <div className="as-sdk-row" style={{ justifyContent: 'flex-end', gap: '6px' }}>
-                    <ASCompanyAvatar company={company} size={24} decorative />
-                    <span title={company.name} style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div
+                    className="as-sdk-row"
+                    style={{ justifyContent: 'flex-end', gap: '8px', minWidth: '140px' }}
+                  >
+                    <ASCompanyAvatar company={company} size={32} decorative />
+                    <span className="as-name" title={company.name} style={{ maxWidth: '160px', textAlign: 'left' }}>
                       {company.name}
                     </span>
                   </div>
@@ -187,6 +190,40 @@ export interface MatrixPoint {
   summary?: string;
 }
 
+function clampPct(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, value));
+}
+
+/** Encurta por palavra inteira, com reticências; nunca corta no meio da palavra. */
+export function truncateWords(text: string, maxChars: number): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= maxChars) return clean;
+  const words = clean.split(' ');
+  let out = '';
+  for (const word of words) {
+    const next = out ? `${out} ${word}` : word;
+    if (next.length > maxChars - 1) break;
+    out = next;
+  }
+  return `${out || clean.slice(0, maxChars - 1)}…`;
+}
+
+// Rótulo do ponto selecionado: à direita do ponto, ou à esquerda perto da borda.
+function labelX(pt: MatrixPoint): number {
+  const cx = 40 + (clampPct(pt.x) / 100) * 300;
+  return cx > 240 ? cx - 12 : cx + 12;
+}
+
+function labelAnchor(pt: MatrixPoint): 'start' | 'end' {
+  return 40 + (clampPct(pt.x) / 100) * 300 > 240 ? 'end' : 'start';
+}
+
+function labelY(pt: MatrixPoint): number {
+  const cy = 184 - (clampPct(pt.y) / 100) * 168;
+  return Math.max(30, Math.min(178, cy + 4));
+}
+
 export const MatrixPlotView: React.FC<{
   xAxisLabel: string;
   yAxisLabel: string;
@@ -198,6 +235,9 @@ export const MatrixPlotView: React.FC<{
   const ineligiblePoints = points.filter((p) => !p.eligible || p.x === null || p.y === null);
   const [selectedId, setSelectedId] = useState<string>(eligiblePoints[0]?.id ?? '');
   const selected = points.find((p) => p.id === selectedId) ?? eligiblePoints[0] ?? null;
+  const selectedPoint = selected && eligiblePoints.includes(selected) ? selected : null;
+  const xMidPct = clampPct(xMid);
+  const yMidPct = clampPct(yMid);
 
   return (
     <div className="as-sdk-stack" data-layout-family="matrix">
@@ -210,68 +250,62 @@ export const MatrixPlotView: React.FC<{
         >
           <rect x="40" y="16" width="300" height="168" fill="var(--as-bg)" stroke="var(--as-border)" />
           <line
-            x1={40 + (xMid / 100) * 300}
+            x1={40 + (xMidPct / 100) * 300}
             y1="16"
-            x2={40 + (xMid / 100) * 300}
+            x2={40 + (xMidPct / 100) * 300}
             y2="184"
             stroke="var(--as-border)"
             strokeDasharray="4 4"
           />
           <line
             x1="40"
-            y1={184 - (yMid / 100) * 168}
+            y1={184 - (yMidPct / 100) * 168}
             x2="340"
-            y2={184 - (yMid / 100) * 168}
+            y2={184 - (yMidPct / 100) * 168}
             stroke="var(--as-border)"
             strokeDasharray="4 4"
           />
-          {eligiblePoints.map((pt, idx) => {
-            const cx = 40 + (Math.max(0, Math.min(100, pt.x ?? 0)) / 100) * 300;
-            const cy = 184 - (Math.max(0, Math.min(100, pt.y ?? 0)) / 100) * 168;
-            const offset = idx % 2 === 0 ? -12 : 14;
+          {eligiblePoints.map((pt) => {
+            const cx = 40 + (clampPct(pt.x) / 100) * 300;
+            const cy = 184 - (clampPct(pt.y) / 100) * 168;
             const isSelected = selected?.id === pt.id;
             return (
-              <g
-                key={pt.id}
-                onClick={() => setSelectedId(pt.id)}
-                style={{ cursor: 'pointer' }}
-              >
-                <line
-                  x1={cx}
-                  y1={cy}
-                  x2={cx}
-                  y2={cy + offset * 0.7}
-                  stroke="var(--as-border)"
-                  strokeWidth="1"
-                />
+              <g key={pt.id} onClick={() => setSelectedId(pt.id)} style={{ cursor: 'pointer' }}>
+                <title>{pt.label}</title>
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={isSelected ? 7 : 5}
+                  r={isSelected ? 8 : 6}
                   fill={isSelected ? 'var(--as-brand-primary)' : 'var(--as-brand-green)'}
                   stroke="#ffffff"
                   strokeWidth="1.5"
                 />
-                <text
-                  x={cx}
-                  y={cy + offset}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fill="var(--as-text)"
-                >
-                  {pt.label.slice(0, 14)}
-                </text>
               </g>
             );
           })}
-          <text x="190" y="206" textAnchor="middle" fontSize="11" fill="var(--as-text-muted)">
+          {selectedPoint ? (
+            <text
+              x={labelX(selectedPoint)}
+              y={labelY(selectedPoint)}
+              textAnchor={labelAnchor(selectedPoint)}
+              fontSize="13"
+              fontWeight="600"
+              fill="var(--as-text)"
+              stroke="var(--as-bg)"
+              strokeWidth="3"
+              paintOrder="stroke"
+            >
+              {truncateWords(selectedPoint.label, 22)}
+            </text>
+          ) : null}
+          <text x="190" y="206" textAnchor="middle" fontSize="12" fill="var(--as-text-muted)">
             {xAxisLabel}
           </text>
           <text
             x="16"
             y="100"
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12"
             fill="var(--as-text-muted)"
             transform="rotate(-90 16 100)"
           >
@@ -284,13 +318,13 @@ export const MatrixPlotView: React.FC<{
             <button
               key={pt.id}
               type="button"
-              className="as-sdk-btn"
+              className="as-sdk-btn as-sdk-btn-content"
               aria-pressed={selected?.id === pt.id}
+              title={pt.summary || undefined}
               onClick={() => setSelectedId(pt.id)}
             >
-              {pt.company ? <ASCompanyAvatar company={pt.company} size={24} decorative /> : null}
-              <span>{pt.label}</span>
-              <ASNumericValue value={pt.x} unit="score" />
+              {pt.company ? <ASCompanyAvatar company={pt.company} size={32} decorative /> : null}
+              <span className="as-name">{pt.label}</span>
             </button>
           ))}
         </div>
@@ -303,21 +337,23 @@ export const MatrixPlotView: React.FC<{
               {selected.company ? (
                 <ASCompanyAvatar company={selected.company} size={32} decorative />
               ) : null}
-              <strong>{selected.label}</strong>
+              <strong className="as-name">{selected.label}</strong>
               {selected.quadrantLabel ? (
                 <span className="as-sdk-pill" data-tone="accent">
                   {selected.quadrantLabel}
                 </span>
               ) : null}
             </div>
-            <div className="as-sdk-row" style={{ gap: '12px' }}>
-              <span className="as-sdk-meta">
-                {xAxisLabel}: <ASNumericValue value={selected.x} unit="score" />
-              </span>
-              <span className="as-sdk-meta">
-                {yAxisLabel}: <ASNumericValue value={selected.y} unit="score" />
-              </span>
-            </div>
+            {selected.summary ? null : (
+              <div className="as-sdk-row" style={{ gap: '12px' }}>
+                <span className="as-sdk-meta">
+                  {xAxisLabel}: <ASNumericValue value={selected.x} unit="score" />
+                </span>
+                <span className="as-sdk-meta">
+                  {yAxisLabel}: <ASNumericValue value={selected.y} unit="score" />
+                </span>
+              </div>
+            )}
           </div>
           {selected.summary ? <p className="as-sdk-meta">{selected.summary}</p> : null}
         </div>
@@ -358,7 +394,7 @@ export const RadarBenchmarkView: React.FC<{
         <div className="as-sdk-row as-sdk-wrap" style={{ gap: '10px' }}>
           {series.map((s) => (
             <span key={s.company.company_id} className="as-sdk-pill">
-              <ASCompanyAvatar company={s.company} size={24} decorative />
+              <ASCompanyAvatar company={s.company} size={32} decorative />
               <span>{s.company.name}</span>
             </span>
           ))}
@@ -398,10 +434,11 @@ export const RadarBenchmarkView: React.FC<{
                     x={lx}
                     y={ly}
                     textAnchor="middle"
-                    fontSize="10"
+                    fontSize="12"
                     fill="var(--as-text-muted)"
                   >
-                    {dim.label.slice(0, 12)}
+                    <title>{dim.label}</title>
+                    {truncateWords(dim.label, 16)}
                   </text>
                 </g>
               );
@@ -513,7 +550,7 @@ export const RankingBarsView: React.FC<{
           <div key={item.id} className="as-sdk-card as-sdk-stack" style={{ gap: '6px' }}>
             <div className="as-sdk-row as-sdk-between">
               <div className="as-sdk-row" style={{ minWidth: 0 }}>
-                {item.company ? <ASCompanyAvatar company={item.company} size={24} decorative /> : null}
+                {item.company ? <ASCompanyAvatar company={item.company} size={32} decorative /> : null}
                 <span style={{ fontWeight: 500 }}>{item.label}</span>
               </div>
               <ASNumericValue

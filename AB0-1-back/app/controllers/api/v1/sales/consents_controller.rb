@@ -2,6 +2,7 @@ module Api
   module V1
     module Sales
       class ConsentsController < BaseController
+        sales_access_policy
         def index
           contact = current_tenant_scope.contacts.find(params[:contact_id])
           consents = ::Sales::Consent.where(contact_id: contact.id).order(created_at: :desc)

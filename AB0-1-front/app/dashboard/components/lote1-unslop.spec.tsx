@@ -113,8 +113,10 @@ describe('Lote 1: ReviewsManagement Unslop & Astryx Tokens', () => {
 
     render(<ReviewsManagement companyId="372" />);
 
-    const heading = await screen.findByText('O que seus clientes estão dizendo');
+    const heading = await screen.findByRole('heading', { name: 'Avaliações' });
     expect(heading).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Avaliações' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Coletar avaliações' })).toHaveAttribute('href', '/dashboard?tab=review-forms');
 
     // Verify accessible screen reader table for monthly trend
     const srTable = screen.getByText('Evolução mensal de avaliações e nota média');

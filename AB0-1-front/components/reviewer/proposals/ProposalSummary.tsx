@@ -4,6 +4,7 @@ import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
+import { ProposalPdfViewer, type ProposalPdfSource } from '@/components/proposals/ProposalPdfViewer';
 import {
   ArrowDownToLine,
   Calendar,
@@ -14,6 +15,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Eye,
   FileCheck,
   FileCode,
   FileSpreadsheet,
@@ -219,6 +221,7 @@ export function ProposalSummary({
     else setLocalTab(next);
   };
   const [activeImgIndex, setActiveImgIndex] = useState(0);
+  const [pdfSource, setPdfSource] = useState<ProposalPdfSource | null>(null);
   // Acompanhamento só existe com proposta aceita ou projeto criado pelo backend (G-PRO-07).
   const hasProjectTracking = proposal.status === 'accepted' || Boolean(proposal.project);
 
@@ -247,6 +250,7 @@ export function ProposalSummary({
   const proposalDocuments = (proposal.version?.documents || []).map((document) => ({
     ...document,
     name: document.filename,
+    previewUrl: marketplaceProposalsApi.documentDownloadUrl(proposal.id, proposal.version!.id, document.id, true),
     size: `${(document.byte_size / 1024 / 1024).toFixed(1)} MB`,
     href: marketplaceProposalsApi.documentDownloadUrl(
       proposal.id,
@@ -893,6 +897,7 @@ export function ProposalSummary({
                             <p className="text-[10px] text-muted-foreground">{doc.size}</p>
                           </div>
                         </div>
+                        <button type="button" aria-label={`Visualizar ${doc.name}`} onClick={() => setPdfSource({ filename: doc.name, previewUrl: doc.previewUrl, downloadUrl: doc.href, proposalPath: `/review-dashboard/proposals?proposal=${proposal.id}` })} className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-primary focus-visible:ring-2 focus-visible:ring-ring"><Eye className="h-4 w-4" aria-hidden="true" /></button>
                         <Button
                           asChild
                           variant="ghost"
@@ -1199,6 +1204,7 @@ export function ProposalSummary({
                         <p className="text-[11px] text-muted-foreground">{doc.size}</p>
                       </div>
                     </div>
+                    <button type="button" aria-label={`Visualizar ${doc.name}`} onClick={() => setPdfSource({ filename: doc.name, previewUrl: doc.previewUrl, downloadUrl: doc.href, proposalPath: `/review-dashboard/proposals?proposal=${proposal.id}` })} className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-primary focus-visible:ring-2 focus-visible:ring-ring"><Eye className="h-4 w-4" aria-hidden="true" /></button>
                     <Button
                       asChild
                       variant="outline"
@@ -1397,6 +1403,7 @@ export function ProposalSummary({
           )}
         </div>
       </div>
+      <ProposalPdfViewer source={pdfSource} onClose={() => setPdfSource(null)} />
     </div>
   );
 }

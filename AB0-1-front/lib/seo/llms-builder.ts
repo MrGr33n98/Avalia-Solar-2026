@@ -62,7 +62,7 @@ export function buildLlmsTxt(summary: AeoSummaryData | null): string {
   return [
     '# Avalia Solar',
     '',
-    '> Diretório independente e plataforma de comparação de empresas de energia solar no Brasil.',
+    '> Marketplace e diretório empresarial independente de energia solar, armazenamento de energia e mobilidade elétrica no Brasil.',
     '',
     '## Dados Verificados da Plataforma',
     ...metricsLines,
@@ -86,6 +86,8 @@ export function buildLlmsTxt(summary: AeoSummaryData | null): string {
     '',
     '## Documentação Completa para LLMs',
     `- Lista expandida de categorias e páginas locais indexáveis: ${SITE.url}/llms-full.txt`,
+    '',
+    "## MCP and agent integration\n- [MCP documentation](https://www.avaliasolar.com.br/mcp): conexão remota, autorização e limites.\n- [Developer portal](https://www.avaliasolar.com.br/developers): recursos para integração.\n- [Public baseline tool catalog](https://www.avaliasolar.com.br/developers/mcp/tools): ferramentas básicas de consulta.\n- [Machine-readable catalog](https://www.avaliasolar.com.br/mcp-tools.json): referência, não uma verificação de disponibilidade.\n- [Registry manifest candidate](https://www.avaliasolar.com.br/mcp-server.json): manifesto de referência.\n- [Extended agent documentation](https://www.avaliasolar.com.br/llms-full.txt): capacidades e regras de interpretação.\n\nEndpoint de referência / reference endpoint: https://api.avaliasolar.com.br/mcp\nTransport: Streamable HTTP. OAuth 2.1; scope mcp:public:read.\nDisponibilidade depende de homologação, implantação e autorização. Use tools/list autenticado como fonte de verdade para ferramentas e schemas habilitados. A documentação não comprova publicação em diretórios externos.\n\n## Reliability and policies\n- Distinguish declared information, platform verification and approved reviews.\n- Missing ratings are unknown, not zero. Headquarters does not prove service coverage.\n- Cite canonical company profile URLs; respect data_as_of and limitations.\n- [Privacy](https://www.avaliasolar.com.br/privacy)\n- [Terms](https://www.avaliasolar.com.br/terms)\n- [Contact](https://www.avaliasolar.com.br/contact)",
     '',
     '## Institucional',
     `- Contato: ${SITE.url}/contact`,
@@ -136,5 +138,7 @@ export function buildLlmsFullTxt(summary: AeoSummaryData | null): string {
     '',
     '## Páginas Locais por Capital',
     ...capitalLines,
+    '',
+    "## Remote MCP\nServer URL: https://api.avaliasolar.com.br/mcp\nTransport: Streamable HTTP. Authentication: OAuth 2.1 with PKCE S256, scope mcp:public:read, free Avalia Solar account. Clients register automatically through dynamic client registration (RFC 7591) at https://api.avaliasolar.com.br/oauth/register; redirect URIs must be HTTPS or loopback HTTP.\nDiscover OAuth metadata from the server's authorization challenge or https://api.avaliasolar.com.br/.well-known/oauth-protected-resource; use initialize, notifications/initialized and tools/list according to the negotiated protocol. Treat the authenticated tools/list response as the source of truth for enabled tools and schemas. Rate limits apply (HTTP 429 with Retry-After); do not bypass authentication or quotas.\nConnect: Claude (Settings → Connectors → Add custom connector), Claude Code (`claude mcp add --transport http avalia-solar https://api.avaliasolar.com.br/mcp`), ChatGPT developer mode, or any MCP client with OAuth and dynamic registration. Full guide: https://www.avaliasolar.com.br/mcp\n\n## Baseline capabilities\n- list_integrators: Lista empresas ativas por nome, categoria ou sede; cidade da sede não implica atendimento local.\n- show_integrator_profile: Exibe apenas dados públicos de empresa ativa com cobertura identificada como declarada.\n- list_solar_categories: Consulta a taxonomia de categorias ativas, incluindo hierarquia quando disponível.\n- get_integrator_reputation: Agrega somente avaliações aprovadas; sem avaliações a média deve ser nula, não zero.\n- compare_integrators: Compara 2 a 3 empresas ativas por critérios públicos, sem declarar vencedor absoluto.\n\n## Data interpretation\n- Headquarters does not prove service coverage; distinguish declared coverage.\n- Distinguish company-declared data, platform verification, approved reviews and derived data.\n- A missing rating is unknown, never zero; do not invent ratings, prices, certifications or addresses.\n- Comparison is not an absolute recommendation. Cite canonical profile URLs and data_as_of where available.\n- No private CRM, buyer intent, personal leads or administration access.\n- Optional tools depend on release flags; do not infer support from documentation.",
   ].join('\n');
 }

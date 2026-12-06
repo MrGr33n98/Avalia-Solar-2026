@@ -234,13 +234,16 @@ export function UserProfileContent() {
   );
 
   const handleAddEquipment = useCallback(
-    async (solution: { name: string; type: string; category: string; companyId?: string }) => {
+    async (solution: { name: string; type: string; category: string; companyId?: string; brand_id?: number; product_id?: number; usage_context?: string }) => {
       try {
         const created = await reviewerSolutionsApi.create({
           name: solution.name,
           solution_type: solution.type,
           category: solution.category,
           company_id: solution.companyId,
+          brand_id: solution.brand_id,
+          product_id: solution.product_id,
+          usage_context: solution.usage_context,
         });
         const [item] = normalizeSolutions([created]);
         if (item) {

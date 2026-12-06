@@ -40,6 +40,8 @@ Rails.application.routes.draw do
   get '/.well-known/oauth-protected-resource/mcp', to: 'api/v1/mcp/remote_transport#resource_metadata'
   get '/.well-known/oauth-protected-resource/mcp/private', to: 'api/v1/mcp/private_transport#resource_metadata'
   get '/.well-known/oauth-authorization-server', to: 'api/v1/mcp/oauth_metadata#show'
+  # RFC 7591 (MCP público): ativo apenas com MCP_OAUTH_DCR_ENABLED=true.
+  post '/oauth/register', to: 'api/oauth/registrations#create'
   get '/.well-known/openid-configuration', to: 'api/v1/mcp/oauth_metadata#show'
 
   # PR-MCP-02: feature-gated MCP Streamable HTTP transport PREVIEW.
@@ -257,7 +259,9 @@ Rails.application.routes.draw do
           get :board, to: 'sales/pipelines/boards#show', on: :member
         end
         get 'pipelines/board', to: 'sales/pipelines/boards#show'
-        resources :whatsapp_threads, only: %i[index show], controller: 'sales/whatsapp_threads'
+        resources :whatsapp_threads, only: %i[index show], controller: 'sales/whatsapp_threads' do
+          post :messages, on: :member, action: :create_message
+        end
         resources :founder_inbox, only: %i[index update], controller: 'sales/founder_inbox' do
           collection { post :refresh }
           member do

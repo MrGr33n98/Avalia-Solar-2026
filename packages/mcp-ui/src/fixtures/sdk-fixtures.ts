@@ -32,12 +32,14 @@ export const FIXTURE_META: IntelligenceEnvelopeMeta = {
   execution_enabled: false,
 };
 
+// Logos de teste cobrem os três casos reais: horizontal 4:1, quadrada e sem logo (iniciais).
+// O domínio .test não resolve: os testes E2E respondem essas URLs com SVGs locais.
 export const FIXTURE_COMPANIES: CompanyIdentity[] = [
   {
     company_id: 101,
     name: 'Solar Alfa Engenharia',
     slug: 'solar-alfa',
-    logo_url: null,
+    logo_url: 'https://logos.avaliasolar.test/solar-alfa-horizontal.svg',
     profile_url: 'https://www.avaliasolar.com.br/companies/solar-alfa',
     verification_state: 'platform_verified',
   },
@@ -45,7 +47,7 @@ export const FIXTURE_COMPANIES: CompanyIdentity[] = [
     company_id: 102,
     name: 'Helios Energia Sul',
     slug: 'helios-energia-sul',
-    logo_url: null,
+    logo_url: 'https://logos.avaliasolar.test/helios-quadrada.svg',
     profile_url: 'https://www.avaliasolar.com.br/companies/helios-energia-sul',
     verification_state: 'platform_verified',
   },

@@ -133,15 +133,15 @@ export function ProposalCompactCard({
 
   return (
     <article
-      data-testid="buyer-proposal-card" className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-left shadow-none transition-colors hover:border-slate-300 sm:p-4"
+      data-testid="buyer-proposal-card" className="flex min-w-0 flex-col justify-between rounded-lg border border-slate-200 bg-white p-2.5 text-left shadow-none transition-colors hover:border-slate-300 sm:p-3"
       aria-labelledby={`prop-title-${proposal.id}`}
     >
       <div>
         {/* ── TOPO: LOGO + NOME/VERIFICAÇÃO/RATING + STATUS PILL ── */}
-        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2">
-          <div className="flex min-w-0 flex-[1_1_180px] items-start gap-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+          <div className="flex min-w-0 flex-[1_1_180px] items-start gap-2">
             {/* Logo Quadrada Arredondada (48x48) */}
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1 sm:h-11 sm:w-11">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1 sm:h-10 sm:w-10">
               <CompactCompanyAvatar proposal={proposal} />
             </div>
 
@@ -229,13 +229,13 @@ export function ProposalCompactCard({
 
         {/* ── GRID TÉCNICO DE 3 COLUNAS LADO A LADO (Zero quebra) ── */}
         {isSentOrReady && (
-          <div className="mt-2 grid min-h-12 grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/70 p-2">
+          <div className="mt-2 grid min-h-12 grid-cols-3 divide-x divide-slate-200 rounded-md border border-slate-200 bg-slate-50/70 px-1.5 py-1">
             <div className="px-1.5 first:pl-0.5">
               <div className="flex items-center gap-1 text-[10px] text-slate-500">
                 <Zap className="w-3 h-3 text-slate-400 shrink-0" />
                 <span className="truncate">Potência</span>
               </div>
-              <p className="text-xs font-bold text-slate-900 mt-0.5 truncate">
+              <p className="text-xs font-bold text-slate-900 mt-0.5 [overflow-wrap:anywhere]">
                 {formattedPower || 'A definir'}
               </p>
             </div>
@@ -245,7 +245,7 @@ export function ProposalCompactCard({
                 <ShieldCheck className="w-3 h-3 text-slate-400 shrink-0" />
                 <span className="truncate">Garantia</span>
               </div>
-              <p className="text-xs font-bold text-slate-900 mt-0.5 truncate">
+              <p className="text-xs font-bold text-slate-900 mt-0.5 [overflow-wrap:anywhere]">
                 {formatWarrantyTerm(getProposalRawTerm(proposal, ['warranty', 'garantia'])) || 'A definir'}
               </p>
             </div>
@@ -255,7 +255,7 @@ export function ProposalCompactCard({
                 <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                 <span className="truncate">Prazo</span>
               </div>
-              <p className="text-xs font-bold text-slate-900 mt-0.5 truncate">
+              <p className="text-xs font-bold text-slate-900 mt-0.5 [overflow-wrap:anywhere]">
                 {formatDeadlineTerm(getProposalRawTerm(proposal, ['installation_deadline', 'installation_time', 'prazo'])) || 'A definir'}
               </p>
             </div>
@@ -270,7 +270,7 @@ export function ProposalCompactCard({
       </div>
 
       {/* ── BASE: 2 BOTÕES DE ALTA ERGONOMIA (Ver proposta / Escolher empresa) ── */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
         {/* 1. Ver proposta (secundário, à esquerda) */}
         <Button
           type="button"

@@ -5,6 +5,7 @@ module Api
     module Sales
       module Ai
         class GenerationsController < BaseController
+          sales_access_policy
           # POST /api/v1/sales/ai/generations
           def create
             company_id = current_company_id

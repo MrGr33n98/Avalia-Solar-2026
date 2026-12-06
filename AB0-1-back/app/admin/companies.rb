@@ -90,7 +90,7 @@ ActiveAdmin.register Company do
   permit_params do
     permitted = [
       :name, :slug, :website, :phone, :address,
-      :state, :city, :banner, :logo, :verified_badge, :featured, :verified,
+      :state, :city, :country_code, :banner, :logo, :verified_badge, :featured, :verified,
       :priority_score, :sponsored, :segment, :primary_category_id,
       :cnpj, :email, :whatsapp,
       :working_hours, :payment_methods,
@@ -271,6 +271,10 @@ ActiveAdmin.register Company do
       f.input :phone_alt
       f.input :whatsapp
       f.input :address
+      f.input :country_code,
+              label: 'País (ISO alpha-2)',
+              hint: 'Código ISO 3166-1 alpha-2 (ex: BR, US, NL, DE, CN)',
+              input_html: { maxlength: 2, value: f.object.country_code.presence || 'BR' }
       f.input :state,
               label: 'Estado',
               as: :select,

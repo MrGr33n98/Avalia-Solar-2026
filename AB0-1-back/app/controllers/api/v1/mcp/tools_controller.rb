@@ -141,7 +141,8 @@ module Api
         def current_user
           return @mcp_current_user if defined?(@mcp_current_user)
 
-          @mcp_current_user = super || authenticated_sales_api_key&.user
+          @mcp_session_user = super
+          @mcp_current_user = @mcp_session_user || authenticated_sales_api_key&.user
         end
 
         def authenticated_sales_api_key
@@ -172,10 +173,22 @@ module Api
         def authorize_access!(access)
           return if access == :public
           raise ::Mcp::Error.new(code: 'authentication_required', message: 'Autenticação obrigatória.', status: :unauthorized) unless current_user
+          enforce_api_key_scope!(access)
           return if current_user.admin?
           return if access == :company && current_user.company_user? && current_user.active_company_members.exists?
 
           raise ::Mcp::Error.new(code: 'forbidden', message: 'Você não tem permissão para executar esta tool.', status: :forbidden)
+        end
+
+        # Chamada autenticada só por chave de API: a chave precisa do escopo da tool.
+        def enforce_api_key_scope!(access)
+          return if @mcp_session_user.present?
+
+          key = authenticated_sales_api_key
+          return unless key
+          return if key.allows_access?(access)
+
+          raise ::Mcp::Error.new(code: 'insufficient_scope', message: 'A chave de API não tem escopo para esta tool.', status: :forbidden)
         end
 
         def enforce_rate_limit!(tool_name)
