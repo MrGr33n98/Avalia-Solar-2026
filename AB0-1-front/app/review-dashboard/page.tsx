@@ -2,13 +2,14 @@
 
 import { useDashboardCopy } from '@/components/i18n/useDashboardCopy';
 import { useEffect, useMemo } from 'react';
+import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Check, Circle, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDashboardContext, type ReviewDashboardSummary } from './DashboardLayoutClient';
 import { track } from '@/lib/analytics/lazy';
 import type { Review } from '@/lib/api';
-import { formatRating, formatReviewDate, getReviewStatus } from '@/lib/review-status';
+import { formatRating, formatReviewDate, getReviewStatus, reviewToneClasses } from '@/lib/review-status';
 import { ReviewCompanyAvatar } from '@/components/review-dashboard/ReviewCompanyAvatar';
 import { ReviewerPageHeader } from '@/components/review-dashboard/layout/ReviewerPageHeader';
 import { Panel } from '@/components/review-dashboard/ui/Panel';
@@ -24,9 +25,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const numberFormat = new Intl.NumberFormat('pt-BR');
 
 const primaryLink =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 const secondaryLink =
-  'inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 const textLink = 'text-sm font-semibold text-primary hover:underline underline-offset-4';
 
 function formatCount(value?: number | null) {
@@ -209,17 +210,17 @@ export default function ReviewerOverviewPage() {
     : 'Acompanhe suas avaliações.';
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 pb-8 sm:space-y-5">
+    <div className="mx-auto w-full max-w-6xl space-y-3 pb-3 sm:space-y-5">
       <ReviewerPageHeader
         eyebrow="Central de avaliações"
         title={title}
         description="Veja o status, acompanhe a moderação e compartilhe experiências reais."
         action={
           <>
-            <Link href="/review-dashboard/reviews" className={secondaryLink}>
+            <Link href="/review-dashboard/reviews" className={`${secondaryLink} max-lg:hidden`}>
               {t('Minhas avaliações')}
             </Link>
-            <Link href="/companies" className={primaryLink}>
+            <Link href="/companies" className={`${primaryLink} max-lg:hidden`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('Avaliar empresa')}
             </Link>
@@ -243,12 +244,30 @@ export default function ReviewerOverviewPage() {
         </div>
       )}
 
+      {firstRejected && (
+        <Panel tone="primary" aria-label={t('Próxima melhor ação')} bodyClassName="flex flex-wrap items-center justify-between gap-2 p-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-danger">{t(nextAction.eyebrow)}</p>
+            <h2 className="text-sm font-semibold text-foreground">{t(nextAction.title)}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t(nextAction.description)}</p>
+          </div>
+          <Link href={nextAction.href} className={primaryLink}>{t(nextAction.cta)}</Link>
+        </Panel>
+      )}
+
+      <Link href="/companies" className={`${primaryLink} w-full lg:hidden`}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        {t('Avaliar empresa')}
+      </Link>
+
       <section
         aria-label={t('Métricas')}
-        className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4"
+        data-testid="reviewer-metrics"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/50 min-[390px]:grid-cols-4"
       >
         <StatCard
-          label="Publicadas"
+          compact
+          label={t("Publicadas")}
           value={formatCount(overview.published)}
           hint={
             last30 > 0 ? `${last30} ${last30 === 1 ? 'enviada' : 'enviadas'} em 30 dias` : undefined
@@ -260,7 +279,8 @@ export default function ReviewerOverviewPage() {
           loading={loadingCounts}
         />
         <StatCard
-          label="Em análise"
+          compact
+          label={t("Em análise")}
           value={formatCount(overview.pending)}
           hint={
             overview.rejected > 0
@@ -274,21 +294,23 @@ export default function ReviewerOverviewPage() {
           loading={loadingCounts}
         />
         <StatCard
-          label="Leituras"
+          compact
+          label={t("Leituras")}
           value={formatCount(impact?.impacted_people)}
           hint="Das avaliações publicadas"
           loading={summaryLoading}
         />
         <StatCard
-          label="Votos úteis"
+          compact
+          label={t("Votos úteis")}
           value={formatCount(impact?.helpful_votes)}
           hint="Marcações de “útil”"
           loading={summaryLoading}
         />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
-        <div className="min-w-0 space-y-4 sm:space-y-5">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
+        <div className="min-w-0 space-y-3 sm:space-y-5">
           <Panel
             flush
             title={t('Avaliações recentes')}
@@ -317,7 +339,7 @@ export default function ReviewerOverviewPage() {
                     <li key={review.id}>
                       <Link
                         href={'/review-dashboard/reviews?review=' + review.id}
-                        className="flex min-h-[60px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                        className="flex min-h-[56px] items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none sm:gap-3 sm:px-4"
                       >
                         <ReviewCompanyAvatar name={companyName} logoUrl={companyLogo} size="sm" />
                         <span className="min-w-0 flex-1">
@@ -332,7 +354,10 @@ export default function ReviewerOverviewPage() {
                             {formatRating(review.rating)} · {formatReviewDate(review.created_at)}
                           </span>
                         </span>
-                        <ReviewStatusSteps status={review.status} className="shrink-0" />
+                        <span className={cn("max-w-[40%] rounded-md border px-1.5 py-1 text-xs font-medium lg:hidden", reviewToneClasses[getReviewStatus(review.status).tone])}>
+                          {t(getReviewStatus(review.status).label)}
+                        </span>
+                        <ReviewStatusSteps status={review.status} className="hidden shrink-0 lg:flex" />
                       </Link>
                     </li>
                   );
@@ -360,8 +385,8 @@ export default function ReviewerOverviewPage() {
           )}
         </div>
 
-        <div className="min-w-0 space-y-4 sm:space-y-5">
-          <Panel tone="primary" aria-label={t('Próxima melhor ação')}>
+        <div className="min-w-0 space-y-3 sm:space-y-5">
+          {!firstRejected && <Panel tone="primary" aria-label={t('Próxima melhor ação')}>
             <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
               {t(nextAction.eyebrow)}
             </p>
@@ -372,7 +397,7 @@ export default function ReviewerOverviewPage() {
             <Link href={nextAction.href} className={`${primaryLink} mt-3`}>
               {t(nextAction.cta)}
             </Link>
-          </Panel>
+          </Panel>}
 
           {level && (
             <Panel

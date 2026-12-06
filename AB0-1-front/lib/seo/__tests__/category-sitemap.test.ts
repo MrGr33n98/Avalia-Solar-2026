@@ -186,7 +186,7 @@ describe('Category Sitemap Builders & Route (CDSI-033..CDSI-041)', () => {
     ]);
   });
 
-  it('J26/J27: gera XML válido para urlset e sitemapindex sem duplicatas', () => {
+  it('J26/J27: gera XML válido para urlset e sitemapindex sem duplicatas', async () => {
     const xml = serializeSitemapUrlset([
       {
         url: 'https://www.avaliasolar.com.br/categories/paineis-solares',
@@ -203,12 +203,35 @@ describe('Category Sitemap Builders & Route (CDSI-033..CDSI-041)', () => {
     ]);
 
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
-    expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"');
+    expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
     const matches = xml.match(/<loc>/g) || [];
     expect(matches).toHaveLength(1);
 
-    const indexXml = serializeSitemapIndex();
+    global.fetch = jest.fn().mockImplementation(async (input) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: String(input).includes('sitemaps/categories')
+          ? [{
+              id: 1,
+              name: 'Painéis Solares',
+              slug: 'paineis-solares',
+              canonical_path: '/categories/paineis-solares',
+              status: 'active',
+              include_in_sitemap: true,
+              lastmod: '2026-10-12T00:00:00Z',
+            }]
+          : [],
+        meta: { next_cursor: null, has_more: false },
+      }),
+    } as unknown as Response));
+
+    const indexXml = await serializeSitemapIndex();
     expect(indexXml).toContain('<sitemapindex');
     expect(indexXml).toContain('/sitemaps/categories/sitemap.xml</loc>');
+    expect(indexXml).not.toContain('/sitemaps/products/sitemap.xml</loc>');
+    expect(indexXml).not.toContain('/sitemaps/services/sitemap.xml</loc>');
+    expect(indexXml.match(/<loc>[^<]*\/sitemaps\/categories\/sitemap\.xml<\/loc>/g)).toHaveLength(1);
   });
 });

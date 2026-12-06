@@ -79,14 +79,14 @@ describe('Blog Analytics Integration', () => {
   });
 
   describe('ShareButtons', () => {
-    it('should track blog_share_click when a platform is clicked', () => {
+    it('should track blog_social_share when a platform is clicked', () => {
       render(<ShareButtons title="Test Post" slug="test-post" />);
 
       const linkedinButton = screen.getByText('LinkedIn').closest('button');
       fireEvent.click(linkedinButton!);
 
       expect(track).toHaveBeenCalledWith(
-        'blog_share_click',
+        'blog_social_share',
         expect.objectContaining({
           post_id: 'test-post',
           post_title: 'Test Post',
@@ -95,14 +95,14 @@ describe('Blog Analytics Integration', () => {
       );
     });
 
-    it('should track blog_share_click when copy link is clicked', () => {
+    it('should track blog_social_share when copy link is clicked', () => {
       render(<ShareButtons title="Test Post" slug="test-post" />);
 
       const copyButton = screen.getByText('Copiar Link').closest('button');
       fireEvent.click(copyButton!);
 
       expect(track).toHaveBeenCalledWith(
-        'blog_share_click',
+        'blog_social_share',
         expect.objectContaining({
           platform: 'copy',
         })

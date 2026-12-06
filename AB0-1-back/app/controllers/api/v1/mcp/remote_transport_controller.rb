@@ -329,7 +329,7 @@ module Api
             protocolVersion: PROTOCOL_VERSION,
             capabilities: capabilities,
             serverInfo: { name: 'avalia-solar-mcp-preview', version: '0.1.0' },
-            instructions: 'Preview only. No tools can be executed until external authorization is implemented.'
+            instructions: ::Mcp::ModernPreviewProtocol::INSTRUCTIONS
           })
         end
 

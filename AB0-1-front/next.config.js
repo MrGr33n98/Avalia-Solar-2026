@@ -306,6 +306,12 @@ const nextConfig = {
           destination: '/creators/:slug/tree',
         },
       ],
+      afterFiles: [
+        {
+          source: '/:key([a-zA-Z0-9-]{8,128})\\.txt',
+          destination: '/api/seo/indexnow-key?key=:key',
+        },
+      ],
       fallback: [
         {
           source: '/api/v1/:path*',

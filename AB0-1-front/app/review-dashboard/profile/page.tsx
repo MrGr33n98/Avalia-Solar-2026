@@ -6,11 +6,7 @@ import {
   UserProfileLoading,
 } from '@/components/user-profile/UserProfilePageContent';
 
-/**
- * Canonical reviewer profile.
- * The parent /review-dashboard layout owns the sidebar and mobile navigation.
- * UserProfileShell handles only content; Suspense isolates useSearchParams.
- */
+/** Perfil canônico; o shell do painel mantém a navegação e o logout. */
 export default function ReviewerProfilePage() {
   return (
     <Suspense fallback={<UserProfileLoading />}>

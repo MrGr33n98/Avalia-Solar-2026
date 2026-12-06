@@ -2,17 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { ChevronRight } from 'lucide-react';
 import { getFullImageUrl } from '@/utils/image';
 import { CategoryMotionIcon } from './CategoryMotionIcon';
+import { CategoryHeroBanner } from './CategoryHeroBanner';
 import { SponsoredBadge } from '@/components/banners/SponsoredBadge';
 
-// LCP OPTIMIZATION P0: PremiumBannerCarousel carregado de forma lazy (dynamic import).
-// O banner hero (LCP candidate) é renderizado diretamente como <Image priority> antes
-// do carrossel ser hidratado. Isso elimina o delay causado pela hidratação de
-// framer-motion + embla-carousel no critical path do LCP.
+// Sponsored creatives remain lazy and separate from the always-visible institutional hero.
 const PremiumBannerCarousel = dynamic(
   () => import('@/components/PremiumBannerCarousel').then((m) => ({ default: m.PremiumBannerCarousel })),
   { ssr: false }
@@ -47,17 +44,14 @@ interface CategoryHeroProps {
 }
 
 const FALLBACK_BANNER_SRC = '/images/banner-placeholder.svg';
-const CATEGORY_BANNER_SRC = '/images/avalia-solar.banner-place-holder.png';
 
 export default function CategoryHero({
   name,
   description,
-  bannerUrl,
   parentCategory,
   banners = [],
   slug,
 }: CategoryHeroProps) {
-  const resolvedCategoryBanner = bannerUrl ? getFullImageUrl(bannerUrl) : CATEGORY_BANNER_SRC;
   const displayTitle = name;
   const heroDescription = description || '';
   // Keep duplicate copy in the DOM for desktop/SEO, but do not consume mobile vertical space.
@@ -129,49 +123,17 @@ export default function CategoryHero({
         </nav>
 
         <div className="w-full">
-          <div data-testid="category-hero-banner" className={`relative overflow-hidden rounded-lg border border-slate-200 bg-slate-950 shadow-sm md:rounded-none ${aspectRatioCls}`}>
-            {/* 
-              LCP ELEMENT — renderizado diretamente (sem carrossel) para garantir
-              que o browser receba priority + fetchPriority="high" imediatamente.
-              O carrossel patrocinado (lazy) monta DEPOIS da hidratação.
-            */}
-            {banners.length === 0 ? (
-              // Sem banners patrocinados: banner hero estático direto
-              <Image
-                src={resolvedCategoryBanner || FALLBACK_BANNER_SRC}
-                alt={name}
-                fill
-                priority
-                fetchPriority="high"
-                quality={90}
-                sizes="(max-width: 768px) 100vw, 1280px"
-                className="object-contain"
-              />
-            ) : (
-              // Com banners patrocinados: carrossel lazy que inclui o hero como primeiro item
-              <PremiumBannerCarousel
-                items={[
-                  // Primeiro item: banner hero com priority (LCP)
-                  <div key="category-default-hero" className="relative w-full h-full bg-slate-950">
-                    <Image
-                      src={resolvedCategoryBanner || FALLBACK_BANNER_SRC}
-                      alt={name}
-                      fill
-                      priority
-                      fetchPriority="high"
-                      quality={90}
-                      sizes="(max-width: 768px) 100vw, 1280px"
-                      className="object-contain"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-r from-slate-950/20 via-transparent to-slate-950/10" />
-                  </div>,
-                  ...sponsoredItems,
-                ]}
-                aspectRatio={aspectRatioCls}
-                autoplayDelay={5000}
-              />
-            )}
+          <div data-testid="category-hero-banner" className="relative overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <CategoryHeroBanner name={name} slug={slug} parentSlug={parentCategory?.slug || parentCategory?.seo_url} />
           </div>
+
+          {sponsoredItems.length > 0 && (
+            <div data-testid="category-sponsored-banners" className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <div className={`${aspectRatioCls} mb-4 md:mb-0`}>
+                <PremiumBannerCarousel items={sponsoredItems} aspectRatio={aspectRatioCls} autoplayDelay={5000} compactControls />
+              </div>
+            </div>
+          )}
 
           <div data-testid="category-hero-identity" className="mt-2 flex min-w-0 items-center gap-3 rounded-lg bg-blue-50/60 px-2.5 py-2 md:mt-0 md:gap-6 md:rounded-none md:bg-transparent md:px-0 md:pb-2 md:pt-4">
             <CategoryMotionIcon

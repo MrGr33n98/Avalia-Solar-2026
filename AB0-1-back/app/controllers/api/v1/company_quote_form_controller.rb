@@ -38,7 +38,13 @@ module Api
       end
       private
       def set_company
-        @company = current_user.admin? ? Company.find_by(id: params[:company_id]) : current_user.active_member_companies.find_by(id: params[:company_id]) || current_user.company
+        requested_id = params[:company_id].to_s
+        @company = if current_user.admin?
+                     Company.find_by(id: requested_id)
+                   else
+                     current_user.active_member_companies.find_by(id: requested_id) ||
+                       (current_user.company if current_user.company&.id.to_s == requested_id)
+                   end
         error('FORBIDDEN', 'Empresa não encontrada.', :not_found) unless @company
       end
       def authorize_view; authorize @company, :view_dashboard?; end

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Plus,
@@ -12,10 +12,12 @@ import {
   DollarSign,
   AlertCircle,
   FilePlus2,
+  FileUp,
 } from 'lucide-react';
 import type { MarketplaceProposal } from '@/lib/api';
 import { formatBrlCurrency } from '@/lib/proposals/domain';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 interface Distribution {
   id: number;
@@ -29,7 +31,7 @@ interface SelectEligibleLeadDialogProps {
   onClose: () => void;
   distributions: Distribution[];
   existingProposals: MarketplaceProposal[];
-  onConfirm: (distributionId: number) => Promise<void>;
+  onConfirm: (distributionId: number, mode?: 'native' | 'pdf') => Promise<void>;
   isCreating: boolean;
 }
 
@@ -43,24 +45,28 @@ export function SelectEligibleLeadDialog({
 }: SelectEligibleLeadDialogProps) {
   const [selectedDistId, setSelectedDistId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'native' | 'pdf'>('native');
+  useEffect(() => {
+    if (!isOpen) { setSelectedDistId(null); setMode('native'); setError(null); }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   // Filtrar distribuições elegíveis (que ainda não têm proposta criada)
   const eligibleDistributions = distributions.filter(
-    (dist) => !existingProposals.some((p) => p.lead_distribution_id === dist.id)
+    (dist) => ['sent', 'viewed', 'accepted'].includes(dist.status) && !existingProposals.some((p) => p.lead_distribution_id === dist.id)
   );
 
-  const selectedDist = distributions.find((d) => d.id === selectedDistId);
+  const selectedDist = eligibleDistributions.find((d) => d.id === selectedDistId);
 
   const handleConfirm = async () => {
-    if (!selectedDistId) {
+    if (!selectedDist || isCreating) {
       setError('Selecione uma oportunidade elegível para prosseguir.');
       return;
     }
     setError(null);
     try {
-      await onConfirm(selectedDistId);
+      await onConfirm(selectedDist.id, mode);
       onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Não foi possível criar a proposta para este lead.';
@@ -69,31 +75,27 @@ export function SelectEligibleLeadDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div
-        className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="select-lead-dialog-title"
-      >
+    <Dialog open={isOpen} onOpenChange={open => { if (!open && !isCreating) onClose(); }}>
+      <DialogContent hideCloseButton className="flex max-w-2xl w-[calc(100%_-_24px)] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 pt-0 pb-0 motion-reduce:animate-none">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/50">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 bg-slate-50/50 sm:px-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
               <FilePlus2 className="h-5 w-5" />
             </div>
             <div>
-              <h2 id="select-lead-dialog-title" className="text-base font-bold text-slate-900">
+              <DialogTitle className="text-base font-semibold text-slate-900">
                 Criar Nova Proposta
-              </h2>
-              <p className="text-xs text-slate-500">
-                Selecione a oportunidade recebida para a qual deseja elaborar a proposta
-              </p>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-600">
+                Escolha uma oportunidade e como deseja enviar sua proposta.
+              </DialogDescription>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar criação de proposta"
             disabled={isCreating}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
           >
@@ -102,7 +104,7 @@ export function SelectEligibleLeadDialog({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 space-y-3 sm:p-5">
           {error && (
             <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-800">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -110,6 +112,21 @@ export function SelectEligibleLeadDialog({
             </div>
           )}
 
+          {eligibleDistributions.length > 0 && (
+            <fieldset disabled={isCreating} className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-900">Formato da proposta</legend>
+              {([
+                ['native', 'Criar no Avalia Solar', 'Editor completo e proposta digital', FilePlus2],
+                ['pdf', 'Enviar meu PDF', 'Use o documento do seu próprio software', FileUp],
+              ] as const).map(([value, label, description, Icon]) => (
+                <label key={value} className={cn('flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border p-2.5', mode === value ? 'border-blue-500 bg-blue-50/40' : 'border-slate-200')}>
+                  <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-blue-700" />
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-600">{description}</span></span>
+                  <input type="radio" name="proposal-creation-mode" checked={mode === value} onChange={() => setMode(value)} aria-label={label} className="h-4 w-4 shrink-0 accent-blue-600" />
+                </label>
+              ))}
+            </fieldset>
+          )}
           {eligibleDistributions.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center">
               <UserCheck className="mx-auto h-8 w-8 text-slate-300 mb-2" />
@@ -205,7 +222,7 @@ export function SelectEligibleLeadDialog({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4 bg-slate-50/50">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-3 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] bg-slate-50/50 sm:px-5">
           <button
             type="button"
             onClick={onClose}
@@ -217,7 +234,7 @@ export function SelectEligibleLeadDialog({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={!selectedDistId || isCreating}
+            disabled={!selectedDist || isCreating}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition-all"
           >
             {isCreating ? (
@@ -228,12 +245,12 @@ export function SelectEligibleLeadDialog({
             ) : (
               <>
                 <Plus className="h-4 w-4" />
-                <span>Criar proposta para este lead</span>
+                <span>{mode === 'pdf' ? 'Continuar com PDF' : 'Criar proposta para este lead'}</span>
               </>
             )}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

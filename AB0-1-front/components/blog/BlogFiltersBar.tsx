@@ -101,12 +101,12 @@ export function BlogFiltersBar({ categories }: BlogFiltersBarProps) {
     (currentSort && currentSort !== 'latest') ||
     Boolean(currentQ);
   return (
-    <section className="mb-6">
-      <div className="rounded-2xl border border-[#E8EAED] bg-white p-3 shadow-[0_2px_12px_rgba(16,17,20,0.02)]">
+    <section className="mb-4">
+      <div className="rounded-xl border border-[#E8EAED] bg-white p-2">
         {/* grid responsivo: categorias / search / sort */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-12 lg:items-center">
           {/* Categories (col 1..7) */}
-          <div className="lg:col-span-7 min-w-0">
+          <div className="col-span-2 lg:col-span-7 min-w-0">
             <div className="relative flex items-center min-w-0">
               {/* Left arrow */}
               <div
@@ -193,7 +193,7 @@ export function BlogFiltersBar({ categories }: BlogFiltersBarProps) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className={cn(
-                  "h-10 rounded-xl pl-9 bg-slate-50/70 border-[#E8EAED] text-xs text-[#101114] placeholder:text-slate-400 focus-visible:ring-[#155EEF]",
+                  "h-11 rounded-lg pl-9 bg-slate-50/70 border-[#E8EAED] text-xs text-[#101114] placeholder:text-slate-400 focus-visible:ring-[#155EEF]",
                   search && "pr-10"
                 )}
               />
@@ -201,7 +201,7 @@ export function BlogFiltersBar({ categories }: BlogFiltersBarProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-9 text-slate-400 hover:text-slate-700"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 h-11 w-9 text-slate-400 hover:text-slate-700"
                   onClick={() => setSearch("")}
                   aria-label="Limpar busca"
                 >
@@ -211,8 +211,8 @@ export function BlogFiltersBar({ categories }: BlogFiltersBarProps) {
             </div>
           </div>
           {/* Sort + Clear (col 11..12) */}
-          <div className="lg:col-span-2 flex gap-2 min-w-0">
-            <div className="flex-1">
+          <div className="lg:col-span-2 flex gap-1 min-w-0">
+            <div className="flex-1 min-w-0">
               <Select value={currentSort} onValueChange={(v) => pushParams({ sort: v || null })}>
                 <SelectTrigger
                   aria-label={`Filtrar posts por ordem de ${SORT_LABELS[currentSort] || 'mais recentes'}`}
@@ -234,7 +234,7 @@ export function BlogFiltersBar({ categories }: BlogFiltersBarProps) {
               <Button
                 variant="outline"
                 size="icon"
-                className="h-10 w-10 rounded-xl border-[#E8EAED] text-[#667085]"
+                className="h-11 w-11 rounded-lg border-[#E8EAED] text-[#667085]"
                 onClick={() => router.push(pathname)}
                 aria-label="Limpar filtros"
                 title="Limpar filtros"

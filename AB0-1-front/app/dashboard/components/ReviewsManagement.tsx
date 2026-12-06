@@ -234,7 +234,7 @@ function MetricCard({
 }) {
   return (
     <Card className="rounded-xl border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-xs">
-      <CardContent className="p-5">
+      <CardContent className="p-[var(--dashboard-card-padding,10px)]">
         <div className="mb-2">
           <p className="text-xs font-medium text-[hsl(var(--dashboard-muted))]">
             {label}
@@ -269,7 +269,7 @@ function DashboardSkeleton() {
           <Skeleton key={item} className="h-36 rounded-xl" />
         ))}
       </div>
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="grid gap-[var(--dashboard-section-gap,8px)] xl:grid-cols-12">
         <Skeleton className="h-80 rounded-xl xl:col-span-8" />
         <Skeleton className="h-80 rounded-xl xl:col-span-4" />
       </div>
@@ -590,17 +590,17 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-[var(--dashboard-section-gap,8px)]">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-[hsl(var(--dashboard-accent))]">
             <span className="text-xs font-semibold uppercase tracking-[0.16em]">
               Central de reputação
             </span>
           </div>
-          <h3 className="text-xl font-bold tracking-tight text-[hsl(var(--dashboard-ink))]">
-            O que seus clientes estão dizendo
-          </h3>
+          <h2 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
+            Avaliações
+          </h2>
           <p className="mt-1 text-sm text-[hsl(var(--dashboard-muted))]">
             Acompanhe qualidade, volume e origem das avaliações em um único lugar.
           </p>
@@ -612,7 +612,7 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
           </span>
           <Button
             asChild
-            className="h-9 rounded-lg bg-[hsl(var(--dashboard-accent))] px-4 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+            className="min-h-11 rounded-lg bg-[hsl(var(--dashboard-accent))] px-4 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
           >
             <Link href="/dashboard?tab=review-forms">
               Coletar avaliações
@@ -697,7 +697,7 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
       </div>
 
       <Card className="rounded-xl overflow-hidden border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-xs">
-        <CardContent className="grid gap-6 p-5 lg:grid-cols-[1.1fr_1fr]">
+        <CardContent className="grid gap-3 p-[var(--dashboard-card-padding,10px)] lg:grid-cols-[1.1fr_1fr]">
           <section>
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -768,7 +768,7 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="grid gap-[var(--dashboard-section-gap,8px)] xl:grid-cols-12">
         <Card className="rounded-xl border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-xs xl:col-span-8">
           <CardHeader className="flex-row items-start justify-between space-y-0 p-5 pb-2">
             <div>
@@ -907,9 +907,9 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="grid gap-[var(--dashboard-section-gap,8px)] xl:grid-cols-12">
         <Card className="border-slate-200/80 bg-white shadow-none dark:border-white/10 dark:bg-slate-950 xl:col-span-8">
-          <CardHeader className="gap-4 p-5 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <CardHeader className="gap-2 p-[var(--dashboard-card-padding,10px)] pb-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-base font-semibold text-slate-950 dark:text-white">
                 Avaliações recebidas
@@ -979,7 +979,7 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
                 {filteredReviews.map((review) => (
                   <article
                     key={review.id}
-                    className="p-5 transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.02]"
+                    className="p-[var(--dashboard-card-padding,10px)] transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.02]"
                   >
                     <div className="flex gap-4">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--dashboard-accent))/10] text-sm font-bold text-[hsl(var(--dashboard-accent))]">
@@ -1097,7 +1097,7 @@ export default function ReviewsManagement({ companyId }: ReviewsManagementProps)
             <CardContent className="p-5 pt-2">
               {analyzedSentiments ? (
                 <div>
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
                     <div className="relative h-36">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
