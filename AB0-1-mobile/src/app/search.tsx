@@ -28,21 +28,23 @@ export default function SearchScreen() {
   const suggestions = ['Inversores', 'Baterias', 'Placas Solares', 'Instalação', 'Solar Prime'];
 
   useEffect(() => {
-    loadRecentSearches();
-  }, []);
-
-  const loadRecentSearches = async () => {
-    try {
-      const saved = await AsyncStorage.getItem('@avalia_solar:recent_searches');
-      if (saved) {
-        setRecentSearches(JSON.parse(saved));
-      } else {
-        setRecentSearches(['Inversor Solar', 'Energia solar SP', 'WEG']);
+    let cancelled = false;
+    const loadRecentSearches = async () => {
+      try {
+        const saved = await AsyncStorage.getItem('@avalia_solar:recent_searches');
+        if (cancelled) return;
+        if (saved) {
+          setRecentSearches(JSON.parse(saved));
+        } else {
+          setRecentSearches(['Inversor Solar', 'Energia solar SP', 'WEG']);
+        }
+      } catch (e) {
+        console.warn('Erro ao ler buscas recentes:', e);
       }
-    } catch (e) {
-      console.warn('Erro ao ler buscas recentes:', e);
-    }
-  };
+    };
+    void loadRecentSearches();
+    return () => { cancelled = true; };
+  }, []);
 
   const saveRecentSearch = async (text: string) => {
     if (!text.trim()) return;

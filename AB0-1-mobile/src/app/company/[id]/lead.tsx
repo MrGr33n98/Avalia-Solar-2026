@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Colors } from '@/constants/theme';
 import {
   StyleSheet,
@@ -31,23 +31,28 @@ export default function LeadFormScreen() {
   const { trackLeadSent } = useTracking();
 
   // Estados dos Campos
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [nameOverride, setName] = useState<string | null>(null);
+  const [emailOverride, setEmail] = useState<string | null>(null);
+  const [formUserId, setFormUserId] = useState(user?.id);
+  if (formUserId !== user?.id) {
+    setFormUserId(user?.id);
+    setName(null);
+    setEmail(null);
+  }
+  const name = nameOverride ?? user?.name ?? '';
+  const email = emailOverride ?? user?.email ?? '';
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [categoryOverride, setSelectedCategoryId] = useState<number | null>(null);
+  const [categoryCompanyId, setCategoryCompanyId] = useState(id);
+  if (categoryCompanyId !== id) {
+    setCategoryCompanyId(id);
+    setSelectedCategoryId(null);
+  }
   
   // Controle de sucesso e validação
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  // Pré-preenche informações se o usuário estiver logado
-  useEffect(() => {
-    if (user) {
-      setName(user.name);
-      setEmail(user.email);
-    }
-  }, [user]);
 
   // Buscar dados da empresa para exibir o nome do destinatário
   const { data: company, isLoading: isLoadingCompany } = useQuery({
@@ -62,12 +67,8 @@ export default function LeadFormScreen() {
     queryFn: () => categoriesApi.getAll(),
   });
 
-  // Inicializa categoria se a empresa tiver apenas uma
-  useEffect(() => {
-    if (company?.categories && company.categories.length > 0) {
-      setSelectedCategoryId(company.categories[0].id);
-    }
-  }, [company]);
+  // Deriva o valor inicial dos dados da empresa sem sobrescrever a escolha do usuário.
+  const selectedCategoryId = categoryOverride ?? company?.categories?.[0]?.id ?? null;
 
   // Mutação para enviar lead
   const createLeadMutation = useMutation({

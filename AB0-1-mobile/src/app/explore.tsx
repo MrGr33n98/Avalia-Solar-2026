@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Colors } from '@/constants/theme';
 import {
   StyleSheet,
@@ -67,8 +67,14 @@ export default function ExploreScreen() {
   const { trackCompanyClick } = useTracking();
 
   // Estados de Filtros
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [search, setSearch] = useState(params.q ?? '');
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(params.category_id ? Number(params.category_id) : null);
+  const [routeFilters, setRouteFilters] = useState({ q: params.q, categoryId: params.category_id });
+  if (routeFilters.q !== params.q || routeFilters.categoryId !== params.category_id) {
+    setRouteFilters({ q: params.q, categoryId: params.category_id });
+    if (params.q) setSearch(params.q);
+    if (params.category_id) setSelectedCategory(Number(params.category_id));
+  }
   const [selectedState, setSelectedState] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [onlyVerified, setOnlyVerified] = useState(false);
@@ -89,16 +95,6 @@ export default function ExploreScreen() {
       prev.includes(id) ? prev.filter((favId) => favId !== id) : [...prev, id]
     );
   };
-
-  // Inicializa filtros a partir de parâmetros da rota (ex: vindo da Home)
-  useEffect(() => {
-    if (params.q) {
-      setSearch(params.q);
-    }
-    if (params.category_id) {
-      setSelectedCategory(Number(params.category_id));
-    }
-  }, [params.q, params.category_id]);
 
   // Buscar categorias para o filtro horizontal
   const { data: categories = [] } = useQuery({

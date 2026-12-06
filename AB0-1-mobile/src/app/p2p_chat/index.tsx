@@ -61,7 +61,9 @@ export default function P2PChatScreen() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
+  const conversationLoadKey = JSON.stringify([user?.id, company_id, conversation_id, canUseP2PChat]);
+  const [loadedConversationKey, setLoadedConversationKey] = useState<string | null>(null);
+  const loading = loadedConversationKey !== conversationLoadKey;
   const [inputMessage, setInputMessage] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('idle');
   const [typingByCompany, setTypingByCompany] = useState(false);
@@ -75,7 +77,6 @@ export default function P2PChatScreen() {
 
   const loadConversations = async () => {
     try {
-      setLoading(true);
       const data = await conversationsApi.getAll();
       const list = data || [];
       setConversations(list);
@@ -97,7 +98,7 @@ export default function P2PChatScreen() {
     } catch (error) {
       console.error("Erro ao carregar conversas", error);
     } finally {
-      setLoading(false);
+      setLoadedConversationKey(conversationLoadKey);
     }
   };
 
