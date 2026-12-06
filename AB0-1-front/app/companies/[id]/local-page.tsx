@@ -21,6 +21,8 @@ import PublicCompanyCard from '@/components/company/PublicCompanyCard';
 import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import AnswerBlock from '@/components/seo/AnswerBlock';
 import LocalDirectAnswerBlock, { computeLocalAggregateStats } from '@/components/seo/LocalDirectAnswerBlock';
+import LocalMarketInsightsBlock from '@/components/seo/LocalMarketInsightsBlock';
+import { buildHyperlocalSeoTitle } from '@/lib/seo/company-metadata';
 import { type Company, type LocalSolarPageResponse } from '@/lib/api-client';
 import { publicLocalSolarPagesApi } from '@/lib/api-public';
 import { projectTypeVisualFor } from '@/lib/company-project-visuals';
@@ -28,7 +30,7 @@ import {
   LOCAL_PAGE_FILTER_KEYS,
   shouldNoindexSearchParams,
 } from '@/lib/seo/search-params';
-import { isLocalPageIndexable } from '@/lib/seo/local-page-quality';
+import { isLocalPageIndexable, LOCAL_PAGE_MIN_COMPANIES } from '@/lib/seo/local-page-quality';
 import { SITE, absoluteUrl } from '@/lib/site';
 import { CategoryCarousel } from './CategoryCarousel';
 
@@ -222,23 +224,31 @@ export async function generateLocalSolarMetadata(input: LocalSolarPageInput): Pr
 
   const hasFilters = shouldNoindexSearchParams(input.searchParams);
   const isIndexable = isLocalPageIndexable(data, { hasSearchParams: hasFilters });
+  const title = buildHyperlocalSeoTitle({
+    verticalLabel: verticalNameFor(input.vertical),
+    city: data.location.scope === 'city' ? data.location.city : null,
+    state: data.location.state,
+    stateName: data.location.state_name,
+    totalCompanies: data.stats?.total_companies,
+    fallbackTitle: data.seo.title,
+  });
 
   return {
-    title: data.seo.title,
+    title,
     description: data.seo.description,
     robots: isIndexable ? undefined : { index: false, follow: true },
     alternates: {
       canonical: absoluteUrl(data.location.canonical_path),
     },
     openGraph: {
-      title: data.seo.title,
+      title,
       description: data.seo.description,
       url: absoluteUrl(data.location.canonical_path),
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
-      title: data.seo.title,
+      title,
       description: data.seo.description,
     },
   };
@@ -433,17 +443,20 @@ function FilterSidebar({ data, input }: { data: LocalSolarPageResponse; input: L
         </ul>
         <Link
           href="/register"
+          rel="nofollow"
           className="mt-5 inline-flex h-10 w-full items-center justify-center rounded-lg bg-violet-700 px-4 text-sm font-bold text-white transition hover:bg-violet-800"
         >
           Cadastrar minha empresa
         </Link>
       </div>
 
-      {data.nearby_locations.length > 0 && (
+      {data.nearby_locations.filter((item) => item.companies_count >= LOCAL_PAGE_MIN_COMPANIES).length > 0 && (
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-bold text-slate-950">Cidades próximas</h2>
           <div className="mt-3 space-y-2">
-            {data.nearby_locations.map((item) => (
+            {data.nearby_locations
+              .filter((item) => item.companies_count >= LOCAL_PAGE_MIN_COMPANIES)
+              .map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -472,31 +485,49 @@ function Pagination({ data, searchParams }: { data: LocalSolarPageResponse; sear
   const { pagination } = data;
   if (pagination.total_pages <= 1) return null;
 
+  const prevPage = pagination.prev_page && pagination.prev_page > 1 ? pagination.prev_page : null;
+
   return (
     <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-      <Link
-        aria-disabled={pagination.first_page}
-        href={`${data.location.canonical_path}${buildQuery(searchParams, { page: pagination.prev_page || 1 })}`}
-        className={`inline-flex h-10 items-center gap-1 rounded-lg border px-4 text-sm font-semibold ${
-          pagination.first_page ? 'pointer-events-none border-slate-200 text-slate-300' : 'border-slate-200 text-slate-700 hover:border-blue-200 hover:text-blue-700'
-        }`}
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Anterior
-      </Link>
+      {pagination.first_page ? (
+        <span
+          aria-disabled="true"
+          className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-300"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Anterior
+        </span>
+      ) : (
+        <Link
+          href={`${data.location.canonical_path}${buildQuery(searchParams, { page: prevPage })}`}
+          rel="nofollow"
+          className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:border-blue-200 hover:text-blue-700"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Anterior
+        </Link>
+      )}
       <span className="text-sm text-slate-500">
         Página {pagination.page} de {pagination.total_pages}
       </span>
-      <Link
-        aria-disabled={pagination.last_page}
-        href={`${data.location.canonical_path}${buildQuery(searchParams, { page: pagination.next_page || pagination.total_pages })}`}
-        className={`inline-flex h-10 items-center gap-1 rounded-lg border px-4 text-sm font-semibold ${
-          pagination.last_page ? 'pointer-events-none border-slate-200 text-slate-300' : 'border-slate-200 text-slate-700 hover:border-blue-200 hover:text-blue-700'
-        }`}
-      >
-        Próxima
-        <ChevronRight className="h-4 w-4" />
-      </Link>
+      {pagination.last_page ? (
+        <span
+          aria-disabled="true"
+          className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-300"
+        >
+          Próxima
+          <ChevronRight className="h-4 w-4" />
+        </span>
+      ) : (
+        <Link
+          href={`${data.location.canonical_path}${buildQuery(searchParams, { page: pagination.next_page || pagination.total_pages })}`}
+          rel="nofollow"
+          className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:border-blue-200 hover:text-blue-700"
+        >
+          Próxima
+          <ChevronRight className="h-4 w-4" />
+        </Link>
+      )}
     </div>
   );
 }
@@ -557,6 +588,20 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
   // TypeScript: após o guard acima, data é garantidamente não-null
   // (notFound() lança uma exceção e nunca retorna)
   const safeData = data as LocalSolarPageResponse;
+
+  // Evita Soft 404: páginas locais sem filtros e sem empresas, ou ?page= acima do total real, retornam 404
+  const hasFilters = shouldNoindexSearchParams(input.searchParams);
+  const rawPage = Array.isArray(input.searchParams?.page) ? input.searchParams?.page[0] : input.searchParams?.page;
+  const requestedPage = rawPage ? Number(rawPage) : 1;
+  if (
+    (!hasFilters && (safeData.stats?.total_companies || 0) === 0 && (safeData.companies || []).length === 0) ||
+    (Number.isFinite(requestedPage) &&
+      requestedPage > 1 &&
+      safeData.pagination?.total_pages > 0 &&
+      requestedPage > safeData.pagination.total_pages)
+  ) {
+    notFound();
+  }
 
   const jsonLd = jsonLdFor(safeData, input.vertical);
   const locality = safeData.location.scope === 'city'
@@ -686,6 +731,15 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
                 companiesCount={aggregateStats.companiesCount}
                 approvedReviewsCount={aggregateStats.approvedReviewsCount}
                 averageRating={aggregateStats.averageRating}
+              />
+
+              <LocalMarketInsightsBlock
+                locality={locality}
+                verticalLabel={verticalNameFor(input.vertical)}
+                totalCompanies={safeData.stats.total_companies}
+                verifiedCompanies={safeData.stats.verified_companies}
+                companies={safeData.companies || []}
+                nearbyLocations={safeData.nearby_locations || []}
               />
             </section>
 

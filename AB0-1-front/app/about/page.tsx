@@ -4,24 +4,24 @@ import { absoluteUrl, SITE } from '@/lib/site';
 import AboutPageClient from './AboutPageClient';
 
 export const metadata: Metadata = {
-  title: 'Sobre a Avalia Solar',
+  title: 'Quem Somos — Plataforma Independente de Energia Solar',
   description:
-    'Somos uma camada de confiança para energia solar: verificamos empresas, organizamos a demanda e conectamos clientes à operação certa.',
+    'Conheça nossa missão, metodologia de verificação de empresas e como conectamos consumidores a integradores de energia solar em todo o Brasil.',
   alternates: {
     canonical: absoluteUrl('/about'),
   },
   openGraph: {
-    title: 'Sobre a Avalia Solar',
+    title: 'Quem Somos — Plataforma Independente de Energia Solar',
     description:
-      'A Avalia Solar é a trust layer da energia solar: verificamos empresas, filtramos ruído e conectamos clientes à operação certa.',
+      'Conheça nossa missão, metodologia de verificação de empresas e como conectamos consumidores a integradores de energia solar.',
     url: absoluteUrl('/about'),
     images: [SITE.ogImagePath],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sobre a Avalia Solar',
+    title: 'Quem Somos — Plataforma Independente de Energia Solar',
     description:
-      'A Avalia Solar é a trust layer da energia solar: verificamos empresas, filtramos ruído e conectamos clientes à operação certa.',
+      'Conheça nossa missão, metodologia de verificação de empresas e como conectamos consumidores a integradores de energia solar.',
     images: [SITE.ogImagePath],
   },
 };

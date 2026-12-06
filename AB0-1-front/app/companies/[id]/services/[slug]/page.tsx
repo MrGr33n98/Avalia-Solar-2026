@@ -316,6 +316,7 @@ export default async function ServiceDetailPage({ params }: Props) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="avaliacoes-title" className="text-lg font-bold sm:text-xl">Avaliações deste serviço</h2>
                 <Link href={`${companyPath}/review?service_id=${service.id}&service_slug=${encodeURIComponent(service.slug)}`}
+                  rel="nofollow"
                   className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
                   Avaliar este serviço
                 </Link>
