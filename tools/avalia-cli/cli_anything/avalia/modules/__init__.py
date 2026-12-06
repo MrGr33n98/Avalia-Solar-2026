@@ -17,6 +17,7 @@ from cli_anything.avalia.modules.identity_community import register_identity_com
 from cli_anything.avalia.modules.localization import register_localization_module
 from cli_anything.avalia.modules.marketplace_pim import register_marketplace_pim_module
 from cli_anything.avalia.modules.reviews_reputation import register_reviews_reputation_module
+from cli_anything.avalia.modules.state_onboarding import register_state_onboarding_module
 
 
 def register_enterprise_modules(
@@ -31,6 +32,7 @@ def register_enterprise_modules(
     ops_group: click.Group,
     pass_ctx: Callable[..., Any],
     execute_command: Callable[..., None],
+    curation_group: click.Group | None = None,
 ) -> None:
     """Wire all 11 Enterprise Pillars (Spec 029 + Spec 030) into the unified `avalia` CLI."""
     # Pillar 01: Governance & Agentic Control Plane
@@ -69,3 +71,10 @@ def register_enterprise_modules(
     register_geo_enterprise_module(cli=cli, pass_ctx=pass_ctx, execute_command=execute_command)
     # Avalia Solar Global: consultas sem mutações de tradução.
     register_localization_module(cli=cli, pass_ctx=pass_ctx, execute_command=execute_command)
+    # State-level Company Onboarding, SEO Curation & Social Logo Attachment
+    if curation_group is not None:
+        register_state_onboarding_module(
+            curation_group=curation_group,
+            pass_ctx=pass_ctx,
+            execute_command=execute_command,
+        )
