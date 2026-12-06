@@ -27,6 +27,8 @@ class ReviewerPublicationSerializer
   def attachment(file)
     return nil unless file&.attached?
     { id: file.id, filename: file.filename.to_s, content_type: file.content_type, byte_size: file.byte_size,
-      url: Rails.application.routes.url_helpers.rails_blob_url(file, host: ENV.fetch('APP_HOST', 'https://avaliasolar.com.br')) }
+      url: Rails.application.routes.url_helpers.rails_blob_url(
+        file, host: ENV.fetch('APP_HOST', 'https://www.avaliasolar.com.br')
+      ) }
   end
 end

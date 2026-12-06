@@ -1119,11 +1119,11 @@ export default function Account360Content({
                       <div>
                         <p className="text-xs font-bold text-slate-900">Perfil Público da Empresa</p>
                         <p className="text-[11px] text-slate-500">
-                          https://avaliasolar.com.br/empresa/{marketplace.slug}
+                          https://www.avaliasolar.com.br/companies/{marketplace.slug}
                         </p>
                       </div>
                       <a
-                        href={`https://avaliasolar.com.br/empresa/${marketplace.slug}`}
+                        href={`https://www.avaliasolar.com.br/companies/${marketplace.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

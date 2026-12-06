@@ -120,7 +120,7 @@ export function HorizontalBannerCreative({
             <Link
               href={destinationUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="sponsored nofollow noopener noreferrer"
               onClick={onBannerClick}
               className={cn(
                 'inline-flex min-h-[32px] sm:min-h-[36px] md:min-h-[38px] items-center justify-center rounded-lg px-3 sm:px-4 py-1.5 text-xs md:text-sm font-semibold transition-all w-fit shadow-xs',

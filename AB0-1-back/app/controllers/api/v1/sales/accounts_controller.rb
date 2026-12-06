@@ -304,7 +304,7 @@ module Api
               claim_status: is_claimed ? 'claimed' : 'unclaimed',
               city: company.city,
               state: company.state,
-              public_url: company.slug.present? ? "https://avaliasolar.com.br/empresas/#{company.slug}" : nil
+              public_url: company.slug.present? ? "https://www.avaliasolar.com.br/companies/#{company.slug}" : nil
             } : nil,
             emails_sent_count: emails_sent,
             emails_opened_count: emails_opened,

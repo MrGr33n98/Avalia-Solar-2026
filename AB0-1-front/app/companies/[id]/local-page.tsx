@@ -825,20 +825,22 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
                   fornecedores, verifica serviços oferecidos e solicita contato com empresas que atendem sua região.
                 </p>
               </div>
-              {safeData.categories.length > 0 && (
+              {safeData.categories.some((category) => Boolean(category.seo_url)) && (
                 <div>
                   <h2 className="text-sm font-bold text-slate-950">Categorias mais buscadas</h2>
                   <div className="mt-3 grid gap-2 text-sm">
-                    {safeData.categories.slice(0, 5).map((category) => (
-                      <Link
-                        key={category.id}
-                        href={`${safeData.location.canonical_path}${buildQuery(input.searchParams, { category_ids: category.id, page: null })}`}
-                        rel="nofollow"
-                        className="font-medium text-blue-700 hover:text-blue-800"
-                      >
-                        {category.name} em {locality}
-                      </Link>
-                    ))}
+                    {safeData.categories
+                      .filter((category) => Boolean(category.seo_url))
+                      .slice(0, 5)
+                      .map((category) => (
+                        <Link
+                          key={category.id}
+                          href={`/categories/${category.seo_url}`}
+                          className="font-medium text-blue-700 hover:text-blue-800"
+                        >
+                          {category.name}
+                        </Link>
+                      ))}
                   </div>
                 </div>
               )}

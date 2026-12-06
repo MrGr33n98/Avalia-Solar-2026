@@ -21,6 +21,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
+import OutboundWebsiteButton from '@/components/company/OutboundWebsiteButton';
 
 import ComparisonToggleButton from '@/components/ComparisonToggleButton';
 
@@ -424,11 +425,10 @@ export default function CategoryCompaniesTable({
                                   <span className="text-slate-400 font-semibold">Site oficial</span>
 
                                   {company.website ? (
-                                    <a
-                                      href={`/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=directory`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="font-bold text-blue-600 hover:underline flex items-center gap-0.5"
+                                    <OutboundWebsiteButton
+                                      companyId={company.id}
+                                      sourceContext="directory"
+                                      className="font-bold text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer"
                                     >
                                       {
                                         company.website
@@ -439,7 +439,7 @@ export default function CategoryCompaniesTable({
                                       }
 
                                       <Globe className="w-3 h-3 text-blue-500" />
-                                    </a>
+                                    </OutboundWebsiteButton>
                                   ) : (
                                     <span className="font-bold text-slate-400">Não informado</span>
                                   )}

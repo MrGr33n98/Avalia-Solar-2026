@@ -142,8 +142,9 @@ export function SidebarEditorialCreative({
           <div className="mt-auto pt-4">
             <Link
               href={banner.id ? `/api/v1/banner_clicks/${banner.id}` : ctaHref}
+              prefetch={false}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="sponsored nofollow noopener noreferrer"
               onClick={onCtaClick}
               className={cn(
                 'inline-flex min-h-[42px] w-full items-center justify-center rounded-[8px] px-4 py-2 text-[13px] font-semibold transition-all',

@@ -25,6 +25,7 @@ import { RatingStars } from '@/components/RatingStars';
 import { projectTypeVisualFor } from '@/lib/company-project-visuals';
 import { getFullImageUrl } from '@/utils/image';
 import CompanyAwardsCard from './CompanyAwardsCard';
+import OutboundWebsiteButton from '@/components/company/OutboundWebsiteButton';
 
 interface CompanyOverviewProps {
   company: Company;
@@ -422,7 +423,7 @@ function MobileCompanyOverview({ company }: { company: Company }) {
           <ContactCell
             icon={Globe2}
             label="Site"
-            href={company.website ? `/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=profile` : undefined}
+            outboundCompanyId={company.website ? company.id : undefined}
             external
           />
           <ContactCell icon={Phone} label="Ligar" href={phoneHref || undefined} />
@@ -463,12 +464,14 @@ function ContactCell({
   icon: Icon,
   label,
   href,
+  outboundCompanyId,
   badge,
   external = false,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
   href?: string;
+  outboundCompanyId?: string | number;
   badge?: string;
   external?: boolean;
 }) {
@@ -488,6 +491,18 @@ function ContactCell({
       </div>
     </div>
   );
+
+  if (outboundCompanyId !== undefined) {
+    return (
+      <OutboundWebsiteButton
+        companyId={outboundCompanyId}
+        sourceContext="profile"
+        className="w-full text-left cursor-pointer"
+      >
+        {content}
+      </OutboundWebsiteButton>
+    );
+  }
 
   if (!href) return content;
 

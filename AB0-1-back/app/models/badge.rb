@@ -28,7 +28,7 @@ class Badge < ApplicationRecord
   def verification_url
     return nil if public_slug.blank?
 
-    base_url = ENV.fetch('FRONTEND_URL', 'https://avaliasolar.com.br').chomp('/')
+    base_url = ENV.fetch('FRONTEND_URL', 'https://www.avaliasolar.com.br').chomp('/')
     "#{base_url}/badges/#{public_slug}"
   end
 

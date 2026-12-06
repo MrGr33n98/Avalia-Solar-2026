@@ -200,7 +200,7 @@ module Feed
 
       Rails.application.routes.url_helpers.rails_blob_url(
         attachment,
-        host: ENV.fetch('APP_HOST', 'https://avaliasolar.com.br')
+        host: ENV.fetch('APP_HOST', 'https://www.avaliasolar.com.br')
       )
     end
 

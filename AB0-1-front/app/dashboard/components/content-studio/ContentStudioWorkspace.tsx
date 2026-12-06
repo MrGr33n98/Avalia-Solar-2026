@@ -79,7 +79,7 @@ export default function ContentStudioWorkspace({
   const ratingAvg = Number(company?.rating_avg) || 4.9;
   const reviewsCount = company?.reviews_count ?? 38;
 
-  const publicProfileUrl = `https://avaliasolar.com.br/empresa/${companySlug}`;
+  const publicProfileUrl = `https://www.avaliasolar.com.br/companies/${companySlug}`;
   const trackedProfileUrl = `${publicProfileUrl}?utm_source=trust_badge&utm_medium=embed&utm_campaign=selo_2026`;
 
   // Dados para o preview do WidgetBadge

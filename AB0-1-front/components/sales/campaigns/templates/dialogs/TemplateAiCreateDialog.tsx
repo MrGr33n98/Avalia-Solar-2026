@@ -77,7 +77,7 @@ export function TemplateAiCreateDialog({
                 {
                   id: 'blk_3',
                   type: 'button',
-                  props: { label: 'Conferir diagnóstico', url: 'https://avaliasolar.com.br', align: 'left' },
+                  props: { label: 'Conferir diagnóstico', url: 'https://www.avaliasolar.com.br', align: 'left' },
                 },
               ],
             },

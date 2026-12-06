@@ -18,6 +18,7 @@ import { buildCompanySubPath } from '@/lib/slug';
 
 import CompanyViewCounter from './CompanyViewCounter';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
+import OutboundWebsiteButton from '@/components/company/OutboundWebsiteButton';
 
 interface CompanyIdentityCardProps {
   company: Company;
@@ -360,15 +361,14 @@ export default function CompanyIdentityCard({
                 <>
                   <div className="flex items-center gap-1">
                     <Globe className="h-3.5 w-3.5 text-blue-600 shrink-0" aria-hidden="true" />
-                    <a
-                      href={`/api/v1/outbound/redirect?company_id=${encodeURIComponent(String(company.id))}&source_context=profile`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                    <OutboundWebsiteButton
+                      companyId={company.id}
+                      sourceContext="profile"
+                      className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <span>{cleanWebsite}</span>
                       <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
+                    </OutboundWebsiteButton>
                   </div>
                   <span className="text-slate-300 select-none" aria-hidden="true">·</span>
                 </>
