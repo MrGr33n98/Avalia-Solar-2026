@@ -5,7 +5,7 @@ module MissionControl
     SENSITIVE_KEYS = %w[
       password password_confirmation encrypted_password reset_password_token
       otp_secret two_factor_secret consumed_timestep confirmation_token unlock_token
-      jti access_token refresh_token secret_key secret api_key authorization
+      jti access_token refresh_token access_token_encrypted refresh_token_encrypted secret_key secret api_key authorization
       token token_digest mission_control_otp_consumed_at otp
       stripe_customer_id stripe_subscription_id private_key ssh_key
     ].freeze

@@ -8,6 +8,7 @@
 - **`avalia workflow`**: `list`, `create`, `validate`, `preview`, `run`, `pause`, `resume`, `history`, `inspect`.
 - **`avalia cron`**: `list`, `create`, `validate`, `enable`, `disable`, `run-now`, `history`, `next-run`, `kill-switch`.
 - **`avalia resource`**: `list`, `show`, `hub`.
+- **`avalia crm email`**: `accounts`, `threads`, `sequences`, `templates`, `ses`, `send`, `send-template`.
 
 Todos os comandos suportam `--json` e `--no-color`.
 

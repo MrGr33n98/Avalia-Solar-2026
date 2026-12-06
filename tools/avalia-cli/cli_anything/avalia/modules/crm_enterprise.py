@@ -295,6 +295,103 @@ def register_crm_and_waha_modules(
         """
         execute_command(ctx, "crm.email.ses", "R0", lambda: query_obj(ctx.backend, sql), render_generic("Email Deliverability & SES Audit"))
 
+    @crm_email_group.command("send")
+    @click.option("--company-id", required=True, type=int, help="ID da empresa tenant no CRM.")
+    @click.option("--to", "to_email", required=True, type=str, help="E-mail destinatário.")
+    @click.option("--subject", required=True, type=str, help="Assunto do e-mail (máx 160).")
+    @click.option("--body", "body_text", required=True, type=str, help="Corpo em texto puro do e-mail.")
+    @click.option("--body-html", default=None, type=str, help="Corpo HTML opcional.")
+    @click.option("--from-email", default=None, type=str, help="Remetente oficial (@avaliasolar.com.br).")
+    @click.option("--cc", multiple=True, type=str, help="Cópia (pode repetir até 5 e-mails).")
+    @click.option("--account-id", "sales_account_id", default=None, type=int, help="ID da SalesAccount vinculada.")
+    @click.option("--contact-id", "sales_contact_id", default=None, type=int, help="ID do SalesContact vinculado.")
+    @click.option("--opportunity-id", "sales_opportunity_id", default=None, type=int, help="ID da SalesOpportunity vinculada.")
+    @click.option("--email-account-id", "sales_email_account_id", default=None, type=int, help="ID da Sales::EmailAccount (Zoho/SES).")
+    @click.option("--reason", required=True, type=str, help="Justificativa operacional do envio.")
+    @click.option("--propose", is_flag=True, default=False, help="Cria tarefa e submete proposta governada no Mission Control (exige revisão + MFA).")
+    @pass_ctx
+    def crm_email_send_cmd(
+        ctx: Any,
+        company_id: int,
+        to_email: str,
+        subject: str,
+        body_text: str,
+        body_html: Any,
+        from_email: Any,
+        cc: Any,
+        sales_account_id: Any,
+        sales_contact_id: Any,
+        sales_opportunity_id: Any,
+        sales_email_account_id: Any,
+        reason: str,
+        propose: bool,
+    ) -> None:
+        """Prepara/propõe envio governado de e-mail @avaliasolar.com.br (Zoho/AWS SES) [R3]."""
+        from cli_anything.avalia.ui.crm_email_send import build_send_proposal, preview_or_propose
+
+        def _run() -> Dict[str, Any]:
+            payload = build_send_proposal(
+                company_id=company_id,
+                to_email=to_email,
+                subject=subject,
+                body_text=body_text,
+                body_html=body_html,
+                from_email=from_email,
+                cc=cc,
+                sales_account_id=sales_account_id,
+                sales_contact_id=sales_contact_id,
+                sales_opportunity_id=sales_opportunity_id,
+                sales_email_account_id=sales_email_account_id,
+                reason=reason,
+            )
+            return preview_or_propose(ctx.env, payload, propose=propose)
+
+        execute_command(ctx, "crm.email.send", "R3", _run, render_generic("CRM Email Governed Send (Zoho / AWS SES)"))
+
+    @crm_email_group.command("send-template")
+    @click.option("--template-id", "sales_email_template_id", required=True, type=int, help="ID do Sales::EmailTemplate ativo.")
+    @click.option("--to", "to_email", required=True, type=str, help="E-mail destinatário.")
+    @click.option("--from-email", default=None, type=str, help="Remetente oficial (@avaliasolar.com.br).")
+    @click.option("--cc", multiple=True, type=str, help="Cópia (pode repetir até 5 e-mails).")
+    @click.option("--account-id", "sales_account_id", default=None, type=int, help="ID da SalesAccount vinculada.")
+    @click.option("--contact-id", "sales_contact_id", default=None, type=int, help="ID do SalesContact vinculado.")
+    @click.option("--opportunity-id", "sales_opportunity_id", default=None, type=int, help="ID da SalesOpportunity vinculada.")
+    @click.option("--email-account-id", "sales_email_account_id", default=None, type=int, help="ID da Sales::EmailAccount (Zoho/SES).")
+    @click.option("--reason", required=True, type=str, help="Justificativa operacional do envio.")
+    @click.option("--propose", is_flag=True, default=False, help="Cria tarefa e submete proposta governada no Mission Control (exige revisão + MFA).")
+    @pass_ctx
+    def crm_email_send_template_cmd(
+        ctx: Any,
+        sales_email_template_id: int,
+        to_email: str,
+        from_email: Any,
+        cc: Any,
+        sales_account_id: Any,
+        sales_contact_id: Any,
+        sales_opportunity_id: Any,
+        sales_email_account_id: Any,
+        reason: str,
+        propose: bool,
+    ) -> None:
+        """Prepara/propõe envio governado usando template ativo do CRM (Zoho/AWS SES) [R3]."""
+        from cli_anything.avalia.ui.crm_email_send import build_template_proposal, preview_or_propose
+
+        def _run() -> Dict[str, Any]:
+            payload = build_template_proposal(
+                sales_email_template_id=sales_email_template_id,
+                to_email=to_email,
+                from_email=from_email,
+                cc=cc,
+                sales_account_id=sales_account_id,
+                sales_contact_id=sales_contact_id,
+                sales_opportunity_id=sales_opportunity_id,
+                sales_email_account_id=sales_email_account_id,
+                reason=reason,
+            )
+            return preview_or_propose(ctx.env, payload, propose=propose)
+
+        execute_command(ctx, "crm.email.send_template", "R3", _run, render_generic("CRM Email Template Governed Send"))
+
     @crm_group.command("campaigns")
     @pass_ctx
     def crm_campaigns_cmd(ctx: Any) -> None:

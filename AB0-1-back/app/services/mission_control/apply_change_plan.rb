@@ -88,7 +88,7 @@ module MissionControl
         if target_record&.id
           MissionControlSnapshot.create!(
             mission_control_execution: receipt,
-            record_type: spec[:model_name],
+            record_type: target_record.class.name,
             record_id: target_record.id,
             reversibility: spec[:reversibility],
             before_state: before_state,
