@@ -78,7 +78,7 @@ export async function generateMetadata({ params }: { params: { token: string } }
     openGraph: {
       title,
       description,
-      url: `https://avaliasolar.com.br/conquistas/verificar/${params.token}`,
+      url: `https://www.avaliasolar.com.br/conquistas/verificar/${params.token}`,
       siteName: 'Avalia Solar',
       images: [
         {

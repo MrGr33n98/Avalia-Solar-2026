@@ -108,7 +108,7 @@ export function ComparisonSponsoredRecommendation({
       ref={containerRef}
       href={`/api/v1/banner_clicks/${recommendation.id}`}
       target="_blank"
-      rel="sponsored noopener noreferrer"
+      rel="sponsored nofollow noopener noreferrer"
       onClick={handleClick}
       aria-label={`Patrocinado: ${recommendation.title}`}
       className="group flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-2 transition-colors hover:border-amber-300 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"

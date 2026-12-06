@@ -6,6 +6,7 @@ import '@testing-library/jest-dom';
 
 import {
   buildCompanyOutboundRedirectUrl,
+  openTrackedOutboundUrl,
   SPONSORED_LINK_REL,
 } from '@/lib/seo/outbound-links';
 import OutboundWebsiteButton from '@/components/company/OutboundWebsiteButton';
@@ -129,6 +130,109 @@ describe('SEO Robots Leak Prevention (P0 + P1 + P2)', () => {
 
     expect(mockPush).toHaveBeenCalledWith(
       '/companies/energia-solar/mt/cuiaba?project_types=Sistemas+Off-grid'
+    );
+  });
+
+  it('handles default sourceContext, empty URL guard, and resilient onTrackClick errors in OutboundWebsiteButton', () => {
+    expect(buildCompanyOutboundRedirectUrl(42)).toBe(
+      '/api/v1/outbound/redirect?company_id=42&source_context=profile'
+    );
+
+    const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+    openTrackedOutboundUrl('');
+    expect(openSpy).not.toHaveBeenCalled();
+
+    const { rerender } = render(
+      <OutboundWebsiteButton companyId={42}>
+        Abrir sem tracker
+      </OutboundWebsiteButton>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Abrir sem tracker/i }));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <OutboundWebsiteButton
+        companyId={42}
+        onTrackClick={() => {
+          throw new Error('analytics offline');
+        }}
+      >
+        Abrir com erro sincrono
+      </OutboundWebsiteButton>
+    );
+    expect(() =>
+      fireEvent.click(screen.getByRole('button', { name: /Abrir com erro sincrono/i }))
+    ).not.toThrow();
+
+    rerender(
+      <OutboundWebsiteButton
+        companyId={42}
+        onTrackClick={() => Promise.reject(new Error('analytics async fail'))}
+      >
+        Abrir com erro assincrono
+      </OutboundWebsiteButton>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Abrir com erro assincrono/i }));
+    expect(openSpy).toHaveBeenCalledTimes(3);
+
+    openSpy.mockRestore();
+  });
+
+  it('CategoryCarousel toggles active filter off to clean canonical URL and handles array searchParams', () => {
+    const sampleData = {
+      location: {
+        scope: 'city',
+        state: 'MT',
+        state_name: 'Mato Grosso',
+        city: 'Cuiabá',
+        city_slug: 'cuiaba',
+        canonical_path: '/companies/energia-solar/mt/cuiaba',
+      },
+      seo: { title: 'Test', description: 'Test', indexable: true },
+      stats: {
+        total_companies: 15,
+        verified_companies: 4,
+        featured_companies: 2,
+        sponsored_companies: 1,
+        generated_at: '2026-12-06T00:00:00Z',
+      },
+      categories: [],
+      project_types: [
+        { name: 'Residenciais', companies_count: 10 },
+        { name: 'Tipo Desconhecido', companies_count: 2 },
+      ],
+      featured_companies: [],
+      companies: [],
+      nearby_locations: [],
+      filters: {
+        project_types: ['Residenciais'],
+        category_ids: [],
+      },
+      pagination: {
+        page: 1,
+        per_page: 12,
+        total: 15,
+        total_pages: 2,
+        first_page: true,
+        last_page: false,
+        next_page: 2,
+        prev_page: null,
+      },
+    } as unknown as LocalSolarPageResponse;
+
+    render(
+      <CategoryCarousel
+        data={sampleData}
+        searchParams={{ project_types: ['Residenciais'], sort: 'rating_desc' }}
+      />
+    );
+
+    const activeBtn = screen.getByRole('button', { name: /Residenciais/i });
+    expect(activeBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(activeBtn);
+
+    expect(mockPush).toHaveBeenCalledWith(
+      '/companies/energia-solar/mt/cuiaba?sort=rating_desc'
     );
   });
 

@@ -69,7 +69,7 @@ ActiveAdmin.register Badge do
         image_tag url_for(badge.image), style: 'max-width: 300px' if badge.image.attached?
       end
       row :public_url do |badge|
-        url = "#{ENV.fetch('FRONTEND_URL', 'https://avaliasolar.com.br')}/badges/#{badge.public_slug}"
+        url = "#{ENV.fetch('FRONTEND_URL', 'https://www.avaliasolar.com.br')}/badges/#{badge.public_slug}"
         link_to url, url, target: '_blank'
       end
       row :created_at

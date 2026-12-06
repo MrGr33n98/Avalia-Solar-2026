@@ -460,8 +460,9 @@ export function BannerContainer({
           {banner.link_url || banner.link ? (
             <Link
               href={`/api/v1/banner_clicks/${banner.id}`}
+              prefetch={false}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="sponsored nofollow noopener noreferrer"
               className="block w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               aria-label={
                 banner.sponsored

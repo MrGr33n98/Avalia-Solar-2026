@@ -351,6 +351,8 @@ export function HomeHeroBanner({
                 <div className="mt-4 flex items-center gap-3 pointer-events-auto">
                   <Link
                     href={clickTrackingUrl}
+                    prefetch={false}
+                    rel="sponsored nofollow noopener noreferrer"
                     style={customCtaStyle}
                     className={cn(
                       'inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-xl px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold transition-all active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
@@ -373,6 +375,8 @@ export function HomeHeroBanner({
         {(currentBanner.whole_banner_clickable || isImageOnly) && clickTrackingUrl && (
           <Link
             href={clickTrackingUrl}
+            prefetch={false}
+            rel="sponsored nofollow noopener noreferrer"
             className="absolute inset-0 z-10 block"
             aria-label={bannerHeadline || 'Ver campanha'}
           />

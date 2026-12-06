@@ -19,7 +19,9 @@ class PublicCreatorPublicationSerializer
     @publication.attachments.filter_map do |attachment|
       next unless attachment.content_type.start_with?('image/', 'application/pdf')
       { id: attachment.id, filename: attachment.filename.to_s, content_type: attachment.content_type, byte_size: attachment.byte_size,
-        url: Rails.application.routes.url_helpers.rails_blob_url(attachment, host: ENV.fetch('APP_HOST', 'https://avaliasolar.com.br')) }
+        url: Rails.application.routes.url_helpers.rails_blob_url(
+          attachment, host: ENV.fetch('APP_HOST', 'https://www.avaliasolar.com.br')
+        ) }
     end
   end
 
@@ -29,6 +31,8 @@ class PublicCreatorPublicationSerializer
 
   def cover_image
     return nil unless @publication.cover_image.attached?
-    Rails.application.routes.url_helpers.rails_blob_url(@publication.cover_image, host: ENV.fetch('APP_HOST', 'https://avaliasolar.com.br'))
+    Rails.application.routes.url_helpers.rails_blob_url(
+      @publication.cover_image, host: ENV.fetch('APP_HOST', 'https://www.avaliasolar.com.br')
+    )
   end
 end

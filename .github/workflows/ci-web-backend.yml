@@ -460,6 +460,7 @@ jobs:
             lib/seo/__tests__/facets-and-pagination.test.tsx \
             lib/seo/__tests__/local-and-locale-policy.test.ts \
             lib/seo/__tests__/revalidate-route.test.ts \
+            lib/seo/__tests__/robots-leak-prevention.test.tsx \
             __tests__/categories/CategoryEditorialAndSchema.test.tsx \
             __tests__/sitemap.test.ts \
             __tests__/local-page-quality.test.ts \
@@ -478,8 +479,11 @@ jobs:
             lib/seo/sitemap-builders.ts \
             lib/seo/facets-policy.ts \
             lib/seo/locale-policy.ts \
+            lib/seo/outbound-links.ts \
             lib/seo/search-params.ts \
             app/robots.ts \
+            "app/companies/[id]/CategoryCarousel.tsx" \
+            components/company/OutboundWebsiteButton.tsx \
             app/api/revalidate/route.ts \
             "app/sitemaps/[section]/sitemap.xml/route.ts" \
             "app/categories/[slug]/page.tsx" \

@@ -50,7 +50,7 @@ module Api
           edition: badge.edition,
           public_slug: badge.public_slug,
           image_url: badge.image_url,
-          verifiable_url: "#{ENV.fetch('FRONTEND_URL', 'https://avaliasolar.com.br')}/badges/#{badge.public_slug}"
+          verifiable_url: "#{ENV.fetch('FRONTEND_URL', 'https://www.avaliasolar.com.br')}/badges/#{badge.public_slug}"
         }
       end
     end

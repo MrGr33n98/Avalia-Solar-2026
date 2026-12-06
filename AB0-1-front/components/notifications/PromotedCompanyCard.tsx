@@ -114,7 +114,7 @@ export const PromotedCompanyCard: React.FC = () => {
         <a
           href={banner?.id ? `/api/v1/banner_clicks/${banner.id}` : bannerLink}
           target="_blank"
-          rel="sponsored noopener noreferrer"
+          rel="sponsored nofollow noopener noreferrer"
           onClick={() => {
             track("banner_click", {
               banner_id: banner?.id,
@@ -182,7 +182,7 @@ export const PromotedCompanyCard: React.FC = () => {
       <a
         href={banner?.id ? `/api/v1/banner_clicks/${banner.id}` : bannerLink}
         target="_blank"
-        rel="sponsored noopener noreferrer"
+        rel="sponsored nofollow noopener noreferrer"
         className="inline-flex items-center justify-center w-full py-2 text-xs font-bold text-blue-600 hover:text-blue-700 hover:bg-blue-50 border border-blue-200 transition-colors uppercase tracking-wider rounded-none gap-1.5"
       >
         Conhecer a empresa

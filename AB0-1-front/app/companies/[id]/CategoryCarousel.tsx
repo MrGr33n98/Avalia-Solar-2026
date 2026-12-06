@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Building2, ArrowRight } from 'lucide-react';
 import Autoplay from 'embla-carousel-autoplay';
 
@@ -15,10 +16,6 @@ import type { LocalSolarPageResponse } from '@/lib/api-client';
 import { LOCAL_PAGE_FILTER_KEYS } from '@/lib/seo/search-params';
 
 type SearchParams = Record<string, string | string[] | undefined>;
-
-function companyCountLabel(count: number) {
-  return count === 1 ? '1 empresa' : `${count} empresas`;
-}
 
 function selectedProjectTypes(data: LocalSolarPageResponse): string[] {
   return Array.isArray(data.filters.project_types) ? data.filters.project_types : [];
@@ -50,6 +47,7 @@ function buildQuery(searchParams: SearchParams | undefined, overrides: Record<st
 }
 
 export function CategoryCarousel({ data, searchParams }: { data: LocalSolarPageResponse; searchParams?: SearchParams }) {
+  const router = useRouter();
   const selected = selectedProjectTypes(data);
   const projectTypes = data.project_types || [];
 
@@ -80,12 +78,18 @@ export function CategoryCarousel({ data, searchParams }: { data: LocalSolarPageR
           {projectTypes.map((projectType) => {
             const active = selected.includes(projectType.name);
             const { iconSrc } = projectTypeVisualFor(projectType.name);
+            const nextHref = `${data.location.canonical_path}${buildQuery(searchParams, {
+              project_types: active ? null : projectType.name,
+              category_ids: null,
+              page: null,
+            })}`;
             return (
               <CarouselItem key={projectType.name} className="basis-auto pl-2">
-                <Link
-                  href={`${data.location.canonical_path}${buildQuery(searchParams, { project_types: active ? null : projectType.name, page: null })}`}
-                  rel="nofollow"
-                  className={`block min-h-[96px] w-[112px] rounded-lg border bg-white p-2 text-center shadow-sm transition hover:border-blue-200 hover:shadow-md sm:min-h-[100px] sm:w-[124px] ${
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => router.push(nextHref)}
+                  className={`block min-h-[96px] w-[112px] cursor-pointer rounded-lg border bg-white p-2 text-center shadow-sm transition hover:border-blue-200 hover:shadow-md sm:min-h-[100px] sm:w-[124px] ${
                     active ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200'
                   }`}
                 >
@@ -97,7 +101,7 @@ export function CategoryCarousel({ data, searchParams }: { data: LocalSolarPageR
                     )}
                   </div>
                   <p className="line-clamp-2 min-h-7 text-[11px] font-bold leading-3.5 text-slate-900">{projectType.name}</p>
-                </Link>
+                </button>
               </CarouselItem>
             );
           })}
