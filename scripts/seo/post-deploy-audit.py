@@ -86,6 +86,11 @@ def xml_locs(body: str) -> list[str]:
     return [element.text.strip() for element in root.iter() if element.tag.endswith("loc") and element.text]
 
 
+def xml_lastmods(body: str) -> list[str]:
+    root = ET.fromstring(body)
+    return [element.text.strip() for element in root.iter() if element.tag.endswith("lastmod") and element.text]
+
+
 def canonical_href(body: str) -> str | None:
     for tag in re.findall(r"<link\b[^>]*>", body, flags=re.IGNORECASE):
         if re.search(r'\brel=["\']canonical["\']', tag, flags=re.IGNORECASE):
@@ -174,8 +179,10 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
 
     index = request(f"{base_url}/sitemap-index.xml")
     sitemap_urls: list[str] = []
+    index_lastmods: list[str] = []
     try:
         sitemap_urls = xml_locs(index.get("body", "")) if index.get("status") == 200 else []
+        index_lastmods = xml_lastmods(index.get("body", "")) if index.get("status") == 200 else []
         index_valid = bool(sitemap_urls)
     except ET.ParseError as error:
         index_valid = False
@@ -188,6 +195,21 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
                 status_code=index.get("status"),
                 sitemap_count=len(sitemap_urls),
                 duration_ms=index.get("duration_ms"),
+            )
+        )
+        report["checks"].append(
+            check(
+                "sitemap_products_present",
+                any("/sitemaps/products" in u for u in sitemap_urls),
+                sitemap_urls=sitemap_urls,
+            )
+        )
+        report["checks"].append(
+            check(
+                "sitemap_index_distinct_lastmods",
+                len(index_lastmods) > 1 and len(set(index_lastmods)) > 1,
+                distinct_count=len(set(index_lastmods)),
+                total_lastmods=len(index_lastmods),
             )
         )
 
@@ -223,6 +245,13 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
             and all(item["status_code"] == 200 and item["xml_valid"] for item in report["sitemaps"]),
             section_count=len(report["sitemaps"]),
             failed_sections=[item["url"] for item in report["sitemaps"] if item["status_code"] != 200 or not item["xml_valid"]],
+        )
+    )
+    report["checks"].append(
+        check(
+            "sitemap_no_empty_sections",
+            bool(report["sitemaps"]) and all(item["url_count"] > 0 for item in report["sitemaps"]),
+            empty_sections=[item["url"] for item in report["sitemaps"] if item["url_count"] <= 0],
         )
     )
 
