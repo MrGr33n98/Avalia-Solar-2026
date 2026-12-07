@@ -27,6 +27,7 @@ interface Article {
 export default function GuidesScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
@@ -149,7 +150,7 @@ export default function GuidesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

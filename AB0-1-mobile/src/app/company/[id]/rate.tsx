@@ -27,6 +27,7 @@ export default function CompanyRateScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -273,7 +274,7 @@ export default function CompanyRateScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: { flex: 1 },
   centerContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: {

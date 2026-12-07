@@ -145,7 +145,7 @@ function CompanyAvatar({
   colors,
 }: {
   company: ProposalCompany;
-  colors: typeof Colors.light;
+  colors: (typeof Colors)[keyof typeof Colors];
 }) {
   return (
     <View style={[styles.avatar, { backgroundColor: colors.tint + '18' }]}>
@@ -163,7 +163,7 @@ function ProposalCard({
   onPress,
 }: {
   proposal: Proposal;
-  colors: typeof Colors.light;
+  colors: (typeof Colors)[keyof typeof Colors];
   onPress: () => void;
 }) {
   const st = resolveStatus(proposal);

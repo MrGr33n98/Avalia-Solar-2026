@@ -62,6 +62,7 @@ const GET_COMPANIES_SEARCH_GRAPHQL = gql`
 export default function ExploreScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const params = useLocalSearchParams<{ q?: string; category_id?: string }>();
   const { trackCompanyClick } = useTracking();
@@ -130,7 +131,7 @@ export default function ExploreScreen() {
       if (isGraphqlEnabled) {
         try {
           console.log('[Explore] Buscando empresas via GraphQL...');
-          const { data } = await apolloClient.query({
+          const { data } = await apolloClient.query<{ companies: { nodes: Array<{ id: string; name: string; slug: string; logoUrl?: string | null; ratingAvg?: number | null; reviewsCount?: number | null; city?: string | null; state?: string | null; latitude?: number | null; longitude?: number | null; distanceKm?: number | null; verified?: boolean; featured?: boolean; description?: string | null; categories?: Company['categories'] }> } }>({
             query: GET_COMPANIES_SEARCH_GRAPHQL,
             variables: {
               q: search || undefined,
@@ -145,7 +146,8 @@ export default function ExploreScreen() {
             fetchPolicy: 'network-only',
           });
 
-          return data.companies.nodes.map((node: any) => ({
+          if (!data?.companies?.nodes) throw new Error('Invalid company search response');
+          return data.companies.nodes.map((node) => ({
             id: Number(node.id),
             name: node.name,
             slug: node.slug,
@@ -271,9 +273,9 @@ export default function ExploreScreen() {
                   addCompany({
                     id: item.id.toString(),
                     name: item.name,
-                    logoUrl: item.logo_url,
-                    ratingAvg: item.rating,
-                    reviewsCount: item.review_count,
+                    logoUrl: item.logo_url ?? undefined,
+                    ratingAvg: item.rating ?? undefined,
+                    reviewsCount: item.review_count ?? undefined,
                     isVerified: item.verified,
                   });
                 }
@@ -365,7 +367,7 @@ export default function ExploreScreen() {
               }}
             >
               <MapPin size={14} color={radiusKm ? colors.backgroundElement : colors.textSecondary} style={{ marginRight: 6 }} />
-              <ThemedText style={[styles.quickFilterText, radiusKm && { color: colors.backgroundElement }]}>
+              <ThemedText style={[styles.quickFilterText, !!radiusKm && { color: colors.backgroundElement }]}>
                 Até 50km
               </ThemedText>
             </TouchableOpacity>
@@ -562,7 +564,7 @@ export default function ExploreScreen() {
 }
 
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

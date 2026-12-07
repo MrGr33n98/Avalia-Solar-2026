@@ -11,6 +11,7 @@ import { Spacing } from '@/constants/theme';
 export default function CheckoutScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -162,7 +163,7 @@ export default function CheckoutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.backgroundElement, borderBottomWidth: 1, borderBottomColor: colors.border },
   backButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceSubtle, justifyContent: 'center', alignItems: 'center' },

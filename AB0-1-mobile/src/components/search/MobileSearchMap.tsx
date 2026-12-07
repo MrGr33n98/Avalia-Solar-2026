@@ -14,9 +14,10 @@ interface MobileSearchMapProps {
 export function MobileSearchMap({ companies, userLocation, radiusKm, onSelectCompany }: MobileSearchMapProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   // Only companies with coords
-  const mapCompanies = companies.filter(c => c.latitude && c.longitude);
+  const mapCompanies = companies.filter(c => c.latitude != null && c.longitude != null && Number.isFinite(Number(c.latitude)) && Number.isFinite(Number(c.longitude)));
   
   if (!userLocation && mapCompanies.length === 0) {
     return (
@@ -32,8 +33,8 @@ export function MobileSearchMap({ companies, userLocation, radiusKm, onSelectCom
     latitudeDelta: radiusKm ? (radiusKm / 111) * 2 : 0.05,
     longitudeDelta: radiusKm ? (radiusKm / 111) * 2 : 0.05,
   } : {
-    latitude: parseFloat(mapCompanies[0].latitude as string),
-    longitude: parseFloat(mapCompanies[0].longitude as string),
+    latitude: Number(mapCompanies[0].latitude),
+    longitude: Number(mapCompanies[0].longitude),
     latitudeDelta: 0.1,
     longitudeDelta: 0.1,
   };
@@ -51,8 +52,8 @@ export function MobileSearchMap({ companies, userLocation, radiusKm, onSelectCom
           <Marker
             key={company.id}
             coordinate={{
-              latitude: parseFloat(company.latitude as string),
-              longitude: parseFloat(company.longitude as string),
+              latitude: Number(company.latitude),
+              longitude: Number(company.longitude),
             }}
             onCalloutPress={() => onSelectCompany(company)}
           >
@@ -68,7 +69,7 @@ export function MobileSearchMap({ companies, userLocation, radiusKm, onSelectCom
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   customMarker: {
     backgroundColor: colors.backgroundElement,
     paddingHorizontal: 8,

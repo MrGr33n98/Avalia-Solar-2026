@@ -100,6 +100,7 @@ export default function CompanyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -773,7 +774,7 @@ export default function CompanyDetailScreen() {
 // ─────────────────────────────────────────────────────────────────────────────
 //  STYLES
 // ─────────────────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

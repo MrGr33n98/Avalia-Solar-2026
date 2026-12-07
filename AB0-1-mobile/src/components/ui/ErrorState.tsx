@@ -18,6 +18,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   return (
     <View style={styles.container}>
@@ -39,7 +40,7 @@ export function ErrorState({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -37,6 +37,7 @@ const KWH_PRICES: Record<string, number> = {
 export default function CalculadoraScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   // Estados dos inputs
@@ -241,7 +242,7 @@ export default function CalculadoraScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

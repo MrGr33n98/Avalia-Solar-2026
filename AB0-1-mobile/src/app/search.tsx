@@ -20,6 +20,7 @@ import { Spacing } from '@/constants/theme';
 export default function SearchScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   const [query, setQuery] = useState('');
@@ -181,7 +182,7 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

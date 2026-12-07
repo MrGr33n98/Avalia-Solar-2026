@@ -14,6 +14,7 @@ import { useAuthStore } from '@/store/auth';
 export default function QrGeneratorScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   const router = useRouter();
   const { user } = useAuthStore();
@@ -113,7 +114,7 @@ export default function QrGeneratorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,

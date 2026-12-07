@@ -20,6 +20,7 @@ export function UpgradePrompt({
 }: UpgradePromptProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   return (
@@ -52,7 +53,7 @@ export function UpgradePrompt({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     padding: Spacing.four,
     borderRadius: 16,

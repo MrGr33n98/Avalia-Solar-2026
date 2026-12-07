@@ -20,6 +20,7 @@ import { Colors } from '@/constants/theme';
 export default function DashboardSettingsScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   // Estados dos formulários corporativos
@@ -140,7 +141,7 @@ export default function DashboardSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

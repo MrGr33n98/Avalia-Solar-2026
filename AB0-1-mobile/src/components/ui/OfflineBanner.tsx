@@ -12,6 +12,7 @@ export function OfflineBanner() {
   const [animation] = useState(new Animated.Value(0));
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function OfflineBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     position: 'absolute',
     top: 0,

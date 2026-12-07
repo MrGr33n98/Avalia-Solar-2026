@@ -11,6 +11,7 @@ const DURATION = 600;
 export function AnimatedSplashOverlay() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   const [visible, setVisible] = useState(true);
 
@@ -85,6 +86,9 @@ const glowKeyframe = new Keyframe({
 });
 
 export function AnimatedIcon() {
+  const scheme = useColorScheme();
+  const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   return (
     <View style={styles.iconContainer}>
       <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
@@ -99,7 +103,7 @@ export function AnimatedIcon() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   imageContainer: {
     justifyContent: 'center',
     alignItems: 'center',
@@ -123,7 +127,7 @@ const styles = StyleSheet.create({
   },
   background: {
     borderRadius: 40,
-    experimental_backgroundImage: `linear-gradient(180deg, colors.brandActiveBlue, colors.brandDarkBlue)`,
+    experimental_backgroundImage: `linear-gradient(180deg, ${colors.brandActiveBlue}, ${colors.brandDarkBlue})`,
     width: 128,
     height: 128,
     position: 'absolute',

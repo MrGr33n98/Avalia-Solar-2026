@@ -3,8 +3,8 @@ import { Animated, StyleSheet, ViewStyle, useColorScheme } from 'react-native';
 import { Colors } from '@/constants/theme';
 
 interface SkeletonProps {
-  width?: number | string;
-  height?: number | string;
+  width?: ViewStyle['width'];
+  height?: ViewStyle['height'];
   borderRadius?: number;
   style?: ViewStyle;
 }

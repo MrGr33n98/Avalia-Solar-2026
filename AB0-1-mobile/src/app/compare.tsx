@@ -20,6 +20,7 @@ export default function CompareScreen() {
   const router = useRouter();
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   
   const { selectedCompanies, removeCompany, clearCompare } = useCompareStore();
 
@@ -168,7 +169,7 @@ export default function CompareScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

@@ -21,6 +21,7 @@ import { Spacing } from '@/constants/theme';
 export default function ScannerScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   // Estados de Controle de Fluxo
@@ -198,7 +199,7 @@ export default function ScannerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

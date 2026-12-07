@@ -34,6 +34,7 @@ interface Plan {
 export default function DashboardPlansScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const { user } = useAuthStore();
 
@@ -292,7 +293,7 @@ export default function DashboardPlansScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

@@ -36,6 +36,7 @@ interface BannerSlotProps {
 export function BannerSlot({ position, state, city }: BannerSlotProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === "unspecified" || !scheme ? "light" : scheme];
+  const themedStyles = createStyles(colors);
 
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,7 +104,7 @@ export function BannerSlot({ position, state, city }: BannerSlotProps) {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={themedStyles.loadingContainer}>
         <ActivityIndicator size="small" color={colors.brandDarkBlue} />
       </View>
     );
@@ -123,7 +124,6 @@ export function BannerSlot({ position, state, city }: BannerSlotProps) {
     }
   };
 
-  const themedStyles = createStyles(colors);
 
   return (
     <View style={themedStyles.container}>
@@ -143,7 +143,7 @@ export function BannerSlot({ position, state, city }: BannerSlotProps) {
   );
 }
 
-const createStyles = (colors: (typeof Colors)["light"]) => StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     marginHorizontal: Spacing.four,
     marginVertical: Spacing.three,
