@@ -35,7 +35,7 @@ module Api
         end
 
         expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
-        render json: result if stale?(etag: result, public: true)
+        render json: result if stale?(etag: cache_key, public: true)
       rescue StandardError => e
         Rails.logger.error("Error in companies#index: #{e.message}")
         render json: { error: 'Internal server error' }, status: :internal_server_error
@@ -43,27 +43,27 @@ module Api
 
       # GET /api/v1/companies/featured
       def featured
-        cache_key = 'companies_featured_v4'
+        cache_key = "companies_featured_v4:#{::Company.companies_list_cache_version}"
         companies_json = Rails.cache.fetch(cache_key, expires_in: 1.hour) do
           companies = ::Company.active
                                .where(featured: true)
+                               .select(::Companies::CompanySearchQuery.card_select_columns)
                                .includes(
                                  :categories,
                                  :primary_category,
                                  :plan,
+                                 :global_review_aggregate,
+                                 billing_company_subscriptions: :plan,
                                  logo_attachment: :blob,
-                                 banner_attachment: :blob,
-                                 verified_badge_attachment: :blob,
-                                 badges: { image_attachment: :blob },
-                                 review_aggregates: [:category]
+                                 badges: { image_attachment: :blob }
                                )
                                .limit(10)
                                .to_a
-          companies.map { |company| company_json_attributes(company) }
+          companies.map { |company| CompanyCardSerializer.new(company).as_json }
         end
 
         expires_in 10.minutes, public: true, stale_while_revalidate: 1.day
-        return unless stale?(etag: companies_json, public: true)
+        return unless stale?(etag: cache_key, public: true)
 
         render json: companies_json
       end
@@ -675,10 +675,42 @@ module Api
         }
       end
 
+      def admin_requester?
+        return false unless respond_to?(:request) && request.present?
+
+        current_user.present? && current_user.respond_to?(:admin?) && current_user.admin?
+      rescue StandardError
+        false
+      end
+
+      def effective_index_fields(source_params = params)
+        requested = source_params[:fields].to_s
+        return requested if %w[card map].include?(requested)
+        return 'detail' if requested == 'detail' && admin_requester?
+
+        'card'
+      end
+
+      def per_page_param(source_params = params)
+        per_page = source_params[:per_page].to_i
+        return Paginatable::DEFAULT_PER_PAGE if per_page <= 0
+
+        max_allowed = effective_index_fields(source_params) == 'map' ? 100 : 50
+        [per_page, max_allowed].min
+      end
+
+      def sanitized_index_query_params
+        query_params = params.to_unsafe_h.symbolize_keys
+        query_params[:fields] = effective_index_fields
+        query_params[:allow_any_status] = admin_requester?
+        query_params[:status] = 'active' unless admin_requester?
+        query_params
+      end
+
       def fetch_companies_data
         retries = 0
         begin
-          @companies = ::Companies::CompanySearchQuery.call(params)
+          @companies = ::Companies::CompanySearchQuery.call(sanitized_index_query_params)
 
           if ActiveModel::Type::Boolean.new.cast(params[:mine])
             return if authenticate_api_user == false
@@ -719,12 +751,16 @@ module Api
       def generate_cache_key(params)
         lat = params[:latitude] || params[:lat]
         lng = params[:longitude] || params[:lng]
+        normalized_q = params[:q].present? ? ActiveSupport::Inflector.transliterate(params[:q].to_s).downcase.strip.squeeze(' ') : nil
+        effective_status = admin_requester? ? params[:status] : 'active'
         filters = {
-          status: params[:status],
+          status: effective_status,
           featured: params[:featured],
           verified: params[:verified],
           state: params[:state],
           city: params[:city],
+          scope_coverage: params[:scope_coverage],
+          include_serving: params[:include_serving],
           serves_state: params[:serves_state],
           serves_city: params[:serves_city],
           category_id: params[:category_id],
@@ -733,12 +769,12 @@ module Api
           has_reviews: params[:has_reviews],
           whatsapp_enabled: params[:whatsapp_enabled],
           financing_enabled: params[:financing_enabled],
-          q: params[:q],
+          q: normalized_q,
           sort: params[:sort],
-          limit: params[:limit],
+          limit: params[:limit].present? ? [params[:limit].to_i, ::Companies::CompanySearchQuery::MAX_LIMIT].min : nil,
           page: params[:page],
-          per_page: params[:per_page],
-          fields: params[:fields],
+          per_page: params[:page].present? ? per_page_param(params) : nil,
+          fields: effective_index_fields(params),
           mine: params[:mine],
           latitude: normalized_cache_float(lat),
           longitude: normalized_cache_float(lng),
@@ -752,7 +788,7 @@ module Api
         filters[:serves_city] = normalized_cache_list(params[:serves_city])
 
         filter_hash = Digest::MD5.hexdigest(filters.sort.to_h.to_json)
-        "companies:index:v7:#{filter_hash}"
+        "companies:index:v8:#{::Company.companies_list_cache_version}:#{filter_hash}"
       end
 
       def normalized_cache_float(value)
@@ -839,32 +875,13 @@ module Api
 
       # Serializer usado pelos endpoints de busca, listagem e destaques (index/featured)
       def company_json_attributes(company)
-        case params[:fields].to_s
+        case effective_index_fields
         when 'map'
           company_map_attributes(company)
-        when 'card'
-          CompanyCardSerializer.new(company).as_json
         when 'detail'
           company_detail_payload(company)
         else
-          # Usa o CompanyListSerializer (payload reduzido e sem N+1 de FAQs/Financiamento)
-          serialized = CompanyListSerializer.new(company).as_json
-
-          categories_array = company.categories.to_a
-          primary_category = company.primary_category
-
-          serialized.merge!(
-            primary_category: primary_category&.name,
-            identity: serialized[:identity].merge(primary_category: primary_category && {
-              id: primary_category.id, name: primary_category.name, slug: primary_category.seo_url
-            }),
-            category_ids: categories_array.take(5).map(&:id),
-            feature_access: company.respond_to?(:feature_access) ? company.feature_access : {},
-            distance_km: company.has_attribute?(:distance_km) ? company.distance_km : nil,
-            latitude: company.latitude,
-            longitude: company.longitude
-          )
-          serialized
+          CompanyCardSerializer.new(company).as_json
         end
       end
 

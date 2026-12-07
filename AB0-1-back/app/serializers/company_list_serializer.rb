@@ -105,7 +105,9 @@ class CompanyListSerializer < ActiveModel::Serializer
     rating_avg   = rating_count.positive? && object.rating_avg.present? ? object.rating_avg.to_f.round(1) : nil
 
     # Tenta usar o aggregate global (category_id = nil) já preloaded
-    aggregate = if object.association(:review_aggregates).loaded?
+    aggregate = if object.respond_to?(:global_review_aggregate) && object.association(:global_review_aggregate).loaded?
+                  object.global_review_aggregate
+                elsif object.association(:review_aggregates).loaded?
                   object.review_aggregates.find { |a| a.category_id.nil? }
                 else
                   object.review_aggregates.find_by(category_id: nil)

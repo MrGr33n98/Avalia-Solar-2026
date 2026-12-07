@@ -1,6 +1,51 @@
 # app/queries/companies/company_search_query.rb
 module Companies
   class CompanySearchQuery
+    MAX_LIMIT = 50
+    DEFAULT_UNPAGINATED_LIMIT = 50
+    HEAVY_NON_CARD_COLUMNS = %w[
+      ctas_json
+      engagement_metrics
+      intent_features
+      seo_description
+      meta_description
+      seo_keywords
+      seo_title
+    ].freeze
+    MAP_COLUMNS = %w[
+      id
+      slug
+      name
+      latitude
+      longitude
+      rating_avg
+      rating_count
+      verified
+      city
+      state
+      sponsored
+      whatsapp_enabled
+      whatsapp_url
+      financing_enabled
+      category_id
+    ].freeze
+
+    def self.unaccent_enabled?
+      return @unaccent_enabled unless @unaccent_enabled.nil?
+
+      @unaccent_enabled = ActiveRecord::Base.connection.extension_enabled?('unaccent')
+    rescue StandardError
+      @unaccent_enabled = false
+    end
+
+    def self.card_select_columns
+      @card_select_columns ||= (::Company.column_names - HEAVY_NON_CARD_COLUMNS).map { |col| "companies.#{col}" }
+    end
+
+    def self.map_select_columns
+      @map_select_columns ||= (::Company.column_names & MAP_COLUMNS).map { |col| "companies.#{col}" }
+    end
+
     def self.call(params, relation = ::Company.all)
       new(params, relation).call
     end
@@ -29,18 +74,10 @@ module Companies
     private
 
     def apply_includes(scope)
-      case @params[:fields].to_s
+      case effective_fields
       when 'map'
+        scope = scope.select(self.class.map_select_columns) unless distance_sort_requested?
         scope.includes(logo_attachment: :blob)
-      when 'card'
-        scope.includes(
-          :categories,
-          :primary_category,
-          :plan,
-          logo_attachment: :blob,
-          badges: { image_attachment: :blob },
-          review_aggregates: [:category]
-        )
       when 'detail'
         scope.includes(
           :categories,
@@ -49,6 +86,7 @@ module Companies
           :company_buttons,
           :plan,
           :company_financing_profile,
+          billing_company_subscriptions: :plan,
           logo_attachment: :blob,
           banner_attachment: :blob,
           verified_badge_attachment: :blob,
@@ -58,17 +96,28 @@ module Companies
           company_financing_offers: []
         )
       else
+        scope = scope.select(self.class.card_select_columns) unless distance_sort_requested?
         scope.includes(
           :categories,
           :primary_category,
           :plan,
+          :global_review_aggregate,
+          billing_company_subscriptions: :plan,
           logo_attachment: :blob,
-          banner_attachment: :blob,
-          verified_badge_attachment: :blob,
-          badges: { image_attachment: :blob },
-          review_aggregates: [:category]
+          badges: { image_attachment: :blob }
         )
       end
+    end
+
+    def effective_fields
+      field = @params[:fields].to_s
+      return field if %w[map card detail].include?(field)
+
+      'card'
+    end
+
+    def distance_sort_requested?
+      @params[:sort].to_s == 'distance' && valid_coordinates.present?
     end
 
     def apply_status(scope)
@@ -139,7 +188,7 @@ module Companies
       if @params[:city].present?
         cities = Array(@params[:city]).flat_map { |v| v.to_s.split(',') }.map { |c| c.to_s.strip.downcase }.reject(&:blank?)
         if cities.any?
-          if ActiveRecord::Base.connection.extension_enabled?('unaccent')
+          if self.class.unaccent_enabled?
             normalized_cities = cities.map { |c| ActiveSupport::Inflector.transliterate(c).downcase }
             scope = scope.where("unaccent(LOWER(companies.city)) IN (?)", normalized_cities)
           else
@@ -248,9 +297,9 @@ module Companies
         if valid_sorts.include?(@params[:sort])
           case @params[:sort]
           when 'rating', 'rating_avg', 'rating_desc'
-            scope = scope.reorder(rating_avg: :desc, rating_count: :desc)
+            scope = scope.reorder(Arel.sql('companies.rating_avg DESC NULLS LAST, companies.rating_count DESC, companies.id DESC'))
           when 'reviews_desc'
-            scope = scope.reorder(rating_count: :desc, rating_avg: :desc)
+            scope = scope.reorder(Arel.sql('companies.rating_count DESC, companies.rating_avg DESC NULLS LAST, companies.id DESC'))
           when 'name', 'name_asc'
             scope = scope.reorder(name: :asc)
           when 'name_desc'
@@ -260,24 +309,23 @@ module Companies
           when 'distance'
             scope = apply_distance_sort(scope)
           when 'recommended'
-            scope = scope.reorder(featured: :desc, rating_avg: :desc, rating_count: :desc,
-                                  created_at: :desc)
+            scope = scope.reorder(Arel.sql('companies.featured DESC, companies.rating_avg DESC NULLS LAST, companies.rating_count DESC, companies.created_at DESC, companies.id DESC'))
           end
         else
-          scope = scope.reorder(featured: :desc, rating_avg: :desc, rating_count: :desc,
-                                created_at: :desc)
+          scope = scope.reorder(Arel.sql('companies.featured DESC, companies.rating_avg DESC NULLS LAST, companies.rating_count DESC, companies.created_at DESC, companies.id DESC'))
         end
       else
-        scope = scope.reorder(rating_avg: :desc, rating_count: :desc, created_at: :desc)
+        scope = scope.reorder(Arel.sql('companies.rating_avg DESC NULLS LAST, companies.rating_count DESC, companies.created_at DESC, companies.id DESC'))
       end
       scope
     end
 
     def apply_limit(scope)
-      if @params[:limit].present? && !@params[:page].present?
-        scope = scope.limit(@params[:limit].to_i)
-      end
-      scope
+      return scope if @params[:page].present?
+
+      requested = @params[:limit].to_i
+      effective_limit = requested.positive? ? [requested, MAX_LIMIT].min : DEFAULT_UNPAGINATED_LIMIT
+      scope.limit(effective_limit)
     end
 
     def valid_coordinates

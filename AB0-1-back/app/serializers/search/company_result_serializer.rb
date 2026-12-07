@@ -119,8 +119,23 @@ module Search
     end
 
     def feature_access
-      access = company.respond_to?(:feature_access) ? company.feature_access : {}
-      access.slice(*MINIMAL_FEATURE_KEYS)
+      is_quote = company.respond_to?(:quote_feature_enabled?) && company.quote_feature_enabled?
+      is_whatsapp = company.respond_to?(:whatsapp_contact_button_entitled?) && company.whatsapp_contact_button_entitled?
+      is_p2p = company.try(:p2p_chat_enabled) == true
+      {
+        'custom_ctas' => {
+          'state' => is_quote ? 'enabled' : 'locked',
+          'value' => is_quote
+        },
+        'whatsapp_contact_button' => {
+          'state' => is_whatsapp ? 'enabled' : 'locked',
+          'value' => is_whatsapp
+        },
+        'p2p_chat' => {
+          'state' => is_p2p ? 'enabled' : 'locked',
+          'value' => is_p2p
+        }
+      }
     rescue StandardError => e
       Rails.logger.warn(
         '[Search::CompanyResultSerializer] feature_access failed ' \

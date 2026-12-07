@@ -261,10 +261,28 @@ export function CompaniesContent({
     }
   }, [searchParams]);
 
+  const replaceFiltersUrl = useCallback(
+    (targetUrl: string) => {
+      if (typeof window !== 'undefined') {
+        try {
+          const parsed = new URL(targetUrl, window.location.origin);
+          if (parsed.pathname === window.location.pathname) {
+            window.history.replaceState(null, '', `${parsed.pathname}${parsed.search}${parsed.hash}`);
+            return;
+          }
+        } catch {
+          // Fallback to router.replace if URL parsing fails
+        }
+      }
+      startTransition(() => router.replace(targetUrl, { scroll: false }));
+    },
+    [router]
+  );
+
   const handleToggleVerified = () => {
     const updated = { ...filters, verified: !filters.verified, page: 1 };
     prefetchCompanies(updated);
-    startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+    replaceFiltersUrl(buildTargetUrl(updated));
   };
 
   const handleApplyFilters = (nextFilters: CompanyFilters) => {
@@ -274,7 +292,7 @@ export function CompaniesContent({
     };
     prefetchCompanies(normalized);
     const targetUrl = buildTargetUrl(normalized);
-    startTransition(() => router.replace(targetUrl, { scroll: false }));
+    replaceFiltersUrl(targetUrl);
     setIsFiltersOpen(false);
   };
 
@@ -290,9 +308,9 @@ export function CompaniesContent({
         page: 1,
       };
       prefetchCompanies(updated);
-      startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+      replaceFiltersUrl(buildTargetUrl(updated));
     },
-    [buildTargetUrl, filters, prefetchCompanies, router]
+    [buildTargetUrl, filters, prefetchCompanies, replaceFiltersUrl]
   );
 
   const handleCityChange = useCallback(
@@ -306,9 +324,9 @@ export function CompaniesContent({
         page: 1,
       };
       prefetchCompanies(updated);
-      startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+      replaceFiltersUrl(buildTargetUrl(updated));
     },
-    [buildTargetUrl, filters, prefetchCompanies, router]
+    [buildTargetUrl, filters, prefetchCompanies, replaceFiltersUrl]
   );
 
   const handleClearLocation = useCallback(() => {
@@ -456,7 +474,7 @@ export function CompaniesContent({
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const updated = { ...filters, search: searchInput, page: 1 };
-    startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+    replaceFiltersUrl(buildTargetUrl(updated));
   };
 
   useEffect(() => {
@@ -489,7 +507,7 @@ export function CompaniesContent({
         source: 'companies_location_gate',
         radius_km: updated.radius_km,
       });
-      startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+      replaceFiltersUrl(buildTargetUrl(updated));
     } catch {
       localStorage.setItem('avalia.location_gate.dismissed_at', String(Date.now()));
       setShowMobileLocationGate(false);
@@ -529,7 +547,7 @@ export function CompaniesContent({
         source: 'companies_near_me',
         radius_km: updated.radius_km,
       });
-      startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+      replaceFiltersUrl(buildTargetUrl(updated));
     } catch {
       // Fallback: se falhar por permissão negada, timeout ou unsupported, abre o modal
       setIsFiltersOpen(true);
@@ -563,7 +581,7 @@ export function CompaniesContent({
     }
 
     prefetchCompanies(updated);
-    startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+    replaceFiltersUrl(buildTargetUrl(updated));
   };
 
   useEffect(() => {
@@ -574,7 +592,7 @@ export function CompaniesContent({
   useEffect(() => {
     if (debouncedSearchInput === (filters.search || '')) return;
     const updated = { ...filters, search: debouncedSearchInput, page: 1 };
-    startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+    replaceFiltersUrl(buildTargetUrl(updated));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearchInput]);
 
@@ -689,16 +707,15 @@ export function CompaniesContent({
         (Math.abs(bounds.east - bounds.west) * 111.32 * Math.cos((centerLat * Math.PI) / 180)) / 2;
       const radiusKm = Math.max(25, Math.ceil(Math.sqrt(latDistance ** 2 + lngDistance ** 2)));
 
-      startTransition(() => router.replace(
+      replaceFiltersUrl(
         buildTargetUrl({
           ...filters,
           lat: Number(centerLat.toFixed(5)),
           lng: Number(centerLng.toFixed(5)),
           radius_km: radiusKm,
           page: 1,
-        }),
-        { scroll: false }
-      ));
+        })
+      );
       track('company_map_area_search', {
         source: 'map',
         view_mode: 'map',
@@ -710,7 +727,7 @@ export function CompaniesContent({
         },
       });
     },
-    [buildTargetUrl, filters, router, startTransition]
+    [buildTargetUrl, filters, replaceFiltersUrl]
   );
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -744,7 +761,7 @@ export function CompaniesContent({
   const goToPage = (page: number) => {
     const nextPage = Math.min(Math.max(page, 1), totalPages);
     const updated = { ...filters, page: nextPage };
-    startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+    replaceFiltersUrl(buildTargetUrl(updated));
   };
 
   const localBusinessSchema = useMemo(() => {
@@ -959,7 +976,7 @@ export function CompaniesContent({
                           sort: e.target.value || 'recommended',
                           page: 1,
                         };
-                        startTransition(() => router.replace(buildTargetUrl(updated), { scroll: false }));
+                        replaceFiltersUrl(buildTargetUrl(updated));
                       }}
                       className="appearance-none h-11 sm:h-9 w-full min-w-0 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-700 font-medium shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 touch-manipulation truncate"
                     >

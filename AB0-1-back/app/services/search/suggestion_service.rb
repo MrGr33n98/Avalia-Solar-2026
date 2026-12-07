@@ -107,7 +107,7 @@ module Search
 
     def sql_search_companies
       adapter = ActiveRecord::Base.connection.adapter_name.downcase
-      scope = Company.active
+      scope = Company.active.includes(:plan, :financing_options, billing_company_subscriptions: :plan, logo_attachment: :blob, banner_attachment: :blob, verified_badge_attachment: :blob)
       if adapter.include?('sqlite')
         q_lower = @q.downcase
         scope = scope.left_joins(:categories).where(

@@ -200,6 +200,7 @@ end
   has_many :favorites, as: :favoritable, dependent: :destroy
   has_many :conversations, dependent: :destroy
   has_many :review_aggregates, dependent: :destroy
+  has_one :global_review_aggregate, -> { where(category_id: nil) }, class_name: 'ReviewAggregate', inverse_of: :company
   has_many :pending_changes, dependent: :destroy
   # Legacy ownership remains during the catalog migration. New marketplace
   # relationships must use company_products/catalog_products.
@@ -274,8 +275,7 @@ end
 
   before_save :capture_category_ids_for_metrics, prepend: true
   after_save :update_associated_categories_metrics
-  after_save :invalidate_companies_cache
-  after_destroy :invalidate_companies_cache
+  after_commit :invalidate_companies_cache, on: %i[create update destroy]
   # after_commit :update_associated_categories_metrics, on: [:create, :update, :destroy]
 
   # =========================
@@ -1488,8 +1488,41 @@ end
     parse_features(plan_features)
   end
 
+  COMPANIES_LIST_CACHE_VERSION_KEY = 'companies:index:version'
+  ACTIVE_BILLING_SUBSCRIPTION_STATUSES = %w[active trial trialing enterprise_lead manual].freeze
+
+  def self.companies_list_cache_version
+    Rails.cache.read(COMPANIES_LIST_CACHE_VERSION_KEY) || 1
+  rescue StandardError
+    1
+  end
+
+  def self.bump_companies_list_cache_version!
+    next_version = (Time.current.to_f * 1_000_000).to_i
+    Rails.cache.write(COMPANIES_LIST_CACHE_VERSION_KEY, next_version)
+    Rails.cache.delete('companies_featured_v4')
+    next_version
+  rescue StandardError => e
+    Rails.logger.error("[Company] Failed to bump list cache version: #{e.message}")
+    nil
+  end
+
+  public
+
+  def reload(*args)
+    remove_instance_variable(:@resolved_plan_features) if defined?(@resolved_plan_features)
+    remove_instance_variable(:@raw_effective_plan_features) if defined?(@raw_effective_plan_features)
+    remove_instance_variable(:@raw_company_feature_overrides) if defined?(@raw_company_feature_overrides)
+    remove_instance_variable(:@feature_access) if defined?(@feature_access)
+    super
+  end
+
+  private
+
   def raw_company_feature_overrides
-    {}.tap do |overrides|
+    return @raw_company_feature_overrides if defined?(@raw_company_feature_overrides)
+
+    @raw_company_feature_overrides = {}.tap do |overrides|
       overrides['custom_ctas'] = true if respond_to?(:active_admin) && active_admin
       overrides['social_proof'] = true if respond_to?(:social_proof_enabled) && social_proof_enabled && has_paid_plan?
       overrides['financing_simulation'] = true if respond_to?(:financing_tab_visible) && financing_tab_visible
@@ -1498,21 +1531,27 @@ end
       overrides['intent_scores'] = true if respond_to?(:intent_pro?) && intent_pro?
       overrides['webhooks'] = true if respond_to?(:intent_enterprise?) && intent_enterprise?
 
-      # Propagate features from active product subscriptions to the company
+      # Propagate features from active product subscriptions to the company without N+1
       if respond_to?(:billing_company_subscriptions)
         begin
-          active_subs = billing_company_subscriptions.where(status: %w[active trial trialing enterprise_lead manual])
+          active_subs = if association(:billing_company_subscriptions).loaded?
+                          billing_company_subscriptions.select do |sub|
+                            ACTIVE_BILLING_SUBSCRIPTION_STATUSES.include?(sub.status.to_s)
+                          end
+                        else
+                          billing_company_subscriptions.where(status: ACTIVE_BILLING_SUBSCRIPTION_STATUSES).includes(:plan)
+                        end
           active_subs.each do |sub|
-            plan = sub.plan
-            next unless plan
+            sub_plan = sub.plan
+            next unless sub_plan
 
-            raw_features = if plan.respond_to?(:features_json) && plan.features_json.present?
-                             plan.features_json
+            raw_features = if sub_plan.respond_to?(:features_json) && sub_plan.features_json.present?
+                             sub_plan.features_json
                            else
-                             JSON.parse(plan.features.to_s) rescue {}
+                             JSON.parse(sub_plan.features.to_s) rescue {}
                            end
-            
-            inferred_tier = plan.respond_to?(:inferred_plan_tier) ? plan.inferred_plan_tier : 'free'
+
+            inferred_tier = sub_plan.respond_to?(:inferred_plan_tier) ? sub_plan.inferred_plan_tier : 'free'
             prod_features = PlanFeatureCatalog.normalize(raw_features, plan_tier: inferred_tier)
 
             prod_features.each do |k, v|
@@ -1530,9 +1569,11 @@ end
   end
 
   def raw_effective_plan_features
-    raw_plan_features
-      .merge(raw_company_plan_overrides)
-      .merge(raw_company_feature_overrides)
+    return @raw_effective_plan_features if defined?(@raw_effective_plan_features)
+
+    @raw_effective_plan_features = raw_plan_features
+                                   .merge(raw_company_plan_overrides)
+                                   .merge(raw_company_feature_overrides)
   end
 
   def generate_attachment_url(attachment)
@@ -1636,15 +1677,8 @@ end
   end
 
   def invalidate_companies_cache
-    if Rails.cache.respond_to?(:delete_matched)
-      Rails.cache.delete_matched('companies:index:*')
-    elsif Rails.cache.respond_to?(:redis) && Rails.cache.redis.respond_to?(:keys)
-      Rails.cache.redis.keys('companies:index:*').each { |k| Rails.cache.delete(k) }
-    end
-    Rails.cache.delete('companies_featured_v1')
-    Rails.cache.delete('companies_featured_v3')
-    Rails.cache.delete('companies_featured_v4')
-    Rails.logger.info("[Company] Cache invalidated for company_id=#{id}")
+    self.class.bump_companies_list_cache_version!
+    Rails.logger.info("[Company] Cache version bumped for company_id=#{id}")
   rescue StandardError => e
     Rails.logger.error("[Company] Failed to invalidate cache: #{e.message}")
   end

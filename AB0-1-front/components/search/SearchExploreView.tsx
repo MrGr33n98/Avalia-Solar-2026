@@ -16,7 +16,7 @@ export function SearchExploreView({ onSuggestionClick }: { onSuggestionClick: (t
 
   const { data: companies, isLoading: loadingCompanies } = useQuery({
     queryKey: ['search-explore-companies'],
-    queryFn: () => companiesApiSafe.getAll({ featured: true, limit: 6, status: 'active', include: 'logo_url,banner_url,average_rating,rating_count' }),
+    queryFn: () => companiesApiSafe.getAll({ featured: true, limit: 6, status: 'active', fields: 'card' }),
   });
 
   return (

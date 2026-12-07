@@ -69,24 +69,32 @@ export default function SearchBar({
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = 'search-suggestions-listbox';
   const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Debounced suggest
+  // Debounced suggest (mínimo 2 caracteres + AbortController para cancelar requisições obsoletas)
   const debouncedSearch = useMemo(() =>
     debounce(async (searchTerm: string) => {
       const currentSeq = ++requestSeqRef.current;
+      const trimmed = searchTerm.trim();
 
-      if (!searchTerm.trim()) {
+      if (trimmed.length < 2) {
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
         setResults({ companies: [], products: [], categories: [], articles: [] });
         setLoading(false);
         setActiveIndex(-1);
         return;
       }
 
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       try {
         setLoading(true);
         setError(null);
-        const data = (await searchApi.suggest(searchTerm, searchLocale)) as unknown as SearchAllResponse;
-        if (currentSeq === requestSeqRef.current) {
+        const data = (await searchApi.suggest(trimmed, searchLocale, controller.signal)) as unknown as SearchAllResponse;
+        if (currentSeq === requestSeqRef.current && !controller.signal.aborted) {
           setResults({
             companies: data.companies ?? [],
             products: data.products ?? [],
@@ -96,32 +104,43 @@ export default function SearchBar({
           
           // Track search performance including zero results
           const totalCount = (data.companies?.length || 0) + (data.products?.length || 0) + (data.categories?.length || 0) + (data.articles?.length || 0);
-          trackSearchPerformance(searchTerm, totalCount);
+          trackSearchPerformance(trimmed, totalCount);
 
           const hasAny = (['companies','products','categories','articles'] as const)
             .some((k) => (data[k] ?? []).length > 0);
           setActiveIndex(hasAny ? 0 : -1);
         }
-      } catch (err) {
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
+          return;
+        }
         console.error('[SearchBar] Search error:', err);
         if (currentSeq === requestSeqRef.current) setError('Erro ao buscar resultados');
       } finally {
-        if (currentSeq === requestSeqRef.current) setLoading(false);
+        if (currentSeq === requestSeqRef.current && !controller.signal.aborted) setLoading(false);
       }
     }, 300), [searchLocale]
   );
 
   useEffect(() => {
     ++requestSeqRef.current;
-    if (query.trim()) {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    if (query.trim().length >= 2) {
       setLoading(true);
       setResults({ companies: [], products: [], categories: [], articles: [] });
       setActiveIndex(-1);
       debouncedSearch(query);
     } else {
+      setResults({ companies: [], products: [], categories: [], articles: [] });
+      setActiveIndex(-1);
       setLoading(false);
     }
-    return () => { ++requestSeqRef.current; debouncedSearch.cancel(); };
+    return () => {
+      ++requestSeqRef.current;
+      debouncedSearch.cancel();
+      abortControllerRef.current?.abort();
+    };
   }, [query, debouncedSearch]);
 
   const handleSubmit = (e: React.FormEvent) => {

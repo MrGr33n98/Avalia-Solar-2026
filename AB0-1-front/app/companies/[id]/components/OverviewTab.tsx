@@ -140,6 +140,7 @@ export default function OverviewTab({
             category_id: categoryId,
             per_page: 6,
             status: 'active',
+            fields: 'card',
           });
           const catalogItems = (catalogResponse.data || []).filter((c) => c.id !== company.id);
           if (catalogItems.length > 0) {
@@ -211,6 +212,7 @@ export default function OverviewTab({
           category_id: categoryId,
           per_page: 6,
           status: 'active',
+          fields: 'card',
         });
         const catalogItems = (catalogResponse.data || []).filter((c) => c.id !== company.id);
         if (catalogItems.length > 0) {

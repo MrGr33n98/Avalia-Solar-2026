@@ -24,7 +24,8 @@ export default function RatingStarsPage() {
         const response = await companiesApiSafe.getAll({
           sort: 'rating',
           limit: 10,
-          status: 'active'
+          status: 'active',
+          fields: 'card',
         });
         setTopCompanies(response || []);
       } catch (err) {

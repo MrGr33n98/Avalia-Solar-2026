@@ -91,7 +91,8 @@ module Reviews
           rating_count: aggregate.total_reviews,
           updated_at: Time.current
         )
-        Rails.cache.delete_matched("company_detail_payload_v1/#{@company.id}/*") rescue nil
+        @company.class.bump_companies_list_cache_version!
+        Rails.cache.delete_matched("company_detail_payload_v3/#{@company.id}/*") rescue nil
         Rails.cache.delete_matched("company_buttons/#{@company.id}/*") rescue nil
         PublicProfileRevalidator.call!(@company) rescue nil
       end
