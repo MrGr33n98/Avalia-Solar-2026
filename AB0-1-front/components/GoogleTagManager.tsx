@@ -43,6 +43,28 @@ export function GoogleTagManager({ gtmId }: GTMProps) {
           cookie_flags: window.location.protocol === 'https:' ? 'SameSite=Lax;Secure' : 'SameSite=Lax'
         });
         try {
+          var sp = new URLSearchParams(window.location.search);
+          var iv = sp.get('internal') || sp.get('is_internal');
+          if (iv === 'true' || iv === '1') localStorage.setItem('is_internal_team', 'true');
+          else if (iv === 'false' || iv === '0') localStorage.removeItem('is_internal_team');
+          var isInternal = isLocal ||
+            window.location.pathname.indexOf('/admin') === 0 ||
+            localStorage.getItem('is_internal_team') === 'true' ||
+            localStorage.getItem('is_admin_user') === 'true' ||
+            localStorage.getItem('is_employee_user') === 'true';
+          if (isInternal) {
+            gtag('set', { traffic_type: 'internal' });
+            gtag('set', 'user_properties', {
+              is_internal: 'true',
+              traffic_actor_class: 'internal_staff'
+            });
+            window.dataLayer.push({
+              event: 'avalia_internal_traffic_detected',
+              is_internal: true,
+              traffic_type: 'internal',
+              traffic_actor_class: 'internal_staff'
+            });
+          }
           var c = JSON.parse(localStorage.getItem('avaliasolar_consent') || 'null');
           if (c) gtag('consent', 'update', {
             'ad_storage': c.marketing ? 'granted' : 'denied',

@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, Suspense } from 'react';
 
 import { hasAnalyticsConsent, onConsentChange } from '@/lib/analytics/consent';
+import { isInternalTraffic, syncInternalTrafficFlag } from '@/lib/analytics/internal-traffic';
 import { getPageTemplateInfo } from '@/lib/analytics/page-template';
 import { sanitizeAnalyticsProperties } from '@/lib/analytics/sanitize';
 import { getSurfaceKind } from '@/lib/analytics/contract';
@@ -97,11 +98,7 @@ function getPageAnalyticsProperties(pathname: string) {
 
 function getTrafficActorClass(): string {
   if (typeof window === 'undefined') return 'unknown';
-  if (
-    localStorage.getItem('is_internal_team') === 'true' ||
-    localStorage.getItem('is_admin_user') === 'true' ||
-    localStorage.getItem('is_employee_user') === 'true'
-  ) return 'internal_staff';
+  if (isInternalTraffic()) return 'internal_staff';
   return 'unknown';
 }
 
@@ -196,6 +193,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
         if (!posthog.__loaded) {
           const hasConsent = hasAnalyticsConsent();
+          const isInternal = syncInternalTrafficFlag();
 
           const isMobile =
             typeof window !== 'undefined' && window.matchMedia
@@ -204,7 +202,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
           const navConn = (navigator as NavigatorWithConnection).connection;
           const isSaveData = navConn?.saveData === true;
           const isSlowConn = ['slow-2g', '2g', '3g'].includes(navConn?.effectiveType ?? '');
-          const shouldEnableRecording = hasConsent && !isMobile && !isSaveData && !isSlowConn;
+          const shouldEnableRecording = hasConsent && !isInternal && !isMobile && !isSaveData && !isSlowConn;
 
           posthog.init(POSTHOG_KEY, {
             api_host: POSTHOG_HOST,
@@ -236,6 +234,15 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
               if (ph.config) {
                 ph.config.disable_dead_clicks = true;
                 ph.config.autocapture = false;
+              }
+
+              if (isInternal) {
+                ph.register({
+                  is_internal: true,
+                  traffic_actor_class: 'internal_staff',
+                });
+              } else {
+                ph.unregister?.('is_internal');
               }
 
               const distinctId = ph.get_distinct_id();
