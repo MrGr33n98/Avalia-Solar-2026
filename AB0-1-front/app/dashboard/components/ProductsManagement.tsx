@@ -8,11 +8,12 @@ import {
   useState,
 } from 'react';
 import Image from 'next/image';
+import { DashboardPageHeader, dashboardButtonClass } from './DashboardPageHeader';
+import { DashboardStatusTag } from './DashboardStatusTag';
 
 import {
   Archive,
   CheckCircle2,
-  ChevronRight,
   CircleDollarSign,
   FileText,
   ImageIcon,
@@ -24,7 +25,6 @@ import {
   Pencil,
   Plus,
   Search,
-  SlidersHorizontal,
   Sparkles,
   Wrench,
   X,
@@ -198,6 +198,7 @@ function MetricCard({
   value,
   icon: Icon,
   tone,
+  isActive = false,
   onClick,
 }: {
   label: string;
@@ -209,70 +210,63 @@ function MetricCard({
     | 'slate'
     | 'amber'
     | 'rose';
+  isActive?: boolean;
   onClick?: () => void;
 }) {
-  const tones = {
-    emerald: {
-      icon: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
-      hover: 'hover:border-emerald-200',
-    },
-    blue: {
-      icon: 'bg-blue-50 text-blue-600 ring-blue-100',
-      hover: 'hover:border-blue-200',
-    },
-    slate: {
-      icon: 'bg-slate-100 text-slate-600 ring-slate-200',
-      hover: 'hover:border-slate-300',
-    },
-    amber: {
-      icon: 'bg-amber-50 text-amber-600 ring-amber-100',
-      hover: 'hover:border-amber-200',
-    },
-    rose: {
-      icon: 'bg-rose-50 text-rose-600 ring-rose-100',
-      hover: 'hover:border-rose-200',
-    },
-  };
+  const iconTone = {
+    emerald: 'text-emerald-600',
+    blue: 'text-blue-600',
+    slate: 'text-slate-500',
+    amber: 'text-amber-600',
+    rose: 'text-rose-600',
+  }[tone];
+
+  const content = (
+    <>
+      <span className="flex items-center gap-2 text-sm leading-5 text-[hsl(var(--dashboard-muted))]">
+        <Icon className={cn('h-4 w-4 shrink-0', iconTone)} aria-hidden="true" />
+        {label}
+      </span>
+
+      <strong
+        className={cn(
+          'mt-3 block text-3xl font-semibold leading-9 tabular-nums',
+          value === 0
+            ? 'text-[hsl(var(--dashboard-muted))]'
+            : 'text-[hsl(var(--dashboard-ink))]',
+        )}
+      >
+        {value}
+      </strong>
+    </>
+  );
+
+  const baseClass =
+    'flex min-h-24 flex-col justify-between rounded border bg-[hsl(var(--dashboard-panel))] p-4 text-left';
+
+  // Só é botão quando filtra a tabela; o estado selecionado mostra o filtro aplicado.
+  if (!onClick) {
+    return (
+      <div className={cn(baseClass, 'border-[hsl(var(--dashboard-border))]')}>
+        {content}
+      </div>
+    );
+  }
 
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={isActive}
       className={cn(
-        'group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 text-left',
-        'shadow-[0_1px_2px_rgba(15,23,42,0.02),0_8px_24px_rgba(15,23,42,0.03)]',
-        'transition-all duration-200',
-        'hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.07)]',
-        tones[tone].hover,
-        !onClick && 'cursor-default hover:translate-y-0',
+        baseClass,
+        'transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
+        isActive
+          ? 'border-blue-600 ring-1 ring-inset ring-blue-600'
+          : 'border-[hsl(var(--dashboard-border))]',
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset',
-            tones[tone].icon,
-          )}
-        >
-          <Icon className="h-4 w-4" strokeWidth={2} />
-        </span>
-
-        {onClick && (
-          <span className="flex h-7 w-7 items-center justify-center rounded-full text-slate-300 transition group-hover:bg-slate-50 group-hover:text-blue-600">
-            <ChevronRight className="h-4 w-4" />
-          </span>
-        )}
-      </div>
-
-      <div className="mt-4">
-        <strong className="block text-[28px] font-bold tracking-[-0.03em] text-slate-950">
-          {value}
-        </strong>
-
-        <span className="mt-0.5 block text-xs font-semibold leading-5 text-slate-500">
-          {label}
-        </span>
-      </div>
+      {content}
     </button>
   );
 }
@@ -651,87 +645,47 @@ export default function ProductsManagement({
   /* ------------------------------------------------------------------------ */
 
   return (
-    <section className="mx-auto min-w-0 w-full max-w-[1600px] space-y-[var(--dashboard-section-gap,8px)]">
+    <section className="mx-auto min-w-0 w-full max-w-[1600px] space-y-[var(--dashboard-section-gap,12px)]">
       {/* ------------------------------------------------------------------ */}
       {/* HEADER                                                             */}
       {/* ------------------------------------------------------------------ */}
 
-      <header className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-4">
-            <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 shadow-sm sm:flex">
-              <Package
-                className="h-5 w-5"
-                strokeWidth={2}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">
-                  {t('Dashboard')}
-                </span>
-
-                <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
-
-                <span className="text-xs font-semibold uppercase tracking-[0.08em] text-blue-600">
-                  Catálogo
-                </span>
-              </div>
-
-              <h1 className="text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
-                Catálogo de Produtos
-              </h1>
-
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
-                Organize, publique e mantenha
-                atualizado o catálogo comercial da
-                sua empresa.
-              </p>
-            </div>
-          </div>
-
-          {activeCatalogSubTab === 'products' && <Button
-            onClick={openCreate}
-            className={cn(
-              'h-11 shrink-0 gap-2 rounded-xl px-5',
-              'bg-blue-600 font-semibold text-white',
-              'shadow-[0_8px_20px_rgba(37,99,235,0.18)]',
-              'transition-all duration-200',
-              'hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-[0_12px_28px_rgba(37,99,235,0.25)]',
-            )}
-          >
-            <Plus className="h-4 w-4" />
-            Cadastrar produto
-          </Button>}
-        </div>
-      </header>
+      <DashboardPageHeader
+        breadcrumb={['Perfil da Empresa', 'Catálogo']}
+        title="Catálogo de Produtos"
+        description="Organize, publique e mantenha atualizado o catálogo comercial da sua empresa."
+        actions={
+          activeCatalogSubTab === 'products' ? (
+            <Button
+              onClick={openCreate}
+              className={cn(dashboardButtonClass, 'gap-2 bg-blue-600 text-white hover:bg-blue-700')}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Adicionar produto
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* ------------------------------------------------------------------ */}
       {/* INTERNAL SUB-TABS: PRODUTOS / SERVIÇOS                             */}
       {/* ------------------------------------------------------------------ */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-[hsl(var(--dashboard-border))] pb-2">
+      <div className="flex flex-wrap items-end gap-0 border-b border-[hsl(var(--dashboard-border))]">
         <button
           type="button"
           aria-pressed={activeCatalogSubTab === 'products'}
           onClick={() => setActiveCatalogSubTab('products')}
           className={cn(
-            'flex min-h-11 items-center gap-2 rounded-lg px-3 py-1 text-sm font-semibold transition-colors',
+            '-mb-px flex h-10 items-center gap-2 border-b-2 px-4 text-sm transition-colors',
             activeCatalogSubTab === 'products'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+              ? 'border-blue-600 font-semibold text-[hsl(var(--dashboard-ink))]'
+              : 'border-transparent text-[hsl(var(--dashboard-muted))] hover:border-slate-300 hover:text-[hsl(var(--dashboard-ink))]',
           )}
         >
           <Package className="h-4 w-4" />
           Produtos
           <span
-            className={cn(
-              'rounded-full px-2 py-0.5 text-xs font-bold',
-              activeCatalogSubTab === 'products'
-                ? 'bg-slate-800 text-white'
-                : 'bg-slate-100 text-slate-600',
-            )}
+            className="rounded-full bg-slate-100 px-2 text-xs font-medium leading-5 text-slate-700"
           >
             {stats.total}
           </span>
@@ -742,10 +696,10 @@ export default function ProductsManagement({
           aria-pressed={activeCatalogSubTab === 'services'}
           onClick={() => setActiveCatalogSubTab('services')}
           className={cn(
-            'flex min-h-11 items-center gap-2 rounded-lg px-3 py-1 text-sm font-semibold transition-colors',
+            '-mb-px flex h-10 items-center gap-2 border-b-2 px-4 text-sm transition-colors',
             activeCatalogSubTab === 'services'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+              ? 'border-blue-600 font-semibold text-[hsl(var(--dashboard-ink))]'
+              : 'border-transparent text-[hsl(var(--dashboard-muted))] hover:border-slate-300 hover:text-[hsl(var(--dashboard-ink))]',
           )}
         >
           <Wrench className="h-4 w-4" />
@@ -761,13 +715,21 @@ export default function ProductsManagement({
           {/* SUMMARY                                                            */}
           {/* ------------------------------------------------------------------ */}
 
-          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-surface))] p-[var(--dashboard-card-padding,10px)]">
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 min-[1600px]:grid-cols-8">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+            <section aria-labelledby="catalog-status-heading" className="min-w-0">
+              <h2
+                id="catalog-status-heading"
+                className="mb-2 text-sm font-semibold text-[hsl(var(--dashboard-ink))]"
+              >
+                Status
+              </h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <MetricCard
             label="Publicados"
             value={stats.published}
             icon={CheckCircle2}
             tone="emerald"
+            isActive={filters.status === 'active'}
             onClick={() =>
               applyMetricFilter({
                 status: 'active',
@@ -780,6 +742,7 @@ export default function ProductsManagement({
             value={stats.drafts}
             icon={FileText}
             tone="blue"
+            isActive={filters.status === 'draft'}
             onClick={() =>
               applyMetricFilter({
                 status: 'draft',
@@ -792,6 +755,7 @@ export default function ProductsManagement({
             value={stats.archived}
             icon={Archive}
             tone="slate"
+            isActive={filters.status === 'archived'}
             onClick={() =>
               applyMetricFilter({
                 status: 'archived',
@@ -804,6 +768,7 @@ export default function ProductsManagement({
             value={stats.disabled}
             icon={X}
             tone="rose"
+            isActive={filters.status === 'disabled'}
             onClick={() =>
               applyMetricFilter({
                 status: 'disabled',
@@ -811,11 +776,23 @@ export default function ProductsManagement({
             }
           />
 
+              </div>
+            </section>
+
+            <section aria-labelledby="catalog-quality-heading" className="min-w-0">
+              <h2
+                id="catalog-quality-heading"
+                className="mb-2 text-sm font-semibold text-[hsl(var(--dashboard-ink))]"
+              >
+                Qualidade do catálogo
+              </h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <MetricCard
             label="Sem imagem"
             value={stats.without_images}
             icon={ImageIcon}
             tone="amber"
+            isActive={filters.media === 'without_images'}
             onClick={() =>
               applyMetricFilter({
                 media: 'without_images',
@@ -844,38 +821,35 @@ export default function ProductsManagement({
             value={stats.unavailable_stock}
             icon={Package}
             tone="rose"
+            isActive={filters.stock === 'unavailable'}
             onClick={() =>
               applyMetricFilter({
                 stock: 'unavailable',
               })
             }
           />
-        </div>
-      </div>
+              </div>
+            </section>
+          </div>
 
       {/* ------------------------------------------------------------------ */}
       {/* CATALOG CARD                                                        */}
       {/* ------------------------------------------------------------------ */}
 
-      <Card className="overflow-hidden rounded-[28px] border-slate-200/70 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.04)]">
+      <Card className="overflow-hidden rounded border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] shadow-none">
         {/* FILTER BAR */}
 
         <CardContent className="border-b border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-                  <SlidersHorizontal className="h-4 w-4" />
-                </span>
-
                 <div>
                   <h2 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                     Filtros do catálogo
                   </h2>
 
-                  <p className="text-xs text-[hsl(var(--dashboard-muted))]">
-                    Encontre rapidamente os produtos
-                    que precisam de atenção.
+                  <p className="text-sm text-[hsl(var(--dashboard-muted))]">
+                    Os filtros de lista aplicam na hora; a busca aplica ao pressionar Enter.
                   </p>
                 </div>
               </div>
@@ -885,7 +859,7 @@ export default function ProductsManagement({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-xs font-semibold text-blue-600 transition hover:text-blue-700"
+                className="text-sm font-semibold text-blue-600 transition hover:text-blue-700"
               >
                 Limpar filtros
               </button>
@@ -906,7 +880,13 @@ export default function ProductsManagement({
                     }),
                   )
                 }
-                className="h-11 rounded-xl border-slate-200 bg-slate-50/60 pl-10 shadow-none transition hover:border-slate-300 hover:bg-white focus-visible:border-blue-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-blue-500/10"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    applyFilters(filtersDraft);
+                  }
+                }}
+                aria-label="Buscar produtos"
+                className="h-10 rounded border-slate-200 bg-slate-50 pl-10 shadow-none transition hover:border-slate-300 focus-visible:border-blue-600 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20"
                 placeholder="Buscar por nome, SKU ou descrição"
               />
             </div>
@@ -916,18 +896,16 @@ export default function ProductsManagement({
                 filtersDraft.status || 'all'
               }
               onValueChange={(value) =>
-                setFiltersDraft(
-                  (current) => ({
-                    ...current,
-                    status:
+                applyMetricFilter({
+                  ...filtersDraft,
+                  status:
                       value === 'all'
                         ? undefined
                         : value,
-                  }),
-                )
+                })
               }
             >
-              <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-white shadow-none">
+              <SelectTrigger className="h-10 rounded border-slate-200 bg-white shadow-none">
                 <SelectValue placeholder={t('Status')} />
               </SelectTrigger>
 
@@ -955,18 +933,16 @@ export default function ProductsManagement({
                 filtersDraft.category_id || 'all'
               }
               onValueChange={(value) =>
-                setFiltersDraft(
-                  (current) => ({
-                    ...current,
-                    category_id:
+                applyMetricFilter({
+                  ...filtersDraft,
+                  category_id:
                       value === 'all'
                         ? undefined
                         : value,
-                  }),
-                )
+                })
               }
             >
-              <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-white shadow-none">
+              <SelectTrigger className="h-10 rounded border-slate-200 bg-white shadow-none">
                 <SelectValue placeholder="Categoria" />
               </SelectTrigger>
 
@@ -991,18 +967,16 @@ export default function ProductsManagement({
                 filtersDraft.media || 'all'
               }
               onValueChange={(value) =>
-                setFiltersDraft(
-                  (current) => ({
-                    ...current,
-                    media:
+                applyMetricFilter({
+                  ...filtersDraft,
+                  media:
                       value === 'all'
                         ? undefined
                         : (value as CatalogFilters['media']),
-                  }),
-                )
+                })
               }
             >
-              <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-white shadow-none">
+              <SelectTrigger className="h-10 rounded border-slate-200 bg-white shadow-none">
                 <SelectValue placeholder="Mídia" />
               </SelectTrigger>
 
@@ -1024,18 +998,16 @@ export default function ProductsManagement({
                 filtersDraft.stock || 'all'
               }
               onValueChange={(value) =>
-                setFiltersDraft(
-                  (current) => ({
-                    ...current,
-                    stock:
+                applyMetricFilter({
+                  ...filtersDraft,
+                  stock:
                       value === 'all'
                         ? undefined
                         : (value as CatalogFilters['stock']),
-                  }),
-                )
+                })
               }
             >
-              <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-white shadow-none">
+              <SelectTrigger className="h-10 rounded border-slate-200 bg-white shadow-none">
                 <SelectValue placeholder="Estoque" />
               </SelectTrigger>
 
@@ -1056,10 +1028,10 @@ export default function ProductsManagement({
               onClick={() =>
                 applyFilters(filtersDraft)
               }
-              className="h-11 rounded-xl bg-slate-950 px-5 font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              className={cn(dashboardButtonClass, 'bg-slate-900 text-white hover:bg-slate-800')}
             >
-              <Search className="mr-2 h-4 w-4" />
-              Filtrar
+              <Search className="mr-2 h-4 w-4" aria-hidden="true" />
+              Buscar
             </Button>
           </div>
         </CardContent>
@@ -1069,52 +1041,52 @@ export default function ProductsManagement({
         <div className="max-w-full overflow-x-auto" tabIndex={0} aria-label="Tabela do catálogo de produtos">
           <Table className="min-w-[1200px]">
             <TableHeader>
-              <TableRow className="border-slate-100 bg-slate-50/80 hover:bg-slate-50/80">
-                <TableHead className="h-12 pl-6 text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+              <TableRow className="border-slate-200 bg-slate-100 hover:bg-slate-100">
+                <TableHead className="h-12 pl-6 text-xs font-semibold text-slate-700">
                   Produto
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   SKU
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   Categoria
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   Marca
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   {t('Status')}
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   Completude
                 </TableHead>
 
-                <TableHead className="text-center text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-center text-xs font-semibold text-slate-700">
                   Imagens
                 </TableHead>
 
-                <TableHead className="text-center text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-center text-xs font-semibold text-slate-700">
                   Specs
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   Preço
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   Estoque
                 </TableHead>
 
-                <TableHead className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="text-xs font-semibold text-slate-700">
                   Atualizado
                 </TableHead>
 
-                <TableHead className="sticky right-0 z-10 bg-slate-50 pr-6 text-right text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500 shadow-[-1px_0_0_0_rgb(241_245_249)]">
+                <TableHead className="sticky right-0 z-10 bg-slate-100 pr-6 text-right text-xs font-semibold text-slate-700 shadow-[-1px_0_0_0_rgb(241_245_249)]">
                   Ações
                 </TableHead>
               </TableRow>
@@ -1169,7 +1141,7 @@ export default function ProductsManagement({
                       key={product.id}
                       className="group border-slate-100 transition-colors hover:bg-slate-50/60"
                     >
-                      <TableCell className="min-w-[290px] py-4 pl-6">
+                      <TableCell className="min-w-[290px] py-3 pl-6">
                         <div className="flex items-center gap-3.5">
                           <ProductThumbnail
                             product={product}
@@ -1197,7 +1169,7 @@ export default function ProductsManagement({
                       </TableCell>
 
                       <TableCell>
-                        <span className="inline-flex max-w-[180px] truncate rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700">
+                        <span className="inline-flex max-w-[180px] truncate rounded-full bg-slate-100 px-2 text-xs font-medium leading-6 text-slate-700">
                           {product.categories?.[0]
                             ?.name ||
                             'Não informada'}
@@ -1210,14 +1182,10 @@ export default function ProductsManagement({
                       </TableCell>
 
                       <TableCell>
-                        <span
-                          className={cn(
-                            'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold',
-                            status.className,
-                          )}
-                        >
-                          {status.label}
-                        </span>
+                        <DashboardStatusTag
+                          status={product.status}
+                          label={status.label}
+                        />
                       </TableCell>
 
                       <TableCell className="min-w-[130px]">
@@ -1291,7 +1259,7 @@ export default function ProductsManagement({
                             aria-label={`Editar ${product.name}`}
                             size="icon"
                             variant="outline"
-                            className="h-9 w-9 rounded-xl border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                            className="h-8 w-8 rounded border-slate-200 bg-white text-slate-600 shadow-none transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
                             onClick={() =>
                               openEdit(product)
                             }
@@ -1303,7 +1271,7 @@ export default function ProductsManagement({
                             aria-label={`Arquivar ${product.name}`}
                             size="icon"
                             variant="outline"
-                            className="h-9 w-9 rounded-xl border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                            className="h-8 w-8 rounded border-slate-200 bg-white text-slate-500 shadow-none transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                             disabled={
                               archivingId ===
                                 product.id ||
@@ -1349,7 +1317,7 @@ export default function ProductsManagement({
                         <p className="mt-1.5 text-sm leading-6 text-slate-500">
                           {hasFilters
                             ? 'Ajuste ou limpe os filtros para encontrar outros produtos.'
-                            : 'Cadastre o primeiro produto da empresa para iniciar o catálogo.'}
+                            : 'Adicione o primeiro produto da empresa para iniciar o catálogo.'}
                         </p>
 
                         {!hasFilters && (
@@ -1358,7 +1326,7 @@ export default function ProductsManagement({
                             onClick={openCreate}
                           >
                             <Plus className="mr-2 h-4 w-4" />
-                            Cadastrar produto
+                            Adicionar produto
                           </Button>
                         )}
                       </div>
@@ -1369,7 +1337,7 @@ export default function ProductsManagement({
           </Table>
         </div>
 
-        <CardContent className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/40 px-6 py-4 text-xs font-medium text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-2 border-t border-slate-200 px-6 py-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Mostrando{' '}
             <strong className="font-bold text-slate-700">
@@ -1951,16 +1919,16 @@ function ProductThumbnail({
   }, [product.image_url]);
 
   return (
-    <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm transition group-hover:border-slate-300">
+    <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
       {product.image_url && !failed ? (
         <Image
           src={product.image_url}
           alt=""
-          width={56}
-          height={56}
+          width={40}
+          height={40}
           unoptimized
           onError={() => setFailed(true)}
-          className="h-full w-full object-contain p-1.5"
+          className="h-full w-full object-contain p-1"
         />
       ) : (
         <button
@@ -1968,10 +1936,9 @@ function ProductThumbnail({
           onClick={onAddImage}
           aria-label={`Adicionar imagem a ${product.name}`}
           title="Adicionar imagem"
-          className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+          className="flex h-full w-full items-center justify-center text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
         >
           <ImageIcon className="h-4 w-4" aria-hidden="true" />
-          <span className="text-xs font-semibold">Foto</span>
         </button>
       )}
     </div>
