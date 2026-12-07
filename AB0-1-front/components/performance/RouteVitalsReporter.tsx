@@ -12,16 +12,20 @@ export function RouteVitalsReporter() {
 
   useReportWebVitals((metric) => {
     if (!['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].includes(metric.name)) return;
-    track('web_vital', {
-      metric_name: metric.name,
-      metric_id: metric.id,
-      metric_value: metric.value,
-      value: metric.value,
-      rating: metric.rating,
-      delta: metric.delta,
-      route: typeof window !== 'undefined' ? window.location.pathname : '/',
-      source: 'next_web_vitals',
-    });
+    track(
+      'web_vital',
+      {
+        metric_name: metric.name,
+        metric_id: metric.id,
+        metric_value: metric.value,
+        value: metric.value,
+        rating: metric.rating,
+        delta: metric.delta,
+        route: typeof window !== 'undefined' ? window.location.pathname : '/',
+        source: 'next_web_vitals',
+      },
+      { critical: false, sendTo: { posthog: false } }
+    );
   });
 
   useEffect(() => {

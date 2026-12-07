@@ -1,7 +1,9 @@
 import {
+  getEmailDomain,
   isInternalEmail,
   isInternalTraffic,
   isLocalHostname,
+  markDeviceAsInternal,
   syncInternalTrafficFlag,
 } from '@/lib/analytics/internal-traffic';
 
@@ -42,5 +44,14 @@ describe('internal-traffic analytics classification', () => {
     expect(
       isInternalTraffic({ hostname: 'www.avaliasolar.com.br', pathname: '/admin/companies' })
     ).toBe(true);
+  });
+
+  it('extracts non-PII email domain and persists device internal marker', () => {
+    expect(getEmailDomain('felipe@AvaliaSolar.com.br')).toBe('avaliasolar.com.br');
+    expect(getEmailDomain('invalid-email')).toBeUndefined();
+    expect(getEmailDomain(null)).toBeUndefined();
+
+    markDeviceAsInternal();
+    expect(window.localStorage.getItem('is_internal_team')).toBe('true');
   });
 });

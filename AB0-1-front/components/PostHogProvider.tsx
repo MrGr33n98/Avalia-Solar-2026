@@ -66,6 +66,38 @@ function exposeAnalyticsBridge(posthogInstance: any) {
         sanitizeAnalyticsProperties(properties) as Record<string, unknown>
       );
     },
+    register: (properties = {}) => {
+      if (typeof posthogInstance.register !== 'function') return;
+      posthogInstance.register(
+        sanitizeAnalyticsProperties(properties) as Record<string, unknown>
+      );
+    },
+    unregister: (propertyName) => {
+      if (typeof posthogInstance.unregister !== 'function') return;
+      posthogInstance.unregister(propertyName);
+    },
+    getSessionId: () => {
+      try {
+        const sid =
+          typeof posthogInstance.get_session_id === 'function'
+            ? posthogInstance.get_session_id()
+            : null;
+        return typeof sid === 'string' && sid.trim().length > 0 ? sid : null;
+      } catch {
+        return null;
+      }
+    },
+    getDistinctId: () => {
+      try {
+        const did =
+          typeof posthogInstance.get_distinct_id === 'function'
+            ? posthogInstance.get_distinct_id()
+            : null;
+        return typeof did === 'string' && did.trim().length > 0 ? did : null;
+      } catch {
+        return null;
+      }
+    },
     isLoaded: () => Boolean(posthogInstance.__loaded),
     reset: () => posthogInstance.reset(),
   };
@@ -206,6 +238,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
           posthog.init(POSTHOG_KEY, {
             api_host: POSTHOG_HOST,
+            persistence: 'localStorage+cookie',
             cross_subdomain_cookie: Boolean(getPostHogCookieDomain()),
             // @ts-ignore
             cookie_domain: getPostHogCookieDomain(),
@@ -213,6 +246,8 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
             person_profiles: 'identified_only',
             capture_pageview: false,
             capture_pageleave: true,
+            capture_performance: { web_vitals: true },
+            capture_exceptions: true,
             autocapture: false,
 
             // @ts-ignore

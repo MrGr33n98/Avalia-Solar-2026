@@ -4,25 +4,17 @@ module Analytics
     def self.capture(event_name, properties = {}, distinct_id: nil)
       return unless enabled?
 
-      properties = {} unless properties.is_a?(Hash)
-      distinct_id = opaque_distinct_id(distinct_id || properties[:distinct_id] || properties['distinct_id'] || 'anonymous')
+      props = properties.is_a?(Hash) ? properties : {}
+      resolved_distinct_id = opaque_distinct_id(resolve_distinct_id(distinct_id, props))
+      sanitized_props = build_capture_properties(props)
 
-      # Sanitize properties (remove PII)
-      sanitized_props = sanitize_properties(properties)
-
-      # Adiciona contexto do Rails (ambiente)
-      sanitized_props[:rails_env] = Rails.env
-      sanitized_props[:$lib] = 'ruby-service'
-
-      begin
-        posthog.capture(
-          distinct_id: distinct_id,
-          event: event_name,
-          properties: sanitized_props
-        )
-      rescue StandardError => e
-        Rails.logger.error("[PostHogService] Error capturing event #{event_name}: #{e.message}")
-      end
+      posthog.capture(
+        distinct_id: resolved_distinct_id,
+        event: event_name,
+        properties: sanitized_props
+      )
+    rescue StandardError => e
+      Rails.logger.error("[PostHogService] Error capturing event #{event_name}: #{e.message}")
     end
 
     def self.identify(distinct_id:, properties: {})
@@ -111,6 +103,40 @@ module Analytics
       return "user_#{raw}" if raw.match?(/\A\d+\z/)
 
       raw
+    end
+
+    def self.build_capture_properties(props)
+      sanitized_props = sanitize_properties(props)
+      sanitized_props[:rails_env] = Rails.env
+      sanitized_props[:$lib] = 'ruby-service'
+
+      session_id = resolve_session_id(props)
+      sanitized_props[:$session_id] = session_id if session_id.present?
+      sanitized_props
+    end
+
+    def self.resolve_distinct_id(distinct_id, props)
+      distinct_id.presence ||
+        props[:distinct_id].presence ||
+        props['distinct_id'].presence ||
+        current_posthog_attribute(:posthog_distinct_id) ||
+        'anonymous'
+    end
+
+    def self.resolve_session_id(props)
+      raw = props[:$session_id].presence ||
+            props['$session_id'].presence ||
+            props[:posthog_session_id].presence ||
+            props['posthog_session_id'].presence ||
+            current_posthog_attribute(:posthog_session_id)
+      value = raw.to_s.strip
+      value.present? && !value.include?('@') ? value : nil
+    end
+
+    def self.current_posthog_attribute(attr_name)
+      return nil unless defined?(Current) && Current.respond_to?(attr_name)
+
+      Current.public_send(attr_name).presence
     end
   end
 end

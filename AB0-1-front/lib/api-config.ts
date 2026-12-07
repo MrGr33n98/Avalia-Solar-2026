@@ -93,5 +93,19 @@ export const getApiRequestHeaders = (extraHeaders: Record<string, string> = {}) 
     headers['X-Forwarded-Proto'] = 'https';
   }
 
+  if (!isServer && typeof window !== 'undefined') {
+    const posthogBridge = window.__analyticsPosthog;
+    if (posthogBridge?.isLoaded?.()) {
+      const sessionId = posthogBridge.getSessionId?.();
+      const distinctId = posthogBridge.getDistinctId?.();
+      if (sessionId && !headers['X-PostHog-Session-Id']) {
+        headers['X-PostHog-Session-Id'] = sessionId;
+      }
+      if (distinctId && !headers['X-PostHog-Distinct-Id']) {
+        headers['X-PostHog-Distinct-Id'] = distinctId;
+      }
+    }
+  }
+
   return headers;
 };

@@ -17,14 +17,18 @@ export function useWebVitals() {
 
     // Initialize monitoring with custom handler
     initWebVitalsMonitoring((metric) => {
-      // Track via canonical analytics system with strict types
-      track('web_vitals', {
-        metric_name: metric.name as any,
-        metric_value: metric.value,
-        metric_rating: (metric.rating || 'needs-improvement') as 'good' | 'needs-improvement' | 'poor',
-        page_url: window.location.href,
-        page_path: window.location.pathname,
-      });
+      // Track via canonical analytics system with strict types (PostHog captures native $web_vitals)
+      track(
+        'web_vitals',
+        {
+          metric_name: metric.name as any,
+          metric_value: metric.value,
+          metric_rating: (metric.rating || 'needs-improvement') as 'good' | 'needs-improvement' | 'poor',
+          page_url: window.location.href,
+          page_path: window.location.pathname,
+        },
+        { critical: false, sendTo: { posthog: false } }
+      );
 
       // Send to custom analytics endpoint if needed
       if (process.env.NEXT_PUBLIC_ANALYTICS_ENABLED === 'true') {

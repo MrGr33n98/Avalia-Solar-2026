@@ -34,6 +34,40 @@ RSpec.describe Analytics::PostHogService do
 
       expect(client).to have_received(:capture).with(hash_including(distinct_id: 'anonymous'))
     end
+
+    it 'propagates $session_id and fallback distinct_id from Current request context' do
+      allow(client).to receive(:capture)
+
+      Current.set(
+        posthog_session_id: '01950000-0000-7000-8000-000000000001',
+        posthog_distinct_id: 'user_77'
+      ) do
+        described_class.capture('login_completed', { source: 'web' })
+      end
+
+      expect(client).to have_received(:capture).with(
+        distinct_id: 'user_77',
+        event: 'login_completed',
+        properties: hash_including(
+          '$session_id': '01950000-0000-7000-8000-000000000001',
+          rails_env: Rails.env
+        )
+      )
+    end
+
+    it 'prefers explicit $session_id over Current.posthog_session_id' do
+      allow(client).to receive(:capture)
+
+      Current.set(posthog_session_id: 'current-sid') do
+        described_class.capture('login_completed', { '$session_id' => 'explicit-sid' }, distinct_id: 'user_10')
+      end
+
+      expect(client).to have_received(:capture).with(
+        distinct_id: 'user_10',
+        event: 'login_completed',
+        properties: hash_including('$session_id': 'explicit-sid')
+      )
+    end
   end
 
   describe '.track_lead' do

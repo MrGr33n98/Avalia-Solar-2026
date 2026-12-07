@@ -13,6 +13,9 @@ export interface IdentityStitchPayload {
   anonymous_id?: string;
   role?: string;
   company_id?: string | number;
+  is_internal?: boolean;
+  email_domain?: string;
+  traffic_actor_class?: 'external_buyer' | 'external_company' | 'internal_staff' | 'automation' | 'unknown';
   session_id?: string | number;
   tracked_at?: string;
 }
@@ -32,17 +35,26 @@ export const stitchIdentity = async (payload: IdentityStitchPayload) => {
       sessionStorage.getItem(IDENTITY_STITCHED_KEY + ':' + stitchKey)
     )
       return null;
-    const identifyTraits = Object.fromEntries(
+    const personTraits = Object.fromEntries(
       Object.entries({
         role: payload.role,
         company_id: payload.company_id != null ? String(payload.company_id) : undefined,
+        is_internal: payload.is_internal,
+        email_domain: payload.email_domain,
+        traffic_actor_class: payload.traffic_actor_class,
+      }).filter(([, value]) => value !== undefined && value !== '')
+    );
+
+    const identifyTraits = Object.fromEntries(
+      Object.entries({
+        ...personTraits,
         session_id: payload.session_id != null ? String(payload.session_id) : undefined,
         tracked_at: payload.tracked_at,
       }).filter(([, value]) => value !== undefined && value !== '')
     );
 
-    // 1. Analytics core identify + alias
-    identify(userId, identifyTraits);
+    // 1. Analytics core identify + alias (only stable person traits — never volatile timestamps)
+    identify(userId, personTraits);
 
     if (anonymousId) {
       alias(userId);
@@ -167,6 +179,9 @@ export const handleUserIdentified = async (user: {
   id: string | number;
   role?: string;
   company_id?: string | number;
+  is_internal?: boolean;
+  email_domain?: string;
+  traffic_actor_class?: 'external_buyer' | 'external_company' | 'internal_staff' | 'automation' | 'unknown';
   session_id?: string | number;
   tracked_at?: string;
 }) => {
@@ -183,6 +198,9 @@ export const handleUserIdentified = async (user: {
     anonymous_id: anonymousId,
     role: user.role,
     company_id: user.company_id,
+    is_internal: user.is_internal,
+    email_domain: user.email_domain,
+    traffic_actor_class: user.traffic_actor_class,
     session_id: user.session_id,
     tracked_at: user.tracked_at,
   });
