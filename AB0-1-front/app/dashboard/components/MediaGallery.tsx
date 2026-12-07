@@ -353,27 +353,15 @@ function MediaGalleryContent({
     }
   };
 
-  // Helper to generate deterministic size and metadata for media
+  // Metadados derivados apenas da URL. A API não informa tamanho nem data de envio,
+  // então esses campos não são exibidos (antes eram gerados a partir de um hash da URL).
   const getMediaMeta = (url: string) => {
-    const filename = url.split('/').pop()?.split('?')[0] || 'arquivo.png';
-    const ext = filename.split('.').pop()?.toUpperCase() || 'PNG';
-    
-    // Deterministic sizes based on string length/char codes
-    let sum = 0;
-    for (let i = 0; i < url.length; i++) sum += url.charCodeAt(i);
-    const sizeMb = ((sum % 15) + 1.2).toFixed(1);
-    
-    // Deterministic dates
-    const day = (sum % 28) + 1;
-    const month = (sum % 12) + 1;
-    const dateStr = `${day < 10 ? '0' + day : day}/${month < 10 ? '0' + month : month}/2026`;
+    const filename = url.split('/').pop()?.split('?')[0] || 'arquivo';
+    const ext = filename.includes('.') ? filename.split('.').pop()?.toUpperCase() || '' : '';
 
     return {
       filename,
       ext,
-      size: `${sizeMb} MB`,
-      date: dateStr,
-      bytes: parseFloat(sizeMb) * 1024 * 1024
     };
   };
 
@@ -459,16 +447,6 @@ function MediaGalleryContent({
       return sortBy === 'recent' ? b.id.localeCompare(a.id) : a.id.localeCompare(b.id);
     });
   }, [mediaItems, searchQuery, mediaTypeFilter, selectedFolder, sortBy, getFileCategory]);
-
-  // Storage Stats (summing deterministic bytes)
-  const storageStats = useMemo(() => {
-    const totalBytes = mediaItems.reduce((acc, item) => acc + item.bytes, 0);
-    const totalGb = (totalBytes / (1024 * 1024 * 1024)).toFixed(1);
-    return {
-      used: totalGb,
-      percent: Math.min(100, Math.round((parseFloat(totalGb) / 10) * 100))
-    };
-  }, [mediaItems]);
 
   const handleCreateFolder = () => {
     if (!newFolderName.trim()) return;
@@ -559,16 +537,16 @@ function MediaGalleryContent({
             <p className="text-xs text-[hsl(var(--dashboard-muted))] leading-tight">Total de arquivos armazenados na sua galeria.</p>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
-            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-accent))]">{gallery.photos.length}</h4>
-            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Imagens</span>
+            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.photos.length}</h4>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">{gallery.photos.length === 1 ? 'Imagem' : 'Imagens'}</span>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
             <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.videos.length}</h4>
-            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Vídeos</span>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">{gallery.videos.length === 1 ? 'Vídeo' : 'Vídeos'}</span>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
-            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{storageStats.used} GB</h4>
-            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Armazenamento usado</span>
+            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{mediaItems.length}</h4>
+            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Total de arquivos</span>
           </div>
         </div>
       </div>
@@ -582,8 +560,10 @@ function MediaGalleryContent({
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Pastas</span>
               <button 
+                type="button"
+                aria-label="Adicionar pasta"
                 onClick={() => setShowFolderDialog(true)}
-                className="p-1 rounded bg-slate-50 hover:bg-slate-100 border text-slate-500"
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-slate-50 hover:bg-slate-100 border text-slate-500"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -613,30 +593,6 @@ function MediaGalleryContent({
                 );
               })}
             </nav>
-          </div>
-
-          {/* Storage Meter */}
-          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Armazenamento</span>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center text-xs font-bold">
-                <span className="text-slate-700">{storageStats.used} GB de 10 GB</span>
-                <span className="text-blue-600">{storageStats.percent}%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-50 overflow-hidden border">
-                <div 
-                  className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                  style={{ width: `${storageStats.percent}%` }}
-                />
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full h-9 rounded-lg text-xs font-bold text-blue-600 hover:text-blue-700 border-slate-200"
-            >
-              Gerenciar plano
-            </Button>
           </div>
         </div>
 
@@ -682,12 +638,18 @@ function MediaGalleryContent({
               {/* Grid / List switcher */}
               <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-lg border border-slate-100">
                 <button
+                  type="button"
+                  aria-label="Ver em grade"
+                  aria-pressed={viewMode === 'grid'}
                   onClick={() => setViewMode('grid')}
                   className={cn("p-1.5 rounded-md", viewMode === 'grid' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}
                 >
                   <LayoutGrid className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Ver em lista"
+                  aria-pressed={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
                   className={cn("p-1.5 rounded-md", viewMode === 'list' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}
                 >
@@ -731,16 +693,19 @@ function MediaGalleryContent({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectItem(item.id)}
+                          aria-label={`Selecionar ${item.filename}`}
                           className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-600 cursor-pointer"
                         />
                       </div>
 
                       {/* File format indicator */}
-                      <div className="absolute top-3 right-3 z-10">
-                        <Badge className="bg-black/60 backdrop-blur border-none text-[8px] font-black text-white h-5">
-                          {item.ext}
-                        </Badge>
-                      </div>
+                      {item.ext && (
+                        <div className="absolute top-3 right-3 z-10">
+                          <Badge className="bg-black/60 backdrop-blur border-none text-xs font-semibold text-white h-5">
+                            {item.ext}
+                          </Badge>
+                        </div>
+                      )}
 
                       {/* Card Content wrapper */}
                       {viewMode === 'grid' ? (
@@ -752,7 +717,7 @@ function MediaGalleryContent({
                           >
                             {item.pending && (
                               <div className="absolute inset-0 bg-black/40 z-10 flex items-center justify-center">
-                                <Badge className="bg-yellow-500 text-black border-none font-bold text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md">Pendente</Badge>
+                                <Badge className="bg-yellow-500 text-black border-none font-semibold text-xs px-2 py-0.5 rounded-md">Pendente</Badge>
                               </div>
                             )}
                             {item.type === 'photo' ? (
@@ -765,25 +730,12 @@ function MediaGalleryContent({
                               />
                             ) : (
                               <div className="relative w-full h-full">
-                                {item.thumbnail_url ? (
-                                  <Image
-                                    src={item.thumbnail_url}
-                                    alt={item.filename}
-                                    fill
-                                    sizes="(max-width: 768px) 50vw, 25vw"
-                                    className="object-cover group-hover:scale-105 transition-all duration-500"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full bg-slate-900 flex items-center justify-center">
-                                    <Video className="w-12 h-12 text-slate-700" />
-                                  </div>
-                                )}
+                                <VideoThumbnail src={item.thumbnail_url} />
                                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-blue-600/20 transition-all">
                                   <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/25">
                                     <Play className="w-4 h-4 text-white fill-white" />
                                   </div>
                                 </div>
-                                <span className="absolute bottom-2 right-2 bg-black/60 text-[8px] text-white font-bold px-1.5 py-0.5 rounded">00:45</span>
                               </div>
                             )}
                           </div>
@@ -795,7 +747,7 @@ function MediaGalleryContent({
                               
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <button className="p-0.5 rounded hover:bg-slate-50 text-slate-400 hover:text-slate-600 shrink-0">
+                                  <button type="button" aria-label={`Ações de ${item.filename}`} className="p-0.5 rounded hover:bg-slate-50 text-slate-400 hover:text-slate-600 shrink-0">
                                     <MoreVertical className="w-4 h-4" />
                                   </button>
                                 </DropdownMenuTrigger>
@@ -819,11 +771,10 @@ function MediaGalleryContent({
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
-                            <div className="flex justify-between items-center text-[10px] text-slate-400 font-semibold">
-                              <span>{item.size}</span>
-                              <span>·</span>
-                              <span>{item.date}</span>
-                            </div>
+                            <p className="text-xs text-slate-500 font-medium">
+                              {item.type === 'photo' ? 'Imagem' : 'Vídeo'}
+                              {item.pending ? ' · aguardando aprovação' : ''}
+                            </p>
                           </div>
                         </div>
                       ) : (
@@ -841,7 +792,7 @@ function MediaGalleryContent({
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-800 truncate">{item.filename}</p>
-                              <span className="text-[10px] text-slate-400 font-semibold">{item.size} · {item.date}</span>
+                              <span className="text-xs text-slate-500 font-medium">{item.type === 'photo' ? 'Imagem' : 'Vídeo'}{item.pending ? ' · aguardando aprovação' : ''}</span>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1033,5 +984,33 @@ export default function MediaGallery(props: MediaGalleryProps): React.JSX.Elemen
     <Context7Provider>
       <MediaGalleryContent {...props} />
     </Context7Provider>
+  );
+}
+
+// Capa do vídeo: se a miniatura falhar, mostra o ícone em vez do texto alternativo.
+function VideoThumbnail({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div className="w-full h-full bg-slate-900 flex items-center justify-center">
+        <Video className="w-12 h-12 text-slate-700" aria-hidden="true" />
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt=""
+      fill
+      sizes="(max-width: 768px) 50vw, 25vw"
+      onError={() => setFailed(true)}
+      className="object-cover group-hover:scale-105 transition-all duration-500"
+    />
   );
 }

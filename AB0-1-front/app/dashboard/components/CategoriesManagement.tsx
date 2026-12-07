@@ -197,6 +197,7 @@ function CategoryThumbnail({
   group: string;
 }) {
   const accent = groupAccent(group);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const iconRes = resolveCategoryIcon({
     slug: category.seo_url,
@@ -220,15 +221,17 @@ function CategoryThumbnail({
         ? Sun
         : Grid2X2;
 
-  if (imageSrc) {
+  // Ícone com URL quebrada cai no ícone de traço do grupo, em vez de exibir o alt cortado.
+  if (imageSrc && !imageFailed) {
     return (
       <span className="relative flex h-[54px] w-[54px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-slate-100/70 p-1.5 shadow-sm transition-transform duration-200 group-hover:scale-105 sm:h-[58px] sm:w-[58px]">
         <Image
           src={imageSrc}
-          alt={category.name}
+          alt=""
           width={48}
           height={48}
           unoptimized
+          onError={() => setImageFailed(true)}
           className="h-full w-full object-contain drop-shadow-sm transition-transform duration-200 group-hover:scale-110"
         />
       </span>

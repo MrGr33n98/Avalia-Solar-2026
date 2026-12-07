@@ -185,7 +185,8 @@ module Api
           fields = [
             product.name.present?, product.sku.present?, product.description.present?,
             price_valid, product.categories.any?,
-            product.image_urls.present?, product.stock.present?
+            product.image_urls.present?, product.stock.present?,
+            product.product_specifications.any?
           ]
           ((fields.count(true).to_f / fields.length) * 100).round
         end

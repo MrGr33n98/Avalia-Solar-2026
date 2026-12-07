@@ -1114,7 +1114,7 @@ export default function ProductsManagement({
                   Atualizado
                 </TableHead>
 
-                <TableHead className="pr-6 text-right text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                <TableHead className="sticky right-0 z-10 bg-slate-50 pr-6 text-right text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500 shadow-[-1px_0_0_0_rgb(241_245_249)]">
                   Ações
                 </TableHead>
               </TableRow>
@@ -1171,37 +1171,12 @@ export default function ProductsManagement({
                     >
                       <TableCell className="min-w-[290px] py-4 pl-6">
                         <div className="flex items-center gap-3.5">
-                          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm transition group-hover:border-slate-300">
-                            {product.image_url ? (
-                              <Image
-                                src={
-                                  product.image_url
-                                }
-                                alt={product.name}
-                                width={56}
-                                height={56}
-                                unoptimized
-                                className="h-full w-full object-contain p-1.5"
-                              />
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openEdit(
-                                    product,
-                                  )
-                                }
-                                title="Adicionar imagem"
-                                className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
-                              >
-                                <ImageIcon className="h-4 w-4" />
-
-                                <span className="text-[9px] font-bold uppercase tracking-wide">
-                                  Foto
-                                </span>
-                              </button>
-                            )}
-                          </div>
+                          <ProductThumbnail
+                            product={product}
+                            onAddImage={() =>
+                              openEdit(product)
+                            }
+                          />
 
                           <div className="min-w-0">
                             <p className="max-w-[210px] truncate text-sm font-bold text-slate-900">
@@ -1310,7 +1285,7 @@ export default function ProductsManagement({
                         )}
                       </TableCell>
 
-                      <TableCell className="pr-6 text-right">
+                      <TableCell className="sticky right-0 z-10 bg-white pr-6 text-right shadow-[-1px_0_0_0_rgb(241_245_249)] group-hover:bg-slate-50">
                         <div className="flex justify-end gap-2">
                           <Button
                             aria-label={`Editar ${product.name}`}
@@ -1958,5 +1933,47 @@ export default function ProductsManagement({
         </>
       )}
     </section>
+  );
+}
+
+// Miniatura do produto: se a URL falhar, mostra o atalho "Foto" em vez do alt vazando.
+function ProductThumbnail({
+  product,
+  onAddImage,
+}: {
+  product: { name: string; image_url?: string | null };
+  onAddImage: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [product.image_url]);
+
+  return (
+    <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm transition group-hover:border-slate-300">
+      {product.image_url && !failed ? (
+        <Image
+          src={product.image_url}
+          alt=""
+          width={56}
+          height={56}
+          unoptimized
+          onError={() => setFailed(true)}
+          className="h-full w-full object-contain p-1.5"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={onAddImage}
+          aria-label={`Adicionar imagem a ${product.name}`}
+          title="Adicionar imagem"
+          className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+        >
+          <ImageIcon className="h-4 w-4" aria-hidden="true" />
+          <span className="text-xs font-semibold">Foto</span>
+        </button>
+      )}
+    </div>
   );
 }
