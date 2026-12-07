@@ -2,25 +2,29 @@
 
 module CategoryDiscovery
   class LocalSolarSitemapExporter
-    CACHE_KEY = 'sitemap_local_solar_v1'
+    CACHE_KEY = 'sitemap_local_solar_v2'
     CACHE_TTL = 15.minutes
 
     class << self
-      def call
+      def call(vertical: 'energia-solar')
         started_at = monotonic_time
-        cache_hit = Rails.cache.exist?(CACHE_KEY)
-        data = Rails.cache.fetch(CACHE_KEY, expires_in: CACHE_TTL) { build_entries }
+        cache_key = vertical == 'energia-solar' ? CACHE_KEY : "#{CACHE_KEY}_#{vertical}"
+        cache_hit = Rails.cache.exist?(cache_key)
+        data = Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) { build_entries(vertical: vertical) }
         duration_ms = ((monotonic_time - started_at) * 1000).round(2)
 
         Rails.logger.info(
-          "[SEO][local_solar_sitemap] count=#{data.size} cache=#{cache_hit ? 'hit' : 'miss'} " \
-          "duration_ms=#{duration_ms}"
+          "[SEO][local_solar_sitemap] vertical=#{vertical} count=#{data.size} " \
+          "cache=#{cache_hit ? 'hit' : 'miss'} duration_ms=#{duration_ms}"
         )
 
         {
           data: data,
           meta: {
+            vertical: vertical,
             count: data.size,
+            states_count: data.count { |entry| entry[:scope] == 'state' },
+            cities_count: data.count { |entry| entry[:scope] == 'city' },
             cache_hit: cache_hit,
             duration_ms: duration_ms,
             generated_at: Time.current.iso8601
@@ -30,64 +34,59 @@ module CategoryDiscovery
 
       private
 
-      def build_entries
-        companies = ::Company.active
-                           .select(:state, :city, :coverage_states, :coverage_cities, :verified)
-                           .to_a
+      def build_entries(vertical:)
+        discovered = ::CategoryDiscovery::LocalSolarScope.discover_eligible_locations(vertical: vertical)
 
-        state_entries = ::Locations::CoverageNormalizer::BRAZIL_CAPITALS.filter_map do |location|
-          decision = decision_for(companies, location[:state], city: nil)
-          entry_for(location[:state], decision, priority: 0.7)
+        state_entries = discovered[:states].map do |item|
+          entry_for(
+            state: item[:state],
+            city: nil,
+            vertical: vertical,
+            decision: item[:decision],
+            lastmod: item[:lastmod]
+          )
         end
 
-        city_entries = ::Locations::CoverageNormalizer::BRAZIL_CAPITALS.filter_map do |location|
-          decision = decision_for(companies, location[:state], city: location[:city])
-          entry_for(location[:state], decision, city: location[:city], priority: 0.72)
+        city_entries = discovered[:cities].map do |item|
+          entry_for(
+            state: item[:state],
+            city: item[:city],
+            vertical: vertical,
+            decision: item[:decision],
+            lastmod: item[:lastmod]
+          )
         end
 
         state_entries + city_entries
       end
 
-      def decision_for(companies, state, city: nil)
-        matching = companies.select do |company|
-          city.present? ? serves_city?(company, city, state) : serves_state?(company, state)
-        end
-
-        ::CategoryDiscovery::LocalPagePolicy.evaluate_counts(
-          total_count: matching.size,
-          verified_count: matching.count { |company| company.verified == true },
-          state: state,
-          city: city
-        )
-      end
-
-      def entry_for(state, decision, city: nil, priority:)
-        return unless decision.indexable
-
+      def entry_for(state:, city:, vertical:, decision:, lastmod:)
         path = if city.present?
-                 ::Locations::CoverageNormalizer.local_solar_path(state, city)
+                 "/companies/#{vertical}/#{state.downcase}/#{::Locations::CoverageNormalizer.city_slug(city)}"
                else
-                 "/companies/energia-solar/#{state.downcase}"
+                 "/companies/#{vertical}/#{state.downcase}"
                end
 
-        { path: path, priority: priority, scope: city.present? ? 'city' : 'state' }
+        priority = priority_for(city: city, count: decision.eligible_companies_count, tier: decision.publication_tier)
+
+        {
+          path: path,
+          priority: priority,
+          scope: city.present? ? 'city' : 'state',
+          companies_count: decision.eligible_companies_count,
+          verified_count: decision.verified_companies_count,
+          quality_score: decision.quality_score,
+          publication_tier: decision.publication_tier,
+          lastmod: lastmod&.iso8601
+        }
       end
 
-      def serves_state?(company, state)
-        company.state.to_s.upcase == state || state_token?(company.coverage_states, state)
-      end
+      def priority_for(city:, count:, tier:)
+        return 0.72 if city.blank?
+        return 0.85 if tier == 'gold' || count >= 10
+        return 0.78 if tier == 'silver' || count >= 5
 
-      def serves_city?(company, city, state)
-        primary_state_matches = company.state.to_s.upcase == state
-        primary_city_matches = company.city.to_s.downcase == city.to_s.downcase
-        coverage_city_matches = company.coverage_cities.to_s.downcase.include?(city.to_s.downcase)
-
-        (primary_state_matches && primary_city_matches) ||
-          (coverage_city_matches && (primary_state_matches || state_token?(company.coverage_states, state)))
-      end
-
-      def state_token?(value, state)
-        value.to_s.upcase.match?("(?:\\A|[,;|\\s])#{Regexp.escape(state)}(?:[,;|\\s]|\\z)")
+        0.72
       end
 
       def monotonic_time

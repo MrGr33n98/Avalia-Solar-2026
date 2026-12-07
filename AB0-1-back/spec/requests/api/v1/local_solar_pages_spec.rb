@@ -103,6 +103,35 @@ RSpec.describe 'Local solar pages', type: :request do
       body = JSON.parse(response.body)
       expect(body.fetch('companies')).to be_empty
     end
+
+    it 'excludes mobility companies from energia-solar and ranks organic installers before sponsored suppliers' do
+      create(:company, name: 'Mobility EV Floripa', status: 'active', state: 'SC', city: 'Florianópolis',
+                       segment: 'mobility', featured: true, categories: [category])
+      sponsored_supplier = create(:company, name: 'Fabricante Destaque', status: 'active', state: 'SC',
+                                            city: 'Florianópolis', segment: 'supplier', sponsored: true,
+                                            featured: true, categories: [category])
+      organic_installer = create(:company, name: 'Instaladora Top Floripa', status: 'active', state: 'SC',
+                                           city: 'Florianópolis', segment: 'installer', verified: true,
+                                           founded_year: 2018, services_offered: ['Instalação Residencial'],
+                                           rating_avg: 4.9, rating_count: 15, categories: [category])
+
+      get '/api/v1/local_solar_pages/sc/florianopolis', params: { vertical: 'energia-solar' }
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      names = body.fetch('companies').map { |item| item.fetch('name') }
+
+      expect(names).not_to include('Mobility EV Floripa')
+      expect(names.first).to eq(organic_installer.name)
+      expect(body.fetch('sponsored_companies').map { |item| item.fetch('name') }).to include(sponsored_supplier.name)
+      expect(body.dig('market_intelligence', 'installers_count')).to be >= 1
+      expect(body.dig('market_intelligence', 'provenance', 'source')).to eq('Avalia Solar Marketplace Database')
+      expect(body.fetch('companies').first).to include(
+        'segment' => 'installer',
+        'founded_year' => 2018,
+        'city_hq_match' => true
+      )
+    end
   end
 
   describe 'GET /api/v1/local_solar_pages/:state' do

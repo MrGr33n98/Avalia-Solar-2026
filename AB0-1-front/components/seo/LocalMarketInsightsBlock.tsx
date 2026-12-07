@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { LOCAL_PAGE_MIN_COMPANIES } from '@/lib/seo/local-page-quality';
+import type { LocalSolarMarketIntelligence } from '@/lib/api-client';
 
 export interface LocalInsightCompany {
   founded_year?: number | null;
@@ -15,6 +16,7 @@ export interface LocalInsightNearbyCity {
   state: string;
   href: string;
   companies_count: number;
+  distance_km?: number | null;
 }
 
 export interface ComputedLocalMarketInsights {
@@ -103,6 +105,8 @@ export interface LocalMarketInsightsBlockProps {
   verifiedCompanies: number;
   companies: LocalInsightCompany[];
   nearbyLocations?: LocalInsightNearbyCity[];
+  marketIntelligence?: LocalSolarMarketIntelligence | null;
+  rankingPath?: string | null;
 }
 
 /**
@@ -116,17 +120,40 @@ export default function LocalMarketInsightsBlock({
   verifiedCompanies,
   companies,
   nearbyLocations = [],
+  marketIntelligence = null,
+  rankingPath = null,
 }: LocalMarketInsightsBlockProps) {
   if (companies.length === 0 || totalCompanies <= 0) {
     return null;
   }
 
-  const insights = computeLocalMarketInsights(companies, nearbyLocations);
+  const computed = computeLocalMarketInsights(companies, nearbyLocations);
+  const insights: ComputedLocalMarketInsights = marketIntelligence
+    ? {
+        topServices:
+          marketIntelligence.top_services?.length > 0
+            ? marketIntelligence.top_services.slice(0, 4)
+            : computed.topServices,
+        oldestFoundedYear:
+          marketIntelligence.oldest_founded_year ?? computed.oldestFoundedYear,
+        averageYearsActive:
+          marketIntelligence.avg_years_active ?? computed.averageYearsActive,
+        approvedReviewsCount:
+          marketIntelligence.approved_reviews_count > 0
+            ? marketIntelligence.approved_reviews_count
+            : computed.approvedReviewsCount,
+        weightedAverageRating:
+          marketIntelligence.weighted_avg_rating ?? computed.weightedAverageRating,
+        eligibleNearbyCities: computed.eligibleNearbyCities,
+      }
+    : computed;
+
   const hasInsights =
     insights.topServices.length > 0 ||
     insights.oldestFoundedYear !== null ||
     insights.weightedAverageRating !== null ||
-    insights.eligibleNearbyCities.length > 0;
+    insights.eligibleNearbyCities.length > 0 ||
+    Boolean(marketIntelligence && marketIntelligence.installers_count > 0);
 
   if (!hasInsights) {
     return null;
@@ -149,6 +176,22 @@ export default function LocalMarketInsightsBlock({
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-3">
+        {marketIntelligence && marketIntelligence.installers_count > 0 && (
+          <div className="rounded-lg bg-slate-50 p-3">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Cobertura local de instaladores
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-slate-900">
+              {marketIntelligence.installers_count}{' '}
+              {marketIntelligence.installers_count === 1 ? 'instalador' : 'instaladores'} ·{' '}
+              {marketIntelligence.local_hq_count} com sede local
+              {marketIntelligence.regional_coverage_count > 0
+                ? ` · ${marketIntelligence.regional_coverage_count} por cobertura regional`
+                : ''}
+            </dd>
+          </div>
+        )}
+
         {insights.weightedAverageRating !== null && (
           <div className="rounded-lg bg-slate-50 p-3">
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -210,10 +253,34 @@ export default function LocalMarketInsightsBlock({
                 <span>
                   {city.city}/{city.state}
                 </span>
-                <span className="text-slate-400">({city.companies_count})</span>
+                <span className="text-slate-400">
+                  ({city.companies_count}
+                  {typeof city.distance_km === 'number' ? ` · ~${Math.round(city.distance_km)} km` : ''})
+                </span>
               </Link>
             ))}
           </div>
+        </div>
+      )}
+
+      {(marketIntelligence?.provenance || rankingPath) && (
+        <div
+          data-testid="local-data-provenance"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500"
+        >
+          <span>
+            {marketIntelligence?.provenance
+              ? `Fonte: ${marketIntelligence.provenance.source} · ${marketIntelligence.provenance.organic_ranking_policy}.`
+              : 'Dados verificados no Avalia Solar com ordenação orgânica transparente.'}
+          </span>
+          {rankingPath && (
+            <Link
+              href={rankingPath}
+              className="font-semibold text-blue-700 hover:text-blue-800"
+            >
+              Ver ranking de reputação em {locality} →
+            </Link>
+          )}
         </div>
       )}
     </section>
