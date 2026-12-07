@@ -30,6 +30,19 @@ RSpec.describe 'Dashboard product catalog', type: :request do
     end
   end
 
+  describe 'GET /api/v1/dashboard/products (completude)' do
+    it 'não marca 100% de completude quando o produto não tem especificações' do
+      product = create(:product, company: company, status: 'active', stock: 4)
+      product.categories << category
+
+      get '/api/v1/dashboard/products', headers: headers
+
+      item = JSON.parse(response.body)['data'].find { |row| row['id'] == product.id }
+      expect(item['specifications_count']).to eq(0)
+      expect(item['completeness']).to be < 100
+    end
+  end
+
   describe 'POST /api/v1/dashboard/products' do
     it 'creates a product for the authenticated company and persists its category' do
       post '/api/v1/dashboard/products', params: {

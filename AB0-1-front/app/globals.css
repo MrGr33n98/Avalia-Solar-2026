@@ -537,11 +537,29 @@
   }
 }
 
+/*
+ * Dashboard · fundação Carbon (PRD de UI do Perfil da Empresa, fase 1)
+ * O site público reduz a fonte raiz em telas largas (até 13,5px), o que deixava
+ * todo rem do dashboard fora da grade de 4/8px (10,5px, 12,25px...). Dentro da
+ * área logada a raiz volta a 16px, e a fonte passa a ser IBM Plex Sans.
+ */
+html:has(.dashboard-root-shell) {
+  font-size: 16px;
+}
+.dashboard-root-shell {
+  --font-sans: var(--font-dashboard, system-ui), system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 */
 .dashboard-theme-shell {
-  --dashboard-section-gap: 8px;
-  --dashboard-card-padding: 10px;
-  --dashboard-card-radius: 10px;
+  /* Grade 2x do Carbon: 4 · 8 · 12 · 16 · 24 · 32 */
+  --dashboard-section-gap: 12px;
+  --dashboard-card-padding: 12px;
+  --dashboard-card-radius: 4px;
+  --dashboard-control-height: 40px;
+  --dashboard-control-height-sm: 32px;
+  --dashboard-page-gap: 24px;
   --background: 210 40% 98%; --foreground: 222 47% 11%;
   --card: 0 0% 100%; --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%; --popover-foreground: 222 47% 11%;
@@ -549,10 +567,10 @@
   --border: 214 32% 91%; --input: 214 32% 91%;
 }
 @media (min-width: 768px) {
-  .dashboard-theme-shell { --dashboard-section-gap: 12px; --dashboard-card-padding: 12px; }
+  .dashboard-theme-shell { --dashboard-section-gap: 16px; --dashboard-card-padding: 16px; }
 }
 @media (min-width: 1180px) {
-  .dashboard-theme-shell { --dashboard-section-gap: 16px; --dashboard-card-padding: 16px; --dashboard-card-radius: 12px; }
+  .dashboard-theme-shell { --dashboard-section-gap: 24px; --dashboard-card-padding: 24px; --dashboard-page-gap: 32px; }
 }
 .dark .dashboard-theme-shell {
   --background: 222 47% 7%; --foreground: 210 40% 98%;

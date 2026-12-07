@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import Image from 'next/image';
+import { DashboardPageHeader, dashboardButtonClass } from './DashboardPageHeader';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   ImageIcon,
   Upload,
@@ -14,7 +16,6 @@ import {
   List,
   MoreVertical,
   Trash2,
-  ChevronRight,
   FolderPlus,
   HelpCircle,
   FileText
@@ -353,27 +354,15 @@ function MediaGalleryContent({
     }
   };
 
-  // Helper to generate deterministic size and metadata for media
+  // Metadados derivados apenas da URL. A API não informa tamanho nem data de envio,
+  // então esses campos não são exibidos (antes eram gerados a partir de um hash da URL).
   const getMediaMeta = (url: string) => {
-    const filename = url.split('/').pop()?.split('?')[0] || 'arquivo.png';
-    const ext = filename.split('.').pop()?.toUpperCase() || 'PNG';
-    
-    // Deterministic sizes based on string length/char codes
-    let sum = 0;
-    for (let i = 0; i < url.length; i++) sum += url.charCodeAt(i);
-    const sizeMb = ((sum % 15) + 1.2).toFixed(1);
-    
-    // Deterministic dates
-    const day = (sum % 28) + 1;
-    const month = (sum % 12) + 1;
-    const dateStr = `${day < 10 ? '0' + day : day}/${month < 10 ? '0' + month : month}/2026`;
+    const filename = url.split('/').pop()?.split('?')[0] || 'arquivo';
+    const ext = filename.includes('.') ? filename.split('.').pop()?.toUpperCase() || '' : '';
 
     return {
       filename,
       ext,
-      size: `${sizeMb} MB`,
-      date: dateStr,
-      bytes: parseFloat(sizeMb) * 1024 * 1024
     };
   };
 
@@ -460,16 +449,6 @@ function MediaGalleryContent({
     });
   }, [mediaItems, searchQuery, mediaTypeFilter, selectedFolder, sortBy, getFileCategory]);
 
-  // Storage Stats (summing deterministic bytes)
-  const storageStats = useMemo(() => {
-    const totalBytes = mediaItems.reduce((acc, item) => acc + item.bytes, 0);
-    const totalGb = (totalBytes / (1024 * 1024 * 1024)).toFixed(1);
-    return {
-      used: totalGb,
-      percent: Math.min(100, Math.round((parseFloat(totalGb) / 10) * 100))
-    };
-  }, [mediaItems]);
-
   const handleCreateFolder = () => {
     if (!newFolderName.trim()) return;
     const updated = [...customFolders, newFolderName.trim()];
@@ -504,71 +483,65 @@ function MediaGalleryContent({
   };
 
   return (
-    <div className="mx-auto min-w-0 max-w-[1400px] space-y-[var(--dashboard-section-gap,8px)]">
+    <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-[var(--dashboard-section-gap,12px)]">
       
       {/* 1. Header (Breadcrumbs & Actions) */}
       {showHeader && (
-        <div className="flex min-w-0 flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              <span>Perfil da Empresa</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-              <span className="text-blue-600 font-bold">Galeria de Mídia</span>
-            </div>
-            <h1 className="text-[22px] font-semibold text-[hsl(var(--dashboard-ink))] tracking-tight">Galeria de Mídia</h1>
-            <p className="text-xs text-slate-400 font-medium">Gerencie todas as imagens e vídeos da sua empresa em um só lugar.</p>
-          </div>
-          {controlsVisible && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowFolderDialog(true)}
-                className="min-h-11 px-3 rounded-lg text-xs font-semibold text-slate-600 border-slate-200"
-              >
-                <FolderPlus className="w-4 h-4 mr-2 text-slate-500" />
-                Adicionar pasta
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={onFilesSelected}
-              />
-              <Button
-                size="sm"
-                onClick={handleUpload}
-                disabled={isSubmitting}
-                className="min-h-11 px-3 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/10"
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                Enviar arquivos
-              </Button>
-            </div>
-          )}
-        </div>
+        <DashboardPageHeader
+          breadcrumb={['Perfil da Empresa', 'Galeria de mídia']}
+          title="Galeria de Mídia"
+          description="Gerencie todas as imagens e vídeos da sua empresa em um só lugar."
+          actions={
+            controlsVisible ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowFolderDialog(true)}
+                  className={cn(dashboardButtonClass, 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}
+                >
+                  <FolderPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Adicionar pasta
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={onFilesSelected}
+                />
+                <Button
+                  onClick={handleUpload}
+                  disabled={isSubmitting}
+                  className={cn(dashboardButtonClass, 'bg-blue-600 text-white hover:bg-blue-700')}
+                >
+                  <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Enviar arquivos
+                </Button>
+              </>
+            ) : undefined
+          }
+        />
       )}
 
       {/* 2. Library Overview Stats Panel */}
       <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-center text-left">
           <div className="pt-2 sm:pt-0">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Visão geral da biblioteca</span>
-            <p className="text-xs text-[hsl(var(--dashboard-muted))] leading-tight">Total de arquivos armazenados na sua galeria.</p>
+            <span className="text-sm font-semibold text-[hsl(var(--dashboard-ink))] block mb-1">Visão geral da biblioteca</span>
+            <p className="text-sm text-[hsl(var(--dashboard-muted))] leading-5">Arquivos publicados e enviados para aprovação.</p>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
-            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-accent))]">{gallery.photos.length}</h4>
-            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Imagens</span>
+            <p className="text-3xl font-semibold leading-9 tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.photos.length}</p>
+            <span className="text-sm text-[hsl(var(--dashboard-muted))]">{gallery.photos.length === 1 ? 'Imagem' : 'Imagens'}</span>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
-            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.videos.length}</h4>
-            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Vídeos</span>
+            <p className="text-3xl font-semibold leading-9 tabular-nums text-[hsl(var(--dashboard-ink))]">{gallery.videos.length}</p>
+            <span className="text-sm text-[hsl(var(--dashboard-muted))]">{gallery.videos.length === 1 ? 'Vídeo' : 'Vídeos'}</span>
           </div>
           <div className="min-w-0 border-t border-[hsl(var(--dashboard-border))] pt-2 md:border-t-0 md:pt-0">
-            <h4 className="text-[22px] font-semibold tabular-nums text-[hsl(var(--dashboard-ink))]">{storageStats.used} GB</h4>
-            <span className="text-xs text-[hsl(var(--dashboard-muted))] font-medium">Armazenamento usado</span>
+            <p className="text-3xl font-semibold leading-9 tabular-nums text-[hsl(var(--dashboard-ink))]">{mediaItems.length}</p>
+            <span className="text-sm text-[hsl(var(--dashboard-muted))]">Total de arquivos</span>
           </div>
         </div>
       </div>
@@ -580,10 +553,12 @@ function MediaGalleryContent({
           {/* Folders List */}
           <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Pastas</span>
+              <h2 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">Pastas</h2>
               <button 
+                type="button"
+                aria-label="Adicionar pasta"
                 onClick={() => setShowFolderDialog(true)}
-                className="p-1 rounded bg-slate-50 hover:bg-slate-100 border text-slate-500"
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-slate-50 hover:bg-slate-100 border text-slate-500"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -596,7 +571,7 @@ function MediaGalleryContent({
                     key={folder.id}
                     onClick={() => setSelectedFolder(folder.id)}
                     className={cn(
-                      "w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left",
+                      "w-full flex h-10 items-center justify-between px-3 rounded text-sm transition-colors text-left",
                       active 
                         ? "bg-blue-50 text-blue-600" 
                         : "text-slate-600 hover:bg-slate-50"
@@ -606,7 +581,7 @@ function MediaGalleryContent({
                       <Folder className={cn("w-4 h-4 shrink-0", active ? "text-blue-500" : "text-slate-400")} />
                       <span className="truncate">{folder.name}</span>
                     </div>
-                    <Badge variant="outline" className={cn("border-none text-[10px] h-5 min-w-5 justify-center px-1 rounded-full", active ? "bg-blue-100 text-blue-700" : "bg-slate-50 text-slate-500")}>
+                    <Badge variant="outline" className={cn("border-none text-xs font-medium h-5 min-w-5 justify-center px-1.5 rounded-full", active ? "bg-blue-100 text-blue-700" : "bg-slate-50 text-slate-500")}>
                       {folder.count}
                     </Badge>
                   </button>
@@ -614,36 +589,12 @@ function MediaGalleryContent({
               })}
             </nav>
           </div>
-
-          {/* Storage Meter */}
-          <div className="rounded-[var(--dashboard-card-radius,10px)] border border-slate-100 bg-white p-[var(--dashboard-card-padding,10px)] text-slate-900 space-y-3">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Armazenamento</span>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center text-xs font-bold">
-                <span className="text-slate-700">{storageStats.used} GB de 10 GB</span>
-                <span className="text-blue-600">{storageStats.percent}%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-50 overflow-hidden border">
-                <div 
-                  className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                  style={{ width: `${storageStats.percent}%` }}
-                />
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full h-9 rounded-lg text-xs font-bold text-blue-600 hover:text-blue-700 border-slate-200"
-            >
-              Gerenciar plano
-            </Button>
-          </div>
         </div>
 
         {/* Main Grid Column */}
         <div className="lg:col-span-9 min-w-0 space-y-[var(--dashboard-section-gap,8px)]">
           {/* File Toolbar */}
-          <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-[hsl(var(--dashboard-panel))] border border-[hsl(var(--dashboard-border))] rounded p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
             {/* Search Input */}
             <div className="relative w-full sm:max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -651,45 +602,60 @@ function MediaGalleryContent({
                 placeholder="Buscar arquivos..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-10 rounded-xl bg-slate-50 border-slate-100 text-xs font-medium focus-visible:ring-blue-600/30"
+                aria-label="Buscar arquivos"
+                className="pl-9 h-10 rounded bg-slate-50 border-slate-200 text-sm focus-visible:ring-blue-600/20"
               />
             </div>
 
             {/* Sorting/Filters / Toggles */}
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
               {/* Type Filter */}
-              <select
+              <Select
                 value={mediaTypeFilter}
-                onChange={(e) => setMediaTypeFilter(e.target.value as WidgetMediaType)}
-                className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 focus:outline-none focus:border-blue-600"
+                onValueChange={(value) => setMediaTypeFilter(value as WidgetMediaType)}
               >
-                <option value="all">Tipo: Todos</option>
-                <option value="photos">Imagens</option>
-                <option value="videos">Vídeos</option>
-              </select>
+                <SelectTrigger aria-label="Filtrar por tipo" className="h-10 w-40 rounded border-slate-200 bg-white text-sm shadow-none">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os tipos</SelectItem>
+                  <SelectItem value="photos">Imagens</SelectItem>
+                  <SelectItem value="videos">Vídeos</SelectItem>
+                </SelectContent>
+              </Select>
 
               {/* Sort filter */}
-              <select
+              <Select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as WidgetSortOption)}
-                className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 focus:outline-none focus:border-blue-600"
+                onValueChange={(value) => setSortBy(value as WidgetSortOption)}
               >
-                <option value="recent">Mais recentes</option>
-                <option value="old">Mais antigos</option>
-                <option value="name">Nome A-Z</option>
-              </select>
+                <SelectTrigger aria-label="Ordenar arquivos" className="h-10 w-40 rounded border-slate-200 bg-white text-sm shadow-none">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recent">Mais recentes</SelectItem>
+                  <SelectItem value="old">Mais antigos</SelectItem>
+                  <SelectItem value="name">Nome A-Z</SelectItem>
+                </SelectContent>
+              </Select>
 
               {/* Grid / List switcher */}
-              <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-lg border border-slate-100">
+              <div role="group" aria-label="Modo de exibição" className="flex items-center gap-1 bg-slate-50 p-1 rounded border border-slate-200">
                 <button
+                  type="button"
+                  aria-label="Ver em grade"
+                  aria-pressed={viewMode === 'grid'}
                   onClick={() => setViewMode('grid')}
-                  className={cn("p-1.5 rounded-md", viewMode === 'grid' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}
+                  className={cn("flex h-8 w-8 items-center justify-center rounded", viewMode === 'grid' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}
                 >
                   <LayoutGrid className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Ver em lista"
+                  aria-pressed={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
-                  className={cn("p-1.5 rounded-md", viewMode === 'list' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}
+                  className={cn("flex h-8 w-8 items-center justify-center rounded", viewMode === 'list' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}
                 >
                   <List className="w-4 h-4" />
                 </button>
@@ -702,7 +668,7 @@ function MediaGalleryContent({
             {gallery.loading ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <Skeleton key={i} className="w-full aspect-square rounded-2xl bg-slate-100" />
+                  <Skeleton key={i} className="w-full aspect-square rounded bg-slate-100" />
                 ))}
               </div>
             ) : filteredItems.length > 0 ? (
@@ -721,7 +687,7 @@ function MediaGalleryContent({
                       key={item.id}
                       layout
                       className={cn(
-                        "relative bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-sm hover:border-blue-600/30 transition-all group",
+                        "relative bg-white border border-slate-100 rounded overflow-hidden shadow-sm hover:border-blue-600/30 transition-all group",
                         isSelected && "border-blue-600"
                       )}
                     >
@@ -731,16 +697,19 @@ function MediaGalleryContent({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectItem(item.id)}
+                          aria-label={`Selecionar ${item.filename}`}
                           className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-600 cursor-pointer"
                         />
                       </div>
 
                       {/* File format indicator */}
-                      <div className="absolute top-3 right-3 z-10">
-                        <Badge className="bg-black/60 backdrop-blur border-none text-[8px] font-black text-white h-5">
-                          {item.ext}
-                        </Badge>
-                      </div>
+                      {item.ext && (
+                        <div className="absolute top-3 right-3 z-10">
+                          <Badge className="bg-black/60 backdrop-blur border-none text-xs font-semibold text-white h-5">
+                            {item.ext}
+                          </Badge>
+                        </div>
+                      )}
 
                       {/* Card Content wrapper */}
                       {viewMode === 'grid' ? (
@@ -752,7 +721,7 @@ function MediaGalleryContent({
                           >
                             {item.pending && (
                               <div className="absolute inset-0 bg-black/40 z-10 flex items-center justify-center">
-                                <Badge className="bg-yellow-500 text-black border-none font-bold text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md">Pendente</Badge>
+                                <Badge className="bg-yellow-500 text-black border-none font-semibold text-xs px-2 py-0.5 rounded-md">Pendente</Badge>
                               </div>
                             )}
                             {item.type === 'photo' ? (
@@ -765,25 +734,12 @@ function MediaGalleryContent({
                               />
                             ) : (
                               <div className="relative w-full h-full">
-                                {item.thumbnail_url ? (
-                                  <Image
-                                    src={item.thumbnail_url}
-                                    alt={item.filename}
-                                    fill
-                                    sizes="(max-width: 768px) 50vw, 25vw"
-                                    className="object-cover group-hover:scale-105 transition-all duration-500"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full bg-slate-900 flex items-center justify-center">
-                                    <Video className="w-12 h-12 text-slate-700" />
-                                  </div>
-                                )}
+                                <VideoThumbnail src={item.thumbnail_url} />
                                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-blue-600/20 transition-all">
                                   <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/25">
                                     <Play className="w-4 h-4 text-white fill-white" />
                                   </div>
                                 </div>
-                                <span className="absolute bottom-2 right-2 bg-black/60 text-[8px] text-white font-bold px-1.5 py-0.5 rounded">00:45</span>
                               </div>
                             )}
                           </div>
@@ -795,7 +751,7 @@ function MediaGalleryContent({
                               
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <button className="p-0.5 rounded hover:bg-slate-50 text-slate-400 hover:text-slate-600 shrink-0">
+                                  <button type="button" aria-label={`Ações de ${item.filename}`} className="p-0.5 rounded hover:bg-slate-50 text-slate-400 hover:text-slate-600 shrink-0">
                                     <MoreVertical className="w-4 h-4" />
                                   </button>
                                 </DropdownMenuTrigger>
@@ -819,11 +775,10 @@ function MediaGalleryContent({
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
-                            <div className="flex justify-between items-center text-[10px] text-slate-400 font-semibold">
-                              <span>{item.size}</span>
-                              <span>·</span>
-                              <span>{item.date}</span>
-                            </div>
+                            <p className="text-xs text-slate-500 font-medium">
+                              {item.type === 'photo' ? 'Imagem' : 'Vídeo'}
+                              {item.pending ? ' · aguardando aprovação' : ''}
+                            </p>
                           </div>
                         </div>
                       ) : (
@@ -841,7 +796,7 @@ function MediaGalleryContent({
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-800 truncate">{item.filename}</p>
-                              <span className="text-[10px] text-slate-400 font-semibold">{item.size} · {item.date}</span>
+                              <span className="text-xs text-slate-500 font-medium">{item.type === 'photo' ? 'Imagem' : 'Vídeo'}{item.pending ? ' · aguardando aprovação' : ''}</span>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -852,7 +807,7 @@ function MediaGalleryContent({
                                 setFileToMove(item.url);
                                 setShowMoveDialog(true);
                               }}
-                              className="h-8 rounded-lg text-[10px] font-bold text-slate-600 border-slate-200"
+                              className="h-8 rounded-lg text-xs font-bold text-slate-600 border-slate-200"
                             >
                               Mover
                             </Button>
@@ -872,7 +827,7 @@ function MediaGalleryContent({
                 })}
               </motion.div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-6 bg-white border border-slate-100 rounded-xl text-center space-y-2">
+              <div className="flex flex-col items-center justify-center py-6 bg-white border border-slate-100 rounded text-center space-y-2">
                 <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center border text-slate-400">
                   <ImageIcon className="w-6 h-6" />
                 </div>
@@ -886,12 +841,12 @@ function MediaGalleryContent({
 
           {/* Pagination */}
           {filteredItems.length > 0 && (
-            <div className="flex justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
-              <span className="text-[10px] text-slate-400 font-bold">Mostrando 1-{filteredItems.length} de {filteredItems.length} arquivos</span>
+            <div className="flex justify-between items-center bg-white border border-slate-100 rounded p-4 shadow-sm">
+              <span className="text-xs text-slate-400 font-bold">Mostrando 1-{filteredItems.length} de {filteredItems.length} arquivos</span>
               <div className="flex items-center gap-1.5">
-                <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold text-slate-600 border-slate-200" disabled>Anterior</Button>
-                <Button variant="outline" size="sm" className="h-8 w-8 text-[10px] font-bold bg-blue-50 text-blue-600 border-none">1</Button>
-                <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold text-slate-600 border-slate-200" disabled>Próximo</Button>
+                <Button variant="outline" size="sm" className="h-8 text-xs font-bold text-slate-600 border-slate-200" disabled>Anterior</Button>
+                <Button variant="outline" size="sm" className="h-8 w-8 text-xs font-bold bg-blue-50 text-blue-600 border-none">1</Button>
+                <Button variant="outline" size="sm" className="h-8 text-xs font-bold text-slate-600 border-slate-200" disabled>Próximo</Button>
               </div>
             </div>
           )}
@@ -923,7 +878,7 @@ function MediaGalleryContent({
 
       {/* dialog to create new folder */}
       <Dialog open={showFolderDialog} onOpenChange={setShowFolderDialog}>
-        <DialogContent className="max-w-md bg-white border-none p-6 shadow-2xl rounded-2xl">
+        <DialogContent className="max-w-md bg-white border-none p-6 shadow-2xl rounded">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900">Adicionar nova pasta</DialogTitle>
             <DialogDescription className="text-xs text-slate-400">Dê um nome para a sua pasta personalizada.</DialogDescription>
@@ -933,19 +888,19 @@ function MediaGalleryContent({
               placeholder="Ex: Projetos de Residência"
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
-              className="h-11 rounded-xl text-xs font-semibold focus-visible:ring-blue-600/30"
+              className="h-11 rounded text-xs font-semibold focus-visible:ring-blue-600/30"
             />
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setShowFolderDialog(false)} className="text-xs font-bold">Cancelar</Button>
-            <Button onClick={handleCreateFolder} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl">Criar pasta</Button>
+            <Button onClick={handleCreateFolder} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded">Criar pasta</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* dialog to move file to folder */}
       <Dialog open={showMoveDialog} onOpenChange={setShowMoveDialog}>
-        <DialogContent className="max-w-md bg-white border-none p-6 shadow-2xl rounded-2xl">
+        <DialogContent className="max-w-md bg-white border-none p-6 shadow-2xl rounded">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900">Mover mídia para pasta</DialogTitle>
             <DialogDescription className="text-xs text-slate-400">Escolha a pasta de destino para este arquivo.</DialogDescription>
@@ -955,7 +910,7 @@ function MediaGalleryContent({
               <button
                 key={folder.id}
                 onClick={() => handleMoveFile(folder.id)}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors text-left"
               >
                 <Folder className="w-4 h-4 text-slate-400 shrink-0" />
                 <span>{folder.name}</span>
@@ -970,7 +925,7 @@ function MediaGalleryContent({
 
       {/* Video Dialog */}
       <Dialog open={showVideoDialog && controlsVisible} onOpenChange={setShowVideoDialog}>
-        <DialogContent className="max-w-md bg-white border-none p-6 shadow-2xl rounded-2xl">
+        <DialogContent className="max-w-md bg-white border-none p-6 shadow-2xl rounded">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900">Adicionar vídeo</DialogTitle>
             <DialogDescription className="text-xs text-slate-400">Cole um link do YouTube para adicionar à sua galeria.</DialogDescription>
@@ -980,12 +935,12 @@ function MediaGalleryContent({
               placeholder="https://youtube.com/watch?v=..."
               value={videoUrl}
               onChange={(e) => setVideoUrl(e.target.value)}
-              className="h-11 rounded-xl text-xs font-semibold focus-visible:ring-blue-600/30"
+              className="h-11 rounded text-xs font-semibold focus-visible:ring-blue-600/30"
             />
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setShowVideoDialog(false)} className="text-xs font-bold">Cancelar</Button>
-            <Button onClick={onAddVideo} disabled={!videoUrl || isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl">Adicionar</Button>
+            <Button onClick={onAddVideo} disabled={!videoUrl || isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded">Adicionar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1033,5 +988,33 @@ export default function MediaGallery(props: MediaGalleryProps): React.JSX.Elemen
     <Context7Provider>
       <MediaGalleryContent {...props} />
     </Context7Provider>
+  );
+}
+
+// Capa do vídeo: se a miniatura falhar, mostra o ícone em vez do texto alternativo.
+function VideoThumbnail({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div className="w-full h-full bg-slate-900 flex items-center justify-center">
+        <Video className="w-12 h-12 text-slate-700" aria-hidden="true" />
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt=""
+      fill
+      sizes="(max-width: 768px) 50vw, 25vw"
+      onError={() => setFailed(true)}
+      className="object-cover group-hover:scale-105 transition-all duration-500"
+    />
   );
 }

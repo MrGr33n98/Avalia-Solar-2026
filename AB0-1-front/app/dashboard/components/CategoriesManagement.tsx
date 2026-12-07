@@ -1,6 +1,8 @@
 'use client';
 
 import Image from 'next/image';
+import { DashboardPageHeader, dashboardButtonClass } from './DashboardPageHeader';
+import { DashboardStatusTag } from './DashboardStatusTag';
 import {
   useDeferredValue,
   useEffect,
@@ -197,6 +199,7 @@ function CategoryThumbnail({
   group: string;
 }) {
   const accent = groupAccent(group);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const iconRes = resolveCategoryIcon({
     slug: category.seo_url,
@@ -220,15 +223,17 @@ function CategoryThumbnail({
         ? Sun
         : Grid2X2;
 
-  if (imageSrc) {
+  // Ícone com URL quebrada cai no ícone de traço do grupo, em vez de exibir o alt cortado.
+  if (imageSrc && !imageFailed) {
     return (
-      <span className="relative flex h-[54px] w-[54px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-slate-100/70 p-1.5 shadow-sm transition-transform duration-200 group-hover:scale-105 sm:h-[58px] sm:w-[58px]">
+      <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200/80 bg-gradient-to-br from-slate-50 to-slate-100/70 p-1.5 shadow-sm transition-transform duration-200 group-hover:scale-105">
         <Image
           src={imageSrc}
-          alt={category.name}
-          width={48}
-          height={48}
+          alt=""
+          width={40}
+          height={40}
           unoptimized
+          onError={() => setImageFailed(true)}
           className="h-full w-full object-contain drop-shadow-sm transition-transform duration-200 group-hover:scale-110"
         />
       </span>
@@ -238,7 +243,7 @@ function CategoryThumbnail({
   return (
     <span
       className={cn(
-        'flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-2xl border shadow-sm sm:h-[58px] sm:w-[58px]',
+        'flex h-12 w-12 shrink-0 items-center justify-center rounded border shadow-sm',
         accent.iconBg,
       )}
     >
@@ -848,17 +853,17 @@ export default function CategoriesManagement({
   if (loading) {
     return (
       <div className="space-y-5">
-        <div className="rounded-[26px] border border-slate-200 bg-white p-6">
+        <div className="rounded border border-slate-200 bg-white p-6">
           <div className="space-y-2">
             <Skeleton className="h-8 w-72 rounded-xl" />
             <Skeleton className="h-4 w-[420px] max-w-full rounded-lg" />
           </div>
         </div>
 
-        <Skeleton className="h-28 w-full rounded-[26px]" />
-        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded" />
+        <Skeleton className="h-14 w-full rounded" />
 
-        <div className="rounded-[26px] border border-slate-200 bg-white p-4">
+        <div className="rounded border border-slate-200 bg-white p-4">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {Array.from({
               length: 8,
@@ -866,7 +871,7 @@ export default function CategoriesManagement({
               (_, index) => (
                 <Skeleton
                   key={index}
-                  className="h-[86px] rounded-2xl"
+                  className="h-[86px] rounded"
                 />
               ),
             )}
@@ -886,46 +891,26 @@ export default function CategoriesManagement({
       {/* HEADER                                                             */}
       {/* ------------------------------------------------------------------ */}
 
-      <header className="min-w-0 rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
-
-        <div className="relative flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-start gap-4">
-            <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 shadow-sm sm:flex">
-              <Grid2X2
-                className="h-5 w-5"
-                aria-hidden="true"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400">
-                Dashboard / Categorias
-              </p>
-
-              <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-[hsl(var(--dashboard-ink))]">
-                Categorias da sua empresa
-              </h2>
-
-              <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[hsl(var(--dashboard-muted))]">
-                Selecione as categorias que melhor
-                representam os serviços oferecidos.
-                Alterações são enviadas para aprovação
-                antes de aparecerem publicamente.
-              </p>
-
-              {pendingSelectionKey ? (
-                <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                  Solicitação enviada para aprovação
-                </span>
-              ) : null}
-            </div>
-          </div>
-
+      <DashboardPageHeader
+        breadcrumb={['Perfil da Empresa', 'Categorias']}
+        title="Categorias da sua empresa"
+        description="Selecione as categorias que melhor representam os serviços oferecidos. Alterações são enviadas para aprovação antes de aparecerem publicamente."
+        meta={
+          pendingSelectionKey ? (
+            <DashboardStatusTag
+              status="pending"
+              label="Solicitação enviada para aprovação"
+            />
+          ) : undefined
+        }
+        actions={
           <Button
             type="button"
             variant="outline"
-            className="h-10 w-full justify-center gap-2 rounded-xl border-slate-200 bg-white px-4 font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 lg:w-auto"
+            className={cn(
+              dashboardButtonClass,
+              'w-full justify-center gap-2 border-slate-300 bg-white text-slate-700 hover:bg-slate-50 lg:w-auto',
+            )}
             onClick={() =>
               window.open(
                 publicCompanyPath,
@@ -936,12 +921,12 @@ export default function CategoriesManagement({
           >
             Ver como aparece no site
             <ExternalLink
-              className="h-3.5 w-3.5"
+              className="h-4 w-4"
               aria-hidden="true"
             />
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       {/* ------------------------------------------------------------------ */}
       {/* SUMMARY                                                            */}
@@ -950,13 +935,6 @@ export default function CategoriesManagement({
       <div className="rounded-[var(--dashboard-card-radius,10px)] border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-[var(--dashboard-card-padding,10px)]">
         <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-[0_8px_18px_rgba(37,99,235,0.18)]">
-              <Grid2X2
-                className="h-5 w-5"
-                aria-hidden="true"
-              />
-            </div>
-
             <div>
               <h3 className="text-sm font-semibold text-[hsl(var(--dashboard-ink))]">
                 Resumo da seleção
@@ -969,7 +947,7 @@ export default function CategoriesManagement({
                   : 'categorias selecionadas'}
               </p>
 
-              <p className="mt-1 text-xs font-medium text-[hsl(var(--dashboard-muted))]">
+              <p className="mt-1 text-sm text-[hsl(var(--dashboard-muted))]">
                 Limite do plano: {categoryLimitLabel}
               </p>
             </div>
@@ -978,7 +956,7 @@ export default function CategoriesManagement({
           <div className="flex flex-wrap gap-2">
             <Badge
               className={cn(
-                'h-8 rounded-full border px-3 font-bold',
+                'h-6 rounded-full border px-2 text-xs font-medium',
                 exceedsCategoryLimit
                   ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50'
                   : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-100',
@@ -989,27 +967,19 @@ export default function CategoriesManagement({
                 : categoryLimitBadgeText}
             </Badge>
 
-            <Badge className="h-8 rounded-full border border-amber-100 bg-amber-50 pl-2 pr-3 font-bold text-amber-700 hover:bg-amber-50">
-              <Image
-                src="/3d-refined/A11_energia-solar-256.webp"
-                alt=""
-                width={18}
-                height={18}
-                unoptimized
-                className="mr-1.5 h-4 w-4 object-contain"
+            <Badge className="h-6 rounded-full border border-amber-100 bg-amber-50 px-2 text-xs font-medium text-amber-700 hover:bg-amber-50">
+              <Sun
+                className="mr-1 h-3.5 w-3.5"
+                aria-hidden="true"
               />
               {groupedCounts[GROUP_SOLAR] || 0}{' '}
               Energia Solar
             </Badge>
 
-            <Badge className="h-8 rounded-full border border-emerald-100 bg-emerald-50 pl-2 pr-3 font-bold text-emerald-700 hover:bg-emerald-50">
-              <Image
-                src="/3d-refined/D06_veiculos-eletricos-256.webp"
-                alt=""
-                width={18}
-                height={18}
-                unoptimized
-                className="mr-1.5 h-4 w-4 object-contain"
+            <Badge className="h-6 rounded-full border border-emerald-100 bg-emerald-50 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
+              <Zap
+                className="mr-1 h-3.5 w-3.5"
+                aria-hidden="true"
               />
               {groupedCounts[GROUP_MOBILITY] || 0}{' '}
               Mobilidade Elétrica
@@ -1019,7 +989,7 @@ export default function CategoriesManagement({
           <Button
             type="button"
             variant="outline"
-            className="h-10 rounded-xl border-slate-200 bg-white px-4 font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
+            className={cn(dashboardButtonClass, 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}
             onClick={clearSelection}
             disabled={
               selectedIds.length === 0 ||
@@ -1040,17 +1010,15 @@ export default function CategoriesManagement({
       {/* ------------------------------------------------------------------ */}
 
       {exceedsCategoryLimit ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900 shadow-sm">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-            <Sparkles className="h-4 w-4" />
-          </span>
+        <div role="status" className="flex items-start gap-3 rounded border border-l-4 border-amber-300 border-l-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
 
           <div>
             <p className="font-bold">
               Seleção acima do limite atual
             </p>
 
-            <p className="mt-0.5 text-xs leading-5 text-amber-800">
+            <p className="mt-0.5 text-sm leading-5 text-amber-800">
               Seu plano permite {categoryLimitLabel}. As{' '}
               {overLimitCount}{' '}
               {overLimitCount === 1
@@ -1067,7 +1035,7 @@ export default function CategoriesManagement({
       {/* SEARCH / FILTER                                                    */}
       {/* ------------------------------------------------------------------ */}
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_6px_24px_rgba(15,23,42,0.025)]">
+      <div className="rounded border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-3">
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
           <label className="relative">
             <span className="sr-only">
@@ -1082,7 +1050,7 @@ export default function CategoriesManagement({
                 setQuery(event.target.value)
               }
               placeholder="Buscar categorias..."
-              className="h-11 rounded-xl border-slate-200 bg-slate-50/50 pl-10 text-sm shadow-none transition hover:border-slate-300 hover:bg-white focus-visible:border-blue-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-blue-500/10"
+              className="h-10 rounded border-slate-200 bg-slate-50 pl-10 text-sm shadow-none transition hover:border-slate-300 focus-visible:border-blue-600 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20"
             />
           </label>
 
@@ -1090,7 +1058,7 @@ export default function CategoriesManagement({
             value={groupFilter}
             onValueChange={setGroupFilter}
           >
-            <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-white shadow-none focus:ring-4 focus:ring-blue-500/10">
+            <SelectTrigger className="h-10 rounded border-slate-200 bg-white shadow-none focus:ring-2 focus:ring-blue-600/20">
               <div className="flex min-w-0 items-center gap-2">
                 <SlidersHorizontal
                   className="h-4 w-4 shrink-0 text-slate-400"
@@ -1123,7 +1091,7 @@ export default function CategoriesManagement({
       {/* CATEGORY AREA                                                      */}
       {/* ------------------------------------------------------------------ */}
 
-      <ScrollArea className="h-[560px] rounded-[26px] border border-slate-200/80 bg-white p-4 shadow-[0_10px_36px_rgba(15,23,42,0.035)]">
+      <ScrollArea className="h-[560px] rounded border border-[hsl(var(--dashboard-border))] bg-[hsl(var(--dashboard-panel))] p-4">
         <div className="space-y-4 pr-3">
           {GROUP_ORDER.map(
             (group) => {
@@ -1165,7 +1133,7 @@ export default function CategoriesManagement({
               return (
                 <div
                   key={group}
-                  className="overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50/30"
+                  className="overflow-hidden rounded border border-slate-200/80 bg-slate-50/30"
                 >
                   <button
                     type="button"
@@ -1218,11 +1186,11 @@ export default function CategoriesManagement({
                           </Badge>
                         </span>
 
-                        <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
-                          {groupedCounts[
-                            group
-                          ] || 0}{' '}
-                          selecionada(s)
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {groupedCounts[group] || 0}{' '}
+                          {(groupedCounts[group] || 0) === 1
+                            ? 'selecionada'
+                            : 'selecionadas'}
                         </span>
                       </span>
                     </span>
@@ -1301,10 +1269,8 @@ export default function CategoriesManagement({
                                   }
                                 }}
                                 className={cn(
-                                  'group relative flex min-h-[86px] w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border bg-white p-3 text-left',
-                                  'shadow-[0_1px_2px_rgba(15,23,42,0.02),0_6px_18px_rgba(15,23,42,0.025)]',
-                                  'transition-all duration-200',
-                                  'hover:-translate-y-0.5 hover:shadow-[0_10px_26px_rgba(15,23,42,0.07)]',
+                                  'group relative flex min-h-20 w-full cursor-pointer items-center gap-3 overflow-hidden rounded border bg-white p-3 text-left',
+                                  'transition-colors duration-150 hover:bg-slate-50',
                                   categoryAccent.border,
                                   selected &&
                                     categoryAccent.selectedBorder,
@@ -1329,7 +1295,7 @@ export default function CategoriesManagement({
                                 />
 
                                 <span className="min-w-0 flex-1">
-                                  <span className="line-clamp-2 text-[13px] font-bold leading-[18px] tracking-[-0.01em] text-slate-950">
+                                  <span className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900">
                                     {
                                       category.name
                                     }
@@ -1337,14 +1303,14 @@ export default function CategoriesManagement({
 
                                   <span className="mt-2 flex flex-wrap gap-1.5">
                                     {alreadyVisible ? (
-                                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 text-xs font-medium leading-5 text-slate-700">
                                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                                         Visível hoje
                                       </span>
                                     ) : null}
 
                                     {category.featured ? (
-                                      <span className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+                                      <span className="inline-flex items-center rounded-full bg-blue-50 px-2 text-xs font-medium leading-5 text-blue-700">
                                         Destaque
                                       </span>
                                     ) : null}
@@ -1385,8 +1351,8 @@ export default function CategoriesManagement({
 
           {filteredCategories.length ===
           0 ? (
-            <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm">
+            <div className="flex min-h-64 flex-col items-center justify-center rounded border border-dashed border-slate-200 bg-slate-50 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded border border-slate-200 bg-white text-slate-400 shadow-sm">
                 <Search
                   className="h-5 w-5"
                   aria-hidden="true"
@@ -1411,7 +1377,7 @@ export default function CategoriesManagement({
       {/* ------------------------------------------------------------------ */}
 
       <div className="sticky bottom-4 z-20">
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.13)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded border border-slate-200/90 bg-white/95 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.13)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <span
               className={cn(
