@@ -20,6 +20,7 @@ import Image from 'next/image';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import CompanyCard from '@/components/CompanyCard';
+import discoveryStyles from '@/components/CompanyDiscoveryGrid.module.css';
 import { CompanyDirectoryRow } from '@/components/companies/CompanyDirectoryRow';
 import CompaniesLoading from './CompaniesDirectoryLoading';
 import type { MapCompany } from '@/components/search/MapProvider';
@@ -83,6 +84,8 @@ interface CompaniesPageClientProps {
 type CompaniesContentProps = CompaniesPageClientProps;
 const EMPTY_CATEGORY_IDS: number[] = [];
 const VIEW_MODE_STORAGE_KEY = 'avalia.company_view_mode.v1';
+// Build-time, default off: enable only in a verified staging build before rollout.
+const DISCOVERY_GRID_V3 = process.env.NEXT_PUBLIC_COMPANY_DISCOVERY_GRID_V3 === 'true';
 
 export function CompaniesContent({
   forcedCategoryIds,
@@ -123,6 +126,8 @@ export function CompaniesContent({
       return urlView;
     }
 
+    if (DISCOVERY_GRID_V3) return 'grid';
+
     if (typeof window !== 'undefined') {
       try {
         const stored = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
@@ -158,8 +163,10 @@ export function CompaniesContent({
       // LocalStorage inacessível em contexto restrito
     }
 
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    if (!DISCOVERY_GRID_V3 && typeof window !== 'undefined' && window.innerWidth < 768) {
       setViewMode('list');
+    } else if (DISCOVERY_GRID_V3) {
+      setViewMode('grid');
     }
   }, [searchParams]);
 
@@ -914,7 +921,7 @@ export function CompaniesContent({
               <FilterSidebar hideMobileTrigger={true} />
             </aside>
 
-            <div className="flex w-full min-w-0 flex-1 flex-col gap-2 md:gap-6">
+            <div className={cn("flex w-full min-w-0 flex-1 flex-col gap-2 md:gap-6", DISCOVERY_GRID_V3 && discoveryStyles.container)}>
               <div className="w-full min-w-0 max-w-full empty:hidden">
                 <BannerByLocation location="companies_top" className="max-w-full" />
               </div>
@@ -927,7 +934,7 @@ export function CompaniesContent({
                     {pageHeading}
                   </h1>
                   <div className="text-xs leading-[18px] text-slate-500 mt-0.5 md:text-sm md:mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-h-[18px] sm:min-h-0">
-                    <span>Encontramos {totalCount} empresas que atendem aos seus critérios</span>
+                    <span>{DISCOVERY_GRID_V3 && viewMode !== "map" ? (loading ? `${totalCount} empresas` : `${visibleCompanies.length} de ${totalCount} empresas`) : `Encontramos ${totalCount} empresas que atendem aos seus critérios`}</span>
                     {isFetching && !loading && (
                       <span
                         aria-live="polite"
@@ -1021,7 +1028,7 @@ export function CompaniesContent({
               </div>
 
               {/* Swiss Style: Contador de resultados */}
-              {viewMode !== 'map' && (
+              {!DISCOVERY_GRID_V3 && viewMode !== 'map' && (
                 <div
                   data-testid="results-counter"
                   className="min-h-4 -mt-1 md:-mt-2 flex items-center"
@@ -1137,13 +1144,14 @@ export function CompaniesContent({
                 {loading ? (
                   <div
                     className={cn(
-                      'grid w-full min-w-0 gap-3 sm:gap-4',
+                      'grid w-full min-w-0',
+                      DISCOVERY_GRID_V3 && viewMode === 'grid' ? discoveryStyles.grid : 'gap-3 sm:gap-4',
                       viewMode === 'grid'
                         ? '[--company-card-min:280px] dashboard:[--company-card-min:300px] xl:[--company-card-min:320px] 2xl:[--company-card-min:380px]'
                         : 'grid-cols-1'
                     )}
                     style={
-                      viewMode === 'grid'
+                      viewMode === 'grid' && !DISCOVERY_GRID_V3
                         ? {
                             gridTemplateColumns:
                               'repeat(auto-fit, minmax(min(100%, var(--company-card-min)), 1fr))',
@@ -1156,7 +1164,7 @@ export function CompaniesContent({
                         key={i}
                         className={cn(
                           'rounded-xl bg-white border border-slate-100',
-                          viewMode === 'list' ? 'h-[88px] sm:h-[96px]' : 'h-64'
+                          viewMode === 'list' ? 'h-[88px] sm:h-[96px]' : DISCOVERY_GRID_V3 ? discoveryStyles.skeleton : 'h-64'
                         )}
                       />
                     ))}
@@ -1203,8 +1211,8 @@ export function CompaniesContent({
                       <div
                         data-testid="companies-grid"
                         aria-busy={isPending || isFetching}
-                        className="grid w-full min-w-0 gap-3 sm:gap-4 [--company-card-min:280px] dashboard:[--company-card-min:300px] xl:[--company-card-min:320px] 2xl:[--company-card-min:380px]"
-                        style={{
+                        className={cn("grid w-full min-w-0 [--company-card-min:280px] dashboard:[--company-card-min:300px] xl:[--company-card-min:320px] 2xl:[--company-card-min:380px]", DISCOVERY_GRID_V3 ? discoveryStyles.grid : "gap-3 sm:gap-4")}
+                        style={DISCOVERY_GRID_V3 ? undefined : {
                           gridTemplateColumns:
                             'repeat(auto-fit, minmax(min(100%, var(--company-card-min)), 1fr))',
                         }}
@@ -1213,6 +1221,7 @@ export function CompaniesContent({
                           <CompanyCard
                             key={company.id}
                             company={company}
+                            variant={DISCOVERY_GRID_V3 ? "discovery" : "standard"}
                             index={index + ((filters.page || 1) - 1) * PAGE_SIZE}
                           />
                         ))}
