@@ -26,6 +26,7 @@ export function useCompaniesSafe(params?: UseCompaniesSafeParams) {
         featured: params?.featured ?? true,
         limit: params?.limit || 12,
         category_id: params?.category_id,
+        fields: 'card',
       });
 
       setCompanies(data);
@@ -61,6 +62,7 @@ export function usePartnerLogos() {
           featured: true,
           status: 'active',
           limit: 10, // Get more to filter verified ones
+          fields: 'card',
         });
 
         const partnerLogos = data

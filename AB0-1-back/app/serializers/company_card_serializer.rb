@@ -90,12 +90,16 @@ class CompanyCardSerializer < ActiveModel::Serializer
     end
   end
 
+  def description
+    object.description.present? ? object.description.to_s.truncate(160) : object.description
+  end
+
   def identity
     {
       name: object.name,
       slug: object.slug,
       logo_url: logo_url,
-      description: object.description,
+      description: description,
       city: object.city,
       state: object.state,
       primary_category: primary_category_payload,
@@ -134,7 +138,9 @@ class CompanyCardSerializer < ActiveModel::Serializer
     rating_count = object.rating_count.to_i
     rating_avg = rating_count.positive? && object.rating_avg.present? ? object.rating_avg.to_f.round(1) : nil
 
-    aggregate = if object.association(:review_aggregates).loaded?
+    aggregate = if object.respond_to?(:global_review_aggregate) && object.association(:global_review_aggregate).loaded?
+                  object.global_review_aggregate
+                elsif object.association(:review_aggregates).loaded?
                   object.review_aggregates.find { |a| a.category_id.nil? }
                 else
                   object.review_aggregates.find_by(category_id: nil)

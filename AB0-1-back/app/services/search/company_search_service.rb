@@ -79,7 +79,7 @@ module Search
       value.to_s.strip.upcase.presence
     end
 
-    def normalize_search_value(value)
+    def self.normalize_city_key(value)
       I18n.transliterate(value.to_s)
           .downcase
           .gsub(/[^a-z0-9]+/, ' ')
@@ -88,25 +88,58 @@ module Search
           .presence
     end
 
+    def self.city_lookup_index
+      @city_lookup_index ||= begin
+        by_state = {}
+        global = {}
+        ::Locations::BrLocations.states.each do |state|
+          state_code = state['acronym']
+          state_map = {}
+          ::Locations::BrLocations.cities_for(state_code).each do |city_name|
+            key = normalize_city_key(city_name)
+            next if key.blank?
+
+            state_map[key] ||= city_name
+            global[key] ||= [city_name, state_code].freeze
+          end
+          by_state[state_code] = state_map.freeze
+        end
+        { by_state: by_state.freeze, global: global.freeze }.freeze
+      end
+    end
+
+    def self.unaccent_enabled?
+      return @unaccent_enabled unless @unaccent_enabled.nil?
+
+      @unaccent_enabled = ActiveRecord::Base.connection.extension_enabled?('unaccent')
+    rescue StandardError
+      @unaccent_enabled = false
+    end
+
+    def normalize_search_value(value)
+      self.class.normalize_city_key(value)
+    end
+
     def infer_location_from_query!
       return if @q_normalized.blank? || @city.present?
 
       candidate = @q_normalized.sub(/\s*(?:[,\/-]|\s)\s*[a-z]{2}\z/i, '').strip
-      states = @state.present? ? [@state] : ::Locations::BrLocations.states.map { |state| state['acronym'] }
+      return if candidate.blank?
 
-      states.each do |state_code|
-        city = ::Locations::BrLocations.cities_for(state_code).find do |city_name|
-          normalize_search_value(city_name) == candidate
-        end
-        next unless city
-
-        @city = city
-        @city_normalized = normalize_search_value(city)
-        @q = ''
-        @q_normalized = nil
-        @state ||= state_code
-        break
+      lookup = self.class.city_lookup_index
+      if @state.present?
+        city = lookup[:by_state].dig(@state, candidate)
+        state_code = @state
+      else
+        city, state_code = lookup[:global][candidate]
       end
+      return unless city
+
+      @city = city
+      @city_normalized = candidate
+      @q = ''
+      @q_normalized = nil
+      @state ||= state_code
     rescue StandardError => e
       Rails.logger.warn "[Search] Falha ao inferir cidade da busca '#{@submitted_q}': #{e.message}"
     end
@@ -125,11 +158,7 @@ module Search
     end
 
     def unaccent_enabled?
-      return @unaccent_enabled unless @unaccent_enabled.nil?
-
-      @unaccent_enabled = ActiveRecord::Base.connection.extension_enabled?('unaccent')
-    rescue StandardError
-      @unaccent_enabled = false
+      self.class.unaccent_enabled?
     end
 
     def search_enabled?
@@ -428,21 +457,29 @@ module Search
       # Computa facetas baseadas no escopo filtrado antes da paginação
       facets = compute_postgresql_facets(scope)
 
-      # Ordering must happen BEFORE slicing IDs. Ordering only the paged subset
-      # can omit a globally relevant company or repeat it between pages.
-      # The existing implementation already materialized all IDs for faceted results;
-      # keep that contract, but respect global order and stable tie-breaking.
-      ordered_ids = apply_postgresql_sort(scope)
-                    .except(:includes, :preload, :eager_load)
-                    .distinct(false)
-                    .pluck('companies.id')
-                    .uniq
-      total_count = ordered_ids.size
+      matched_ids_subquery = scope.except(:includes, :preload, :eager_load, :order).distinct.select('companies.id')
+      total_count = scope.except(:includes, :preload, :eager_load, :order).distinct.count('companies.id')
       total_pages = (total_count.to_f / @limit).ceil
       total_pages = 1 if total_pages.zero?
 
-      paged_ids = ordered_ids.slice((@page - 1) * @limit, @limit) || []
-      paged_scope = Company.active.includes(:categories, badges: { image_attachment: :blob }).where(id: paged_ids)
+      paged_ids = apply_postgresql_sort(Company.active.where(id: matched_ids_subquery))
+                  .limit(@limit)
+                  .offset((@page - 1) * @limit)
+                  .pluck(:id)
+
+      paged_scope = Company.active
+                           .includes(
+                             :categories,
+                             :primary_category,
+                             :plan,
+                             :global_review_aggregate,
+                             billing_company_subscriptions: :plan,
+                             logo_attachment: :blob,
+                             banner_attachment: :blob,
+                             verified_badge_attachment: :blob,
+                             badges: { image_attachment: :blob }
+                           )
+                           .where(id: paged_ids)
       companies_by_id = paged_scope.index_by(&:id)
       nodes = paged_ids.filter_map { |id| companies_by_id[id] }
 
@@ -480,9 +517,9 @@ module Search
     def apply_postgresql_sort(scope)
       ordered = case @sort
       when 'rating', 'rating_desc'
-        scope.order(rating_avg: :desc, rating_count: :desc)
+        scope.order(Arel.sql('companies.rating_avg DESC NULLS LAST, companies.rating_count DESC'))
       when 'reviews_count', 'reviews_desc'
-        scope.order(rating_count: :desc, rating_avg: :desc)
+        scope.order(Arel.sql('companies.rating_count DESC, companies.rating_avg DESC NULLS LAST'))
       when 'newest', 'created_at'
         scope.order(created_at: :desc)
       when 'name', 'name_asc'
@@ -506,21 +543,24 @@ module Search
       categories = scope.unscope(:order)
                         .joins(:categories)
                         .group('categories.id', 'categories.name')
+                        .order(Arel.sql('COUNT(DISTINCT companies.id) DESC'))
                         .limit(15)
-                        .count
+                        .count('DISTINCT companies.id')
                         .map { |(id, name), count| { key: "#{id}:#{name}", count: count } }
 
       cities = scope.unscope(:order)
                     .group(:city)
+                    .order(Arel.sql('COUNT(DISTINCT companies.id) DESC'))
                     .limit(20)
-                    .count
+                    .count('DISTINCT companies.id')
                     .compact
                     .map { |city, count| { key: city, count: count } }
 
       states = scope.unscope(:order)
                     .group(:state)
+                    .order(Arel.sql('COUNT(DISTINCT companies.id) DESC'))
                     .limit(10)
-                    .count
+                    .count('DISTINCT companies.id')
                     .compact
                     .map { |state, count| { key: state, count: count } }
 

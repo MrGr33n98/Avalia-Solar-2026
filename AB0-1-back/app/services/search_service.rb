@@ -1,18 +1,19 @@
 # app/services/search_service.rb
 class SearchService
-  def initialize(query, state: nil, city: nil, category_id: nil, locale: nil)
+  def initialize(query, state: nil, city: nil, category_id: nil, locale: nil, include_companies: true)
     @query = query
     @locale = LocalizedContent::WebSearch.locale(locale)
     @state = state
     @city = city
     @category_id = category_id
+    @include_companies = include_companies
   end
 
   def call
     return empty_results if @query.blank?
 
     {
-      companies: search_companies,
+      companies: @include_companies ? search_companies : Company.none,
       products: search_products,
       categories: search_categories,
       articles: search_articles,
@@ -111,6 +112,11 @@ class SearchService
   def search_categories
     adapter = ActiveRecord::Base.connection.adapter_name.downcase
     scope = Category.respond_to?(:active) ? Category.active : Category.all
+    scope = scope.includes(
+      banner_attachment: :blob,
+      icon_attachment: :blob,
+      home_carousel_banner_attachment: :blob
+    )
     if adapter.include?('sqlite')
       q_lower = @query.to_s.downcase
       scope.where(

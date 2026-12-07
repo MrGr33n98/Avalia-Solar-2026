@@ -413,8 +413,6 @@ export function HomeCompaniesRail({
       page: targetPage,
       per_page: 9,
       fields: 'card' as const,
-      include:
-        'logo_url,banner_url,badges,verified_badge_image_url,verified_badge_url,average_rating,rating_count,verified,city,state,coverage_cities,coverage_states,response_time_sla,delivered_projects_score,warranty_years',
     }),
     [normalizedState, strictGeo, effectiveCity]
   );

@@ -30,9 +30,6 @@ module Api
         longitude = params[:longitude].presence
         radius_km = params[:radius_km].presence
 
-        legacy_results = safe_legacy_results(query, state: state, city: city, category_id: category_id)
-        reviews_results = Array(legacy_results[:reviews])
-
         company_results = safe_company_results(
           query: query,
           state: state,
@@ -46,22 +43,37 @@ module Api
           longitude: longitude,
           radius_km: radius_km
         )
+
         # Legacy fallback is retained for unfiltered searches only. It must never
         # bypass a verification/category filter that intentionally matches no company.
         allow_legacy_fallback = @locale.nil? && verified.nil? && params[:category].blank? && params[:category_id].blank?
-        company_results = legacy_company_results(legacy_results[:companies], page: page, per: per) if
-          allow_legacy_fallback && safe_company_total_count(company_results).zero? && safe_count(legacy_results[:companies]).positive?
+        need_legacy_companies = allow_legacy_fallback && safe_company_total_count(company_results).zero?
+
+        legacy_results = safe_legacy_results(
+          query,
+          state: state,
+          city: city,
+          category_id: category_id,
+          include_companies: need_legacy_companies
+        )
+        reviews_results = legacy_results[:reviews]
+
+        if need_legacy_companies && safe_count(legacy_results[:companies]).positive?
+          company_results = legacy_company_results(legacy_results[:companies], page: page, per: per)
+        end
+
+        companies_count = safe_company_total_count(company_results)
+        products_count = safe_count(legacy_results[:products])
+        categories_count = safe_count(legacy_results[:categories])
+        articles_count = safe_count(legacy_results[:articles])
+        reviews_count = safe_count(reviews_results)
 
         track_search_event(
           query: query,
           state: state,
           city: city,
           category_id: category_id,
-          results_count:
-            safe_company_total_count(company_results) +
-            safe_count(legacy_results[:products]) +
-            safe_count(legacy_results[:categories]) +
-            safe_count(reviews_results)
+          results_count: companies_count + products_count + categories_count + reviews_count
         )
 
         # ordenação simples sem quebrar nada
@@ -93,11 +105,11 @@ module Api
 
         meta = {
           total_count: {
-            companies: safe_company_total_count(company_results),
-            products: safe_count(legacy_results[:products]),
-            categories: safe_count(legacy_results[:categories]),
-            articles: safe_count(legacy_results[:articles]),
-            reviews: safe_count(reviews_results)
+            companies: companies_count,
+            products: products_count,
+            categories: categories_count,
+            articles: articles_count,
+            reviews: reviews_count
           },
           page: page,
           per_page: per
@@ -112,15 +124,12 @@ module Api
           articles: articles_json,
           reviews: reviews_json,
           counts: {
-            all: safe_company_total_count(company_results) +
-                safe_count(legacy_results[:products]) +
-                safe_count(legacy_results[:categories]) +
-                safe_count(reviews_results),
-            companies: safe_company_total_count(company_results),
-            products: safe_count(legacy_results[:products]),
-            categories: safe_count(legacy_results[:categories]),
-            articles: safe_count(legacy_results[:articles]),
-            reviews: safe_count(reviews_results)
+            all: companies_count + products_count + categories_count + reviews_count,
+            companies: companies_count,
+            products: products_count,
+            categories: categories_count,
+            articles: articles_count,
+            reviews: reviews_count
           },
           results: {
             companies: companies_json,
@@ -133,7 +142,7 @@ module Api
           pagination: {
             page: page,
             per_page: per,
-            total_count: safe_company_total_count(company_results),
+            total_count: companies_count,
             total_pages: [company_results.dig(:page_info, :total_pages).to_i, 1].max,
             has_next_page: page < [company_results.dig(:page_info, :total_pages).to_i, 1].max,
             has_previous_page: page > 1
@@ -254,8 +263,9 @@ module Api
         end
       end
 
-      def safe_legacy_results(query, state:, city:, category_id:)
+      def safe_legacy_results(query, state:, city:, category_id:, include_companies: true)
         ::SearchService.new(query, state: state, city: city, category_id: category_id,
+                            include_companies: include_companies,
                             **(@locale ? { locale: @locale } : {})).call
       rescue StandardError => e
         record_search_error(
@@ -267,11 +277,11 @@ module Api
           category_id: category_id
         )
         {
-          companies: Company.none,
-          products: Product.none,
-          categories: Category.none,
-          articles: Article.none,
-          reviews: Review.none
+          companies: ::Company.none,
+          products: ::Product.none,
+          categories: ::Category.none,
+          articles: ::Article.none,
+          reviews: ::Review.none
         }
       end
 
@@ -382,6 +392,8 @@ module Api
       end
 
       def safe_count(collection)
+        return 0 if collection.nil?
+        return collection.count if collection.is_a?(ActiveRecord::Relation)
         return 0 if collection.blank?
 
         collection.respond_to?(:count) ? collection.count : Array(collection).count

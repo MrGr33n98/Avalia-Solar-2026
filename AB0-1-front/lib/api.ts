@@ -3769,13 +3769,17 @@ export const searchApi = {
       return emptySearchResponse;
     }
   },
-  suggest: async (query: string, locale?: string) => {
+  suggest: async (query: string, locale?: string, signal?: AbortSignal) => {
     try {
       return await fetchApi('/search/suggest', {
         params: { q: query, ...(locale ? { locale } : {}) },
+        signal,
         ...(locale ? { noCache: true, cache: 'no-store' } : {}),
       });
-    } catch (error) {
+    } catch (error: unknown) {
+      if ((error as { name?: string })?.name === 'AbortError' || signal?.aborted) {
+        throw error;
+      }
       console.error('[searchApi.suggest] Error:', error);
       return { companies: [], products: [], categories: [], articles: [] };
     }
