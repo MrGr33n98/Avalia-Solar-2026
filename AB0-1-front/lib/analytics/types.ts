@@ -87,7 +87,10 @@ export interface AnalyticsContext {
 export interface UserTraits {
   name?: string;
   email?: string;
+  email_domain?: string;
   role?: 'user' | 'company' | 'admin' | 'review';
+  is_internal?: boolean;
+  traffic_actor_class?: AnalyticsContext['traffic_actor_class'];
   company_id?: string;
   company_name?: string;
   city?: string;

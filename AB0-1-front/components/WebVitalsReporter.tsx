@@ -75,7 +75,7 @@ export default function WebVitalsReporter() {
           viewport_width: viewportWidth,
           dashboard_tab: dashboardTab,
         },
-        { critical: false, sendTo: { backend: false } }
+        { critical: false, sendTo: { backend: false, posthog: false } }
       );
     } catch (error) {
       console.warn('[WebVitals] Failed to track:', error);

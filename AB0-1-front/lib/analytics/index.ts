@@ -32,8 +32,10 @@ import {
 // Initialization state
 let initialized = false;
 let currentUserId: string | null = null;
+let lastIdentifiedSignature: string | null = null;
 let currentContext: Partial<AnalyticsContext> = {};
 let initPromise: Promise<void> | null = null;
+const LAST_IDENTIFIED_STORAGE_KEY = 'avalia.analytics.last_identified_sig';
 const EVENT_QUEUE_LIMIT = 100;
 const BACKEND_MIN_INTERVAL_MS = 400;
 const BACKEND_DEFAULT_RETRY_AFTER_MS = 15_000;
@@ -100,6 +102,53 @@ function notifyObservers(eventName: string, properties: any) {
 function getPostHogBridge() {
   if (typeof window === 'undefined') return null;
   return window.__analyticsPosthog ?? null;
+}
+
+/**
+ * Returns PostHog session & distinct ID headers for correlating backend server events
+ * with the active browser session (Item 7 - $session_id server propagation).
+ */
+export function getPostHogCorrelationHeaders(): Record<string, string> {
+  if (typeof window === 'undefined' || !hasAnalyticsConsent()) return {};
+  const bridge = getPostHogBridge();
+  if (!bridge?.isLoaded()) return {};
+
+  const headers: Record<string, string> = {};
+  const sessionId = bridge.getSessionId?.();
+  const distinctId = bridge.getDistinctId?.();
+
+  if (sessionId) headers['X-PostHog-Session-Id'] = sessionId;
+  if (distinctId) headers['X-PostHog-Distinct-Id'] = distinctId;
+  return headers;
+}
+
+function buildIdentifySignature(userId: string, traits: Record<string, unknown>): string {
+  const sortedEntries = Object.entries(traits)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([userId, sortedEntries]);
+}
+
+function readStoredIdentifySignature(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(LAST_IDENTIFIED_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredIdentifySignature(signature: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (signature) {
+      window.sessionStorage.setItem(LAST_IDENTIFIED_STORAGE_KEY, signature);
+    } else {
+      window.sessionStorage.removeItem(LAST_IDENTIFIED_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
 }
 
 /**
@@ -456,6 +505,7 @@ function sendToBackend(
       body,
       headers: {
         Accept: 'application/json',
+        ...getPostHogCorrelationHeaders(),
       },
       keepalive: true,
       conflictKey: `analytics:${eventId}`,
@@ -536,7 +586,7 @@ export function page(
 }
 
 /**
- * Identify user
+ * Identify user (deduplicated per session to avoid repeated $identify / $set floods)
  */
 export function identify(
   userId: string,
@@ -544,21 +594,42 @@ export function identify(
 ): void {
   if (!hasAnalyticsConsent()) return;
   if (!initialized) return;
-  
-  currentUserId = opaqueUserId(userId);
-  
-  // Sanitize traits (no PII)
+
+  const nextUserId = opaqueUserId(userId);
+  // Sanitize traits (no PII — e.g. email is stripped by sanitizeAnalyticsProperties)
   const sanitizedTraits = sanitizeAnalyticsProperties(traits as Record<string, unknown>) as UserTraits;
-  
+  const signature = buildIdentifySignature(nextUserId, sanitizedTraits as Record<string, unknown>);
+
+  currentUserId = nextUserId;
+
+  // Avoid firing repeated identify / $set events when user & traits have not changed in this session
+  if (
+    lastIdentifiedSignature === signature ||
+    readStoredIdentifySignature() === signature
+  ) {
+    lastIdentifiedSignature = signature;
+    return;
+  }
+
   // PostHog
   const posthogBridge = getPostHogBridge();
   if (posthogBridge?.isLoaded()) {
     try {
+      // posthog.identify already persists person properties ($set); do NOT emit a duplicate $set capture.
       posthogBridge.identify(currentUserId, sanitizedTraits as Record<string, unknown>);
+      if (sanitizedTraits.is_internal === true) {
+        posthogBridge.register?.({
+          is_internal: true,
+          traffic_actor_class: 'internal_staff',
+        });
+      }
       const companyId = sanitizedTraits.company_id;
       if (companyId && posthogBridge.group) {
         posthogBridge.group('company', `company_${String(companyId)}`);
       }
+
+      lastIdentifiedSignature = signature;
+      writeStoredIdentifySignature(signature);
 
       if (process.env.NODE_ENV === 'development') {
         console.log('[PostHog] Identify:', currentUserId, sanitizedTraits);
@@ -566,11 +637,6 @@ export function identify(
     } catch (e) {
       console.error('[Analytics] PostHog identify failed:', e);
     }
-  }
-  
-  // Set user properties
-  if (Object.keys(sanitizedTraits).length > 0) {
-    setUserProperties(sanitizedTraits);
   }
 
   // Notify Observers
@@ -623,10 +689,12 @@ export function alias(newId: string): void {
  */
 export function reset(): void {
   if (!initialized) return;
-  
+
   currentUserId = null;
+  lastIdentifiedSignature = null;
+  writeStoredIdentifySignature(null);
   currentContext = {};
-  
+
   const posthogBridge = getPostHogBridge();
   if (posthogBridge?.isLoaded()) {
     try {

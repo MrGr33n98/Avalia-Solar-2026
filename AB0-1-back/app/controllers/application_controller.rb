@@ -3,6 +3,7 @@ class ApplicationController < ActionController::Base
 
   protect_from_forgery with: :exception, unless: -> { active_admin_request? }
   layout :layout_by_resource
+  before_action :capture_posthog_request_context
   before_action :set_notifications, if: :user_signed_in?
   before_action :configure_permitted_parameters, if: :devise_controller?
   after_action :prevent_backend_indexing
@@ -39,6 +40,18 @@ class ApplicationController < ActionController::Base
     end
 
     current_user if respond_to?(:current_user, true)
+  end
+
+  def capture_posthog_request_context
+    Current.posthog_session_id = sanitize_posthog_header(request.headers['X-PostHog-Session-Id'])
+    Current.posthog_distinct_id = sanitize_posthog_header(request.headers['X-PostHog-Distinct-Id'])
+  end
+
+  def sanitize_posthog_header(raw_value)
+    value = raw_value.to_s.strip
+    return nil if value.blank? || value.length > 128 || value.include?('@')
+
+    value
   end
 
   def prevent_backend_indexing

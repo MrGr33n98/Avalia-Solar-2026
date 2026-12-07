@@ -19,6 +19,11 @@ import { getApiOrigin } from '@/lib/api-config';
 import { getSocialAuthOrigin } from '@/lib/routing/surface-origins';
 import { identify, track, reset, updateContext } from '@/lib/analytics/lazy';
 import { handleUserIdentified } from '@/lib/analytics/identity-stitch';
+import {
+  getEmailDomain,
+  isInternalEmail,
+  markDeviceAsInternal,
+} from '@/lib/analytics/internal-traffic';
 import { getSessionId } from '@/lib/analytics/session';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { logError } from '@/lib/error-handler';
@@ -111,12 +116,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const trackedAt = new Date().toISOString();
       const stitchSignature = [String(user.id), companyId ?? '', sessionId].join(':');
 
+      const isAdmin = user.role === 'admin';
+      const isCrmStaff = Boolean(user.crm_access || (user.sales_capabilities && user.sales_capabilities.length > 0));
+      const isInternalTeam = isAdmin || isCrmStaff || isInternalEmail(user.email);
+      const emailDomain = getEmailDomain(user.email);
+      const actorClass = isInternalTeam
+        ? 'internal_staff'
+        : user.role === 'company'
+          ? 'external_company'
+          : 'external_buyer';
+
       if (typeof window !== 'undefined') {
-        const isAdmin = user.role === 'admin';
-        const isCrmStaff = Boolean(user.crm_access || (user.sales_capabilities && user.sales_capabilities.length > 0));
-        const isInternalTeam = isAdmin || isCrmStaff;
         updateContext({
-          traffic_actor_class: isInternalTeam ? 'internal_staff' : user.role === 'company' ? 'external_company' : 'external_buyer',
+          traffic_actor_class: actorClass,
           is_internal: isInternalTeam,
           is_admin: isAdmin,
           is_employee: isCrmStaff,
@@ -124,15 +136,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (isAdmin) localStorage.setItem('is_admin_user', 'true');
         if (isCrmStaff) localStorage.setItem('is_employee_user', 'true');
-        if (isInternalTeam) localStorage.setItem('is_internal_team', 'true');
+        if (isInternalTeam) markDeviceAsInternal();
       }
 
       if (stitchedIdentitySignature.current !== stitchSignature) {
         stitchedIdentitySignature.current = stitchSignature;
+
+        identify(String(user.id), {
+          role: user.role,
+          company_id: companyId,
+          is_internal: isInternalTeam,
+          email_domain: emailDomain,
+          traffic_actor_class: actorClass,
+        });
+
         void handleUserIdentified({
           id: String(user.id),
           role: user.role,
           company_id: companyId,
+          is_internal: isInternalTeam,
+          email_domain: emailDomain,
+          traffic_actor_class: actorClass,
           session_id: sessionId,
           tracked_at: trackedAt,
         }).catch((stitchError) => {
@@ -142,11 +166,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
         });
       }
-
-      identify(String(user.id), {
-        role: user.role,
-        company_id: companyId,
-      });
 
       Sentry.setUser({
         id: String(user.id),
@@ -158,7 +177,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (typeof window !== 'undefined') {
         localStorage.removeItem('is_admin_user');
         localStorage.removeItem('is_employee_user');
-        localStorage.removeItem('is_internal_team');
+        // Preserve is_internal_team so team devices remain filtered even when browsing logged out.
       }
       updateContext({
         traffic_actor_class: 'unknown',

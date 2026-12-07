@@ -21,6 +21,23 @@ export function isInternalEmail(email?: string | null): boolean {
   return INTERNAL_EMAIL_DOMAINS.some((domain) => normalized.endsWith(domain));
 }
 
+export function getEmailDomain(email?: string | null): string | undefined {
+  if (!email) return undefined;
+  const normalized = email.trim().toLowerCase();
+  const atIndex = normalized.lastIndexOf('@');
+  if (atIndex === -1 || atIndex === normalized.length - 1) return undefined;
+  return normalized.slice(atIndex + 1);
+}
+
+export function markDeviceAsInternal(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem('is_internal_team', 'true');
+  } catch {
+    // Ignore storage access failures
+  }
+}
+
 export function isLocalHostname(hostname: string): boolean {
   const h = hostname.trim().toLowerCase();
   return (
