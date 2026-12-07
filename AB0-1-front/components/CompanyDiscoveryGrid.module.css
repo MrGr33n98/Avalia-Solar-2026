@@ -1,0 +1,47 @@
+/* Directory-only responsive layout. The container measures usable space after the sidebar. */
+.container { container: company-directory / inline-size; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--company-card-min, 280px)), 1fr));
+  gap: 12px;
+}
+.card { min-width: 0; }
+.secondary { grid-template-columns: minmax(0, 1fr) 44px; }
+.menu { min-width: 44px; min-height: 44px; }
+.menuText { display: none; }
+.reputation:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 4px; }
+.reputation { min-height: 44px; min-width: 44px; }
+.skeleton { min-height: 256px; }
+@container company-directory (min-width: 720px) and (max-width: 839px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container company-directory (max-width: 719px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .card { padding: 8px; border-radius: 12px; box-shadow: none; gap: 4px; }
+  .body { display: flex; flex-direction: column; gap: 4px; }
+  .body > * + * { margin-block: 0; }
+  .identity { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 6px; align-items: center; }
+  .identityContent { display: contents; }
+  .logo { width: 36px; height: 36px; }
+  .nameRow { min-width: 0; }
+  .nameRow > div { min-width: 0; }
+  .name { font-size: 14px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+  .metadata { grid-column: 1 / -1; margin-top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; font-size: 12px; line-height: 16px; }
+  .metadata > * { max-width: 100%; }
+  .reputation { display: inline-flex; align-items: center; }
+  .description { min-height: 0; max-height: none; }
+  .description p { font-size: 12px; line-height: 16px; }
+  .coverage { padding-top: 0; min-width: 0; }
+  .coverage > div { padding: 0; border: 0; background: transparent; font-size: 12px; line-height: 16px; }
+  .actions { margin-top: auto; padding-top: 4px; border-top: 0; gap: 0; }
+  .actions > div:first-child > button { min-height: 44px; height: auto; font-size: 13px; padding-inline: 4px; }
+  .secondary { grid-template-columns: minmax(0, 1fr) 44px; gap: 0; align-items: center; }
+  .compare { min-height: 44px; padding: 0; justify-content: flex-start; }
+  .compare > label { padding-inline: 2px; gap: 4px; min-width: 44px; }
+  .compare > label > span:last-child { white-space: normal; overflow-wrap: anywhere; }
+  .menu { min-height: 44px; height: 44px; padding: 0; border: 0; box-shadow: none; }
+  .skeleton { min-height: 224px; }
+}
+@container company-directory (max-width: 327px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
