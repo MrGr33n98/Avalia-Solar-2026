@@ -64,6 +64,11 @@ module Analytics
         @metadata['is_internal'] = (is_admin || is_employee) if @metadata['is_internal'].nil?
         @metadata['traffic_actor_class'] = 'internal_staff' if is_admin || is_employee
       end
+
+      if internal_ip_match?
+        @metadata['is_internal'] = true
+        @metadata['traffic_actor_class'] = 'internal_staff'
+      end
     end
 
     def call
@@ -374,6 +379,14 @@ module Analytics
       return 'external_buyer' if @metadata['surface_kind'] == 'public'
 
       'unknown'
+    end
+
+    def internal_ip_match?
+      configured = ENV.fetch('ANALYTICS_INTERNAL_IPS', '').split(',').map(&:strip).reject(&:blank?)
+      return false if configured.empty?
+
+      candidate_ip = (@metadata['ip'].presence || @metadata['client_ip'].presence || '').to_s.strip
+      candidate_ip.present? && configured.include?(candidate_ip)
     end
   end
 end

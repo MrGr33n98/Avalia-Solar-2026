@@ -7,12 +7,14 @@ module Analytics
     sidekiq_options queue: :maintenance, retry: 1
     PROFILE_VIEW_EVENTS = ['profile_view', 'Company Profile Viewed', 'company_profile_viewed'].freeze
     CTA_CLICK_EVENTS = ['cta_click', 'CTA Clicked', 'cta_clicked', 'company_cta_clicked', 'company_cta_quote'].freeze
-    WHATSAPP_CLICK_EVENTS = ['whatsapp_click', 'WhatsApp CTA Clicked', 'company_cta_whatsapp'].freeze
+    WHATSAPP_CLICK_EVENTS = [
+      'whatsapp_click', 'whatsapp_cta_clicked', 'WhatsApp CTA Clicked', 'company_cta_whatsapp'
+    ].freeze
     EMAIL_CLICK_EVENTS = ['Email CTA Clicked', 'email_click', 'company_cta_email'].freeze
     PHONE_CLICK_EVENTS = ['Phone CTA Clicked', 'phone_click', 'company_cta_phone'].freeze
     WEBSITE_CLICK_EVENTS = ['Website CTA Clicked', 'website_click', 'company_cta_website'].freeze
-    LEAD_EVENTS = ['lead_created', 'Lead Form Submitted'].freeze
-    REVIEW_EVENTS = ['review_created'].freeze
+    LEAD_EVENTS = ['lead_created', 'lead_form_submitted', 'quote_requested', 'Lead Form Submitted'].freeze
+    REVIEW_EVENTS = %w[review_created review_submitted].freeze
 
     def perform(target_date = nil)
       return unless postgresql?
@@ -26,6 +28,12 @@ module Analytics
       start_ts = day.to_time.in_time_zone('UTC').beginning_of_day
       end_ts   = (day + 1.day).to_time.in_time_zone('UTC').beginning_of_day
       start_time = Time.current
+
+      eligibility_filter = Analytics::EventEligibility.sql_predicate(
+        context: :organic_engagement,
+        json_column: 'payload',
+        is_pg: true
+      )
 
       sql = <<~SQL
         INSERT INTO company_daily_stats (company_id, day, profile_views, cta_clicks, whatsapp_clicks, email_clicks, phone_clicks, website_clicks, leads, reviews, updated_at, created_at)
@@ -43,6 +51,7 @@ module Analytics
         FROM platform_events
         WHERE occurred_at >= $2 AND occurred_at < $3
           AND company_id IS NOT NULL
+          AND #{eligibility_filter}
         GROUP BY 1, 2
         ON CONFLICT (company_id, day) DO UPDATE SET
           profile_views = EXCLUDED.profile_views,

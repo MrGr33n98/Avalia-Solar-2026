@@ -11,13 +11,15 @@ module Analytics
     LOCK_ID = Zlib.crc32(PIPELINE)
     PROFILE_VIEW_EVENTS = ['profile_view', 'Company Profile Viewed', 'company_profile_viewed'].freeze
     CTA_CLICK_EVENTS = ['cta_click', 'CTA Clicked', 'cta_clicked', 'company_cta_clicked', 'company_cta_quote', 'Quote Request CTA Clicked'].freeze
-    WHATSAPP_CLICK_EVENTS = ['whatsapp_click', 'WhatsApp CTA Clicked', 'company_cta_whatsapp'].freeze
+    WHATSAPP_CLICK_EVENTS = [
+      'whatsapp_click', 'whatsapp_cta_clicked', 'WhatsApp CTA Clicked', 'company_cta_whatsapp'
+    ].freeze
     EMAIL_CLICK_EVENTS = ['Email CTA Clicked', 'email_click', 'company_cta_email'].freeze
     PHONE_CLICK_EVENTS = ['Phone CTA Clicked', 'phone_click', 'company_cta_phone'].freeze
     WEBSITE_CLICK_EVENTS = ['Website CTA Clicked', 'website_click', 'company_cta_website'].freeze
-    QUOTE_CLICK_EVENTS = ['company_cta_quote', 'Quote Request CTA Clicked', 'quote_click'].freeze
-    LEAD_EVENTS = ['lead_created', 'Lead Form Submitted'].freeze
-    REVIEW_EVENTS = ['review_created'].freeze
+    QUOTE_CLICK_EVENTS = ['company_cta_quote', 'Quote Request CTA Clicked', 'quote_click', 'quote_requested'].freeze
+    LEAD_EVENTS = ['lead_created', 'lead_form_submitted', 'quote_requested', 'Lead Form Submitted'].freeze
+    REVIEW_EVENTS = %w[review_created review_submitted].freeze
 
     def perform
       # Simplified for dev/test SQLite compatibility

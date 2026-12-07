@@ -188,7 +188,12 @@ export function mapToGA4Event(
     cta_click: 'select_content',
     contact_click: 'contact',
     whatsapp_click: 'contact',
+    whatsapp_cta_clicked: 'whatsapp_cta_clicked',
     generate_lead: 'generate_lead',
+    lead_created: 'lead_created',
+    quote_requested: 'quote_requested',
+    review_created: 'review_submitted',
+    review_submitted: 'review_submitted',
     // Submissão/validação não são prova de lead persistido nem de pagamento.
     lead_submitted: 'lead_submitted',
     lead_verified: 'lead_verified',
