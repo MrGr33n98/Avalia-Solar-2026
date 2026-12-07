@@ -54,6 +54,24 @@ export interface LocalSolarLocation {
   city?: string | null;
   city_slug?: string | null;
   canonical_path: string;
+  ranking_path?: string;
+}
+
+export interface LocalSolarMarketIntelligence {
+  sample_size: number;
+  installers_count: number;
+  local_hq_count: number;
+  regional_coverage_count: number;
+  approved_reviews_count: number;
+  weighted_avg_rating: number | null;
+  oldest_founded_year: number | null;
+  avg_years_active: number | null;
+  top_services: Array<{ name: string; count: number }>;
+  provenance?: {
+    source: string;
+    organic_ranking_policy: string;
+    updated_at: string;
+  };
 }
 
 export interface LocalSolarPageResponse {
@@ -62,16 +80,23 @@ export interface LocalSolarPageResponse {
     title: string;
     description: string;
     indexable: boolean;
+    robots?: string;
+    reason_codes?: string[];
+    quality_score?: number | null;
+    publication_tier?: string | null;
   };
   stats: {
     total_companies: number;
     verified_companies: number;
     featured_companies: number;
     sponsored_companies: number;
+    installers_count?: number;
     generated_at: string;
   };
+  market_intelligence?: LocalSolarMarketIntelligence;
   categories: LocalSolarCategory[];
   project_types?: LocalSolarProjectType[];
+  sponsored_companies?: Company[];
   featured_companies: Company[];
   companies: Company[];
   nearby_locations: Array<{
@@ -79,6 +104,7 @@ export interface LocalSolarPageResponse {
     city: string;
     href: string;
     companies_count: number;
+    distance_km?: number | null;
   }>;
   filters: {
     q?: string;

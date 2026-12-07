@@ -261,6 +261,26 @@ function jsonLdFor(data: LocalSolarPageResponse, vertical: string) {
     : data.location.state_name;
   const verticalFriendly = verticalNameFor(vertical).replace(/^\w/, (c) => c.toUpperCase());
 
+  const breadcrumbItems = [
+    { '@type': 'ListItem', position: 1, name: 'Início', item: SITE.url },
+    { '@type': 'ListItem', position: 2, name: 'Empresas', item: absoluteUrl('/companies') },
+    { '@type': 'ListItem', position: 3, name: verticalFriendly, item: absoluteUrl(`/companies/${vertical}`) },
+  ];
+
+  if (data.location.scope === 'city') {
+    breadcrumbItems.push(
+      {
+        '@type': 'ListItem',
+        position: 4,
+        name: data.location.state_name || data.location.state,
+        item: absoluteUrl(`/companies/${vertical}/${data.location.state.toLowerCase()}`),
+      },
+      { '@type': 'ListItem', position: 5, name: locality, item: pageUrl }
+    );
+  } else {
+    breadcrumbItems.push({ '@type': 'ListItem', position: 4, name: locality, item: pageUrl });
+  }
+
   return [
     {
       '@context': 'https://schema.org',
@@ -277,22 +297,17 @@ function jsonLdFor(data: LocalSolarPageResponse, vertical: string) {
     {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Início', item: SITE.url },
-        { '@type': 'ListItem', position: 2, name: 'Empresas', item: absoluteUrl('/companies') },
-        { '@type': 'ListItem', position: 3, name: verticalFriendly, item: absoluteUrl(`/companies/${vertical}`) },
-        { '@type': 'ListItem', position: 4, name: locality, item: pageUrl },
-      ],
+      itemListElement: breadcrumbItems,
     },
     {
       '@context': 'https://schema.org',
       '@type': 'ItemList',
       name: `Empresas que atendem ${locality}`,
       numberOfItems: data.companies.length,
-      itemListElement: data.companies.map((company, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        item: {
+      itemListElement: data.companies.map((company, index) => {
+        const ratingValue = Number(company.rating_avg || 0);
+        const reviewCount = Number(company.rating_count || company.reviews_count || 0);
+        const item: Record<string, unknown> = {
           '@type': 'LocalBusiness',
           name: company.name,
           url: absoluteUrl(`/companies/${company.slug || company.id}`),
@@ -302,8 +317,24 @@ function jsonLdFor(data: LocalSolarPageResponse, vertical: string) {
             addressRegion: company.state || undefined,
             addressCountry: resolveCompanyCountryCode(company),
           },
-        },
-      })),
+        };
+
+        if (ratingValue > 0 && reviewCount > 0) {
+          item.aggregateRating = {
+            '@type': 'AggregateRating',
+            ratingValue: Number(ratingValue.toFixed(1)),
+            reviewCount,
+            bestRating: 5,
+            worstRating: 1,
+          };
+        }
+
+        return {
+          '@type': 'ListItem',
+          position: index + 1,
+          item,
+        };
+      }),
     },
   ];
 }
@@ -740,6 +771,8 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
                 verifiedCompanies={safeData.stats.verified_companies}
                 companies={safeData.companies || []}
                 nearbyLocations={safeData.nearby_locations || []}
+                marketIntelligence={safeData.market_intelligence || null}
+                rankingPath={safeData.seo.indexable ? (safeData.location.ranking_path || null) : null}
               />
             </section>
 
@@ -752,25 +785,34 @@ export async function LocalSolarDirectoryPage(input: LocalSolarPageInput) {
               className="rounded-lg"
             />
 
-            {safeData.featured_companies.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-lg font-bold text-slate-950">Empresas em destaque</h2>
+            {(safeData.sponsored_companies || safeData.featured_companies).length > 0 && (
+              <section
+                aria-label="Destaques comerciais"
+                data-testid="sponsored-companies-strip"
+                className="space-y-3 rounded-xl border border-amber-200/70 bg-amber-50/40 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-bold text-slate-950">Destaques patrocinados</h2>
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                      Espaço comercial · separado do ranking orgânico
+                    </span>
+                  </div>
                   <Link href="#todas" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700">
-                    Ver todas
+                    Ir para lista orgânica
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
-                <CompanyGrid companies={safeData.featured_companies} />
+                <CompanyGrid companies={safeData.sponsored_companies || safeData.featured_companies} />
               </section>
             )}
 
             <section id="todas" className="space-y-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-950">Todas as empresas</h2>
+                  <h2 className="text-xl font-bold text-slate-950">Empresas em {locality} (listagem orgânica)</h2>
                   <p className="text-sm text-slate-600">
-                    {safeData.pagination.total} resultado(s) para os filtros atuais.
+                    {safeData.pagination.total} resultado(s) ordenados por relevância local, avaliações verificadas e completude — sem interferência paga.
                   </p>
                 </div>
               </div>

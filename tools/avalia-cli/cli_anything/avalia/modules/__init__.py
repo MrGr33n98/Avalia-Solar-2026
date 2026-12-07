@@ -18,6 +18,7 @@ from cli_anything.avalia.modules.localization import register_localization_modul
 from cli_anything.avalia.modules.marketplace_pim import register_marketplace_pim_module
 from cli_anything.avalia.modules.reviews_reputation import register_reviews_reputation_module
 from cli_anything.avalia.modules.state_onboarding import register_state_onboarding_module
+from cli_anything.avalia.modules.local_seo_v3 import register_local_seo_v3_module
 
 
 def register_enterprise_modules(
@@ -33,6 +34,7 @@ def register_enterprise_modules(
     pass_ctx: Callable[..., Any],
     execute_command: Callable[..., None],
     curation_group: click.Group | None = None,
+    seo_group: click.Group | None = None,
 ) -> None:
     """Wire all 11 Enterprise Pillars (Spec 029 + Spec 030) into the unified `avalia` CLI."""
     # Pillar 01: Governance & Agentic Control Plane
@@ -75,6 +77,13 @@ def register_enterprise_modules(
     if curation_group is not None:
         register_state_onboarding_module(
             curation_group=curation_group,
+            pass_ctx=pass_ctx,
+            execute_command=execute_command,
+        )
+    # Local Programmatic SEO V3 Governance & Sitemap Drift Audit
+    if seo_group is not None:
+        register_local_seo_v3_module(
+            seo_group=seo_group,
             pass_ctx=pass_ctx,
             execute_command=execute_command,
         )
