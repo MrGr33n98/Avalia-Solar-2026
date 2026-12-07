@@ -35,8 +35,9 @@ RSpec.describe CategoryDiscovery::LocalSolarScope do
                                .reorder(described_class.organic_order_sql(state: 'SC', city: 'Florianópolis',
                                                                           vertical: 'energia-solar'))
 
-      expect(ordered.first).to eq(local_installer)
-      expect(ordered.last).to eq(sponsored_supplier)
+      ordered_list = ordered.to_a
+      expect(ordered_list.first).to eq(local_installer)
+      expect(ordered_list.last).to eq(sponsored_supplier)
     end
   end
 

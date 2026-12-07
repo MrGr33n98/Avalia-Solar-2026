@@ -112,7 +112,7 @@ RSpec.describe 'Local solar pages', type: :request do
                                             featured: true, categories: [category])
       organic_installer = create(:company, name: 'Instaladora Top Floripa', status: 'active', state: 'SC',
                                            city: 'Florianópolis', segment: 'installer', verified: true,
-                                           founded_year: 2018, services_offered: ['Instalação Residencial'],
+                                           founded_year: 2018, services_offered: ['Instalação'],
                                            rating_avg: 4.9, rating_count: 15, categories: [category])
 
       get '/api/v1/local_solar_pages/sc/florianopolis', params: { vertical: 'energia-solar' }
