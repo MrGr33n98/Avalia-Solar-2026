@@ -224,4 +224,31 @@ describe('CompanyCard V2 — Swiss Enterprise Discovery Card', () => {
     expect(secondaryRow).toBeInTheDocument();
     expect(secondaryRow).toHaveClass('grid', 'grid-cols-3', 'gap-2');
   });
+  describe('Discovery Grid V3', () => {
+    it('exibe reputação sem duplicar o estado vazio e preserva ações Free', () => {
+      render(<CompanyCard variant="discovery" company={{ ...baseCompany, has_paid_plan: false, rating_avg: 0, rating_count: 0 }} />);
+      expect(screen.getAllByText('Sem avaliações')).toHaveLength(1);
+      expect(screen.getByRole('button', { name: /Sem avaliações/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Ver perfil/i })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /Adicionar WEG Solar à comparação/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Mais ações para WEG Solar/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Solicitar orçamento/i })).not.toBeInTheDocument();
+    });
+
+    it('preserva orçamento autorizado e um link semântico para o perfil', () => {
+      render(<CompanyCard variant="discovery" company={baseCompany} />);
+      expect(screen.getByRole('link', { name: /WEG Solar/i })).toHaveAttribute('href', '/companies/weg-solar');
+      fireEvent.click(screen.getByRole('button', { name: /Solicitar orçamento/i }));
+      expect(mockOpenLeadModal).toHaveBeenCalledWith(expect.objectContaining({ preferredCompanyId: 101 }));
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('não fabrica cobertura ou descrição ausente', () => {
+      render(<CompanyCard variant="discovery" company={{ ...baseCompany, description: undefined, coverage_cities: [], coverage_states: [] }} />);
+      expect(screen.queryByText('Cobertura: Consulte')).not.toBeInTheDocument();
+      expect(screen.queryByText('Cobertura nacional')).not.toBeInTheDocument();
+      expect(screen.queryByText('Informações detalhadas disponíveis no perfil da empresa.')).not.toBeInTheDocument();
+    });
+  });
+
 });
