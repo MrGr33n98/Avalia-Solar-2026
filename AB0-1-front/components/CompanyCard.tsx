@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import styles from './CompanyDiscoveryGrid.module.css';
 import {
   Star,
   MapPin,
@@ -99,7 +100,7 @@ export interface CompanyCardProps {
   company: any;
   className?: string;
   compact?: boolean;
-  variant?: 'compact' | 'standard' | 'expanded';
+  variant?: 'compact' | 'standard' | 'expanded' | 'discovery';
   lang?: 'pt-BR' | 'en-US' | 'es-ES';
   isLoading?: boolean;
   schemaEnabled?: boolean;
@@ -286,6 +287,7 @@ export default function CompanyCard({
   onMouseLeave,
 }: CompanyCardProps) {
   const router = useRouter();
+  const isDiscovery = variant === 'discovery' && !compact;
   const [isReviewsSheetOpen, setIsReviewsSheetOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -563,9 +565,11 @@ export default function CompanyCard({
       <Card
         ref={cardRef}
         data-testid="company-card"
+        data-discovery={isDiscovery ? "true" : undefined}
         className={cn(
           'group relative flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 sm:p-4 transition-all duration-150 hover:border-slate-300 hover:shadow-xs dark:border-slate-800 dark:bg-slate-950 cursor-pointer h-full',
           isCompanySponsored && 'ring-1 ring-blue-500/20 bg-blue-50/10 dark:bg-blue-950/10',
+          isDiscovery && styles.card,
           className
         )}
         onClick={handleCardClick}
@@ -578,42 +582,53 @@ export default function CompanyCard({
             }
           : {})}
       >
-        <div className="space-y-2.5 sm:space-y-3">
+        <div className={cn("space-y-2.5 sm:space-y-3", isDiscovery && styles.body)}>
           {/* IDENTIDADE + TRUST + PRO BADGE */}
-          <div className="flex items-start gap-2.5 sm:gap-3">
+          <div className={cn("flex items-start gap-2.5 sm:gap-3", isDiscovery && styles.identity)}>
             <div
               data-testid="company-logo"
-              className="h-12 w-12 rounded-lg border border-slate-200/80 dark:border-slate-800 p-1 bg-white dark:bg-slate-900 flex items-center justify-center shrink-0"
+              className={cn("h-12 w-12 rounded-lg border border-slate-200/80 dark:border-slate-800 p-1 bg-white dark:bg-slate-900 flex items-center justify-center shrink-0", isDiscovery && styles.logo)}
             >
               <CompanyLogo logoUrl={logo_url} name={name} size="sm" badges={data.badges} />
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-1">
+            <div className={cn("min-w-0 flex-1", isDiscovery && styles.identityContent)}>
+              <div className={cn("flex items-start justify-between gap-1", isDiscovery && styles.nameRow)}>
                 <div className="min-w-0 flex items-center gap-1.5">
                   <h3
                     itemProp="name"
-                    className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 transition-colors"
+                    className={cn("text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 transition-colors", isDiscovery && styles.name)}
                   >
-                    {name}
+                    {isDiscovery ? (
+                      <a href={companyPath} title={name} onClick={(e) => {
+                        e.stopPropagation();
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                        e.preventDefault();
+                        handleCardClick();
+                      }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 rounded-sm">{name}</a>
+                    ) : name}
                   </h3>
                   {isVerified && <CompanyVerifiedBadge />}
                 </div>
               </div>
 
               {/* RATING + LOCALIZAÇÃO */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1", isDiscovery && styles.metadata)}>
                 {data.reputation.rating_count > 0 && data.reputation.rating_avg > 0 ? (
                   <button
                     type="button"
                     onClick={openReviewsSheet}
-                    className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 hover:text-blue-600 transition-colors tabular-nums"
+                    className={cn("inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 hover:text-blue-600 transition-colors tabular-nums", isDiscovery && styles.reputation)}
                   >
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                     <span>{data.reputation.rating_avg.toFixed(1)}</span>
                     <span className="text-slate-500 font-normal">
                       ({data.reputation.rating_count})
                     </span>
+                  </button>
+                ) : isDiscovery ? (
+                  <button type="button" onClick={openReviewsSheet} className={cn("text-slate-600 dark:text-slate-300 text-left", styles.reputation)}>
+                    {data.reputation.rating_count > 0 ? `${data.reputation.rating_count} avaliações` : "Sem avaliações"}
                   </button>
                 ) : (
                   <span className="text-slate-400">Sem avaliações</span>
@@ -630,7 +645,7 @@ export default function CompanyCard({
           </div>
 
           {/* DESCRIÇÃO OBJETIVA (MÁXIMO 2 LINHAS — ZERO FAKE DATA) */}
-          <div className="min-h-[36px] max-h-[40px] overflow-hidden">
+          {(!isDiscovery || data.identity.description) && <div className={cn("min-h-[36px] max-h-[40px] overflow-hidden", isDiscovery && styles.description)}>
             {data.identity.description ? (
               <p
                 itemProp="description"
@@ -643,11 +658,11 @@ export default function CompanyCard({
                 Informações detalhadas disponíveis no perfil da empresa.
               </p>
             )}
-          </div>
+          </div>}
 
           {/* ESSENTIAL PROOF ROW (MÁXIMO 2 CHIPS COMPACTOS COM ÍCONES) */}
-          <div className="flex items-center gap-2 pt-1">
-            <button
+          {(!isDiscovery || data.coverage.states.length > 0 || data.coverage.cities.length > 0) && <div className={cn("flex items-center gap-2 pt-1", isDiscovery && styles.coverage)}>
+            {!isDiscovery && <button
               type="button"
               onClick={openReviewsSheet}
               className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-blue-600 transition-colors bg-slate-50 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-md px-2 py-1"
@@ -663,19 +678,19 @@ export default function CompanyCard({
                   'Sem avaliações'
                 )}
               </span>
-            </button>
+            </button>}
 
             <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-md px-2 py-1 truncate">
               <BookOpen className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <span className="truncate">{coverageText}</span>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* PARTE INFERIOR: CTA PRINCIPAL + AÇÕES SECUNDÁRIAS (ESPAÇAMENTO RESPONSIVO) */}
         <div
           data-testid="company-card-actions"
-          className="mt-3 sm:mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex min-w-0 flex-col gap-3"
+          className={cn("mt-3 sm:mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex min-w-0 flex-col gap-3", isDiscovery && styles.actions)}
         >
           {/* CTA PRINCIPAL */}
           <div data-testid="company-card-primary-row" className="min-w-0">
@@ -683,9 +698,10 @@ export default function CompanyCard({
               <Button
                 className="w-full min-h-12 h-auto py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-none transition-all active:scale-[0.98]"
                 onClick={handleQuoteClick}
+                aria-label={isDiscovery ? "Solicitar orçamento" : undefined}
               >
                 <FileText className="h-4 w-4 shrink-0" />
-                <span className="truncate">Solicitar orçamento</span>
+                <span className="truncate">{isDiscovery ? "Orçamento" : "Solicitar orçamento"}</span>
                 <ArrowRight className="h-3.5 w-3.5 ml-0.5 shrink-0" />
               </Button>
             ) : (
@@ -700,11 +716,12 @@ export default function CompanyCard({
           </div>
 
           {/* AÇÕES SECUNDÁRIAS (GRADE DE 3 COLUNAS) */}
-          <div data-testid="company-card-secondary-row" className="grid min-w-0 grid-cols-3 gap-2">
+          <div data-testid="company-card-secondary-row" className={cn("grid min-w-0 grid-cols-3 gap-2", isDiscovery && styles.secondary)}>
             {/* 1. COMPARAR */}
-            <div className="flex items-center justify-center min-h-12 py-1">
+            <div className={cn("flex items-center justify-center min-h-12 py-1", isDiscovery && styles.compare)}>
               <CompareCheckboxControl
                 companyName={name}
+                density={isDiscovery ? "comfortable" : "compact"}
                 checked={isInComparison(id)}
                 disabled={!isInComparison(id) && !canAddMore}
                 onCheckedChange={handleCompareChange}
@@ -712,7 +729,7 @@ export default function CompanyCard({
             </div>
 
             {/* 2. VER PERFIL (SE PRO COM QUOTE) OU AVALIAR (SE FREE) */}
-            {canRequestQuote ? (
+            {!isDiscovery && (canRequestQuote ? (
               <Button
                 variant="outline"
                 className="w-full min-h-12 h-auto py-2 rounded-lg border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 px-1"
@@ -730,7 +747,7 @@ export default function CompanyCard({
                 <Star className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                 <span className="truncate">Avaliar</span>
               </Button>
-            )}
+            ))}
 
             {/* 3. MENU DE MAIS AÇÕES (••• Mais) */}
             <DropdownMenu>
@@ -738,11 +755,11 @@ export default function CompanyCard({
                 <Button
                   variant="outline"
                   aria-label={`Mais ações para ${name}`}
-                  className="w-full min-h-12 h-auto py-2 rounded-lg border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 px-1"
+                  className={cn("w-full min-h-12 h-auto py-2 rounded-lg border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 px-1", isDiscovery && styles.menu)}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <MoreHorizontal className="h-4 w-4 text-slate-500 shrink-0" />
-                  <span className="truncate">Mais</span>
+                  <span className={cn("truncate", isDiscovery && styles.menuText)}>Mais</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52 text-xs">
