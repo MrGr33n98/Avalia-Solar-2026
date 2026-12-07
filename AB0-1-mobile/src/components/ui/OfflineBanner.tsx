@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Animated, useColorScheme , useColorScheme } from 'react-native';
+import { StyleSheet, Animated, useColorScheme } from 'react-native';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { WifiOff } from 'lucide-react-native';
 import { ThemedText } from '../themed-text';
@@ -12,6 +12,7 @@ export function OfflineBanner() {
   const [animation] = useState(new Animated.Value(0));
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function OfflineBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     position: 'absolute',
     top: 0,

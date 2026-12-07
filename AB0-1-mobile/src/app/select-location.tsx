@@ -17,11 +17,12 @@ import { MapPin, ArrowLeft, Search } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export default function SelectLocationScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   
   const [loading, setLoading] = useState(false);
@@ -161,7 +162,7 @@ export default function SelectLocationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.backgroundElement,

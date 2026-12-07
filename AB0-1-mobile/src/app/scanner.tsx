@@ -16,11 +16,12 @@ import { ArrowLeft, Camera, FileText, Upload, Sparkles, CheckCircle2, ChevronRig
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export default function ScannerScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   // Estados de Controle de Fluxo
@@ -198,7 +199,7 @@ export default function ScannerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

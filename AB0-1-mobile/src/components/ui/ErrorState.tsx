@@ -3,7 +3,7 @@ import { Colors } from '@/constants/theme';
 import { StyleSheet, View, TouchableOpacity , useColorScheme } from 'react-native';
 import { AlertCircle, RefreshCw } from 'lucide-react-native';
 import { ThemedText } from '../themed-text';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 interface ErrorStateProps {
   title?: string;
@@ -18,6 +18,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   return (
     <View style={styles.container}>
@@ -39,7 +40,7 @@ export function ErrorState({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',

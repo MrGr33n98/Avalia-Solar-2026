@@ -15,11 +15,12 @@ import { ArrowLeft, Search as SearchIcon, X, Clock, Sparkles } from 'lucide-reac
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export default function SearchScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   const [query, setQuery] = useState('');
@@ -28,21 +29,23 @@ export default function SearchScreen() {
   const suggestions = ['Inversores', 'Baterias', 'Placas Solares', 'Instalação', 'Solar Prime'];
 
   useEffect(() => {
-    loadRecentSearches();
-  }, []);
-
-  const loadRecentSearches = async () => {
-    try {
-      const saved = await AsyncStorage.getItem('@avalia_solar:recent_searches');
-      if (saved) {
-        setRecentSearches(JSON.parse(saved));
-      } else {
-        setRecentSearches(['Inversor Solar', 'Energia solar SP', 'WEG']);
+    let cancelled = false;
+    const loadRecentSearches = async () => {
+      try {
+        const saved = await AsyncStorage.getItem('@avalia_solar:recent_searches');
+        if (cancelled) return;
+        if (saved) {
+          setRecentSearches(JSON.parse(saved));
+        } else {
+          setRecentSearches(['Inversor Solar', 'Energia solar SP', 'WEG']);
+        }
+      } catch (e) {
+        console.warn('Erro ao ler buscas recentes:', e);
       }
-    } catch (e) {
-      console.warn('Erro ao ler buscas recentes:', e);
-    }
-  };
+    };
+    void loadRecentSearches();
+    return () => { cancelled = true; };
+  }, []);
 
   const saveRecentSearch = async (text: string) => {
     if (!text.trim()) return;
@@ -179,7 +182,7 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

@@ -16,13 +16,14 @@ import { ClipboardList, MessageSquare, Phone, Mail, ChevronRight, UserPlus, Info
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/store/auth';
 import { leadsApi } from '@/lib/api';
 
 export default function RequestsScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const { user } = useAuthStore();
 
@@ -125,8 +126,8 @@ export default function RequestsScreen() {
                     </ThemedText>
                   </View>
 
-                  <View style={[styles.statusBadge, { backgroundColor: getStatusColor(lead.status).bg }]}>
-                    <ThemedText style={[styles.statusText, { color: getStatusColor(lead.status).text }]}>
+                  <View style={[styles.statusBadge, { backgroundColor: getStatusColor(lead.status, colors).bg }]}>
+                    <ThemedText style={[styles.statusText, { color: getStatusColor(lead.status, colors).text }]}>
                       {lead.status_label || lead.status}
                     </ThemedText>
                   </View>
@@ -147,7 +148,7 @@ export default function RequestsScreen() {
                       <View style={styles.messageRow}>
                         <MessageSquare size={14} color={colors.textSecondary} style={{ marginTop: 2 }} />
                         <ThemedText style={styles.messageText} themeColor="textSecondary">
-                          "{lead.message}"
+                          &quot;{lead.message}&quot;
                         </ThemedText>
                       </View>
                     )}
@@ -184,7 +185,7 @@ export default function RequestsScreen() {
                       <View style={styles.messageRow}>
                         <MessageSquare size={14} color={colors.textSecondary} style={{ marginTop: 2 }} />
                         <ThemedText style={styles.messageText} themeColor="textSecondary">
-                          Sua mensagem: "{lead.message}"
+                          Sua mensagem: &quot;{lead.message}&quot;
                         </ThemedText>
                       </View>
                     )}
@@ -201,7 +202,7 @@ export default function RequestsScreen() {
 }
 
 // Helpers de Cores de Status
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string, colors: (typeof Colors)[keyof typeof Colors]) => {
   switch (status.toLowerCase()) {
     case 'novo':
     case 'new':
@@ -219,7 +220,7 @@ const getStatusColor = (status: string) => {
 };
 
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

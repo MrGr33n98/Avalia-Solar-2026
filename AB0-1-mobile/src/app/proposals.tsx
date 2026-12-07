@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   FlatList,
   Pressable,
@@ -21,7 +22,7 @@ import {
 
 import { Colors, Radius, Shadows, Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/store/auth';
-import { marketplaceProposalsApi } from '@/lib/api';
+import { fetchApi } from '@/lib/api';
 
 // ---------------------------------------------------------------------------
 // Tipos locais mínimos
@@ -144,7 +145,7 @@ function CompanyAvatar({
   colors,
 }: {
   company: ProposalCompany;
-  colors: typeof Colors.light;
+  colors: (typeof Colors)[keyof typeof Colors];
 }) {
   return (
     <View style={[styles.avatar, { backgroundColor: colors.tint + '18' }]}>
@@ -162,7 +163,7 @@ function ProposalCard({
   onPress,
 }: {
   proposal: Proposal;
-  colors: typeof Colors.light;
+  colors: (typeof Colors)[keyof typeof Colors];
   onPress: () => void;
 }) {
   const st = resolveStatus(proposal);
@@ -253,33 +254,15 @@ export default function ProposalsScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
 
-  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
-
-  const load = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      setError('');
-      try {
-        const res = await marketplaceProposalsApi.list();
-        setProposals(res.proposals ?? []);
-      } catch {
-        setError('Não foi possível carregar suas propostas. Toque para tentar novamente.');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (user) void load();
-    else setLoading(false);
-  }, [user, load]);
+  const { data, isLoading: loading, isRefetching: refreshing, isError, refetch } = useQuery({
+    queryKey: ['marketplace-proposals', user?.id],
+    queryFn: () => fetchApi<{ proposals: Proposal[] }>('proposals'),
+    enabled: Boolean(user),
+    retry: false,
+  });
+  const proposals = data?.proposals ?? [];
+  const error = isError ? 'Não foi possível carregar suas propostas. Toque para tentar novamente.' : '';
 
   // Não autenticado
   if (!user) {
@@ -349,7 +332,7 @@ export default function ProposalsScreen() {
             </Text>
           </View>
           <Pressable
-            onPress={() => void load(true)}
+            onPress={() => void refetch()}
             disabled={refreshing}
             style={styles.refreshBtn}
             accessibilityLabel="Atualizar propostas"
@@ -408,7 +391,7 @@ export default function ProposalsScreen() {
             styles.errorBox,
             { backgroundColor: colors.backgroundElement, borderColor: colors.border },
           ]}
-          onPress={() => void load()}
+          onPress={() => void refetch()}
         >
           <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text>
           <Text style={[styles.errorRetry, { color: colors.tint }]}>Tentar novamente</Text>
@@ -459,7 +442,7 @@ export default function ProposalsScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={() => void load(true)}
+                onRefresh={() => void refetch()}
                 tintColor={colors.tint}
               />
             }

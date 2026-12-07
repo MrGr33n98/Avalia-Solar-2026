@@ -12,6 +12,7 @@ const { width } = Dimensions.get('window');
 export default function DashboardScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   const router = useRouter();
 
@@ -130,7 +131,7 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,

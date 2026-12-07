@@ -35,6 +35,8 @@ export interface Category {
 }
 
 export interface Company {
+  founded_year?: number | null;
+  service_areas?: { coverage_type?: string | null }[] | null;
   id: number;
   p2p_chat_enabled?: boolean;
   has_paid_plan?: boolean;

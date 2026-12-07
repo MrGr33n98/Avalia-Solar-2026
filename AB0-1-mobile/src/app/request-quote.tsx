@@ -7,13 +7,14 @@ import { ArrowLeft, Zap, MapPin, CheckCircle, Send, ShieldCheck, Mail, User, Pho
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { fetchApi } from '@/lib/api';
 
 export default function RequestQuoteScreen() {
   const router = useRouter();
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -171,7 +172,7 @@ export default function RequestQuoteScreen() {
         {/* Passo 1: Conta de Luz & Tipo de Instalação */}
         {step === 1 && (
           <View style={styles.stepContent}>
-            <Zap size={48} color={colors.brandYellow} style={styles.icon} />
+            <Zap size={48} color={colors.starYellow} style={styles.icon} />
             <ThemedText type="title" style={styles.title}>Valores do Projeto</ThemedText>
             
             <ThemedText style={styles.fieldLabel}>Qual o valor médio da sua conta de luz?</ThemedText>
@@ -372,7 +373,7 @@ export default function RequestQuoteScreen() {
       {step < 5 && (
         <View style={[styles.footer, { borderTopColor: colors.backgroundElement }]}>
           <TouchableOpacity 
-            style={[styles.primaryButton, { backgroundColor: colors.brandYellow }]}
+            style={[styles.primaryButton, { backgroundColor: colors.starYellow }]}
             onPress={handleNext}
             disabled={loading}
           >
@@ -390,7 +391,7 @@ export default function RequestQuoteScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: { flex: 1 },
   header: {
     flexDirection: 'row',

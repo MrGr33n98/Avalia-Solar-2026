@@ -61,7 +61,9 @@ export default function P2PChatScreen() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
+  const conversationLoadKey = JSON.stringify([user?.id, company_id, conversation_id, canUseP2PChat]);
+  const [loadedConversationKey, setLoadedConversationKey] = useState<string | null>(null);
+  const loading = loadedConversationKey !== conversationLoadKey;
   const [inputMessage, setInputMessage] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('idle');
   const [typingByCompany, setTypingByCompany] = useState(false);
@@ -73,35 +75,8 @@ export default function P2PChatScreen() {
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    if (!user) {
-      router.replace('/profile');
-      return;
-    }
-
-    if (!canUseP2PChat) {
-      router.replace('/profile');
-      return;
-    }
-
-    loadConversations();
-    
-    return () => {
-      if (channelRef.current) {
-        channelRef.current.unsubscribe();
-      }
-      if (listChannelRef.current) {
-        listChannelRef.current.unsubscribe();
-      }
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-    };
-  }, [canUseP2PChat, company_id, conversation_id, user?.id]);
-
   const loadConversations = async () => {
     try {
-      setLoading(true);
       const data = await conversationsApi.getAll();
       const list = data || [];
       setConversations(list);
@@ -123,7 +98,7 @@ export default function P2PChatScreen() {
     } catch (error) {
       console.error("Erro ao carregar conversas", error);
     } finally {
-      setLoading(false);
+      setLoadedConversationKey(conversationLoadKey);
     }
   };
 
@@ -365,6 +340,38 @@ export default function P2PChatScreen() {
       },
     ]);
   };
+
+  useEffect(() => {
+    if (!user) {
+      router.replace('/profile');
+      return;
+    }
+
+    if (!canUseP2PChat) {
+      router.replace('/profile');
+      return;
+    }
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        void loadConversations();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (channelRef.current) {
+        channelRef.current.unsubscribe();
+      }
+      if (listChannelRef.current) {
+        listChannelRef.current.unsubscribe();
+      }
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+    };
+  }, [canUseP2PChat, company_id, conversation_id, user?.id]);
 
   if (!user || !canUseP2PChat) {
     return <ThemedView style={styles.container}><ActivityIndicator color={colors.tint} style={{marginTop: 50}} /></ThemedView>;

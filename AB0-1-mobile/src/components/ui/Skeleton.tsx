@@ -1,21 +1,21 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, StyleSheet, ViewStyle, useColorScheme } from 'react-native';
 import { Colors } from '@/constants/theme';
 
 interface SkeletonProps {
-  width?: number | string;
-  height?: number | string;
+  width?: ViewStyle['width'];
+  height?: ViewStyle['height'];
   borderRadius?: number;
   style?: ViewStyle;
 }
 
 export function Skeleton({ width = '100%', height = 20, borderRadius = 4, style }: SkeletonProps) {
-  const animatedValue = useRef(new Animated.Value(0.3)).current;
+  const [animatedValue] = useState(() => new Animated.Value(0.3));
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
 
   useEffect(() => {
-    Animated.loop(
+    const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
@@ -28,7 +28,9 @@ export function Skeleton({ width = '100%', height = 20, borderRadius = 4, style 
           useNativeDriver: true,
         }),
       ])
-    ).start();
+    );
+    animation.start();
+    return () => animation.stop();
   }, [animatedValue]);
 
   return (

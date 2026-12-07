@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, Animated, Dimensions, useColorScheme } from 'react-native';
 import { Spacing, Colors } from '@/constants/theme';
 
@@ -7,10 +7,10 @@ const { width } = Dimensions.get('window');
 const SkeletonItem = ({ style }: { style?: any }) => {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
-  const opacity = useRef(new Animated.Value(0.3)).current;
+  const [opacity] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
-    Animated.loop(
+    const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
           toValue: 0.7,
@@ -23,7 +23,9 @@ const SkeletonItem = ({ style }: { style?: any }) => {
           useNativeDriver: true,
         }),
       ])
-    ).start();
+    );
+    animation.start();
+    return () => animation.stop();
   }, [opacity]);
 
   return (

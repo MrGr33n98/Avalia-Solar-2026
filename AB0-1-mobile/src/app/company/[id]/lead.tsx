@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Colors } from '@/constants/theme';
 import {
   StyleSheet,
@@ -17,7 +17,7 @@ import { ArrowLeft, User, Mail, Phone, MessageSquare, ClipboardList, Send, Check
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { companiesApi, leadsApi, categoriesApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useTracking } from '@/hooks/useTracking';
@@ -26,28 +26,34 @@ export default function LeadFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const { user } = useAuthStore();
   const { trackLeadSent } = useTracking();
 
   // Estados dos Campos
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [nameOverride, setName] = useState<string | null>(null);
+  const [emailOverride, setEmail] = useState<string | null>(null);
+  const [formUserId, setFormUserId] = useState(user?.id);
+  if (formUserId !== user?.id) {
+    setFormUserId(user?.id);
+    setName(null);
+    setEmail(null);
+  }
+  const name = nameOverride ?? user?.name ?? '';
+  const email = emailOverride ?? user?.email ?? '';
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [categoryOverride, setSelectedCategoryId] = useState<number | null>(null);
+  const [categoryCompanyId, setCategoryCompanyId] = useState(id);
+  if (categoryCompanyId !== id) {
+    setCategoryCompanyId(id);
+    setSelectedCategoryId(null);
+  }
   
   // Controle de sucesso e validação
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  // Pré-preenche informações se o usuário estiver logado
-  useEffect(() => {
-    if (user) {
-      setName(user.name);
-      setEmail(user.email);
-    }
-  }, [user]);
 
   // Buscar dados da empresa para exibir o nome do destinatário
   const { data: company, isLoading: isLoadingCompany } = useQuery({
@@ -62,12 +68,8 @@ export default function LeadFormScreen() {
     queryFn: () => categoriesApi.getAll(),
   });
 
-  // Inicializa categoria se a empresa tiver apenas uma
-  useEffect(() => {
-    if (company?.categories && company.categories.length > 0) {
-      setSelectedCategoryId(company.categories[0].id);
-    }
-  }, [company]);
+  // Deriva o valor inicial dos dados da empresa sem sobrescrever a escolha do usuário.
+  const selectedCategoryId = categoryOverride ?? company?.categories?.[0]?.id ?? null;
 
   // Mutação para enviar lead
   const createLeadMutation = useMutation({
@@ -279,7 +281,7 @@ export default function LeadFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

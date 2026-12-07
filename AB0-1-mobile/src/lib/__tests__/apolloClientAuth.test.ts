@@ -5,9 +5,13 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(),
   deleteItemAsync: jest.fn(),
 }));
-jest.mock('apollo3-cache-persist', () => ({
-  persistCache: jest.fn(() => Promise.resolve()),
-}));
+jest.mock(
+  'apollo3-cache-persist',
+  () => ({
+    persistCache: jest.fn(() => Promise.resolve()),
+  }),
+  { virtual: true }
+);
 
 const mockLogout = jest.fn();
 

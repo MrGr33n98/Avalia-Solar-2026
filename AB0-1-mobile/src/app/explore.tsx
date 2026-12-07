@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Colors } from '@/constants/theme';
 import {
   StyleSheet,
@@ -18,7 +18,7 @@ import { Search, MapPin, Star, ShieldCheck, SlidersHorizontal, CheckCircle, Chev
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { companiesApi, categoriesApi, Company } from '@/lib/api';
 import { apolloClient } from '@/lib/apolloClient';
 import { gql } from '@apollo/client';
@@ -29,6 +29,7 @@ import { MobileSearchMap } from '@/components/search/MobileSearchMap';
 import { useTracking } from '@/hooks/useTracking';
 import { useCompareStore } from '@/store/compare';
 import { BannerSlot } from '@/components/BannerSlot';
+import { LoadingList } from '@/components/ui/LoadingList';
 
 const GET_COMPANIES_SEARCH_GRAPHQL = gql`
   query GetCompaniesSearch($q: String, $categoryId: ID, $state: String, $city: String, $verified: Boolean, $latitude: Float, $longitude: Float, $radiusKm: Int) {
@@ -61,13 +62,20 @@ const GET_COMPANIES_SEARCH_GRAPHQL = gql`
 export default function ExploreScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
   const params = useLocalSearchParams<{ q?: string; category_id?: string }>();
   const { trackCompanyClick } = useTracking();
 
   // Estados de Filtros
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [search, setSearch] = useState(params.q ?? '');
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(params.category_id ? Number(params.category_id) : null);
+  const [routeFilters, setRouteFilters] = useState({ q: params.q, categoryId: params.category_id });
+  if (routeFilters.q !== params.q || routeFilters.categoryId !== params.category_id) {
+    setRouteFilters({ q: params.q, categoryId: params.category_id });
+    if (params.q) setSearch(params.q);
+    if (params.category_id) setSelectedCategory(Number(params.category_id));
+  }
   const [selectedState, setSelectedState] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [onlyVerified, setOnlyVerified] = useState(false);
@@ -88,16 +96,6 @@ export default function ExploreScreen() {
       prev.includes(id) ? prev.filter((favId) => favId !== id) : [...prev, id]
     );
   };
-
-  // Inicializa filtros a partir de parâmetros da rota (ex: vindo da Home)
-  useEffect(() => {
-    if (params.q) {
-      setSearch(params.q);
-    }
-    if (params.category_id) {
-      setSelectedCategory(Number(params.category_id));
-    }
-  }, [params.q, params.category_id]);
 
   // Buscar categorias para o filtro horizontal
   const { data: categories = [] } = useQuery({
@@ -133,7 +131,7 @@ export default function ExploreScreen() {
       if (isGraphqlEnabled) {
         try {
           console.log('[Explore] Buscando empresas via GraphQL...');
-          const { data } = await apolloClient.query({
+          const { data } = await apolloClient.query<{ companies: { nodes: Array<{ id: string; name: string; slug: string; logoUrl?: string | null; ratingAvg?: number | null; reviewsCount?: number | null; city?: string | null; state?: string | null; latitude?: number | null; longitude?: number | null; distanceKm?: number | null; verified?: boolean; featured?: boolean; description?: string | null; categories?: Company['categories'] }> } }>({
             query: GET_COMPANIES_SEARCH_GRAPHQL,
             variables: {
               q: search || undefined,
@@ -148,7 +146,8 @@ export default function ExploreScreen() {
             fetchPolicy: 'network-only',
           });
 
-          return data.companies.nodes.map((node: any) => ({
+          if (!data?.companies?.nodes) throw new Error('Invalid company search response');
+          return data.companies.nodes.map((node) => ({
             id: Number(node.id),
             name: node.name,
             slug: node.slug,
@@ -274,9 +273,9 @@ export default function ExploreScreen() {
                   addCompany({
                     id: item.id.toString(),
                     name: item.name,
-                    logoUrl: item.logo_url,
-                    ratingAvg: item.rating,
-                    reviewsCount: item.review_count,
+                    logoUrl: item.logo_url ?? undefined,
+                    ratingAvg: item.rating ?? undefined,
+                    reviewsCount: item.review_count ?? undefined,
                     isVerified: item.verified,
                   });
                 }
@@ -368,7 +367,7 @@ export default function ExploreScreen() {
               }}
             >
               <MapPin size={14} color={radiusKm ? colors.backgroundElement : colors.textSecondary} style={{ marginRight: 6 }} />
-              <ThemedText style={[styles.quickFilterText, radiusKm && { color: colors.backgroundElement }]}>
+              <ThemedText style={[styles.quickFilterText, !!radiusKm && { color: colors.backgroundElement }]}>
                 Até 50km
               </ThemedText>
             </TouchableOpacity>
@@ -565,7 +564,7 @@ export default function ExploreScreen() {
 }
 
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
   },

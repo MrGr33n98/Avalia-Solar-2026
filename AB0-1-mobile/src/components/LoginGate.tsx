@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { Colors } from '@/constants/theme';
 import { StyleSheet, ActivityIndicator , useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -12,6 +12,10 @@ interface LoginGateProps {
   fallback?: ReactNode;
 }
 
+const subscribeToHydration = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export function LoginGate({ children, requireCompany = false, fallback }: LoginGateProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
@@ -19,11 +23,7 @@ export function LoginGate({ children, requireCompany = false, fallback }: LoginG
   const { user, isLoading } = useAuthStore();
   const router = useRouter();
 
-  const [hasMounted, setHasMounted] = useState(false);
-
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
+  const hasMounted = useSyncExternalStore(subscribeToHydration, getClientSnapshot, getServerSnapshot);
 
   useEffect(() => {
     if (hasMounted && !isLoading && !user) {

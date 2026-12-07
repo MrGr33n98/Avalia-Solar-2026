@@ -6,7 +6,7 @@ import { ArrowLeft, Share2, Info } from 'lucide-react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
@@ -14,6 +14,7 @@ import { useAuthStore } from '@/store/auth';
 export default function QrGeneratorScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   const router = useRouter();
   const { user } = useAuthStore();
@@ -101,7 +102,7 @@ export default function QrGeneratorScreen() {
         <View style={styles.infoBox}>
           <Info size={20} color="#2563EB" style={{ marginRight: 12, marginTop: 2 }} />
           <ThemedText style={styles.infoText}>
-            Apresente esta tela para o seu cliente ao finalizar a instalação. Avaliações captadas via QR Code recebem o selo "Visita Confirmada" e aumentam a reputação do seu perfil.
+            Apresente esta tela para o seu cliente ao finalizar a instalação. Avaliações captadas via QR Code recebem o selo &quot;Visita Confirmada&quot; e aumentam a reputação do seu perfil.
           </ThemedText>
         </View>
 
@@ -113,7 +114,7 @@ export default function QrGeneratorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,

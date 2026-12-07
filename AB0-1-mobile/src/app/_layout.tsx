@@ -6,6 +6,7 @@ import { ApolloProvider } from '@apollo/client/react';
 import NetInfo from '@react-native-community/netinfo';
 import { ErrorBoundary } from 'react-error-boundary';
 
+import AppTabs from '@/components/app-tabs';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { GlobalErrorFallback } from '@/components/GlobalErrorFallback';
 import { useAuthStore } from '@/store/auth';
@@ -36,8 +37,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-let LazyAppTabs: any = null;
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -71,10 +70,6 @@ export default function TabLayout() {
     return () => subscription.remove();
   }, [router, user]);
 
-  if (!LazyAppTabs) {
-    LazyAppTabs = require('@/components/app-tabs').default;
-  }
-
   return (
     <ErrorBoundary 
       FallbackComponent={GlobalErrorFallback}
@@ -93,7 +88,7 @@ export default function TabLayout() {
             <ThemeProvider value={DefaultTheme}>
               <OfflineBanner />
               <AnimatedSplashOverlay />
-              <LazyAppTabs />
+              <AppTabs />
             </ThemeProvider>
           </QueryClientProvider>
         </ApolloProvider>

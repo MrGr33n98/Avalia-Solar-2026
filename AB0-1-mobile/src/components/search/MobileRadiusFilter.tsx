@@ -14,6 +14,7 @@ const RADIUS_OPTIONS = [5, 10, 25, 50, 100];
 export function MobileRadiusFilter({ radiusKm, onRadiusChange, loadingLocation }: MobileRadiusFilterProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
 
   return (
     <View style={styles.container}>
@@ -50,7 +51,7 @@ export function MobileRadiusFilter({ radiusKm, onRadiusChange, loadingLocation }
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     paddingVertical: 12,
   },

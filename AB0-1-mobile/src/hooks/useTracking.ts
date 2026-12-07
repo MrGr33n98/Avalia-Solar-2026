@@ -11,7 +11,7 @@ export function useTracking() {
     });
   };
 
-  const trackLeadSent = (companyId: string | number, leadType: 'whatsapp' | 'form') => {
+  const trackLeadSent = (companyId: string | number, leadType: 'whatsapp' | 'form' | 'phone') => {
     posthog?.capture('lead_sent', {
       company_id: String(companyId),
       lead_type: leadType,

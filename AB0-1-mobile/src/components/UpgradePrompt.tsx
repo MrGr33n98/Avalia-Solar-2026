@@ -1,12 +1,11 @@
 import React from 'react';
-import { Colors } from '@/constants/theme';
-import { StyleSheet, View, TouchableOpacity, useColorScheme , useColorScheme } from 'react-native';
+import { StyleSheet, View, TouchableOpacity, useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Sparkles, Lock } from 'lucide-react-native';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
-import { Colors, Spacing } from '../constants/theme';
+import { Colors, Spacing } from '@/constants/theme';
 
 interface UpgradePromptProps {
   title?: string;
@@ -21,6 +20,7 @@ export function UpgradePrompt({
 }: UpgradePromptProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const styles = createStyles(colors);
   const router = useRouter();
 
   return (
@@ -53,7 +53,7 @@ export function UpgradePrompt({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) => StyleSheet.create({
   container: {
     padding: Spacing.four,
     borderRadius: 16,
