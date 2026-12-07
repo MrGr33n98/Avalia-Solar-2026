@@ -121,7 +121,7 @@ module Companies
     end
 
     def apply_status(scope)
-      if @params[:allow_any_status] && @params[:status].present?
+      if @params[:status].present?
         scope.where(status: @params[:status])
       else
         scope.where(status: ::Company.statuses[:active])
