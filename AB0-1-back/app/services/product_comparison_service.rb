@@ -98,7 +98,21 @@ class ProductComparisonService
   end
 
   def comparison_value(product, spec)
-    { product_id: product.id, value: spec&.value, unit: spec&.value_unit }
+    result = { product_id: product.id, value: spec&.value, unit: spec&.value_unit }
+    return result unless spec
+
+    fingerprint = ProductSpecificationEvidence.fingerprint(spec)
+    records = spec.product_specification_evidences.select { |record| record.value_fingerprint == fingerprint }
+    return result if records.any? { |record| %w[conflicted revoked].include?(record.verification_status) || record.revoked_at.present? }
+
+    evidence = records.select(&:current_verified?).max_by(&:verified_at)
+    if evidence
+      result[:evidence] = {
+        status: 'verified', source_url: evidence.source_url, document_revision: evidence.document_revision,
+        measurement_condition: evidence.measurement_condition
+      }
+    end
+    result
   end
 
   def success(products, rows)
