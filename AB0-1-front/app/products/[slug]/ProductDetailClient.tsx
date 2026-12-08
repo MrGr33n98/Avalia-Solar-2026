@@ -31,6 +31,7 @@ import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { ProductBrandIdentity, ProductThumbnail } from '@/components/products/ProductVisualIdentity';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
@@ -654,7 +655,7 @@ export default function ProductDetailClient({
                     <ProductBrandIdentity brand={product.brand} />
                     <div className="flex items-start justify-between gap-3">
                       <h1
-                        className="flex-1 text-[20px] font-semibold leading-[1.3] sm:text-2xl text-[var(--color-text-primary)]"
+                        className={cn("flex-1 text-[var(--color-text-primary)]", MARKETPLACE_UI.productTitle)}
                         onCopy={onCopyTitle}
                       >
                         {product.name}
