@@ -1,3 +1,5 @@
+require 'bigdecimal'
+
 module ProductSpecifications
   # Pure normalization of a supplied panel record. It never resolves ownership,
   # downloads documents, writes Product rows or authorizes publication.
@@ -12,7 +14,7 @@ module ProductSpecifications
 
     def initialize(record)
       raise ArgumentError, 'Expected an object' unless record.is_a?(Hash)
-      @raw = record.deep_stringify_keys
+      @raw = stringify_keys(record)
       @specs = @raw['especificacoes_tecnicas'] || @raw['specs'] || {}
       raise ArgumentError, 'Expected specifications object' unless @specs.is_a?(Hash)
       @values = {}
@@ -21,7 +23,7 @@ module ProductSpecifications
 
     def call
       identity = { external_id: @raw['id'], reported_company_name: @raw['fabricante'], model: @raw['modelo'] }
-      @issues << 'identity_unresolved' unless identity.values.all?(&:present?)
+      @issues << 'identity_unresolved' unless identity.values.all? { |value| !blank?(value) }
       @issues << 'numeric_specification_key' if @specs.keys.any? { |key| key.match?(/\A\s*\d/) }
       parse_range('power_range_wp', @raw['potencia'], 'Wp')
       parse_range('efficiency_range_pct', @raw['eficiencia'], '%')
@@ -48,6 +50,21 @@ module ProductSpecifications
 
     private
 
+    def stringify_keys(value)
+      case value
+      when Hash
+        value.transform_keys(&:to_s).transform_values { |entry| stringify_keys(entry) }
+      when Array
+        value.map { |entry| stringify_keys(entry) }
+      else
+        value
+      end
+    end
+
+    def blank?(value)
+      value.nil? || (value.is_a?(String) && value.strip.empty?) || (value.respond_to?(:empty?) && value.empty?)
+    end
+
     def decimal(value)
       number = BigDecimal(value.tr(',', '.'))
       raise ArgumentError unless number.finite? && number.abs < BigDecimal('100000000000000') &&
@@ -56,7 +73,7 @@ module ProductSpecifications
     end
 
     def parse_range(key, raw, unit)
-      return if raw.blank?
+      return if blank?(raw)
       match = /\A\s*(#{NUMBER})(?:\s*(?:~|–|-)\s*(#{NUMBER}))?\s*#{Regexp.escape(unit)}\s*\z/i.match(raw.to_s)
       raise ArgumentError unless match
       lower = decimal(match[1])
@@ -68,7 +85,7 @@ module ProductSpecifications
     end
 
     def parse_scalar(key, raw, unit)
-      return if raw.blank?
+      return if blank?(raw)
       match = /\A\s*(#{NUMBER})\s*#{Regexp.escape(unit)}\s*\z/i.match(raw.to_s)
       raise ArgumentError unless match
       @values[key] = decimal(match[1]).to_s('F')
@@ -78,7 +95,7 @@ module ProductSpecifications
 
     def parse_dimensions
       raw = @specs['Panel Dimension (H/W/D)']
-      return if raw.blank?
+      return if blank?(raw)
       match = /\A\s*(#{NUMBER})\s*[x×]\s*(#{NUMBER})\s*[x×]\s*(#{NUMBER})\s*mm\s*\z/i.match(raw.to_s)
       raise ArgumentError unless match
       values = match.captures.map { |value| decimal(value) }
@@ -105,7 +122,7 @@ module ProductSpecifications
 
     def parse_warranty
       raw = @specs['Power Warranty']
-      return if raw.blank?
+      return if blank?(raw)
       points = raw.to_s.split(',').map do |part|
         match = /\A\s*(\d+)\s+Years?\s+of\s+(#{NUMBER})\s*%\s*\z/i.match(part)
         raise ArgumentError unless match
