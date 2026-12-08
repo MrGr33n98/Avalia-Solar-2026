@@ -160,6 +160,7 @@ class Product < ApplicationRecord
         company_slug: relationship.company.slug,
         relationship_type: relationship.relationship_type,
         authorized: relationship.authorized,
+        quote_available: relationship.company.moderation_status == 'approved' && relationship.company.quote_cta_visible?,
         territories: relationship.territories,
         offers: serialized_product_offers(relationship)
       }
