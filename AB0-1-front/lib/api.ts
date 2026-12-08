@@ -686,7 +686,7 @@ export interface Product {
   price: number;
   brand_id?: number;
   brand_slug?: string;
-  brand?: { id: number; name: string; slug: string };
+  brand?: { id: number; name: string; slug: string; logo_url?: string | null; initials?: string; logo_alt?: string };
   company_id?: number;
   category_id?: number;
   status?: string;
