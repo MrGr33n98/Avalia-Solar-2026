@@ -8,6 +8,7 @@ import { Star } from 'lucide-react';
 import type { Product } from '@/lib/api';
 import { buildProductPath } from '@/lib/slug';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 
 export interface ProductCardEnhancedProps {
   product: Product;
@@ -128,6 +129,7 @@ export function ProductCardEnhanced({
             )}
           </div>
 
+          <ProductComparisonToggle product={product} />
           <Link
             href={href}
             className="mt-auto flex h-9 items-center justify-center rounded-md border border-[#dde1e6] bg-white text-xs font-semibold text-[#09172f] transition-colors hover:border-blue-600 hover:bg-[#edf5ff] hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -202,6 +204,7 @@ export function ProductCardEnhanced({
           )}
         </div>
 
+        <ProductComparisonToggle product={product} />
         <Link
           href={href}
           className="mt-auto flex h-10 items-center justify-center rounded-lg border border-slate-300 pt-0 text-xs font-bold text-slate-800 transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700"
