@@ -4,7 +4,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
   def index
     include_specs = ActiveModel::Type::Boolean.new.cast(params[:include_specs])
     scope = ::Product
-            .preload(:brand, :company, :categories, company_products: :product_offers, images_attachments: :blob)
+            .preload(:company, :categories, brand: { logo_attachment: :blob }, company_products: :product_offers, images_attachments: :blob)
             .where(status: ::Product.statuses[:active])
 
     scope = apply_catalog_filters(scope)
