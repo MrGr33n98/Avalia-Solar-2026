@@ -230,7 +230,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
             return <div key={product.id} className="space-y-1">
               <h3 className="text-sm font-semibold">{product.name}</h3>
               {suppliers.length ? suppliers.map(supplier => <div key={supplier.company_id + ':' + supplier.relationship_type} className="flex flex-wrap items-center gap-2">
-                <Link className="block text-sm text-blue-700 underline" href={'/companies/' + encodeURIComponent(supplier.company_slug)}>{supplier.company_name}</Link>
+                <Link className="block text-sm text-blue-700 underline" href={'/companies/' + encodeURIComponent(supplier.company_slug)}><ProductBrandIdentity brand={{ name: supplier.company_name, logo_url: supplier.company_logo_url }} /></Link>
                 {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_RFQ_V1 === 'true' && supplier.quote_available === true && <Button size="sm" variant="outline" onClick={() => {
                   onRequestQuote?.();
                   openQuoteWizard({ preferredCompanyId: supplier.company_id, categoryId: product.category_id,
