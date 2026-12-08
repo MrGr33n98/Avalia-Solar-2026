@@ -2,6 +2,8 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Seleção limpa": ["Selection cleared","Selección borrada","Seleção limpa","已清除选择"],
+  "Desfazer": ["Undo","Deshacer","Anular","撤销"],
   "Capacidade e armazenamento": ["Capacity and storage","Capacidad y almacenamiento","Capacidade e armazenamento","容量与储能"],
   "Critérios técnicos": ["Technical criteria","Criterios técnicos","Critérios técnicos","技术指标"],
   "Origem das alternativas": ["Alternative source","Origen de alternativas","Origem das alternativas","备选来源"],
