@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { trackProductSelection } from '@/lib/products/product-comparison-events';
 import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
 import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
@@ -39,16 +40,16 @@ export default function ProductComparisonHost() {
   return <>
     {path !== '/products/compare' && !open && surface === 'none' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
       data-dock-mode={dockMode}
-      className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur-md md:inset-x-3 md:bottom-6"}>
+      className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl p-[8px] md:inset-x-3 md:bottom-6 " + MARKETPLACE_UI.dockSurface}>
       {dockMode === 'minimized' ? <button type="button" className="flex h-11 w-full items-center justify-between gap-2 px-2 text-xs font-semibold" onClick={() => setDockMode('compact')}>
         <span>{t('{count} de 4 produtos', { count: items.length })}</span><ChevronUp className="h-4 w-4" aria-hidden="true" />
       </button> : <>
         <div className="flex min-w-0 items-center gap-1">
           <div className="flex shrink-0 -space-x-1" aria-hidden="true">
-            {items.slice(0, 1).map(item => <ProductThumbnail key={item.id} product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className="h-9 w-9 border border-white" />)}
+            {items.slice(0, 1).map(item => <ProductThumbnail key={item.id} product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className={MARKETPLACE_UI.thumbnail + " border border-white"} />)}
           </div>
           <button type="button" className="flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => { if (dockMode !== 'expanded') trackProductSelection('comparison_dock_expanded', ids); setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded'); }}><span aria-live="polite" className="min-w-0">{items.length}/4</span><ChevronUp className="h-3 w-3 shrink-0" aria-hidden="true" /></button>
-          {items.length >= 2 ? <button ref={trigger} type="button" className="h-11 shrink-0 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white" onClick={() => setOpen(true)}>{t('Comparar')}</button> :
+          {items.length >= 2 ? <button ref={trigger} type="button" className="h-[44px] shrink-0 rounded-lg bg-blue-600 px-2 text-[12px] font-semibold text-white" onClick={() => setOpen(true)}>{t('Comparar')}</button> :
             <Link href={catalogHref} aria-label={t('Explorar produtos')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"><Plus className="h-4 w-4" aria-hidden="true" /></Link>}
           <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => { trackProductSelection('comparison_dock_minimized', ids); setDockMode('minimized'); }}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
         </div>
@@ -69,7 +70,7 @@ export default function ProductComparisonHost() {
         onCloseAutoFocus={event => { if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus(); } }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
-          <div><DialogTitle>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
+          <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
           <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('Fechar')}</Button>
         </div>
         {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onReplace={(id, product) => { replace(id, { id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }); trackProductSelection('product_comparison_replaced', ids.map(existing => existing === id ? product.id : existing), product.id); }} onRequestQuote={() => setOpen(false)} />}
