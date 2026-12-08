@@ -37,6 +37,7 @@ import { productImageCandidates, needsDirectProductImage } from '@/hooks/useProd
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 import { readCatalogReturn, type CatalogReturn } from '@/lib/products/catalog-return';
+import { technicalAttributeHref } from '@/lib/products/technical-discovery';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { ProductBrandIdentity, ProductThumbnail } from '@/components/products/ProductVisualIdentity';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
@@ -551,7 +552,7 @@ export default function ProductDetailClient({
 
   return (
     <div className="min-h-screen bg-[var(--color-background-tertiary)]">
-      <Dialog open={imageZoomOpen} onOpenChange={setImageZoomOpen}><DialogContent className="max-w-4xl p-3"><DialogTitle className="pr-8 text-sm">{product.name}</DialogTitle>{selectedImage && <div className="relative h-[min(70dvh,640px)] w-full"><Image src={selectedImage} alt={product.name} fill sizes="(max-width:768px) 95vw, 880px" unoptimized={needsDirectProductImage(selectedImage)} className="object-contain" /></div>}</DialogContent></Dialog>
+      <Dialog open={imageZoomOpen} onOpenChange={setImageZoomOpen}><DialogContent className="max-w-4xl p-3" aria-describedby={undefined}><DialogTitle className="pr-8 text-sm">{product.name}</DialogTitle>{selectedImage && <div className="relative h-[min(70dvh,640px)] w-full"><Image src={selectedImage} alt={product.name} fill sizes="(max-width:768px) 95vw, 880px" unoptimized={needsDirectProductImage(selectedImage)} className="object-contain" /></div>}</DialogContent></Dialog>
       <div className="border-b-[0.5px] border-[var(--color-border-tertiary)] bg-[var(--color-background-primary)]">
         <div className="mx-auto flex h-9 max-w-[1280px] items-center px-5">
           <nav className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--color-text-secondary)]">
@@ -689,7 +690,7 @@ export default function ProductDetailClient({
                     </div>
                     <ProductComparisonToggle product={product} />
                     {authorizedSuppliers.length > 0 && <a href="#product-suppliers" className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">{t('Encontrar fornecedores')}</a>}
-                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd></div>)}</dl>}
+                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => { const discoveryHref = technicalAttributeHref(spec, process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true', process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true'); return <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd>{discoveryHref && <Link className="inline-flex min-h-[44px] items-center text-xs text-blue-700 underline" href={discoveryHref}>{t('Explorar este atributo')}</Link>}</div>; })}</dl>}
                     {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
