@@ -570,7 +570,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             <div><DialogTitle>Comparar produtos</DialogTitle><DialogDescription>Consulte os critérios técnicos lado a lado.</DialogDescription></div>
             <Button variant="ghost" size="sm" onClick={() => setComparisonOpen(false)}>Fechar</Button>
           </div>
-          {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} />}
+          {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} onRequestQuote={() => setComparisonOpen(false)} />}
         </DialogContent>
       </Dialog>}
     </div>
