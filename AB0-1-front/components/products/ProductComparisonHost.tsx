@@ -31,8 +31,7 @@ export default function ProductComparisonHost() {
   useEffect(() => {
     if (!open) return;
     restoreFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    CommunicationSurfaceManager.open('comparison');
-    return () => CommunicationSurfaceManager.close('comparison');
+    return CommunicationSurfaceManager.claim('comparison');
   }, [open]);
   const mode = state?.dockMode;
   const selectedCount = state?.items.length ?? 0;
@@ -54,7 +53,7 @@ export default function ProductComparisonHost() {
       data-dock-mode={dockMode}
       onPointerEnter={() => setInteracting(true)} onPointerLeave={() => setInteracting(false)}
       onFocusCapture={() => setInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false); }}
-      className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl p-[8px] md:inset-x-3 md:bottom-6 " + MARKETPLACE_UI.dockSurface}>
+      className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,76px)+var(--safe-area-inset-bottom,0px)+12px)] z-[60] mx-auto max-w-xl p-[8px] md:inset-x-3 md:bottom-6 " + MARKETPLACE_UI.dockSurface}>
       {dockMode === 'minimized' ? <button type="button" className="flex h-11 w-full items-center justify-between gap-2 px-2 text-xs font-semibold" onClick={() => setDockMode('compact')}>
         <span>{t('{count} de 4 produtos', { count: items.length })}</span><ChevronUp className="h-4 w-4" aria-hidden="true" />
       </button> : <>
@@ -65,7 +64,7 @@ export default function ProductComparisonHost() {
           <button type="button" className="flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => { if (dockMode !== 'expanded') trackProductSelection('comparison_dock_expanded', ids); setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded'); }}><span aria-live="polite" className="min-w-0">{items.length}/4</span><ChevronUp className="h-3 w-3 shrink-0" aria-hidden="true" /></button>
           {items.length >= 2 ? <button ref={trigger} type="button" className="h-[44px] shrink-0 rounded-lg bg-blue-600 px-2 text-[12px] font-semibold text-white" onClick={() => setOpen(true)}>{t('Comparar')}</button> :
             <Link href={catalogHref} aria-label={t('Explorar produtos')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"><Plus className="h-4 w-4" aria-hidden="true" /></Link>}
-          <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => { trackProductSelection('comparison_dock_minimized', ids); setDockMode('minimized'); }}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
+          <button type="button" className="flex h-[44px] w-[44px] shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => { trackProductSelection('comparison_dock_minimized', ids); setDockMode('minimized'); }}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
         </div>
         {dockMode === 'expanded' && <div className="mt-2 border-t pt-2">
           <div className="grid max-h-36 grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto">
@@ -81,7 +80,7 @@ export default function ProductComparisonHost() {
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="compare-badge"]')?.closest('button, a'); if (target instanceof HTMLElement && target.isConnected) { event.preventDefault(); target.focus(); } }}>
+        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="mobile-nav-compare"]'); if (target instanceof HTMLElement && target.isConnected) { event.preventDefault(); target.focus(); } }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
           <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
