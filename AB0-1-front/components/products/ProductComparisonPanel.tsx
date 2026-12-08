@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { productsApiSafe, type ProductComparisonResponse, type ProductComparisonReason } from '@/lib/api-client';
-import { track } from '@/lib/analytics/lazy';
+import { trackProductComparison } from '@/lib/products/product-comparison-events';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { SavedProductComparisons } from './SavedProductComparisons';
 import { openQuoteWizard } from '@/lib/quote-wizard';
@@ -93,6 +93,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
   const [showSuppliers, setShowSuppliers] = useState(false);
   const [retry, setRetry] = useState(0);
   const [documentUrl, setDocumentUrl] = useState<string | null>(null);
+  const [expandedAttribute, setExpandedAttribute] = useState<string | null>(null);
   const key = ids.join(',');
   useEffect(() => {
     let current = true;
@@ -102,11 +103,12 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
     setShowSuppliers(false);
     setShareFeedback('');
     setDocumentUrl(null);
+    setExpandedAttribute(null);
     if (ids.length < 2 || ids.length > 4) return;
     void productsApiSafe.compare(ids).then(response => {
       if (!current) return;
       if (response.error) setError(true);
-      else setData(response);
+      else { setData(response); trackProductComparison('product_compared', ids); }
     }).catch(() => { if (current) setError(true); });
     return () => { current = false; };
     // The ordered IDs form the request identity.
@@ -127,6 +129,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
       await navigator.clipboard.writeText(new URL(sharePath, window.location.origin).href);
       setShareFeedback('Link copiado.');
+      trackProductComparison('comparison_shared', ids);
     } catch {
       setShareFeedback('Abra a comparação completa para copiar o endereço.');
     }
@@ -145,11 +148,11 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('Modo de comparação')}>
           <Button size="sm" variant={!differences ? 'default' : 'outline'} aria-pressed={!differences} onClick={() => setDifferences(false)}>{t("Todos os critérios")}</Button>
-          <Button size="sm" variant={differences ? 'default' : 'outline'} aria-pressed={differences} onClick={() => { setDifferences(true); track('comparison_differences_enabled', { product_ids: ids, surface: 'product_comparison' }); }}>{t("Diferenças validadas")}</Button>
+          <Button size="sm" variant={differences ? 'default' : 'outline'} aria-pressed={differences} onClick={() => { setDifferences(true); trackProductComparison('comparison_differences_enabled', ids); }}>{t("Diferenças validadas")}</Button>
         </div>
         <label className="flex flex-wrap items-center gap-2 text-xs font-medium">
           {t('O que importa para você?')}
-          <select className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-sm" value={priority} onChange={event => setPriority(event.target.value)}>
+          <select className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-sm" value={priority} onChange={event => { setPriority(event.target.value); trackProductComparison('comparison_priority_selected', ids, { priority: event.target.value }); }}>
             {priorities.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
           </select>
         </label>
@@ -160,21 +163,26 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
           <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm font-semibold" aria-expanded={openGroup === group} onClick={() => {
             const next = openGroup === group ? null : group;
             setOpenGroup(next);
-            if (next) track('product_specs_expanded', { product_ids: ids, group, surface: 'product_comparison' });
+            setExpandedAttribute(null);
           }}><span>{t(group)} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
           {openGroup === group && <div className="max-w-full overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={row.key + ':' + index} className="border-t">
-                <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium">{row.label}{row.unit && ' (' + row.unit + ')'}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{t(reasons[row.reason])}</span>}</th>
+                <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === row.key} onClick={() => {
+                    const next = expandedAttribute === row.key ? null : row.key;
+                    setExpandedAttribute(next);
+                    if (next) trackProductComparison('product_specs_expanded', ids, { attribute_key: row.key });
+                  }}>{row.label}{row.unit && ' (' + row.unit + ')'}</button>
+                  {expandedAttribute === row.key && <span className="block text-[11px] text-slate-500">{row.reason ? t(reasons[row.reason]) : t('Fonte verificada')}</span>}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{t(reasons[row.reason])}</span>}</th>
                 {data.products.map(p => {
                   const value = row.values.find(v => v.product_id === p.id);
                   const source = value?.evidence?.status === 'verified' ? approvedSource(value.evidence.source_url) : null;
                   return <td key={p.id} className="p-2 align-top">
-                    {t(specificationText(value?.value))}
+                    {value?.value === null || value?.value === undefined ? t('Não informado') : specificationText(value.value)}
                     {source && <div className="mt-1 space-y-1 text-[11px]">
-                      <a href={source.href} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">{t("Fonte verificada")}</a>
-                      {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => setDocumentUrl(source.href)}>{t("Visualizar PDF")}</button>}
+                      <a href={source.href} onClick={() => trackProductComparison('specification_source_opened', ids, { attribute_key: row.key })} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">{t("Fonte verificada")}</a>
+                      {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => { setDocumentUrl(source.href); trackProductComparison('datasheet_opened', ids, { attribute_key: row.key }); }}>{t("Visualizar PDF")}</button>}
                     </div>}
                   </td>;
                 })}
@@ -228,7 +236,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
           {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={ids} />}
           <Button variant="outline" onClick={shareComparison}>{t("Compartilhar")}</Button>
           <Button asChild variant="outline"><Link href={sharePath}>{t("Comparação completa")}</Link></Button>
-          <Button onClick={() => setShowSuppliers(value => !value)} aria-expanded={showSuppliers}>{t("Encontrar fornecedores")}</Button>
+          <Button onClick={() => { if (!showSuppliers) trackProductComparison('supplier_discovery_opened', ids); setShowSuppliers(value => !value); }} aria-expanded={showSuppliers}>{t("Encontrar fornecedores")}</Button>
         </div>
         {shareFeedback && <p role="status" className="text-xs">{t(shareFeedback)}</p>
       </>}
