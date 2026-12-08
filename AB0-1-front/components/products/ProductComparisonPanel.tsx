@@ -9,6 +9,7 @@ import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { SavedProductComparisons } from './SavedProductComparisons';
 import { openQuoteWizard } from '@/lib/quote-wizard';
 import { ProductAlternatives } from './ProductAlternatives';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const reasons: Record<ProductComparisonReason, string> = {
   conditions_unverified: 'Condições de medição não comprovadas',
@@ -82,6 +83,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
   onAdd?: (id: number) => void;
   onRequestQuote?: () => void;
 }) {
+  const { t } = useCompareCopy();
   const [data, setData] = useState<ProductComparisonResponse | null>(null);
   const [error, setError] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -131,48 +133,48 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
   };
   return (
     <div className="min-w-0 space-y-3">
-      <p className="text-xs text-slate-600">{ids.length} produtos selecionados · Dados técnicos sem ranking patrocinado.</p>
-      {ids.length < 2 ? <p role="status">Selecione pelo menos dois produtos.</p> : error ? <div role="alert">Não foi possível carregar a comparação. <Button size="sm" onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></div> : !data ? <p role="status">Carregando comparação...</p> : <>
+      <p className="text-xs text-slate-600">{t('{count} produtos selecionados · Dados técnicos sem ranking patrocinado.', { count: ids.length })}</p>
+      {ids.length < 2 ? <p role="status">{t("Selecione pelo menos dois produtos.")}</p> : error ? <div role="alert">{t("Não foi possível carregar a comparação.")} <Button size="sm" onClick={() => setRetry(value => value + 1)}>{t("Tentar novamente")}</Button></div> : !data ? <p role="status">{t("Carregando comparação...")}</p> : <>
         <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
           {data.products.map(product => <div key={product.id} className="min-w-0 rounded-lg border border-slate-200 p-3">
             <p className="text-xs text-slate-500">{product.brand?.name}</p>
             <p className="break-words text-sm font-semibold">{product.name}</p>
-            {product.slug && <Link className="text-xs text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>Ver produto</Link>}
-            {onRemove && <Button size="sm" variant="ghost" onClick={() => onRemove(product.id)} aria-label={'Remover ' + product.name}>Remover</Button>}
+            {product.slug && <Link className="text-xs text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link>}
+            {onRemove && <Button size="sm" variant="ghost" onClick={() => onRemove(product.id)} aria-label={t('Remover {name}', { name: product.name })}>{t("Remover")}</Button>}
           </div>)}
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Modo de comparação">
-          <Button size="sm" variant={!differences ? 'default' : 'outline'} aria-pressed={!differences} onClick={() => setDifferences(false)}>Todos os critérios</Button>
-          <Button size="sm" variant={differences ? 'default' : 'outline'} aria-pressed={differences} onClick={() => { setDifferences(true); track('comparison_differences_enabled', { product_ids: ids, surface: 'product_comparison' }); }}>Diferenças validadas</Button>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Modo de comparação')}>
+          <Button size="sm" variant={!differences ? 'default' : 'outline'} aria-pressed={!differences} onClick={() => setDifferences(false)}>{t("Todos os critérios")}</Button>
+          <Button size="sm" variant={differences ? 'default' : 'outline'} aria-pressed={differences} onClick={() => { setDifferences(true); track('comparison_differences_enabled', { product_ids: ids, surface: 'product_comparison' }); }}>{t("Diferenças validadas")}</Button>
         </div>
         <label className="flex flex-wrap items-center gap-2 text-xs font-medium">
-          O que importa para você?
+          {t('O que importa para você?')}
           <select className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-sm" value={priority} onChange={event => setPriority(event.target.value)}>
-            {priorities.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {priorities.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
           </select>
         </label>
-        {priority !== 'neutral' && <p className="text-xs text-slate-600">Os critérios relevantes aparecem primeiro. Os dados e a comparabilidade não mudam.</p>}
-        {data.non_comparable.length > 0 && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Valores informados sem evidência suficiente são apresentados apenas para consulta, sem conclusão de superioridade.</p>}
-        {groups.size === 0 && <p role="status" className="text-sm">Nenhum critério disponível neste modo.</p>}
+        {priority !== 'neutral' && <p className="text-xs text-slate-600">{t("Os critérios relevantes aparecem primeiro. Os dados e a comparabilidade não mudam.")}</p>}
+        {data.non_comparable.length > 0 && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">{t("Valores informados sem evidência suficiente são apresentados apenas para consulta, sem conclusão de superioridade.")}</p>}
+        {groups.size === 0 && <p role="status" className="text-sm">{t("Nenhum critério disponível neste modo.")}</p>}
         {orderedGroups.map(([group, rows]) => <section key={group} className="rounded-lg border border-slate-200">
           <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm font-semibold" aria-expanded={openGroup === group} onClick={() => {
             const next = openGroup === group ? null : group;
             setOpenGroup(next);
             if (next) track('product_specs_expanded', { product_ids: ids, group, surface: 'product_comparison' });
-          }}><span>{group} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
+          }}><span>{t(group)} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
           {openGroup === group && <div className="max-w-full overflow-x-auto">
             <table className="w-full border-collapse text-xs">
-              <thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">Critério</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
+              <thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={row.key + ':' + index} className="border-t">
-                <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium">{row.label}{row.unit && ' (' + row.unit + ')'}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{reasons[row.reason]}</span>}</th>
+                <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium">{row.label}{row.unit && ' (' + row.unit + ')'}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{t(reasons[row.reason])}</span>}</th>
                 {data.products.map(p => {
                   const value = row.values.find(v => v.product_id === p.id);
                   const source = value?.evidence?.status === 'verified' ? approvedSource(value.evidence.source_url) : null;
                   return <td key={p.id} className="p-2 align-top">
-                    {specificationText(value?.value)}
+                    {t(specificationText(value?.value))}
                     {source && <div className="mt-1 space-y-1 text-[11px]">
-                      <a href={source.href} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">Fonte verificada</a>
-                      {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => setDocumentUrl(source.href)}>Visualizar PDF</button>}
+                      <a href={source.href} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">{t("Fonte verificada")}</a>
+                      {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => setDocumentUrl(source.href)}>{t("Visualizar PDF")}</button>}
                     </div>}
                   </td>;
                 })}
@@ -185,27 +187,27 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
             if (!points.length) return null;
             const name = data.products.find(product => product.id === value.product_id)?.name;
             return <figure key={value.product_id} className="border-t p-3">
-              <figcaption className="text-xs font-semibold">{name} · Pontos de garantia documentados</figcaption>
+              <figcaption className="text-xs font-semibold">{name} · {t('Pontos de garantia documentados')}</figcaption>
               <div className="mt-2 space-y-2">
                 {points.map(point => <div key={point.year} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-xs">
-                  <span>{point.year} anos</span><div className="h-2 rounded bg-slate-100" aria-hidden="true"><div className="h-full rounded bg-blue-600" style={{ width: point.retained_power_pct + '%' }} /></div><span>{point.retained_power_pct}%</span>
+                  <span>{t('{year} anos', { year: point.year })}</span><div className="h-2 rounded bg-slate-100" aria-hidden="true"><div className="h-full rounded bg-blue-600" style={{ width: point.retained_power_pct + '%' }} /></div><span>{point.retained_power_pct}%</span>
                 </div>)}
               </div>
-              <p className="mt-2 text-[11px] text-slate-500">Apenas pontos comprovados; sem projeção anual.</p>
+              <p className="mt-2 text-[11px] text-slate-500">{t("Apenas pontos comprovados; sem projeção anual.")}</p>
             </figure>;
           })}
         </section>)}
         <ProductAlternatives products={data.products} selectedIds={ids} onAdd={onAdd} />
-        {documentUrl && <section className="space-y-2 rounded-lg border p-3" aria-label="Visualizador de datasheet">
+        {documentUrl && <section className="space-y-2 rounded-lg border p-3" aria-label={t('Visualizador de datasheet')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Datasheet</h3>
-            <Button variant="ghost" size="sm" onClick={() => setDocumentUrl(null)}>Fechar documento</Button>
+            <Button variant="ghost" size="sm" onClick={() => setDocumentUrl(null)}>{t("Fechar documento")}</Button>
           </div>
-          <iframe title="Visualização do datasheet" src={documentUrl} loading="lazy" sandbox="" referrerPolicy="no-referrer" className="h-[45dvh] w-full rounded border" />
-          <a href={documentUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-blue-700 underline">Abrir PDF em nova aba</a>
-          <p className="text-xs text-slate-500">Se o navegador bloquear a visualização, abra a fonte em nova aba.</p>
+          <iframe title={t('Visualização do datasheet')} src={documentUrl} loading="lazy" sandbox="" referrerPolicy="no-referrer" className="h-[45dvh] w-full rounded border" />
+          <a href={documentUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-blue-700 underline">{t("Abrir PDF em nova aba")}</a>
+          <p className="text-xs text-slate-500">{t("Se o navegador bloquear a visualização, abra a fonte em nova aba.")}</p>
         </section>}
-        {showSuppliers && <section aria-label="Fornecedores dos produtos" className="space-y-2 rounded-lg border p-3">
+        {showSuppliers && <section aria-label={t('Fornecedores dos produtos')} className="space-y-2 rounded-lg border p-3">
           {data.products.map(product => {
             const suppliers = getAuthorizedProductSuppliers(product.company_relationships);
             return <div key={product.id} className="space-y-1">
@@ -216,19 +218,19 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
                   onRequestQuote?.();
                   openQuoteWizard({ preferredCompanyId: supplier.company_id, categoryId: product.category_id,
                     source: 'compare', decisionContext: { source: 'compare', view_mode: 'compare', product_ids: [product.id] } });
-                }}>Solicitar orçamento</Button>}
-              </div>) : <p className="text-xs text-slate-500">Nenhum fornecedor autorizado informado.</p>}
+                }}>{t("Solicitar orçamento")}</Button>}
+              </div>) : <p className="text-xs text-slate-500">{t("Nenhum fornecedor autorizado informado.")}</p>}
             </div>;
           })}
-          <p className="text-xs text-slate-500">Confirme disponibilidade e condições diretamente com o fornecedor.</p>
+          <p className="text-xs text-slate-500">{t("Confirme disponibilidade e condições diretamente com o fornecedor.")}</p>
         </section>}
         <div className="flex flex-wrap justify-end gap-2">
           {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={ids} />}
-          <Button variant="outline" onClick={shareComparison}>Compartilhar</Button>
-          <Button asChild variant="outline"><Link href={sharePath}>Comparação completa</Link></Button>
-          <Button onClick={() => setShowSuppliers(value => !value)} aria-expanded={showSuppliers}>Encontrar fornecedores</Button>
+          <Button variant="outline" onClick={shareComparison}>{t("Compartilhar")}</Button>
+          <Button asChild variant="outline"><Link href={sharePath}>{t("Comparação completa")}</Link></Button>
+          <Button onClick={() => setShowSuppliers(value => !value)} aria-expanded={showSuppliers}>{t("Encontrar fornecedores")}</Button>
         </div>
-        {shareFeedback && <p role="status" className="text-xs">{shareFeedback}</p>
+        {shareFeedback && <p role="status" className="text-xs">{t(shareFeedback)}</p>
       </>}
     </div>
   );
