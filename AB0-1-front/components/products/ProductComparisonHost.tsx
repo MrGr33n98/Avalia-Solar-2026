@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { trackProductSelection } from '@/lib/products/product-comparison-events';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { useProductComparison } from '@/contexts/ProductComparisonContext';
+import { toast } from 'sonner';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const Panel = dynamic(() => import('./ProductComparisonPanel').then(mod => mod.ProductComparisonPanel), { ssr: false });
@@ -23,13 +24,24 @@ export default function ProductComparisonHost() {
   const pathname = usePathname();
   const { t } = useCompareCopy();
   const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
+  const [interacting, setInteracting] = useState(false);
   const surface = useSyncExternalStore(CommunicationSurfaceManager.subscribe, () => CommunicationSurfaceManager.active, () => 'none');
   const open = state?.open ?? false;
   useEffect(() => {
     if (!open) return;
+    restoreFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     CommunicationSurfaceManager.open('comparison');
     return () => CommunicationSurfaceManager.close('comparison');
   }, [open]);
+  const mode = state?.dockMode;
+  const selectedCount = state?.items.length ?? 0;
+  const setMode = state?.setDockMode;
+  useEffect(() => {
+    if (mode !== 'compact' || interacting || open || selectedCount === 0 || selectedCount >= 2 || !setMode) return;
+    const timer = window.setTimeout(() => setMode('minimized'), 5000);
+    return () => window.clearTimeout(timer);
+  }, [mode, interacting, open, selectedCount, setMode]);
   if (!state || !state.items.length) return null;
   const { items, setOpen, remove, clear, setSelected, replace, dockMode, setDockMode } = state;
   const ids = items.map(item => item.id);
@@ -40,6 +52,8 @@ export default function ProductComparisonHost() {
   return <>
     {path !== '/products/compare' && !open && surface === 'none' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
       data-dock-mode={dockMode}
+      onPointerEnter={() => setInteracting(true)} onPointerLeave={() => setInteracting(false)}
+      onFocusCapture={() => setInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false); }}
       className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl p-[8px] md:inset-x-3 md:bottom-6 " + MARKETPLACE_UI.dockSurface}>
       {dockMode === 'minimized' ? <button type="button" className="flex h-11 w-full items-center justify-between gap-2 px-2 text-xs font-semibold" onClick={() => setDockMode('compact')}>
         <span>{t('{count} de 4 produtos', { count: items.length })}</span><ChevronUp className="h-4 w-4" aria-hidden="true" />
@@ -61,13 +75,13 @@ export default function ProductComparisonHost() {
               <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => remove(item.id)} aria-label={t('Remover {name}', { name: item.name || String(item.id) })}><X className="h-4 w-4" aria-hidden="true" /></button>
             </div>)}
           </div>
-          <div className="mt-1 flex items-center justify-between gap-2"><button type="button" className="h-11 px-2 text-xs text-slate-600" onClick={clear}>{t('Limpar')}</button><Link href={catalogHref} className="flex h-11 items-center px-2 text-xs font-semibold text-blue-700">{t('Explorar produtos')}</Link></div>
+          <div className="mt-1 flex items-center justify-between gap-2"><button type="button" className="h-11 px-2 text-xs text-slate-600" onClick={() => { const snapshot = items.slice(); clear(); toast(t('Seleção limpa'), { action: { label: t('Desfazer'), onClick: () => state.restoreIfEmpty(snapshot) } }); }}>{t('Limpar')}</button><Link href={catalogHref} className="flex h-11 items-center px-2 text-xs font-semibold text-blue-700">{t('Explorar produtos')}</Link></div>
         </div>}
       </>}
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus(); } }}>
+        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="compare-badge"]')?.closest('button, a'); if (target?.isConnected) { event.preventDefault(); target.focus(); } }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
           <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
