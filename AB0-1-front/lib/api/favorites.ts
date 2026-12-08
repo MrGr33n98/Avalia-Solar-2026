@@ -20,6 +20,7 @@ export type FavoriteProduct = {
   name: string;
   image_url?: string | null;
   image_urls?: string[];
+  brand?: { id: number; name: string; logo_url?: string | null; initials?: string } | null;
   price?: number | string | null;
   price_mode?: 'fixed' | 'starting_at' | 'on_request' | 'hidden';
   company?: { id: number; slug?: string | null; name: string; logo_url?: string | null } | null;
