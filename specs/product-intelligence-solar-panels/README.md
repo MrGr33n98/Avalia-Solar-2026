@@ -36,6 +36,6 @@ No external data imported, no migrations applied, no flags enabled, no productio
 - [User journeys](USER-JOURNEYS.md) — J01–J07, responsive UX and interaction states.
 - [Architecture and contracts](ARCHITECTURE-CONTRACTS.md) — DDD, logical schema, APIs, events, ingestion and rollout.
 - [TDD matrix](TDD-MATRIX.md) — T01–T33, test levels and evidence.
-- [Tasklist](TASKLIST.md) — 32 work items, dependency order, proposed owners, acceptance and tests.
+- [Tasklist](TASKLIST.md) — 35 work items, dependency order, proposed owners, acceptance and tests.
 
 Documentation only; all future work remains pending until its evidence and approval are recorded. Proposed targets, entity names and contracts are not production measurements or implemented capabilities.
