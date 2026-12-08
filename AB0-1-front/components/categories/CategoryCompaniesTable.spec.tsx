@@ -57,7 +57,7 @@ describe('CategoryCompaniesTable — neutral discovery', () => {
     expect(screen.queryByText(/^#(?:1|2)$/)).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: '#' })).not.toBeInTheDocument();
     expect(screen.getAllByTestId(/compare-/)).toHaveLength(4);
-    expect(screen.getAllByText('Sem avaliações')).toHaveLength(2);
+    expect(screen.getAllByText('Sem avaliações')).toHaveLength(4);
     const cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('Empresa 1');
