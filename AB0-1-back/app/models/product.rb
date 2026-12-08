@@ -123,7 +123,9 @@ class Product < ApplicationRecord
         {
           id: brand.id,
           name: brand.name,
-          slug: brand.slug
+          slug: brand.slug,
+          logo_url: brand.logo_url,
+          initials: brand.initials
         }
       end
 
