@@ -12,6 +12,7 @@ import { openQuoteWizard } from '@/lib/quote-wizard';
 import { ProductAlternatives } from './ProductAlternatives';
 import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const reasons: Record<ProductComparisonReason, string> = {
@@ -142,12 +143,12 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
     <div className="min-w-0 space-y-3">
       <p className="text-xs text-slate-600">{t('{count} produtos selecionados · Dados técnicos sem ranking patrocinado.', { count: ids.length })}</p>
       {ids.length < 2 ? <p role="status">{t("Selecione pelo menos dois produtos.")}</p> : error ? <div role="alert">{t("Não foi possível carregar a comparação.")} <Button size="sm" onClick={() => setRetry(value => value + 1)}>{t("Tentar novamente")}</Button></div> : !data ? <p role="status">{t("Carregando comparação...")}</p> : <>
-        <div className="max-w-full overflow-x-auto"><div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${data.products.length}, minmax(0, 1fr))`, minWidth: data.products.length > 2 ? data.products.length * 144 : undefined }}>
+        <div className="max-w-full overflow-x-auto"><div className={"grid " + MARKETPLACE_UI.gridGap} style={{ gridTemplateColumns: `repeat(${data.products.length}, minmax(0, 1fr))`, minWidth: data.products.length > 2 ? data.products.length * 144 : undefined }}>
           {data.products.map(product => <div key={product.id} className="relative min-w-0 rounded-xl border border-slate-200 p-2 sm:p-3">
             <div className="flex items-center justify-end gap-1"><FavoriteButton favoritableType="Product" favoritableId={product.id} source="product_comparison" /></div>
             <ProductThumbnail product={product} className="mx-auto mb-2 h-16 w-full sm:h-24" />
             <ProductBrandIdentity brand={product.brand} />
-            <p className="mt-1 break-words text-[13px] font-semibold leading-[18px] sm:text-sm">{product.name}</p>
+            <p className={"mt-1 break-words " + MARKETPLACE_UI.cardTitle}>{product.name}</p>
             {product.sku && <p className="break-all text-[11px] text-slate-500">{product.sku}</p>}
             {product.slug && <Link className="text-xs text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link>}
             {onRemove && <Button size="sm" variant="ghost" onClick={() => onRemove(product.id)} aria-label={t('Remover {name}', { name: product.name })}>{t("Remover")}</Button>}
@@ -174,8 +175,8 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
             setExpandedAttribute(null);
           }}><span>{group.split(' · ').map(part => t(part)).join(' · ')} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
           {openGroup === group && <div className="max-w-full overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
-              <thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
+            <table className={"w-full table-fixed border-collapse " + MARKETPLACE_UI.compact} style={{ minWidth: data.products.length > 2 ? 112 + data.products.length * 144 : undefined }}>
+              <colgroup><col style={{ width: data.products.length > 2 ? 112 : "28%" }} />{data.products.map(p => <col key={p.id} />)}</colgroup><thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={(row.family || '') + ':' + row.key + ':' + index} className="border-t">
                 <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === row.key} onClick={() => {
                     const next = expandedAttribute === row.key ? null : row.key;
