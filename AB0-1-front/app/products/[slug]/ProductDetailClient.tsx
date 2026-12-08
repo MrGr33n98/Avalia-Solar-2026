@@ -14,6 +14,7 @@ import {
   Check,
   ChevronRight,
   ExternalLink,
+  Maximize2,
   Star,
 } from 'lucide-react';
 import type {
@@ -33,6 +34,9 @@ import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
 import { keySpecifications, technicalProximity } from '@/lib/products/decision-specs';
 import { productImageCandidates, needsDirectProductImage } from '@/hooks/useProductImage';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
+import { readCatalogReturn, type CatalogReturn } from '@/lib/products/catalog-return';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { ProductBrandIdentity, ProductThumbnail } from '@/components/products/ProductVisualIdentity';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
@@ -411,6 +415,13 @@ export default function ProductDetailClient({
     (searchParams.get('tab') as ProductTab) || 'description'
   );
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [catalogReturn, setCatalogReturn] = useState<CatalogReturn | null>(null);
+  const [imageZoomOpen, setImageZoomOpen] = useState(false);
+  useEffect(() => {
+    const saved = readCatalogReturn();
+    setCatalogReturn(saved?.productId === product.id ? saved : null);
+  }, [product.id]);
+  useEffect(() => { if (imageZoomOpen) return CommunicationSurfaceManager.claim('product_media'); }, [imageZoomOpen]);
   const galleryImages = useMemo(() => {
     return productImageCandidates(product);
   }, [product.id, product.image_url, product.image_urls]);
@@ -540,6 +551,7 @@ export default function ProductDetailClient({
 
   return (
     <div className="min-h-screen bg-[var(--color-background-tertiary)]">
+      <Dialog open={imageZoomOpen} onOpenChange={setImageZoomOpen}><DialogContent className="max-w-4xl p-3"><DialogTitle className="pr-8 text-sm">{product.name}</DialogTitle>{selectedImage && <div className="relative h-[min(70dvh,640px)] w-full"><Image src={selectedImage} alt={product.name} fill sizes="(max-width:768px) 95vw, 880px" unoptimized={needsDirectProductImage(selectedImage)} className="object-contain" /></div>}</DialogContent></Dialog>
       <div className="border-b-[0.5px] border-[var(--color-border-tertiary)] bg-[var(--color-background-primary)]">
         <div className="mx-auto flex h-9 max-w-[1280px] items-center px-5">
           <nav className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--color-text-secondary)]">
@@ -547,7 +559,7 @@ export default function ProductDetailClient({
               Início
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <Link href="/products" className="transition-colors hover:text-[var(--color-text-primary)]">
+            <Link href={catalogReturn?.href || "/products"} className="transition-colors hover:text-[var(--color-text-primary)]">
               Produtos
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
@@ -575,10 +587,10 @@ export default function ProductDetailClient({
       )}
 
       <div className="mx-auto max-w-[1280px] px-3 py-3 pb-24 sm:px-5 lg:pb-4">
-        <div className="mb-3 hidden lg:block">
+        <div className="mb-2">
           <Link
-            href="/products"
-            className="inline-flex items-center gap-2 text-[13px] text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
+            href={catalogReturn?.href || "/products"}
+            className="inline-flex min-h-[44px] items-center gap-2 text-[13px] text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
             {labels.back}
@@ -602,6 +614,7 @@ export default function ProductDetailClient({
                         unoptimized={selectedImage ? needsDirectProductImage(selectedImage) : undefined}
                         priority
                       />
+                      {selectedImage && selectedImage !== '/images/product-placeholder.svg' && <button type="button" aria-label={t('Ampliar imagem')} onClick={() => setImageZoomOpen(true)} className="absolute right-2 top-2 flex h-[44px] w-[44px] items-center justify-center rounded-full border bg-white/95 text-slate-700"><Maximize2 size={18} aria-hidden="true" /></button>}
                     </div>
                   </div>
 
