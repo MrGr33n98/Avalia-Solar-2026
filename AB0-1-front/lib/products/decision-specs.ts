@@ -1,0 +1,52 @@
+import type { Product, ProductSpecification } from '@/lib/api';
+
+const FAMILY_KEYS: Record<string, readonly string[]> = {
+  'solar.painel': ['potencia_wp', 'eficiencia_pct', 'tipo_celula', 'garantia_produto_anos'],
+  'solar.inversor': ['potencia_kw', 'fases', 'mppt', 'eficiencia_pct'],
+  'solar.bateria': ['capacidade_kwh', 'tecnologia', 'potencia_saida_kw', 'tensao_v'],
+  'ev.wallbox': ['potencia_kw', 'conector_tipo', 'fases', 'corrente_max_a'],
+  'ev.dc_rapido': ['potencia_kw', 'conectores', 'tensao_v', 'corrente_a'],
+  'ev.ocpp_software': ['ocpp_version', 'billing', 'multi_site', 'api'],
+};
+
+export function technicalFamily(product: Pick<Product, 'specs'>): string | undefined {
+  const specs = product.specs || [];
+  if (!specs.length || specs.some(spec => !spec.product_type)) return;
+  const families = new Set(specs.map(spec => spec.product_type));
+  return families.size === 1 ? specs[0].product_type : undefined;
+}
+
+export function keySpecifications(product: Pick<Product, 'specs'>): ProductSpecification[] {
+  const specs = (product.specs || []).filter(spec => spec.value !== undefined && spec.value !== null && spec.value !== '' && spec.key !== 'price');
+  const family = technicalFamily(product);
+  const keys = family ? FAMILY_KEYS[family] : undefined;
+  return keys ? keys.flatMap(key => specs.filter(spec => spec.key === key).slice(0, 1)) : [];
+}
+
+/** Descriptive proximity only, never compatibility or performance superiority.
+ * Requires matching canonical families and at least two comparable numeric fields
+ * with identical declared units. Does not promote records with missing data. */
+export function technicalProximity(anchor: Product, candidate: Product): number | null {
+  const family = technicalFamily(anchor);
+  if (!family || technicalFamily(candidate) !== family) return null;
+  const keys = FAMILY_KEYS[family] || [];
+  const distances: number[] = [];
+  for (const key of keys) {
+    const a = anchor.specs?.find(spec => spec.key === key);
+    const b = candidate.specs?.find(spec => spec.key === key);
+    if (!a || !b || !a.unit || a.unit !== b.unit || !['decimal', 'integer'].includes(a.type) || a.type !== b.type) continue;
+    if (typeof a.value !== 'number' || typeof b.value !== 'number' || !Number.isFinite(a.value) || !Number.isFinite(b.value)) continue;
+    distances.push(Math.abs(a.value - b.value) / Math.max(Math.abs(a.value), Math.abs(b.value), 1));
+  }
+  return distances.length >= 2 ? distances.reduce((sum, distance) => sum + distance, 0) / distances.length : null;
+}
+
+export function orderDiscovery(anchor: Product, candidates: Product[]): Product[] {
+  return candidates.map((product, index) => ({ product, index, distance: technicalProximity(anchor, product) }))
+    .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity) || a.index - b.index)
+    .map(item => item.product);
+}
+
+export function comparisonGrid(count: number) {
+  return { gridTemplateColumns: '112px repeat(' + count + ', minmax(128px, 1fr))', minWidth: 112 + count * 128 };
+}
