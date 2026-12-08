@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { productsApiSafe, type ProductComparisonResponse, type ProductComparisonReason } from '@/lib/api-client';
 import { track } from '@/lib/analytics/lazy';
+import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 
 const reasons: Record<ProductComparisonReason, string> = {
   conditions_unverified: 'Condições de medição não comprovadas',
@@ -25,10 +26,40 @@ export function specificationGroup(key: string): string {
   return 'Outras especificações';
 }
 
+const priorities = [
+  ['neutral', 'Sem preferência', ''],
+  ['efficiency', 'Potência e eficiência', 'Potência e eficiência'],
+  ['warranty', 'Garantia e durabilidade', 'Garantias e durabilidade'],
+  ['dimensions', 'Dimensões e peso', 'Dimensões e construção'],
+  ['technology', 'Tecnologia', 'Tecnologia'],
+] as const;
+
+type WarrantyPoint = { year: number; retained_power_pct: number };
+
+export function warrantyMilestones(value: unknown): WarrantyPoint[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 50) return [];
+  const points: WarrantyPoint[] = [];
+  for (const point of value) {
+    if (!point || typeof point !== 'object' || !Number.isSafeInteger(point.year) || point.year <= 0 ||
+        !['number', 'string'].includes(typeof point.retained_power_pct) || String(point.retained_power_pct).trim() === '') return [];
+    const pct = Number(point.retained_power_pct);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return [];
+    points.push({ year: point.year, retained_power_pct: pct });
+  }
+  points.sort((a, b) => a.year - b.year);
+  if (points.some((p, i) => i > 0 && (p.year === points[i - 1].year || p.retained_power_pct > points[i - 1].retained_power_pct))) return [];
+  return points;
+}
+
 export function specificationText(value: unknown): string {
   if (value === null || value === undefined) return 'Não informado';
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (Array.isArray(value) && value.every(item => typeof item === 'string')) return value.join(', ');
+  if (typeof value === 'object' && !Array.isArray(value) && 'min' in value && 'max' in value &&
+      ['string', 'number'].includes(typeof value.min) && ['string', 'number'].includes(typeof value.max)) return String(value.min) + ' – ' + String(value.max);
+  const points = warrantyMilestones(value);
+  if (points.length) return points.map(p => p.year + ' anos: ' + p.retained_power_pct + '%').join('; ');
   return 'Consultar ficha técnica';
 }
 
@@ -40,12 +71,18 @@ export function ProductComparisonPanel({ ids, onRemove }: {
   const [error, setError] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [differences, setDifferences] = useState(false);
+  const [priority, setPriority] = useState('neutral');
+  const [shareFeedback, setShareFeedback] = useState('');
+  const [showSuppliers, setShowSuppliers] = useState(false);
+  const [retry, setRetry] = useState(0);
   const key = ids.join(',');
   useEffect(() => {
     let current = true;
     setData(null);
     setError(false);
     setOpenGroup(null);
+    setShowSuppliers(false);
+    setShareFeedback('');
     if (ids.length < 2 || ids.length > 4) return;
     void productsApiSafe.compare(ids).then(response => {
       if (!current) return;
@@ -55,7 +92,7 @@ export function ProductComparisonPanel({ ids, onRemove }: {
     return () => { current = false; };
     // The ordered IDs form the request identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, retry]);
   const groups = new Map<string, ProductComparisonResponse['comparisons']>();
   for (const row of [...(data?.comparisons || []), ...(data?.non_comparable || [])]) {
     // Unknown or unvalidated values must not be interpreted as differences.
@@ -63,10 +100,22 @@ export function ProductComparisonPanel({ ids, onRemove }: {
     const group = specificationGroup(row.key);
     groups.set(group, [...(groups.get(group) || []), row]);
   }
+  const priorityGroup = priorities.find(item => item[0] === priority)?.[2];
+  const orderedGroups = Array.from(groups.entries()).sort(([a], [b]) => Number(b === priorityGroup) - Number(a === priorityGroup));
+  const sharePath = '/products/compare?ids=' + ids.join(',');
+  const shareComparison = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(new URL(sharePath, window.location.origin).href);
+      setShareFeedback('Link copiado.');
+    } catch {
+      setShareFeedback('Abra a comparação completa para copiar o endereço.');
+    }
+  };
   return (
     <div className="min-w-0 space-y-3">
       <p className="text-xs text-slate-600">{ids.length} produtos selecionados · Dados técnicos sem ranking patrocinado.</p>
-      {ids.length < 2 ? <p role="status">Selecione pelo menos dois produtos.</p> : error ? <p role="alert">Não foi possível carregar a comparação.</p> : !data ? <p role="status">Carregando comparação...</p> : <>
+      {ids.length < 2 ? <p role="status">Selecione pelo menos dois produtos.</p> : error ? <div role="alert">Não foi possível carregar a comparação. <Button size="sm" onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></div> : !data ? <p role="status">Carregando comparação...</p> : <>
         <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
           {data.products.map(product => <div key={product.id} className="min-w-0 rounded-lg border border-slate-200 p-3">
             <p className="text-xs text-slate-500">{product.brand?.name}</p>
@@ -79,9 +128,16 @@ export function ProductComparisonPanel({ ids, onRemove }: {
           <Button size="sm" variant={!differences ? 'default' : 'outline'} aria-pressed={!differences} onClick={() => setDifferences(false)}>Todos os critérios</Button>
           <Button size="sm" variant={differences ? 'default' : 'outline'} aria-pressed={differences} onClick={() => { setDifferences(true); track('comparison_differences_enabled', { product_ids: ids, surface: 'product_comparison' }); }}>Diferenças validadas</Button>
         </div>
+        <label className="flex flex-wrap items-center gap-2 text-xs font-medium">
+          O que importa para você?
+          <select className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-sm" value={priority} onChange={event => setPriority(event.target.value)}>
+            {priorities.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {priority !== 'neutral' && <p className="text-xs text-slate-600">Os critérios relevantes aparecem primeiro. Os dados e a comparabilidade não mudam.</p>}
         {data.non_comparable.length > 0 && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Valores informados sem evidência suficiente são apresentados apenas para consulta, sem conclusão de superioridade.</p>}
         {groups.size === 0 && <p role="status" className="text-sm">Nenhum critério disponível neste modo.</p>}
-        {Array.from(groups.entries()).map(([group, rows]) => <section key={group} className="rounded-lg border border-slate-200">
+        {orderedGroups.map(([group, rows]) => <section key={group} className="rounded-lg border border-slate-200">
           <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm font-semibold" aria-expanded={openGroup === group} onClick={() => {
             const next = openGroup === group ? null : group;
             setOpenGroup(next);
@@ -97,9 +153,22 @@ export function ProductComparisonPanel({ ids, onRemove }: {
             </table>
           </div>}
         </section>)}
+        {showSuppliers && <section aria-label="Fornecedores dos produtos" className="space-y-2 rounded-lg border p-3">
+          {data.products.map(product => {
+            const suppliers = getAuthorizedProductSuppliers(product.company_relationships);
+            return <div key={product.id} className="space-y-1">
+              <h3 className="text-sm font-semibold">{product.name}</h3>
+              {suppliers.length ? suppliers.map(supplier => <Link key={supplier.company_id + ':' + supplier.relationship_type} className="block text-sm text-blue-700 underline" href={'/companies/' + encodeURIComponent(supplier.company_slug)}>{supplier.company_name}</Link>) : <p className="text-xs text-slate-500">Nenhum fornecedor autorizado informado.</p>}
+            </div>;
+          })}
+          <p className="text-xs text-slate-500">Confirme disponibilidade e condições diretamente com o fornecedor.</p>
+        </section>}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button asChild variant="outline"><Link href={'/products/compare?ids=' + ids.join(',')}>Comparação completa</Link></Button>
+          <Button variant="outline" onClick={shareComparison}>Compartilhar</Button>
+          <Button asChild variant="outline"><Link href={sharePath}>Comparação completa</Link></Button>
+          <Button onClick={() => setShowSuppliers(value => !value)} aria-expanded={showSuppliers}>Encontrar fornecedores</Button>
         </div>
+        {shareFeedback && <p role="status" className="text-xs">{shareFeedback}</p>
       </>}
     </div>
   );
