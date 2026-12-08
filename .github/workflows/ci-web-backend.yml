@@ -21,11 +21,10 @@ on:
 
 concurrency:
   group: enterprise-ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  security-events: write
   actions: read
 
 env:
@@ -48,7 +47,7 @@ jobs:
       release_scope: ${{ steps.impact.outputs.release_scope }}
       fallback: ${{ steps.impact.outputs.fallback }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Contract tests for impact classifier
@@ -76,7 +75,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Validate documentation changes and links
@@ -95,7 +94,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -110,7 +109,7 @@ jobs:
 
       # Ruby Setup
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler-cache: true
@@ -118,7 +117,7 @@ jobs:
 
       # Node Setup
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
@@ -154,19 +153,18 @@ jobs:
           npm run lint -- --quiet || true
           npm audit --audit-level=high || true
 
-      # Global Secrets Scan
+      # Global Secrets Scan (blocking)
       - name: Gitleaks Scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
 
   backend-tests:
     name: Backend Unit Tests (RSpec)
-    needs: [change-impact-shadow, fast-feedback]
+    needs: [change-impact-shadow]
     if: >-
       ${{ !cancelled() &&
-          needs.fast-feedback.result == 'success' &&
+          needs.change-impact-shadow.result == 'success' &&
           !(github.event_name == 'pull_request' && needs.change-impact-shadow.outputs.docs_only == 'true') &&
           !(github.event_name == 'workflow_dispatch' && inputs.test_suite == 'docs_only') }}
     runs-on: ubuntu-24.04
@@ -197,7 +195,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -207,7 +205,7 @@ jobs:
 
       - name: Setup Ruby
         if: steps.rspec-scope.outputs.scope != 'none'
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler-cache: true
@@ -218,7 +216,7 @@ jobs:
           ${{ steps.rspec-scope.outputs.scope == 'full' ||
               contains(steps.rspec-scope.outputs.specs, 'spec/requests/api/v1/mcp/ui_resources_spec.rb') ||
               contains(steps.rspec-scope.outputs.specs, 'spec/services/mcp/ui/resource_registry_spec.rb') }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -274,8 +272,8 @@ jobs:
     if: >-
       ${{ !cancelled() &&
           (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.test_suite == 'full' || inputs.test_suite == ''))) &&
-          needs.fast-feedback.result == 'success' }}
-    needs: fast-feedback
+          needs.change-impact-shadow.result == 'success' }}
+    needs: change-impact-shadow
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -302,10 +300,9 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler-cache: true
@@ -319,33 +316,6 @@ jobs:
           SECRET_KEY_BASE: ci-only-secret-key-base-not-for-production
         run: |
           bundle exec rails db:create db:schema:load db:migrate
-
-      - name: Diagnose ranking service core examples
-        working-directory: ./AB0-1-back
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/avaliasolar_test
-          RAILS_ENV: test
-          SECRET_KEY_BASE: ci-only-secret-key-base-not-for-production
-        continue-on-error: true
-        run: bundle exec rspec spec/services/company_dashboard/ranking_service_spec.rb:31 spec/services/company_dashboard/ranking_service_spec.rb:41 spec/services/company_dashboard/ranking_service_spec.rb:47
-
-      - name: Diagnose ranking service state and filters
-        working-directory: ./AB0-1-back
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/avaliasolar_test
-          RAILS_ENV: test
-          SECRET_KEY_BASE: ci-only-secret-key-base-not-for-production
-        continue-on-error: true
-        run: bundle exec rspec spec/services/company_dashboard/ranking_service_spec.rb:55 spec/services/company_dashboard/ranking_service_spec.rb:65 spec/services/company_dashboard/ranking_service_spec.rb:72 spec/services/company_dashboard/ranking_service_spec.rb:81 spec/services/company_dashboard/ranking_service_spec.rb:90
-
-      - name: Diagnose ranking service quadrant and history
-        working-directory: ./AB0-1-back
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/avaliasolar_test
-          RAILS_ENV: test
-          SECRET_KEY_BASE: ci-only-secret-key-base-not-for-production
-        continue-on-error: true
-        run: bundle exec rspec spec/services/company_dashboard/ranking_service_spec.rb:107 spec/services/company_dashboard/ranking_service_spec.rb:114 spec/services/company_dashboard/ranking_service_spec.rb:122 spec/services/company_dashboard/ranking_service_spec.rb:131 spec/services/company_dashboard/ranking_service_spec.rb:139 spec/services/company_dashboard/ranking_service_spec.rb:149 spec/services/company_dashboard/ranking_service_spec.rb:156 spec/services/company_dashboard/ranking_service_spec.rb:165
 
       - name: Run complete ranking service specs
         working-directory: ./AB0-1-back
@@ -392,10 +362,10 @@ jobs:
 
   ranking-frontend-gate:
     name: Ranking Performance Frontend Contract
-    needs: [change-impact-shadow, fast-feedback]
+    needs: [change-impact-shadow]
     if: >-
       ${{ !cancelled() &&
-          needs.fast-feedback.result == 'success' &&
+          needs.change-impact-shadow.result == 'success' &&
           !(github.event_name == 'pull_request' && needs.change-impact-shadow.outputs.docs_only == 'true') &&
           !(github.event_name == 'workflow_dispatch' && inputs.test_suite == 'docs_only') }}
     runs-on: ubuntu-latest
@@ -404,8 +374,8 @@ jobs:
       run:
         working-directory: ./AB0-1-front
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -431,10 +401,10 @@ jobs:
 
   category-seo-contract-gate:
     name: Category Discovery & SEO Contract Gate
-    needs: [change-impact-shadow, fast-feedback]
+    needs: [change-impact-shadow]
     if: >-
       ${{ !cancelled() &&
-          needs.fast-feedback.result == 'success' &&
+          needs.change-impact-shadow.result == 'success' &&
           !(github.event_name == 'pull_request' && needs.change-impact-shadow.outputs.docs_only == 'true') &&
           !(github.event_name == 'workflow_dispatch' && inputs.test_suite == 'docs_only') }}
     runs-on: ubuntu-latest
@@ -443,8 +413,8 @@ jobs:
       run:
         working-directory: ./AB0-1-front
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -495,10 +465,10 @@ jobs:
 
   seo-w0-regression-gate:
     name: SEO W0 Regression Gate
-    needs: [change-impact-shadow, fast-feedback]
+    needs: [change-impact-shadow]
     if: >-
       ${{ !cancelled() &&
-          needs.fast-feedback.result == 'success' &&
+          needs.change-impact-shadow.result == 'success' &&
           !(github.event_name == 'pull_request' && needs.change-impact-shadow.outputs.docs_only == 'true') &&
           !(github.event_name == 'workflow_dispatch' && inputs.test_suite == 'docs_only') }}
     runs-on: ubuntu-24.04
@@ -527,10 +497,9 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -549,7 +518,7 @@ jobs:
           __tests__/company-api-error-semantics.spec.ts
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler-cache: true
@@ -595,14 +564,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.test_suite == 'full' || inputs.test_suite == ''))) && 120 || 30 }}
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Buildx for shared Docker cache
-        uses: docker/setup-buildx-action@v3
-
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Expose GitHub Actions cache runtime
-        uses: crazy-max/ghaction-github-runtime@v3
-
+        uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3
       - name: Spin up Local Environment (Docker Compose)
         env:
           E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL || 'test@avaliasolar.com.br' }}
@@ -623,17 +589,31 @@ jobs:
           docker compose -f infra/docker/docker-compose.test.yml ps
 
       - name: Setup Node for Playwright
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
           cache-dependency-path: AB0-1-front/package-lock.json
 
-      - name: Install Playwright Browsers
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('AB0-1-front/package-lock.json') }}
+
+      - name: Install Playwright Chromium
         working-directory: ./AB0-1-front
+        env:
+          PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
+          echo "Playwright browser cache hit: ${PLAYWRIGHT_CACHE_HIT:-false}"
           npm ci
-          npx playwright install --with-deps chromium webkit
+          if [ "${PLAYWRIGHT_CACHE_HIT:-false}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       - name: Validate authenticated Banner E2E credentials
         if: github.event_name == 'push'
@@ -654,6 +634,7 @@ jobs:
         working-directory: ./AB0-1-front
         env:
           PLAYWRIGHT_TEST_BASE_URL: http://localhost:3000
+          PLAYWRIGHT_WORKERS: "2"
           E2E_CATEGORY_SLUG: energia-solar
           E2E_PLACEMENT_SMOKE: true
           E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL || 'test@avaliasolar.com.br' }}
@@ -682,6 +663,7 @@ jobs:
         working-directory: ./AB0-1-front
         env:
           PLAYWRIGHT_TEST_BASE_URL: http://localhost:3000
+          PLAYWRIGHT_WORKERS: "4"
           E2E_CATEGORY_SLUG: energia-solar
           E2E_PLACEMENT_SMOKE: true
           E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL || 'test@avaliasolar.com.br' }}
@@ -694,7 +676,7 @@ jobs:
 
       - name: Upload Playwright Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-report
           path: AB0-1-front/playwright-report/
@@ -720,8 +702,9 @@ jobs:
       ]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Verify all mandatory checks and approved skips (Smart CI Gate)
         env:
           IMPACT_RESULT: ${{ needs.change-impact-shadow.result }}

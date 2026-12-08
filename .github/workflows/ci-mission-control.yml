@@ -11,6 +11,10 @@ on:
       - '.github/workflows/ci-mission-control.yml'
 permissions:
   contents: read
+concurrency:
+  group: ci-mission-control-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   mission:
     runs-on: ubuntu-latest

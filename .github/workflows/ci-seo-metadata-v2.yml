@@ -1,17 +1,21 @@
 name: SEO Metadata V2 isolated tests
 on:
   push:
-    branches: [feat/seo-metadata-engine-v2]
+    branches: [main]
     paths:
       - 'tools/avalia-cli/**'
       - '.github/workflows/ci-seo-metadata-v2.yml'
   pull_request:
-    branches: [feat/spec-028-avalia-cli-anything]
+    branches: [main]
     paths:
       - 'tools/avalia-cli/**'
       - '.github/workflows/ci-seo-metadata-v2.yml'
 permissions:
   contents: read
+concurrency:
+  group: ci-seo-metadata-v2-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   focused:
     runs-on: ubuntu-latest

@@ -4,13 +4,6 @@ on:
   pull_request:
     branches:
       - main
-      - feat/mcp-02b-recovery-main-20261117
-      - feat/mcp-04-oauth-resource-20261117
-      - feat/mcp-05-remote-policy-20261117
-      - feat/mcp-06-public-directory-20261117
-      - feat/mcp-07-public-trust-comparison-20261117
-      - feat/mcp-08-observability-20261117
-      - test/mcp-09-adversarial-conformance-20261117
     paths:
       - 'AB0-1-back/app/controllers/api/v1/mcp/remote_transport_controller.rb'
       - 'AB0-1-back/app/controllers/api/v1/mcp/private_transport_controller.rb'
