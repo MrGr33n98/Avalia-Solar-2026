@@ -613,6 +613,7 @@ export interface ProductOfferSummary {
 export interface ProductCompanyRelationship {
   company_id: number;
   company_name: string;
+  company_logo_url?: string | null;
   company_slug: string;
   relationship_type: string;
   authorized: boolean;
