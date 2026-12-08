@@ -123,7 +123,9 @@ class Product < ApplicationRecord
         {
           id: brand.id,
           name: brand.name,
-          slug: brand.slug
+          slug: brand.slug,
+          logo_url: brand.logo_url,
+          initials: brand.initials
         }
       end
 
@@ -157,6 +159,7 @@ class Product < ApplicationRecord
       {
         company_id: relationship.company_id,
         company_name: relationship.company.name,
+        company_logo_url: relationship.company.logo_url,
         company_slug: relationship.company.slug,
         relationship_type: relationship.relationship_type,
         authorized: relationship.authorized,
@@ -256,9 +259,11 @@ class Product < ApplicationRecord
       tmpl = spec.spec_template
       {
         key: tmpl.key,
+        product_type: tmpl.product_type,
         label: tmpl.label,
         type: tmpl.value_type,
         unit: tmpl.unit,
+        value_unit: spec.value_unit,
         filterable: tmpl.filterable,
         sortable: tmpl.sortable,
         comparable: tmpl.comparable,

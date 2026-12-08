@@ -1,6 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
+import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
+import { trackProductSelection } from '@/lib/products/product-comparison-events';
+import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
+import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -9,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { useProductComparison } from '@/contexts/ProductComparisonContext';
+import { toast } from 'sonner';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const Panel = dynamic(() => import('./ProductComparisonPanel').then(mod => mod.ProductComparisonPanel), { ssr: false });
@@ -18,36 +24,70 @@ export default function ProductComparisonHost() {
   const pathname = usePathname();
   const { t } = useCompareCopy();
   const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
+  const [interacting, setInteracting] = useState(false);
+  const surface = useSyncExternalStore(CommunicationSurfaceManager.subscribe, () => CommunicationSurfaceManager.active, () => 'none');
+  const open = state?.open ?? false;
+  useEffect(() => {
+    if (!open) return;
+    restoreFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    CommunicationSurfaceManager.open('comparison');
+    return () => CommunicationSurfaceManager.close('comparison');
+  }, [open]);
+  const mode = state?.dockMode;
+  const selectedCount = state?.items.length ?? 0;
+  const setMode = state?.setDockMode;
+  useEffect(() => {
+    if (mode !== 'compact' || interacting || open || selectedCount === 0 || selectedCount >= 2 || !setMode) return;
+    const timer = window.setTimeout(() => setMode('minimized'), 5000);
+    return () => window.clearTimeout(timer);
+  }, [mode, interacting, open, selectedCount, setMode]);
   if (!state || !state.items.length) return null;
-  const { items, open, setOpen, remove, clear, setSelected } = state;
+  const { items, setOpen, remove, clear, setSelected, replace, dockMode, setDockMode } = state;
   const ids = items.map(item => item.id);
   const categoryId = items.every(item => item.categoryId === items[0].categoryId) ? items[0].categoryId : undefined;
   const locale = localeFromPath(pathname);
   const path = locale && pathname ? pathname.slice(internationalHome(locale).length) || '/' : pathname;
   const catalogHref = publicNavigationPath('/products', locale) + (categoryId ? '?category_id=' + categoryId : '');
   return <>
-    {path !== '/products/compare' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
-      className="fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl rounded-xl border bg-white/95 px-2 py-2 shadow-lg backdrop-blur md:inset-x-3 md:bottom-6 md:px-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span aria-live="polite" className="flex-1 text-xs font-semibold">{t('{count} de 4 produtos', { count: items.length })}</span>
-        <Button size="sm" variant="ghost" onClick={clear}>{t('Limpar')}</Button>
-        {items.length < 2
-          ? <Button asChild size="sm" variant="outline"><Link href={catalogHref}>{t('Explorar produtos')}</Link></Button>
-          : <Button ref={trigger} size="sm" onClick={() => setOpen(true)}>{t('Comparar produtos')}</Button>}
-      </div>
-      <div className="flex flex-wrap gap-1 pt-1">
-        {items.map(item => <Button key={item.id} size="sm" variant="outline" className="max-w-[45%] min-w-0" onClick={() => remove(item.id)} aria-label={t('Remover {name}', { name: item.name || String(item.id) })}><span className="truncate">{item.name || String(item.id)}</span><span aria-hidden="true">×</span></Button>)}
-      </div>
+    {path !== '/products/compare' && !open && surface === 'none' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
+      data-dock-mode={dockMode}
+      onPointerEnter={() => setInteracting(true)} onPointerLeave={() => setInteracting(false)}
+      onFocusCapture={() => setInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false); }}
+      className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl p-[8px] md:inset-x-3 md:bottom-6 " + MARKETPLACE_UI.dockSurface}>
+      {dockMode === 'minimized' ? <button type="button" className="flex h-11 w-full items-center justify-between gap-2 px-2 text-xs font-semibold" onClick={() => setDockMode('compact')}>
+        <span>{t('{count} de 4 produtos', { count: items.length })}</span><ChevronUp className="h-4 w-4" aria-hidden="true" />
+      </button> : <>
+        <div className="flex min-w-0 items-center gap-1">
+          <div className="flex shrink-0 -space-x-1" aria-hidden="true">
+            {items.slice(0, 1).map(item => <ProductThumbnail key={item.id} product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className={MARKETPLACE_UI.thumbnail + " border border-white"} />)}
+          </div>
+          <button type="button" className="flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => { if (dockMode !== 'expanded') trackProductSelection('comparison_dock_expanded', ids); setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded'); }}><span aria-live="polite" className="min-w-0">{items.length}/4</span><ChevronUp className="h-3 w-3 shrink-0" aria-hidden="true" /></button>
+          {items.length >= 2 ? <button ref={trigger} type="button" className="h-[44px] shrink-0 rounded-lg bg-blue-600 px-2 text-[12px] font-semibold text-white" onClick={() => setOpen(true)}>{t('Comparar')}</button> :
+            <Link href={catalogHref} aria-label={t('Explorar produtos')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"><Plus className="h-4 w-4" aria-hidden="true" /></Link>}
+          <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => { trackProductSelection('comparison_dock_minimized', ids); setDockMode('minimized'); }}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
+        </div>
+        {dockMode === 'expanded' && <div className="mt-2 border-t pt-2">
+          <div className="grid max-h-36 grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto">
+            {items.map(item => <div key={item.id} className="flex min-w-0 items-center gap-1 rounded-lg border p-1">
+              <ProductThumbnail product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className="h-9 w-9" />
+              <div className="min-w-0 flex-1"><ProductBrandIdentity brand={item.brandName ? { name: item.brandName, logo_url: item.brandLogoUrl } : undefined} /><p className="truncate text-xs font-medium">{item.name || String(item.id)}</p></div>
+              <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => remove(item.id)} aria-label={t('Remover {name}', { name: item.name || String(item.id) })}><X className="h-4 w-4" aria-hidden="true" /></button>
+            </div>)}
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2"><button type="button" className="h-11 px-2 text-xs text-slate-600" onClick={() => { const snapshot = items.slice(); clear(); toast(t('Seleção limpa'), { action: { label: t('Desfazer'), onClick: () => state.restoreIfEmpty(snapshot) } }); }}>{t('Limpar')}</button><Link href={catalogHref} className="flex h-11 items-center px-2 text-xs font-semibold text-blue-700">{t('Explorar produtos')}</Link></div>
+        </div>}
+      </>}
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col overflow-y-auto p-3 sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { if (trigger.current) { event.preventDefault(); trigger.current.focus(); } }}>
+      <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
+        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="compare-badge"]')?.closest('button, a'); if (target instanceof HTMLElement && target.isConnected) { event.preventDefault(); target.focus(); } }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
-          <div><DialogTitle>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
+          <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
           <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('Fechar')}</Button>
         </div>
-        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id }, true)} onRequestQuote={() => setOpen(false)} />}
+        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onReplace={(id, product) => { replace(id, { id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }); trackProductSelection('product_comparison_replaced', ids.map(existing => existing === id ? product.id : existing), product.id); }} onRequestQuote={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   </>;

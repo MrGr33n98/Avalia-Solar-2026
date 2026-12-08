@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import Link from 'next/link';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { ProductComparisonPanel } from '@/components/products/ProductComparisonPanel';
@@ -167,14 +168,21 @@ function PremiumCompareContent() {
   const { t } = useCompareCopy();
   const params = useSearchParams();
   const ids = parseProductIds(params.get('ids') || '');
+  const router = useRouter();
+  const pathname = usePathname();
+  const updateIds = (next: number[]) => {
+    if (next.length < 2 || next.length > 4 || new Set(next).size !== next.length) return;
+    const query = new URLSearchParams(params.toString()); query.set('ids', next.join(','));
+    router.replace(pathname + '?' + query.toString(), { scroll: false });
+  };
   return (
     <main className="mx-auto max-w-7xl space-y-3 px-3 py-4 sm:px-6">
       <BannerSlot placement="compare_page_top" page="product_comparison" limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold sm:text-2xl">{t("Comparar produtos")}</h1>
+        <h1 className={MARKETPLACE_UI.pageTitle}>{t("Comparar produtos")}</h1>
         <Button asChild variant="outline" size="sm"><Link href="/products">{t("Explorar produtos")}</Link></Button>
       </div>
-      {ids ? <ProductComparisonPanel ids={ids} /> : <p role="status" className="text-sm">{t("Selecione de dois a quatro produtos ativos no catálogo.")}</p>}
+      {ids ? <ProductComparisonPanel ids={ids} onAdd={product => updateIds([...ids, product.id])} onReplace={(id, product) => updateIds(ids.map(existing => existing === id ? product.id : existing))} onRemove={ids.length > 2 ? id => updateIds(ids.filter(existing => existing !== id)) : undefined} /> : <p role="status" className="text-sm">{t("Selecione de dois a quatro produtos ativos no catálogo.")}</p>}
       {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={[]} list />}
     </main>
   );

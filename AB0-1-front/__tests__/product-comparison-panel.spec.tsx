@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ProductComparisonPanel, specificationGroup, specificationText, warrantyMilestones } from '@/components/products/ProductComparisonPanel';
 import { productsApiSafe } from '@/lib/api-client';
 
 jest.mock('@/lib/api-client', () => ({ productsApiSafe: { compare: jest.fn() } }));
 jest.mock('@/lib/analytics/lazy', () => ({ track: jest.fn() }));
+jest.mock('@/components/favorites/FavoriteButton', () => ({ FavoriteButton: ({ favoritableId }: { favoritableId: number }) => <button aria-label={'Favorite ' + favoritableId} /> }));
 
 describe('ProductComparisonPanel', () => {
   it('formats missing values without inventing zero and groups technical specifications', () => {
@@ -36,9 +37,30 @@ describe('ProductComparisonPanel', () => {
     expect(accordion).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(accordion);
     expect(screen.getByText('450')).toBeInTheDocument();
-    expect(screen.getByText('Não informado')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Não informado')).toBeInTheDocument();
     expect(screen.getByText('Condições de medição não comprovadas')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Diferenças validadas' }));
     expect(screen.queryByText('450')).not.toBeInTheDocument();
+  });
+});
+
+
+describe('marketplace visual and empty-state contract', () => {
+  it('renders two visual identities and a useful overview even without technical specifications', async () => {
+    (productsApiSafe.compare as jest.Mock).mockResolvedValue({
+      products: [
+        { id: 1, name: 'Equipamento A', image_url: 'https://example.com/a.png', brand: { id: 10, name: 'Marca A', slug: 'a', initials: 'MA' } },
+        { id: 2, name: 'Equipamento B' }
+      ], comparison_mode: 'unresolved', presentation_rows: [], comparisons: [], non_comparable: []
+    });
+    render(<ProductComparisonPanel ids={[1, 2]} />);
+    expect(await screen.findByRole('img', { name: 'Equipamento A' })).toHaveAttribute('src', 'https://example.com/a.png');
+    expect(screen.getByRole('img', { name: 'Imagem indisponível' })).toBeInTheDocument();
+    expect(screen.getByText('MA')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Favorite 1' })).toBeInTheDocument();
+    expect(screen.getByText('Especificações técnicas ainda não informadas para esta seleção.')).toBeInTheDocument();
+    expect(screen.getByText('Visão geral')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Diferenças validadas' }));
+    expect(screen.getByText('Nenhuma diferença validada.')).toBeInTheDocument();
   });
 });

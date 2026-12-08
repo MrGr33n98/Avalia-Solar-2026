@@ -78,6 +78,44 @@ RSpec.describe 'Api::V1::Products comparison', type: :request do
       expect(JSON.parse(response.body).fetch('non_comparable')).to include(hash_including('key' => 'potencia_wp', 'reason' => 'conditions_unverified'))
     end
 
+    it 'includes missing and descriptive family criteria without promoting them to validated differences' do
+      power = SpecTemplate.create!(product_type: 'solar.inversor', key: 'potencia_kw',
+        label: 'Potência', value_type: 'decimal', unit: 'kW', comparable: true)
+      SpecTemplate.create!(product_type: 'solar.inversor', key: 'fases',
+        label: 'Fases', value_type: 'enum', comparable: false, enum_values: %w[mono tri])
+      [first_product, second_product].each do |product|
+        ProductSpecification.create!(product: product, spec_template: power, value_number: 5, value_unit: 'kW')
+      end
+      get '/api/v1/products/compare', params: { ids: [first_product.id, second_product.id] }
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body.fetch('comparison_mode')).to eq('homogeneous')
+      phases = body.fetch('presentation_rows').find { |row| row['key'] == 'fases' }
+      expect(phases.fetch('values').map { |value| value['status'] }).to eq(%w[missing missing])
+      expect(phases.fetch('reason')).to be_present
+      expect(body.fetch('comparisons')).to be_empty
+    end
+
+    it 'marks other-family cells not applicable and never guesses an unassigned family' do
+      panel = SpecTemplate.create!(product_type: 'solar.painel', key: 'potencia_wp',
+        label: 'Potência', value_type: 'integer', unit: 'Wp', comparable: true)
+      inverter = SpecTemplate.create!(product_type: 'solar.inversor', key: 'potencia_kw',
+        label: 'Potência', value_type: 'decimal', unit: 'kW', comparable: true)
+      ProductSpecification.create!(product: first_product, spec_template: panel, value_number: 450, value_unit: 'Wp')
+      ProductSpecification.create!(product: second_product, spec_template: inverter, value_number: 5, value_unit: 'kW')
+      get '/api/v1/products/compare', params: { ids: [first_product.id, second_product.id] }
+      body = JSON.parse(response.body)
+      expect(body.fetch('comparison_mode')).to eq('heterogeneous')
+      row = body.fetch('presentation_rows').find { |entry| entry['key'] == 'potencia_wp' }
+      expect(row.fetch('values').last.fetch('status')).to eq('not_applicable')
+      expect(row.fetch('reason')).to be_present
+      second_product.product_specifications.destroy_all
+      get '/api/v1/products/compare', params: { ids: [first_product.id, second_product.id] }
+      body = JSON.parse(response.body)
+      expect(body.fetch('comparison_mode')).to eq('unresolved')
+      expect(body.fetch('product_families').fetch(second_product.id.to_s)).to eq([])
+    end
+
     it 'marks legacy unit mismatches as non-comparable' do
       template = SpecTemplate.create!(
         product_type: 'solar_panel',

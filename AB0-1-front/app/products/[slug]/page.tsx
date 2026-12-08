@@ -13,6 +13,7 @@ import {
   companiesApiSafe,
   productsApiSafe,
 } from '@/lib/api-client';
+import { orderDiscovery } from '@/lib/products/decision-specs';
 import { buildProductJsonLd } from '@/lib/seo/product-jsonld';
 import ProductDetailClient from './ProductDetailClient';
 
@@ -40,7 +41,7 @@ async function getProductPageData(productId: number): Promise<{
   const companyId = product.company_id ?? product.company?.id;
   const categoryId = product.categories?.[0]?.id ?? product.category?.id ?? product.category_id;
 
-  const [company, category, reviewsData, projects, companyProducts] = await Promise.all([
+  const [company, category, reviewsData, projects, companyProducts, categoryResult, brandResult] = await Promise.all([
     companyId ? companiesApiSafe.getById(companyId) : Promise.resolve(null),
     categoryId ? categoriesApiSafe.getById(categoryId) : Promise.resolve(null),
     productsApiSafe.getReviews(productId, {
@@ -49,11 +50,14 @@ async function getProductPageData(productId: number): Promise<{
     }),
     campaignReviewsApiSafe.getAll({ product_id: productId, limit: 6 }),
     companyId ? productsApiSafe.getByCompany(companyId) : Promise.resolve([]),
+    categoryId ? productsApiSafe.getAllPaginated({ category_id: categoryId, per_page: 12, include_specs: true }) : Promise.resolve({ data: [] as Product[] }),
+    product.brand_id ? productsApiSafe.getAllPaginated({ brand_id: product.brand_id, per_page: 8, include_specs: true }) : Promise.resolve({ data: [] as Product[] }),
   ]);
 
-  const relatedProducts = companyProducts
-    .filter((item) => item.id !== product.id)
-    .slice(0, 3);
+  // Category-based discovery is not a statement of technical equivalence.
+  const relatedProducts = orderDiscovery(product, Array.from(new Map([...companyProducts, ...brandResult.data, ...categoryResult.data]
+    .filter(item => item.id !== product.id && (!item.status || item.status === 'active'))
+    .map(item => [item.id, item])).values())).slice(0, 6);
 
   return {
     product,

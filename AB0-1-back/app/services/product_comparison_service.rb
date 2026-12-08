@@ -19,7 +19,7 @@ class ProductComparisonService
 
     ordered_products = ids.map { |id| products.fetch(id) }
     rows = comparison_rows(ordered_products)
-    success(ordered_products, rows)
+    success(ordered_products, rows, presentation_rows(ordered_products))
   end
 
   private
@@ -45,7 +45,7 @@ class ProductComparisonService
   def load_products(ids)
     active = Product.active_status
     active.where(company_id: nil).or(active.where(company_id: Company.active_status.select(:id)))
-           .includes(product_specifications: [:spec_template, :product_specification_evidences], categories: [], company: [])
+           .includes(product_specifications: [:spec_template, :product_specification_evidences], categories: [], company: [], brand: { logo_attachment: :blob }, images_attachments: :blob)
            .where(id: ids)
            .index_by(&:id)
   end
@@ -61,6 +61,42 @@ class ProductComparisonService
       comparisons: rows.select { |row| row[:reason].nil? }.map { |row| row.except(:reason) },
       non_comparable: rows.reject { |row| row[:reason].nil? }
     }
+  end
+
+  # Family comes from assigned canonical templates, never from titles or marketing categories.
+  # Keep legacy comparison arrays stable. Additional descriptive rows are explicitly non-comparable.
+  def presentation_rows(products)
+    families = products.to_h do |product|
+      [product.id, product.product_specifications.map { |spec| spec.spec_template.product_type }.uniq]
+    end
+    known = families.values.flatten.uniq
+    mode = if families.values.any?(&:empty?) || families.values.any? { |types| types.size != 1 }
+             'unresolved'
+           elsif known.size == 1
+             'homogeneous'
+           else
+             'heterogeneous'
+           end
+    templates = SpecTemplate.where(product_type: known).where.not(key: 'price').order(:product_type, :key)
+    rows = templates.map do |template|
+      row = comparison_row(template, products)
+      row[:family] = template.product_type
+      row[:reason] ||= 'conditions_unverified' unless template.comparable? && mode == 'homogeneous'
+      row[:values].each do |value|
+        product_families = families.fetch(value[:product_id])
+        value[:status] = if product_families.size == 1 && !product_families.include?(template.product_type)
+                           'not_applicable'
+                         elsif value[:value].nil?
+                           'missing'
+                         elsif value[:evidence]
+                           'verified'
+                         else
+                           'source_reported'
+                         end
+      end
+      row
+    end
+    { comparison_mode: mode, product_families: families, presentation_rows: rows }
   end
 
   def comparison_row(template, products)
@@ -117,14 +153,14 @@ class ProductComparisonService
     result
   end
 
-  def success(products, rows)
+  def success(products, rows, presentation)
     {
       status: :ok,
       body: {
         products: products.map { |product| product.as_json(include_specs: true) },
         comparisons: rows.fetch(:comparisons),
         non_comparable: rows.fetch(:non_comparable)
-      }
+      }.merge(presentation)
     }
   end
 

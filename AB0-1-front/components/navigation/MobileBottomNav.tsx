@@ -98,6 +98,7 @@ export default function MobileBottomNav() {
   const handleComparisonClick = useCallback(() => {
     if (preferProducts && productComparison) {
       if (productCount >= 2) productComparison.setOpen(true);
+      else if (productCount === 1) productComparison.setDockMode('expanded');
       else router.push(publicNavigationPath('/products', routeLocale));
       return;
     }

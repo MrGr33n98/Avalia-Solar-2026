@@ -589,6 +589,8 @@ export interface FinancialInstitution {
 }
 
 export interface ProductSpecification {
+  product_type?: string;
+  value_unit?: string | null;
   key: string;
   label: string;
   type: string;
@@ -613,6 +615,7 @@ export interface ProductOfferSummary {
 export interface ProductCompanyRelationship {
   company_id: number;
   company_name: string;
+  company_logo_url?: string | null;
   company_slug: string;
   relationship_type: string;
   authorized: boolean;
@@ -686,7 +689,7 @@ export interface Product {
   price: number;
   brand_id?: number;
   brand_slug?: string;
-  brand?: { id: number; name: string; slug: string };
+  brand?: { id: number; name: string; slug: string; logo_url?: string | null; initials?: string; logo_alt?: string };
   company_id?: number;
   category_id?: number;
   status?: string;

@@ -18,5 +18,12 @@ export function formatProductSpecificationValue(value: unknown, locale: ProductL
       : labels.unknown;
   }
   if (typeof value === 'string') return value.trim() || labels.unknown;
+  if (Array.isArray(value) && value.length && value.every(item => typeof item === 'string' && item.trim())) return value.join(', ');
+  if (typeof value === 'object' && !Array.isArray(value) && 'min' in value && 'max' in value) {
+    const { min, max } = value;
+    if (typeof min === 'number' && typeof max === 'number' && Number.isFinite(min) && Number.isFinite(max) && min <= max) {
+      return formatProductSpecificationValue(min, locale) + ' – ' + formatProductSpecificationValue(max, locale);
+    }
+  }
   return labels.unknown;
 }
