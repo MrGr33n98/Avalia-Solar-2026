@@ -42,7 +42,7 @@ class ProductSpecificationEvidence < ApplicationRecord
 
   def safe_source_url
     uri = URI.parse(source_url.to_s)
-    errors.add(:source_url, 'must be a public HTTPS reference') unless uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
+    errors.add(:source_url, 'must be a public HTTPS reference') unless uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
   rescue URI::InvalidURIError
     errors.add(:source_url, 'is invalid')
   end
