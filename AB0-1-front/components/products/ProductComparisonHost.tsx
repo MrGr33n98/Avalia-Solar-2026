@@ -81,7 +81,7 @@ export default function ProductComparisonHost() {
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="compare-badge"]')?.closest('button, a'); if (target?.isConnected) { event.preventDefault(); target.focus(); } }}>
+        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="compare-badge"]')?.closest('button, a'); if (target instanceof HTMLElement && target.isConnected) { event.preventDefault(); target.focus(); } }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
           <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
