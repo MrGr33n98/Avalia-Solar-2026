@@ -149,6 +149,7 @@ jobs:
           NEXT_PUBLIC_GTM_ID: ""
           NEXT_PUBLIC_BETTER_AUTH_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
           NEXT_PUBLIC_GROUPS_ENABLED: ${{ vars.NEXT_PUBLIC_GROUPS_ENABLED || 'false' }}
+          NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1: ${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 || 'true' }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET || 'staging-placeholder-secret' }}
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY || 'staging-placeholder-key' }}
         run: npm run build
@@ -254,6 +255,7 @@ jobs:
             NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
             NEXT_PUBLIC_ENABLE_ANALYTICS=false
             NEXT_PUBLIC_GROUPS_ENABLED=${{ vars.NEXT_PUBLIC_GROUPS_ENABLED || 'false' }}
+            NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 || 'true' }}
             NEXT_PUBLIC_COMPANY_AI_STUDIO_ENABLED=${{ vars.NEXT_PUBLIC_COMPANY_AI_STUDIO_ENABLED || 'false' }}
             NEXT_PUBLIC_I18N_NAV_PREVIEW=${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_NAV_PREVIEW || 'false' }}
             NEXT_PUBLIC_I18N_CONTENT_PREVIEW=${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_CONTENT_PREVIEW || 'false' }}
