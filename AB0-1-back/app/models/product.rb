@@ -259,9 +259,11 @@ class Product < ApplicationRecord
       tmpl = spec.spec_template
       {
         key: tmpl.key,
+        product_type: tmpl.product_type,
         label: tmpl.label,
         type: tmpl.value_type,
         unit: tmpl.unit,
+        value_unit: spec.value_unit,
         filterable: tmpl.filterable,
         sortable: tmpl.sortable,
         comparable: tmpl.comparable,
