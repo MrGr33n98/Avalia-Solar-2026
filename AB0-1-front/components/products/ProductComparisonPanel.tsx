@@ -10,6 +10,8 @@ import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { SavedProductComparisons } from './SavedProductComparisons';
 import { openQuoteWizard } from '@/lib/quote-wizard';
 import { ProductAlternatives } from './ProductAlternatives';
+import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
+import { FavoriteButton } from '@/components/favorites/FavoriteButton';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const reasons: Record<ProductComparisonReason, string> = {
@@ -27,7 +29,7 @@ export function specificationGroup(key: string): string {
   if (/cable|connector|junction|ip_rating|diode/i.test(key)) return 'Conectividade e proteção';
   if (/voltage|tensao|corrente|voc|isc|vmp|imp|fuse/i.test(key)) return 'Características elétricas';
   if (/potencia|power|eficiencia|efficiency/i.test(key)) return 'Potência e eficiência';
-  if (/cell|celula|bifacial|tech/i.test(key)) return 'Tecnologia';
+  if (/cell|celula|bifacial|tech|tecnologia|tipo|fases/i.test(key)) return 'Tecnologia';
   return 'Outras especificações';
 }
 
@@ -139,14 +141,17 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
     <div className="min-w-0 space-y-3">
       <p className="text-xs text-slate-600">{t('{count} produtos selecionados · Dados técnicos sem ranking patrocinado.', { count: ids.length })}</p>
       {ids.length < 2 ? <p role="status">{t("Selecione pelo menos dois produtos.")}</p> : error ? <div role="alert">{t("Não foi possível carregar a comparação.")} <Button size="sm" onClick={() => setRetry(value => value + 1)}>{t("Tentar novamente")}</Button></div> : !data ? <p role="status">{t("Carregando comparação...")}</p> : <>
-        <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
-          {data.products.map(product => <div key={product.id} className="min-w-0 rounded-lg border border-slate-200 p-3">
-            <p className="text-xs text-slate-500">{product.brand?.name}</p>
-            <p className="break-words text-sm font-semibold">{product.name}</p>
+        <div className="max-w-full overflow-x-auto"><div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${data.products.length}, minmax(0, 1fr))`, minWidth: data.products.length > 2 ? data.products.length * 144 : undefined }}>
+          {data.products.map(product => <div key={product.id} className="relative min-w-0 rounded-xl border border-slate-200 p-2 sm:p-3">
+            <div className="flex items-center justify-end gap-1"><FavoriteButton favoritableType="Product" favoritableId={product.id} source="product_comparison" /></div>
+            <ProductThumbnail product={product} className="mx-auto mb-2 h-16 w-full sm:h-24" />
+            <ProductBrandIdentity brand={product.brand} />
+            <p className="mt-1 break-words text-[13px] font-semibold leading-[18px] sm:text-sm">{product.name}</p>
+            {product.sku && <p className="break-all text-[11px] text-slate-500">{product.sku}</p>}
             {product.slug && <Link className="text-xs text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link>}
             {onRemove && <Button size="sm" variant="ghost" onClick={() => onRemove(product.id)} aria-label={t('Remover {name}', { name: product.name })}>{t("Remover")}</Button>}
           </div>)}
-        </div>
+        </div></div>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('Modo de comparação')}>
           <Button size="sm" variant={!differences ? 'default' : 'outline'} aria-pressed={!differences} onClick={() => setDifferences(false)}>{t("Todos os critérios")}</Button>
           <Button size="sm" variant={differences ? 'default' : 'outline'} aria-pressed={differences} onClick={() => { setDifferences(true); trackProductComparison('comparison_differences_enabled', ids); }}>{t("Diferenças validadas")}</Button>
@@ -159,7 +164,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
         </label>
         {priority !== 'neutral' && <p className="text-xs text-slate-600">{t("Os critérios relevantes aparecem primeiro. Os dados e a comparabilidade não mudam.")}</p>}
         {data.non_comparable.length > 0 && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">{t("Valores informados sem evidência suficiente são apresentados apenas para consulta, sem conclusão de superioridade.")}</p>}
-        {groups.size === 0 && <p role="status" className="text-sm">{t("Nenhum critério disponível neste modo.")}</p>}
+        {groups.size === 0 && <p role="status" className="rounded-lg border bg-slate-50 p-3 text-sm">{t(differences ? 'Nenhuma diferença validada.' : 'Especificações técnicas ainda não informadas para esta seleção.')}</p>}
         {orderedGroups.map(([group, rows]) => <section key={group} className="rounded-lg border border-slate-200">
           <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm font-semibold" aria-expanded={openGroup === group} onClick={() => {
             const next = openGroup === group ? null : group;
@@ -206,6 +211,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
             </figure>;
           })}
         </section>)}
+        {!differences && <section className="rounded-lg border border-slate-200"><details><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">{t('Visão geral')}</summary><div className="grid gap-2 p-3" style={{ gridTemplateColumns: 'repeat(' + data.products.length + ', minmax(0, 1fr))' }}>{data.products.map(product => <div key={product.id} className="min-w-0 break-words text-xs"><p>{product.brand?.name || t('Não informado')}</p><p>{product.categories?.map(category => category.name).filter(Boolean).join(', ') || product.category?.name || t('Não informado')}</p></div>)}</div></details></section>}
         <ProductAlternatives products={data.products} selectedIds={ids} onAdd={onAdd} />
         {documentUrl && <section className="space-y-2 rounded-lg border p-3" aria-label={t('Visualizador de datasheet')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
