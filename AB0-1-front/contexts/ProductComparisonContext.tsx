@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
+import { localeFromPath, internationalHome } from '@/lib/i18n/routes';
 import { changeComparisonSelection, parseComparisonSelection, PRODUCT_COMPARISON_STORAGE_KEY, type ComparisonProduct } from '@/lib/products/comparison-selection';
 
 const ProductComparisonHost = dynamic(() => import('@/components/products/ProductComparisonHost'), { ssr: false, loading: () => null });
@@ -49,7 +50,9 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
   const clear = useCallback(() => { setItems([]); setOpenState(false); }, []);
   const setOpen = useCallback((next: boolean) => setOpenState(next && items.length >= 2), [items.length]);
   const value = useMemo(() => ({ items, ready, setSelected, remove, clear, open, setOpen }), [items, ready, setSelected, remove, clear, open, setOpen]);
-  const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(pathname || '') || pathname === '/';
+  const routeLocale = localeFromPath(pathname);
+  const path = routeLocale ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
+  const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(path || '') || path === '/';
   return <Context.Provider value={enabled ? value : null}>
     {children}
     {enabled && ready && publicSurface && items.length > 0 && <ProductComparisonHost />}
