@@ -48,5 +48,7 @@ export function orderDiscovery(anchor: Product, candidates: Product[]): Product[
 }
 
 export function comparisonGrid(count: number) {
-  return { gridTemplateColumns: '112px repeat(' + count + ', minmax(128px, 1fr))', minWidth: 112 + count * 128 };
+  const criterionWidth = count <= 2 ? 88 : 112;
+  const productWidth = count <= 2 ? 100 : 128;
+  return { gridTemplateColumns: criterionWidth + 'px repeat(' + count + ', minmax(' + productWidth + 'px, 1fr))', minWidth: criterionWidth + count * productWidth, criterionWidth };
 }
