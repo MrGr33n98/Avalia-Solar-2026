@@ -27,7 +27,7 @@ export function decodeTechnicalFilters(query: URLSearchParams): Record<string, P
   const ranges = new Map<string, { min?: number; max?: number }>();
   query.forEach((value, param) => {
     const match = /^specs\[([a-z0-9_]+)\]\[(min|max|eq|in)\](\[\])?$/.exec(param);
-    if (!match) return;
+    if (!match || ['__proto__', 'constructor', 'prototype'].includes(match[1])) return;
     const [, key, operator] = match;
     if (operator === 'in' && value && !Object.prototype.hasOwnProperty.call(result, key)) result[key] = value;
     if (operator === 'eq') {
