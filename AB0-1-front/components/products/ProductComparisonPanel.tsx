@@ -218,7 +218,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
             </table>
           </div>}
           {openGroup === group && rows.filter(row => row.key === 'power_warranty_milestones').flatMap(row => row.values).map(value => {
-            if (value.evidence?.status !== 'verified' || value.evidence.measurement_condition !== 'manufacturer_warranty') return null;
+            if (value.status === 'revoked' || value.status === 'conflicted' || value.evidence_state || value.evidence?.status !== 'verified' || value.evidence.measurement_condition !== 'manufacturer_warranty') return null;
             const points = warrantyMilestones(value.value);
             if (!points.length) return null;
             const name = data.products.find(product => product.id === value.product_id)?.name;
