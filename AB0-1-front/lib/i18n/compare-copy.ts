@@ -2,6 +2,16 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Capacidade e armazenamento": ["Capacity and storage","Capacidad y almacenamiento","Capacidade e armazenamento","容量与储能"],
+  "Critérios técnicos": ["Technical criteria","Criterios técnicos","Critérios técnicos","技术指标"],
+  "Origem das alternativas": ["Alternative source","Origen de alternativas","Origem das alternativas","备选来源"],
+  "Mesma categoria": ["Same category","Misma categoría","Mesma categoria","同类别"],
+  "Mesma marca": ["Same brand","Misma marca","Mesma marca","同品牌"],
+  "Outros produtos da mesma marca. A compatibilidade não foi confirmada.": ["Other products from the same brand. Compatibility has not been confirmed.","Otros productos de la misma marca. No se ha confirmado la compatibilidad.","Outros produtos da mesma marca. A compatibilidade não foi confirmada.","同品牌的其他产品，兼容性尚未确认。"],
+  "Atributos declarados em comum": ["Shared reported attributes","Atributos declarados en común","Atributos declarados em comum","共同申报属性"],
+  "Características principais": ["Key specifications","Características principales","Características principais","主要规格"],
+  "Imagem {count}": ["Image {count}","Imagen {count}","Imagem {count}","图片 {count}"],
+  "Produtos da mesma categoria, marca ou empresa. A compatibilidade não foi confirmada.": ["Products in the same category, brand or company. Compatibility has not been confirmed.","Productos de la misma categoría, marca o empresa. No se ha confirmado la compatibilidad.","Produtos da mesma categoria, marca ou empresa. A compatibilidade não foi confirmada.","同类别、品牌或企业的产品，兼容性尚未确认。"],
   "Empresas relacionadas": ["Related companies","Empresas relacionadas","Empresas relacionadas","关联企业"],
   "Nenhuma empresa relacionada informada.": ["No related companies listed.","No se han indicado empresas relacionadas.","Nenhuma empresa relacionada indicada.","暂无关联企业。"],
   "Minimizar": ["Minimize","Minimizar","Minimizar","最小化"],
