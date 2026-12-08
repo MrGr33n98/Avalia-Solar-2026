@@ -19,7 +19,7 @@ class ProductSpecification < ApplicationRecord
       value_boolean
     when 'enum', 'string'
       value_string
-    when 'range', 'json'
+    when 'range', 'multienum', 'json'
       value_json
     else
       return value_json unless value_json.nil?
@@ -41,7 +41,11 @@ class ProductSpecification < ApplicationRecord
       assign_enum_value(raw_value)
     when 'string'
       self.value_string = string_value(raw_value)
-    when 'range', 'json'
+    when 'range'
+      self.value_json = typed_range(raw_value)
+    when 'multienum'
+      self.value_json = typed_multienum(raw_value)
+    when 'json'
       self.value_json = raw_value
     else
       raise ArgumentError, "Tipo de especificação inválido para #{key}"
@@ -73,6 +77,29 @@ class ProductSpecification < ApplicationRecord
     number
   rescue ArgumentError, TypeError
     raise decimal_error
+  end
+
+  def typed_range(raw)
+    return nil if raw.nil?
+    raise ArgumentError, "Intervalo inválido para #{key}" unless raw.is_a?(Hash)
+    bounds = raw.stringify_keys
+    raise ArgumentError, "Intervalo inválido para #{key}" unless bounds.keys.sort == %w[max min]
+    lower = numeric_value(bounds['min'])
+    upper = numeric_value(bounds['max'])
+    raise ArgumentError, "Intervalo inválido para #{key}" unless lower && upper && lower <= upper
+
+    { 'min' => lower.to_s('F'), 'max' => upper.to_s('F') }
+  end
+
+  def typed_multienum(raw)
+    return nil if raw.nil?
+    allowed = Array(spec_template.enum_values)
+    unless raw.is_a?(Array) && raw.size.between?(1, 50) &&
+           raw.all? { |entry| entry.is_a?(String) && allowed.include?(entry) } && raw.uniq.size == raw.size
+      raise ArgumentError, "Multienum inválido para #{key}"
+    end
+
+    raw.sort
   end
 
   def assign_numeric_value(raw_value, integer: false)
