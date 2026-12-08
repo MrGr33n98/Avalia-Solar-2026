@@ -7,6 +7,7 @@ import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
 import ProductCard from '@/components/ProductCard';
+import { BannerSlot } from '@/components/banners/BannerSlot';
 import { ProductComparisonPanel } from '@/components/products/ProductComparisonPanel';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -539,11 +540,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       </div>}
       {comparisonEnabled && <Dialog open={comparisonOpen} onOpenChange={setComparisonOpen}>
         <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col overflow-y-auto p-3 sm:h-auto sm:max-h-[90dvh] sm:p-4" hideCloseButton>
+          {comparisonOpen && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={filters.category !== 'all' ? Number(filters.category) : undefined} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
             <div><DialogTitle>Comparar produtos</DialogTitle><DialogDescription>Consulte os critérios técnicos lado a lado.</DialogDescription></div>
             <Button variant="ghost" size="sm" onClick={() => setComparisonOpen(false)}>Fechar</Button>
           </div>
-          {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} categoryId={filters.category !== 'all' ? Number(filters.category) : undefined} />}
+          {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} />}
         </DialogContent>
       </Dialog>}
     </div>
