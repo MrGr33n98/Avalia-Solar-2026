@@ -80,10 +80,11 @@ export function specificationText(value: unknown): string {
   return 'Consultar ficha técnica';
 }
 
-export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }: {
+export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequestQuote }: {
   ids: number[];
   onRemove?: (id: number) => void;
   onAdd?: (product: Product) => void;
+  onReplace?: (id: number, product: Product) => void;
   onRequestQuote?: () => void;
 }) {
   const { t } = useCompareCopy();
@@ -125,7 +126,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
     groups.set(group, [...(groups.get(group) || []), row]);
   }
   const priorityGroup = priorities.find(item => item[0] === priority)?.[2];
-  const orderedGroups = Array.from(groups.entries()).sort(([a], [b]) => Number(b === priorityGroup) - Number(a === priorityGroup));
+  const orderedGroups = Array.from(groups.entries()).sort(([a], [b]) => Number(b.split(' · ')[0] === priorityGroup) - Number(a.split(' · ')[0] === priorityGroup));
   const sharePath = '/products/compare?ids=' + ids.join(',');
   const shareComparison = async () => {
     try {
@@ -213,7 +214,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
           })}
         </section>)}
         {!differences && <section className="rounded-lg border border-slate-200"><details><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">{t('Visão geral')}</summary><div className="grid gap-2 p-3" style={{ gridTemplateColumns: 'repeat(' + data.products.length + ', minmax(0, 1fr))' }}>{data.products.map(product => <div key={product.id} className="min-w-0 break-words text-xs"><p>{product.brand?.name || t('Não informado')}</p><p>{product.categories?.map(category => category.name).filter(Boolean).join(', ') || product.category?.name || t('Não informado')}</p></div>)}</div></details></section>}
-        <ProductAlternatives products={data.products} selectedIds={ids} onAdd={onAdd} />
+        <ProductAlternatives products={data.products} selectedIds={ids} onAdd={onAdd} onReplace={onReplace} />
         {documentUrl && <section className="space-y-2 rounded-lg border p-3" aria-label={t('Visualizador de datasheet')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Datasheet</h3>
@@ -240,7 +241,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
           })}
           <p className="text-xs text-slate-500">{t("Confirme disponibilidade e condições diretamente com o fornecedor.")}</p>
         </section>}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t bg-white/95 py-2 backdrop-blur-sm">
           {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={ids} />}
           <Button variant="outline" onClick={shareComparison}>{t("Compartilhar")}</Button>
           <Button asChild variant="outline"><Link href={sharePath}>{t("Comparação completa")}</Link></Button>
