@@ -41,8 +41,8 @@ module Api
       end
 
       def public_products
-        active = Product.active_status
-        active.where(company_id: nil).or(active.where(company_id: Company.active_status.select(:id)))
+        active = ::Product.active_status
+        active.where(company_id: nil).or(active.where(company_id: ::Company.active_status.select(:id)))
       end
 
       def payload(record, public_ids)
