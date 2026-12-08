@@ -28,3 +28,14 @@ Validate in staging before enabling. Do not activate flags or publish external d
 - [ ] Confirm deployed SHA, flags, inventory, staging and rollback before production.
 
 No external data imported, no migrations applied, no flags enabled, no production changes. Tests added but not executed by this connector session.
+
+
+## Specification pack (proposed)
+- [PRD](PRD.md) — objectives, scope, personas, waves, KPIs and release gates.
+- [Requirements](REQUIREMENTS.md) — RF-01–17 and RNF-01–12, acceptance criteria.
+- [User journeys](USER-JOURNEYS.md) — J01–J07, responsive UX and interaction states.
+- [Architecture and contracts](ARCHITECTURE-CONTRACTS.md) — DDD, logical schema, APIs, events, ingestion and rollout.
+- [TDD matrix](TDD-MATRIX.md) — T01–T33, test levels and evidence.
+- [Tasklist](TASKLIST.md) — 32 work items, dependency order, proposed owners, acceptance and tests.
+
+Documentation only; all future work remains pending until its evidence and approval are recorded. Proposed targets, entity names and contracts are not production measurements or implemented capabilities.
