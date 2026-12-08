@@ -236,9 +236,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           const current = specMap[key];
           if (current === undefined) return false;
 
-          if (Array.isArray(selected) && selected.length === 2 && typeof selected[0] === 'number') {
+          if (Array.isArray(selected) && selected.length === 2 && typeof selected[0] === 'number' && typeof selected[1] === 'number') {
             const numeric = typeof current === 'number' ? current : parseFloat(String(current ?? '0'));
             if (numeric < selected[0] || numeric > selected[1]) return false;
+          } else if (Array.isArray(selected)) {
+            if (!selected.some(value => Array.isArray(current) ? current.includes(value) : current === value)) return false;
           } else if (typeof selected === 'boolean') {
             if (!!current !== selected) return false;
           } else {
