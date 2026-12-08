@@ -589,6 +589,8 @@ export interface FinancialInstitution {
 }
 
 export interface ProductSpecification {
+  product_type?: string;
+  value_unit?: string | null;
   key: string;
   label: string;
   type: string;
