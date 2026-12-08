@@ -1,0 +1,57 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
+import { changeComparisonSelection, parseComparisonSelection, PRODUCT_COMPARISON_STORAGE_KEY, type ComparisonProduct } from '@/lib/products/comparison-selection';
+
+const ProductComparisonHost = dynamic(() => import('@/components/products/ProductComparisonHost'), { ssr: false, loading: () => null });
+
+type ComparisonState = {
+  items: ComparisonProduct[];
+  ready: boolean;
+  setSelected: (product: ComparisonProduct, checked: boolean) => void;
+  remove: (id: number) => void;
+  clear: () => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+};
+const Context = createContext<ComparisonState | null>(null);
+
+export function useProductComparison() {
+  return useContext(Context);
+}
+
+export function ProductComparisonProvider({ children, enabled = process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 === 'true' }: { children: ReactNode; enabled?: boolean }) {
+  const pathname = usePathname();
+  const [items, setItems] = useState<ComparisonProduct[]>([]);
+  const [ready, setReady] = useState(false);
+  const [open, setOpenState] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    try { setItems(parseComparisonSelection(sessionStorage.getItem(PRODUCT_COMPARISON_STORAGE_KEY))); } catch { /* storage can be unavailable */ }
+    setReady(true);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !ready) return;
+    try { sessionStorage.setItem(PRODUCT_COMPARISON_STORAGE_KEY, JSON.stringify(items)); } catch { /* in-memory selection remains available */ }
+  }, [enabled, ready, items]);
+
+  useEffect(() => { setOpenState(false); }, [pathname]);
+  useEffect(() => { if (items.length < 2) setOpenState(false); }, [items.length]);
+
+  const setSelected = useCallback((product: ComparisonProduct, checked: boolean) => {
+    setItems(previous => changeComparisonSelection(previous, product, checked));
+  }, []);
+  const remove = useCallback((id: number) => setItems(previous => previous.filter(item => item.id !== id)), []);
+  const clear = useCallback(() => { setItems([]); setOpenState(false); }, []);
+  const setOpen = useCallback((next: boolean) => setOpenState(next && items.length >= 2), [items.length]);
+  const value = useMemo(() => ({ items, ready, setSelected, remove, clear, open, setOpen }), [items, ready, setSelected, remove, clear, open, setOpen]);
+  const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(pathname || '') || pathname === '/';
+  return <Context.Provider value={enabled ? value : null}>
+    {children}
+    {enabled && ready && publicSurface && items.length > 0 && <ProductComparisonHost />}
+  </Context.Provider>;
+}
