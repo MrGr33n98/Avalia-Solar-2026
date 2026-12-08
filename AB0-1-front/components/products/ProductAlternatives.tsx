@@ -6,6 +6,7 @@ import type { Product } from '@/lib/api';
 import { productsApiSafe } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { orderDiscovery, technicalProximity } from '@/lib/products/decision-specs';
+import { FavoriteComparisonDiscovery } from './FavoriteComparisonDiscovery';
 import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
@@ -22,6 +23,7 @@ export function ProductAlternatives({ products, selectedIds, onAdd, onReplace }:
   onReplace?: (id: number, product: Product) => void;
 }) {
   const { t } = useCompareCopy();
+  const [showFavorites, setShowFavorites] = useState(false);
   const [anchorId, setAnchorId] = useState<number | null>(null);
   const [scope, setScope] = useState<'category' | 'brand'>('category');
   const [query, setQuery] = useState('');
@@ -37,6 +39,7 @@ export function ProductAlternatives({ products, selectedIds, onAdd, onReplace }:
     setResults([]);
     setError(false);
     setLoading(false);
+    if (showFavorites) return;
     if ((!category || !anchorId) && !brandId && !submittedQuery) return;
     if (scope === 'brand' && !brandId) return;
     let current = true;
@@ -49,9 +52,11 @@ export function ProductAlternatives({ products, selectedIds, onAdd, onReplace }:
     return () => { current = false; controller.abort(); };
     // The selected product IDs and category identify this discovery request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, brandId, scope, anchorId, key, submittedQuery]);
+  }, [category, brandId, scope, anchorId, key, submittedQuery, showFavorites]);
 
   return <section className="space-y-2 rounded-lg border border-slate-200 p-3">
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("Origem das alternativas")}><Button size="sm" variant={!showFavorites ? "default" : "outline"} aria-pressed={!showFavorites} onClick={() => setShowFavorites(false)}>{t("Catálogo")}</Button><Button size="sm" variant={showFavorites ? "default" : "outline"} aria-pressed={showFavorites} onClick={() => setShowFavorites(true)}>{t("Produtos favoritos")}</Button></div>
+    {showFavorites ? <FavoriteComparisonDiscovery products={products} selectedIds={selectedIds} onAdd={onAdd} onReplace={onReplace} /> : <>
     <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
       {t('Explorar alternativas')}
       <select className="min-h-11 min-w-0 max-w-full rounded border bg-white px-2 text-sm" value={anchorId ?? ''} onChange={event => { setScope('category'); setAnchorId(event.target.value ? Number(event.target.value) : null); }}>
@@ -71,5 +76,6 @@ export function ProductAlternatives({ products, selectedIds, onAdd, onReplace }:
         onReplace ? <label className="text-xs"><span className="sr-only">{t('Substituir produto')}</span><select aria-label={t('Substituir produto') + ': ' + product.name} value="" className="min-h-11 max-w-full rounded-lg border px-2 text-sm" onChange={event => { if (event.target.value) onReplace(Number(event.target.value), product); }}><option value="">{t('Substituir produto')}</option>{products.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : product.slug ? <Link className="text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link> : null}
     </div>)}
     {category && <Link className="text-xs text-blue-700 underline" href={'/products?category_id=' + category}>{t("Explorar categoria completa")}</Link>}
+    </>}
   </section>;
 }
