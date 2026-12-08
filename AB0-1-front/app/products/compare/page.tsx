@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { ProductComparisonPanel } from '@/components/products/ProductComparisonPanel';
+import { SavedProductComparisons } from '@/components/products/SavedProductComparisons';
 import {
   productsApiSafe,
   type ProductComparisonReason,
@@ -172,6 +173,7 @@ function PremiumCompareContent() {
         <Button asChild variant="outline" size="sm"><Link href="/products">Explorar produtos</Link></Button>
       </div>
       {ids ? <ProductComparisonPanel ids={ids} /> : <p role="status" className="text-sm">Selecione de dois a quatro produtos ativos no catálogo.</p>}
+      {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={[]} list />}
     </main>
   );
 }
