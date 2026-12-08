@@ -57,8 +57,8 @@ module ProductSpecifications
         end
         raise InvalidFilter, 'Invalid interval' if values['min'] && values['max'] && values['min'] > values['max']
         matches = StructuredValues.range_scope(matches)
-        matches = matches.where("(#{StructuredValues::RANGE_MAX}) >= ?", values['min']) if values.key?('min')
-        matches = matches.where("(#{StructuredValues::RANGE_MIN}) <= ?", values['max']) if values.key?('max')
+        matches = matches.where("(#{StructuredValues::RANGE_MAX}) >= :bound", bound: values['min']) if values.key?('min')
+        matches = matches.where("(#{StructuredValues::RANGE_MIN}) <= :bound", bound: values['max']) if values.key?('max')
         matches
       when 'multienum'
         raise InvalidFilter, 'Invalid categorical operator' unless expression.keys == ['in']
