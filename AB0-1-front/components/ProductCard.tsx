@@ -4,11 +4,12 @@ import Image from 'next/image';
 import { useProductImage } from '@/hooks/useProductImage';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Star, Info, ShieldCheck } from 'lucide-react';
+import { Star, ShieldCheck } from 'lucide-react';
 import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge';
 import { hasVerifiedProductCertification, hasVerifiedSupplier } from '@/lib/products/trust-badges';
 import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
+import { keySpecifications } from '@/lib/products/decision-specs';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { ProductBrandIdentity } from '@/components/products/ProductVisualIdentity';
 import { formatProductSpecificationValue } from '@/lib/product-specifications';
@@ -31,41 +32,25 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
   const brandContext = resolveBrandContext(product);
   const canRequestQuote = product.company ? canUsePaidConversion(product.company, 'quote') : false;
 
-  const [visible, setVisible] = useState(false);
-  const cardRef = React.useCallback(
-    (node: HTMLElement | null) => {
-      if (node !== null) {
-        const observer = new IntersectionObserver(
-          (entries) => {
-            if (entries[0].isIntersecting && !visible) {
-              setVisible(true);
-              track('product_impression', {
-                product_id: product.id,
-                product_name: product.name,
-                category: product.categories?.[0]?.name || product.category?.name,
-                company_id: product.company?.id,
-                company_name: product.company?.name,
-                ...brandContext,
-              });
-            }
-          },
-          { threshold: 0.5 }
-        );
-        observer.observe(node);
-      }
-    },
-    [product, visible, brandContext]
-  );
+  const observerRef = React.useRef<IntersectionObserver | null>(null);
+  const lastImpression = React.useRef<number | null>(null);
+  const cardRef = React.useCallback((node: HTMLElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    if (!node || typeof IntersectionObserver === 'undefined' || lastImpression.current === product.id) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5) || lastImpression.current === product.id) return;
+      lastImpression.current = product.id;
+      observer.disconnect();
+      track('product_impression', { product_id: product.id, category_id: product.category_id ?? product.category?.id, company_id: product.company?.id, ...brandContext });
+    }, { threshold: 0.5 });
+    observerRef.current = observer;
+    observer.observe(node);
+  }, [product, brandContext]);
+  React.useEffect(() => () => observerRef.current?.disconnect(), []);
 
   const priceValue = Number(product.price || 0);
   const priceAvailable = Number.isFinite(priceValue) && priceValue > 0 && product.price_mode !== 'hidden' && product.price_mode !== 'on_request';
-
-  const statusLabel =
-    product.status === 'active'
-      ? 'Disponível'
-      : product.status === 'disabled' || product.status === 'archived'
-        ? 'Indisponível'
-        : 'Sob Consulta';
 
   const { src: displayImage, direct: directImage, onError: handleImageError } = useProductImage(product);
 
@@ -111,32 +96,20 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
       image: displayImage || undefined,
       description: product.short_description || product.description || '',
       ...(product.brand?.name ? { brand: { '@type': 'Brand', name: product.brand.name } } : {}),
-      offers: {
-        '@type': 'Offer',
-        priceCurrency: 'BRL',
-        ...(priceAvailable ? { price: priceValue } : {}),
-        availability:
-          statusLabel === 'Disponível'
-            ? 'https://schema.org/InStock'
-            : 'https://schema.org/OutOfStock',
-        seller: {
-          '@type': 'Organization',
-          name: companyName,
-        },
-      },
+      ...(priceAvailable && product.price_mode !== 'starting_at' ? { offers: { '@type': 'Offer', priceCurrency: 'BRL', price: priceValue, ...(product.company?.name ? { seller: { '@type': 'Organization', name: product.company.name } } : {}) } } : {}),
     }),
-    [product, displayImage, priceValue, priceAvailable, statusLabel, companyName]
+    [product, displayImage, priceValue, priceAvailable]
   );
 
   if (layout === 'horizontal') {
     const specPills =
       product.specs && product.specs.length > 0
-        ? product.specs.slice(0, 4).map((spec, idx) => (
+        ? (compact ? keySpecifications(product).slice(0, 2) : product.specs.slice(0, 4)).map((spec, idx) => (
             <span
               key={idx}
               className="inline-flex items-center rounded-md bg-[#f1f5f9] px-2.5 py-1 text-xs font-bold text-[#475569] shadow-sm"
             >
-              {formatProductSpecificationValue(spec.value)}
+              {spec.label}: {formatProductSpecificationValue(spec.value)}{spec.value_unit ? ' ' + spec.value_unit : ''}
             </span>
           ))
         : null;
@@ -150,11 +123,11 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
         >
           <Card
             ref={cardRef}
-            className="w-full flex flex-col md:flex-row overflow-hidden border-slate-200/80 hover:border-blue-500/20 hover:shadow-lg transition-all duration-300 bg-white rounded-2xl relative"
+            className={cn("w-full overflow-hidden border-slate-200 bg-white relative", compact ? "grid grid-cols-[96px_minmax(0,1fr)] gap-0 rounded-xl md:flex md:flex-row" : "flex flex-col md:flex-row rounded-2xl hover:shadow-lg")}
           >
             {/* Left: Image Box */}
-            <div className="relative w-full md:w-64 bg-slate-50/50 flex items-center justify-center p-4 flex-shrink-0 border-r border-slate-100/60">
-              <Link href={friendlyUrl} className="block w-full h-44 relative min-h-[11rem]">
+            <div className={cn("relative flex shrink-0 items-center justify-center border-r border-slate-100 bg-slate-50/50", compact ? "w-full p-1 md:w-32" : "w-full p-4 md:w-64")}>
+              <Link href={friendlyUrl} className={cn("relative block w-full", compact ? "h-[108px] md:h-28" : "h-44 min-h-[11rem]")}>
                 <Image
                   src={displayImage || '/images/product-placeholder.svg'}
                   alt={product.name}
@@ -179,14 +152,14 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             </div>
 
             {/* Center: Info Box */}
-            <div className="flex-1 p-5 flex flex-col justify-center gap-3 relative pr-6">
+            <div className={cn("relative flex min-w-0 flex-1 flex-col justify-center", compact ? "gap-1 p-2 pr-12" : "gap-3 p-5 pr-6")}>
               <div className="space-y-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#2563eb] block">
+                <span className={cn("block text-blue-700", compact ? MARKETPLACE_UI.metadata : "text-xs font-semibold")}>
                   {categoryName}
                 </span>
 
                 <Link href={friendlyUrl} className="hover:text-blue-600 transition-colors block">
-                  <h2 itemProp="name" className="text-xl font-bold text-[#0f172a] leading-snug">
+                  <h2 itemProp="name" className={cn("text-slate-900", compact ? MARKETPLACE_UI.cardTitle + " line-clamp-2" : "text-xl font-semibold leading-snug")}>
                     {product.name}
                   </h2>
                 </Link>
@@ -197,18 +170,18 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                   {supplierBadge}
                 </div>
 
-                {product.short_description && (
+                {!compact && product.short_description && (
                   <p lang={product.translation?.translated_fields.includes('short_description') ? product.translation.requested_locale : undefined} className="text-xs text-slate-400 leading-relaxed line-clamp-2">
                     {product.short_description}
                   </p>
                 )}
 
-                {specPills && <div className="flex flex-wrap gap-2 pt-2">{specPills}</div>}
+                {specPills && <div className="flex flex-wrap gap-1 pt-1">{specPills}</div>}
               </div>
             </div>
 
             {/* Right: Price & CTA Box */}
-            <div className="w-full md:w-64 border-t md:border-t-0 md:border-l border-slate-100 p-5 bg-white flex flex-col justify-center items-end gap-3 text-right relative pr-6">
+            <div className={cn("relative border-slate-100 bg-white", compact ? "col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-t p-2 md:flex md:w-48 md:flex-col md:items-end md:border-l md:border-t-0" : "flex w-full flex-col items-end justify-center gap-3 border-t p-5 pr-6 text-right md:w-64 md:border-l md:border-t-0")}>
               {/* Rating positioned above price */}
               {ratingAvg !== undefined && ratingAvg !== null ? (
                 <div className="flex items-center gap-1 text-xs font-bold text-slate-700 w-full justify-end">
@@ -242,7 +215,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
               <div className="space-y-1 w-full mt-1">
                 {priceAvailable ? (
                   <>
-                    <div className="text-2xl font-black text-slate-900 leading-none">
+                    <div className={cn("text-slate-900", compact ? MARKETPLACE_UI.price : "text-2xl font-semibold leading-none")}>
                       {product.price_mode === 'starting_at' ? 'A partir de ' : ''}R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </div>
                   </>
@@ -256,7 +229,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
               <Button
                 asChild
                 variant="outline"
-                className="h-10 w-full rounded-lg border border-blue-600 bg-white text-xs font-bold text-blue-600 hover:bg-blue-50/50 hover:text-blue-700 hover:border-blue-700 transition-all shadow-sm"
+                className={cn("w-full rounded-lg border border-slate-200 bg-white text-xs font-semibold text-blue-700", compact ? "col-span-2 min-h-[44px]" : "h-10")}
               >
                 <Link
                   href={friendlyUrl}
@@ -275,19 +248,19 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             </div>
 
             {/* Favorite Icon (Coração) no topo direito do card */}
-            <div className="absolute right-4 top-4 z-10">
+            <div className={cn("absolute z-10", compact ? "right-1 top-1" : "right-4 top-4")}>
               <FavoriteButton
                 favoritableType="Product"
                 favoritableId={product.id}
                 source="product_card"
-                className="h-8 w-8 bg-white text-slate-400 shadow-sm hover:text-red-500"
+                className="h-[44px] w-[44px] bg-white text-slate-400 hover:text-red-500"
               />
             </div>
           </Card>
 
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson) }}
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson).replace(/</g, '\\u003c') }}
           />
         </article>
 
@@ -383,13 +356,6 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             <div className="flex min-w-0 items-center gap-1 text-[11px] font-semibold text-slate-500 mt-0.5">
               <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
               {supplierBadge}
-              {!compact && <button
-                type="button"
-                aria-label="Mais informações sobre a marca"
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <Info className="h-3 w-3" />
-              </button>}
             </div>
 
             {/* Price block */}
@@ -404,7 +370,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                   <div className="flex items-baseline gap-1">
                     <meta itemProp="priceCurrency" content="BRL" />
                     <span itemProp="price" className={cn("font-semibold text-slate-900 tabular-nums", compact ? MARKETPLACE_UI.price + " [overflow-wrap:anywhere]" : "text-lg font-black")}>
-                      R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      {product.price_mode === 'starting_at' ? 'A partir de ' : ''}R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                 </>
@@ -442,7 +408,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
 
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson).replace(/</g, '\\u003c') }}
         />
       </article>
 
