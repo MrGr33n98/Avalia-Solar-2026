@@ -14,6 +14,7 @@ import Image from 'next/image';
 import { useProductImage } from '@/hooks/useProductImage';
 import type { Product } from '@/lib/api';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
+import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 import { track } from '@/lib/analytics/lazy';
 import { canUsePaidConversion } from '@/lib/feature-access';
 
@@ -132,6 +133,7 @@ export function ProductQuickView({ product, open, onOpenChange }: ProductQuickVi
                 </div>
             </div>
 
+            <ProductComparisonToggle product={product} className="mt-3" />
             {/* Footer Actions */}
             <div className={canRequestQuote ? 'mt-8 grid grid-cols-2 gap-3' : 'mt-8'}>
                 <Button variant="outline" onClick={() => onOpenChange(false)}>
