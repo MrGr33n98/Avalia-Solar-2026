@@ -8,6 +8,7 @@ import { track } from '@/lib/analytics/lazy';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { SavedProductComparisons } from './SavedProductComparisons';
 import { openQuoteWizard } from '@/lib/quote-wizard';
+import { ProductAlternatives } from './ProductAlternatives';
 
 const reasons: Record<ProductComparisonReason, string> = {
   conditions_unverified: 'Condições de medição não comprovadas',
@@ -75,9 +76,10 @@ export function specificationText(value: unknown): string {
   return 'Consultar ficha técnica';
 }
 
-export function ProductComparisonPanel({ ids, onRemove, onRequestQuote }: {
+export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }: {
   ids: number[];
   onRemove?: (id: number) => void;
+  onAdd?: (id: number) => void;
   onRequestQuote?: () => void;
 }) {
   const [data, setData] = useState<ProductComparisonResponse | null>(null);
@@ -193,6 +195,7 @@ export function ProductComparisonPanel({ ids, onRemove, onRequestQuote }: {
             </figure>;
           })}
         </section>)}
+        <ProductAlternatives products={data.products} selectedIds={ids} onAdd={onAdd} />
         {documentUrl && <section className="space-y-2 rounded-lg border p-3" aria-label="Visualizador de datasheet">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Datasheet</h3>
