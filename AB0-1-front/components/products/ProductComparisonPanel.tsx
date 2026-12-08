@@ -238,7 +238,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
           <Button asChild variant="outline"><Link href={sharePath}>{t("Comparação completa")}</Link></Button>
           <Button onClick={() => { if (!showSuppliers) trackProductComparison('supplier_discovery_opened', ids); setShowSuppliers(value => !value); }} aria-expanded={showSuppliers}>{t("Encontrar fornecedores")}</Button>
         </div>
-        {shareFeedback && <p role="status" className="text-xs">{t(shareFeedback)}</p>
+        {shareFeedback && <p role="status" className="text-xs">{t(shareFeedback)}</p>}
       </>}
     </div>
   );
