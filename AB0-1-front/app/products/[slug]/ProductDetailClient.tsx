@@ -727,7 +727,7 @@ export default function ProductDetailClient({
             </section>
 
             <section className={cn(surfaceClass, 'p-4')}>
-              <div className="flex gap-2 overflow-x-auto border-b-[0.5px] border-[var(--color-border-tertiary)] pb-1">
+              <div className="sticky top-[var(--marketplace-header-height,64px)] z-20 flex gap-2 overflow-x-auto border-b-[0.5px] border-[var(--color-border-tertiary)] bg-[var(--color-background-primary)] pb-1">
                 {[
                   { id: 'description', label: labels.description },
                   { id: 'specifications', label: labels.specifications },
