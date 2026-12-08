@@ -118,10 +118,10 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, retry]);
   const groups = new Map<string, ProductComparisonResponse['comparisons']>();
-  for (const row of [...(data?.comparisons || []), ...(data?.non_comparable || [])]) {
+  for (const row of (data?.presentation_rows ?? [...(data?.comparisons || []), ...(data?.non_comparable || [])])) {
     // Unknown or unvalidated values must not be interpreted as differences.
     if (differences && (row.reason || new Set(row.values.map(v => JSON.stringify(v.value))).size < 2)) continue;
-    const group = specificationGroup(row.key);
+    const group = specificationGroup(row.key) + (data?.comparison_mode === 'heterogeneous' && row.family ? ' · ' + row.family : '');
     groups.set(group, [...(groups.get(group) || []), row]);
   }
   const priorityGroup = priorities.find(item => item[0] === priority)?.[2];
@@ -163,6 +163,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
           </select>
         </label>
         {priority !== 'neutral' && <p className="text-xs text-slate-600">{t("Os critérios relevantes aparecem primeiro. Os dados e a comparabilidade não mudam.")}</p>}
+        {data.comparison_mode && data.comparison_mode !== 'homogeneous' && <p className="rounded-lg bg-blue-50 p-2 text-xs text-slate-700">{t(data.comparison_mode === 'heterogeneous' ? 'Famílias técnicas diferentes: consulte os critérios aplicáveis a cada equipamento.' : 'Família técnica ainda não confirmada para todos os equipamentos.')}</p>}
         {data.non_comparable.length > 0 && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">{t("Valores informados sem evidência suficiente são apresentados apenas para consulta, sem conclusão de superioridade.")}</p>}
         {groups.size === 0 && <p role="status" className="rounded-lg border bg-slate-50 p-3 text-sm">{t(differences ? 'Nenhuma diferença validada.' : 'Especificações técnicas ainda não informadas para esta seleção.')}</p>}
         {orderedGroups.map(([group, rows]) => <section key={group} className="rounded-lg border border-slate-200">
@@ -170,11 +171,11 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
             const next = openGroup === group ? null : group;
             setOpenGroup(next);
             setExpandedAttribute(null);
-          }}><span>{t(group)} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
+          }}><span>{group.split(' · ').map(part => t(part)).join(' · ')} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
           {openGroup === group && <div className="max-w-full overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
-              <tbody>{rows.map((row, index) => <tr key={row.key + ':' + index} className="border-t">
+              <tbody>{rows.map((row, index) => <tr key={(row.family || '') + ':' + row.key + ':' + index} className="border-t">
                 <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === row.key} onClick={() => {
                     const next = expandedAttribute === row.key ? null : row.key;
                     setExpandedAttribute(next);
@@ -185,7 +186,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }:
                   const value = row.values.find(v => v.product_id === p.id);
                   const source = value?.evidence?.status === 'verified' ? approvedSource(value.evidence.source_url) : null;
                   return <td key={p.id} className="p-2 align-top">
-                    {value?.value === null || value?.value === undefined ? t('Não informado') : specificationText(value.value)}
+                    {value?.status === 'not_applicable' ? t('Não se aplica') : value?.value === null || value?.value === undefined ? t('Não informado') : specificationText(value.value)}
                     {source && <div className="mt-1 space-y-1 text-[11px]">
                       <a href={source.href} onClick={() => trackProductComparison('specification_source_opened', ids, { attribute_key: row.key })} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">{t("Fonte verificada")}</a>
                       {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => { setDocumentUrl(source.href); trackProductComparison('datasheet_opened', ids, { attribute_key: row.key }); }}>{t("Visualizar PDF")}</button>}
