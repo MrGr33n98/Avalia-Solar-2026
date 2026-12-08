@@ -135,7 +135,8 @@ export type ProductComparisonReason =
   | 'value_unknown';
 
 export interface ProductComparisonValue {
-  status?: 'not_applicable' | 'missing' | 'verified' | 'source_reported';
+  status?: 'not_applicable' | 'missing' | 'verified' | 'source_reported' | 'conflicted' | 'revoked';
+  evidence_state?: 'conflicted' | 'revoked';
   product_id: number;
   value: unknown;
   unit: string | null;
@@ -1219,7 +1220,7 @@ export const productsApiSafe = {
   compare: async (ids: number[]): Promise<ProductComparisonResponse> => {
     try {
       const url = `products/compare${buildQueryParams({ ids })}`;
-      return await fetchApiSafe<ProductComparisonResponse>(url);
+      return await fetchApiSafe<ProductComparisonResponse>(url, { noCache: true, cache: 'no-store' });
     } catch (error) {
       console.error('Error comparing products:', error);
       return { products: [], comparisons: [], non_comparable: [], error: 'comparison_unavailable' };
