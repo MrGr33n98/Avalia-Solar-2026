@@ -31,6 +31,8 @@ import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { keySpecifications, technicalProximity } from '@/lib/products/decision-specs';
+import { productImageCandidates, needsDirectProductImage } from '@/hooks/useProductImage';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { ProductBrandIdentity, ProductThumbnail } from '@/components/products/ProductVisualIdentity';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
@@ -410,10 +412,11 @@ export default function ProductDetailClient({
   );
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const galleryImages = useMemo(() => {
-    const allImages = [...(product.image_urls || []), product.image_url].filter(Boolean) as string[];
-    return Array.from(new Set(allImages));
-  }, [product.image_url, product.image_urls]);
+    return productImageCandidates(product);
+  }, [product.id, product.image_url, product.image_urls]);
   const [selectedImage, setSelectedImage] = useState<string | null>(galleryImages[0] || null);
+  const primarySpecs = keySpecifications(product);
+  const galleryTouchStart = useRef<number | null>(null);
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null);
 
   const priceValue = normalizePrice(product.price);
@@ -588,7 +591,7 @@ export default function ProductDetailClient({
               <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
                 <div className="space-y-4">
                   <div className="overflow-hidden rounded-[var(--border-radius-lg)] bg-[var(--color-background-secondary)]">
-                    <div className="relative h-[200px] w-full sm:h-[320px] lg:h-[360px]">
+                    <div className="relative h-[200px] w-full touch-pan-y sm:h-[320px] lg:h-[360px]" onTouchStart={event => { galleryTouchStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={event => { const start = galleryTouchStart.current; galleryTouchStart.current = null; const end = event.changedTouches[0]?.clientX; if (start === null || end === undefined || Math.abs(start - end) < 45 || galleryImages.length < 2) return; const index = Math.max(0, galleryImages.indexOf(selectedImage || "")); setSelectedImage(galleryImages[(index + (start > end ? 1 : -1) + galleryImages.length) % galleryImages.length]); }}>
                       <Image
                         src={selectedImage || '/images/product-placeholder.svg'}
                         alt={product.name}
@@ -596,6 +599,7 @@ export default function ProductDetailClient({
                         className="object-contain p-3 sm:p-6"
                         sizes="(max-width: 1024px) 100vw, 60vw"
                         onError={() => setSelectedImage('/images/product-placeholder.svg')}
+                        unoptimized={selectedImage ? needsDirectProductImage(selectedImage) : undefined}
                         priority
                       />
                     </div>
@@ -608,6 +612,8 @@ export default function ProductDetailClient({
                           key={`${image}-${index}`}
                           type="button"
                           onClick={() => setSelectedImage(image)}
+                          aria-pressed={selectedImage === image}
+                          aria-label={t("Imagem {count}", { count: index + 1 })}
                           className={cn(
                             'relative aspect-square overflow-hidden rounded-[var(--border-radius-md)] border-[0.5px] bg-[var(--color-background-secondary)]',
                             selectedImage === image
@@ -621,6 +627,7 @@ export default function ProductDetailClient({
                             fill
                             className="object-cover"
                             sizes="120px"
+                            unoptimized={needsDirectProductImage(image)}
                           />
                         </button>
                       ))}
@@ -669,6 +676,7 @@ export default function ProductDetailClient({
                     </div>
                     <ProductComparisonToggle product={product} />
                     {authorizedSuppliers.length > 0 && <a href="#product-suppliers" className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">{t('Encontrar fornecedores')}</a>}
+                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd></div>)}</dl>}
                     {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
@@ -705,7 +713,7 @@ export default function ProductDetailClient({
             </section>
 
             <section className={cn(surfaceClass, 'p-4')}>
-              <div className="flex flex-wrap gap-2 border-b-[0.5px] border-[var(--color-border-tertiary)] pb-3">
+              <div className="flex gap-2 overflow-x-auto border-b-[0.5px] border-[var(--color-border-tertiary)] pb-1">
                 {[
                   { id: 'description', label: labels.description },
                   { id: 'specifications', label: labels.specifications },
@@ -718,8 +726,9 @@ export default function ProductDetailClient({
                       key={tab.id}
                       type="button"
                       onClick={() => handleTabChange(tab.id as ProductTab)}
+                      aria-pressed={isSelected}
                       className={cn(
-                        'border-b-2 px-1 py-2 text-[13px] font-medium transition-colors',
+                        'min-h-[44px] shrink-0 border-b-2 px-2 text-[13px] font-medium transition-colors',
                         isSelected
                           ? 'border-[#f5a623] text-[var(--color-text-primary)]'
                           : 'border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
@@ -951,7 +960,7 @@ export default function ProductDetailClient({
                   </Link>
                 </div>
 
-                <p className="text-xs text-slate-500">{t("Produtos da mesma categoria ou empresa. A compatibilidade não foi confirmada.")}</p>
+                <p className="text-xs text-slate-500">{t("Produtos da mesma categoria, marca ou empresa. A compatibilidade não foi confirmada.")}</p>
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
                   {relatedProducts.map((item, index) => {
                     const itemPath = buildProductPath(item.id, item.name);
@@ -973,6 +982,7 @@ export default function ProductDetailClient({
                         <div className="flex min-w-0 flex-1 flex-col gap-2 p-2 sm:p-3">
                           <div className="min-w-0 flex-1 space-y-1">
                             <ProductBrandIdentity brand={item.brand} />
+                            {technicalProximity(product, item) !== null && <p className="text-[11px] text-slate-500">{t('Atributos declarados em comum')}</p>}
                             <Link href={itemPath} onClick={() => trackRelatedProduct(item.id, index)} className="block group">
                               <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--color-text-primary)] group-hover:text-blue-600 transition-colors">
                                 {item.name}
@@ -995,7 +1005,7 @@ export default function ProductDetailClient({
                   })}
                 </div>
               </section>
-            ) : null}
+            ) : <section className="rounded-xl border bg-white p-3"><p className="text-sm font-semibold">{labels.related}</p><p className="mt-1 text-xs text-slate-500">{t("Nenhum outro produto retornado nesta consulta.")}</p><Link className="mt-2 inline-flex min-h-[44px] items-center text-sm text-blue-700" href={"/products" + (categoryId ? "?category_id=" + categoryId : "")}>{t("Explorar produtos")}</Link></section>}
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
