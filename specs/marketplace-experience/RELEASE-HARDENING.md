@@ -71,3 +71,33 @@ North star: sessões elegíveis com decisão técnica qualificada / sessões ele
 
 ## 7. Execução e rollout
 Novo workflow Marketplace — deployed decision journey aceita origem HTTPS autorizada avaliasolar.com.br e dois caminhos reais distintos. Chromium gera screenshots/report; não envia orçamento real nem modifica favoritos. Unit tests marketplace-release-hardening.spec.ts e RSpec product_comparison_spec.rb integram gate de comparação. Workflow é manual, não comprova execução. Flags V3, painel, saves, RFQ e intent encaminhadas ao build, default off; ativação coordenada em staging. Não modificar cobrança, entitlements, dados de clientes, secrets ou produção neste PR.
+
+
+## 8. Continuação da execução — critérios de aceite por superfície
+PR #377: CI pós-merge e workflows CD concluídos com sucesso. A auditoria SEO pós-deploy falhou porque xml_locs incluía image:loc na lista de páginas canônicas; correção com regressão preserva validação de hosts canônicos e duplicatas. Nova execução ainda necessária. PR #378: corrigida expressão regular de rota no ProductsPageClient, que impedia compilação; nenhuma supressão de TypeScript. Category Quick Picker e MobileCompanyFiltersSheet usam claims de modal com proprietário, busca do seletor em 16 CSS px e alvo touch explícito. Busca de alternativas tem paginação, retry e distinção entre falha e vazio; garantia revogada/divergente não gera gráfico. Smoke ampliado para 320, 390, 768, 1024, 1440 px e verifica dock <=64 px, limites horizontais e separação da bottom nav. São mudanças de código, não aprovação de execução.
+
+### Filmografia operacional e estados
+| Cena | Entrada | Interação e saída | Estado alternativo | Critério mínimo |
+|---|---|---|---|---|
+| F01 descoberta | Home / Explorar | categoria com ícone -> busca | sem resultados, limpar | linha 48px, input 16px, confirmação transacional |
+| F02 catálogo | filtros aplicados | card -> PDP / comparação | imagem ausente, preço sob consulta | 2 colunas a partir de 360 quando couber; ações independentes |
+| F03 PDP | produto | swipe/zoom, tabs, specs -> alternativa | sem família/evidência/fornecedor | preservar retorno e unidade; não inferir fatos |
+| F04 seleção | checkbox | 1 item -> dock compacto -> recolher -> 2–4 itens | limite/undo | <=64px compacto; zero perda de seleção |
+| F05 decisão | comparar | matriz -> acordeão -> prioridade -> substituir | heterogêneo, não aplicável, sem dado | header/critério alinhados; scroll local |
+| F06 validação | atributo | fonte ou PDF -> voltar | revogado, bloqueio de viewer | não apresentar evidência inválida como verificada |
+| F07 alternativas | marca/categoria/favoritos | buscar, paginar, adicionar/substituir | erro/retry, 401, vazio | não confundir indisponibilidade com vazio |
+| F08 comercial | fornecedores reais | perfil -> RFQ -> retorno | sem fornecedor, erro, consentimento | somente envio persistido é conversão |
+| F09 retorno | fechar/minimizar | seleção e filtros mantidos | offline / refresh | nenhuma seleção perdida no escopo da sessão |
+
+### Gate de release mínimo
+1. CI aprovado para o head final, sem ignorar testes.
+2. Staging com flags compatíveis frontend/backend, dados autorizados e rollback comprovado.
+3. Evidência visual e funcional em cinco viewports e PWA instalado real. Smoke não altera favoritos nem envia RFQ; jornada privada requer fixture/staging autorizado.
+4. Verificação de acessibilidade, scroll, foco e ausência de sobreposição; contraste AA e teclado.
+5. Dados: cobertura de templates, relações e mídia medida; nenhuma compatibilidade ou estoque presumidos.
+6. Carga em ambiente representativo 50k, métricas reais e relatório RUM.
+7. Analytics: registry, dedup, consentimento e dashboards validados antes de ativar.
+8. Produção: SHA, flags, smoke e auditoria SEO aprovados. Não considerar o programa inteiro concluído apenas por merge ou CI.
+
+### Pendências fora das correções desta rodada
+Grafo de relações com proveniência, variantes canônicas, política por mercado, taxonomia completa, licença/importação, arte Ads específica, dados reais de fornecedores, testes autenticados de favoritos/salvos/RFQ, dashboard e deduplicação, benchmark 50k, certificação física iOS/Android. Manter flags de expansão off até homologação. Nenhuma mudança de billing, ranking ou dados produtivos.
