@@ -50,3 +50,26 @@ describe('CategoryCompaniesTable ações', () => {
     expect(screen.getByText('Projetos')).toBeInTheDocument();
   });
 });
+
+describe('CategoryCompaniesTable — neutral discovery', () => {
+  it('does not present list order as ranking in desktop or mobile', () => {
+    render(<CategoryCompaniesTable companies={[company(1, false), company(2, false)]} />);
+    expect(screen.queryByText(/^#(?:1|2)$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: '#' })).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/compare-/)).toHaveLength(4);
+    expect(screen.getAllByText('Sem avaliações')).toHaveLength(4);
+    const cards = screen.getAllByRole('article');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('Empresa 1');
+    expect(cards[1]).toHaveTextContent('Empresa 2');
+    for (const card of cards) {
+      expect(card.querySelector('.mt-4.flex-col-reverse')).toBeNull();
+    }
+  });
+  it('does not expose page offsets as ordinal labels with server pagination', () => {
+    render(<CategoryCompaniesTable companies={[company(1, false), company(2, false)]}
+      paginationMeta={{ current_page: 2, per_page: 18, total_items: 36, total_pages: 2 }} basePath="/categories/inversores-solares" />);
+    expect(screen.queryByText(/^#(?:19|20)$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Navegação da listagem' })).toBeInTheDocument();
+  });
+});

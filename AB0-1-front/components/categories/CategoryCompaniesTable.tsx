@@ -212,9 +212,6 @@ export default function CategoryCompaniesTable({
         <table className="w-full table-fixed border-collapse text-left text-sm text-slate-600">
           <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
             <tr>
-              <th scope="col" className="w-10 px-3 py-4 text-center">
-                #
-              </th>
 
               <th scope="col" className="w-[34%] px-4 py-4">
                 <div className="flex items-center gap-1">
@@ -287,8 +284,7 @@ export default function CategoryCompaniesTable({
           </thead>
 
           <tbody className="divide-y divide-slate-100 font-medium">
-            {paginatedCompanies.map((company, index) => {
-              const globalIndex = startIndex + index + 1;
+            {paginatedCompanies.map((company) => {
 
               const reviewCount =
                 company.rating_count || company.reviews_count || company.total_reviews || 0;
@@ -323,9 +319,6 @@ export default function CategoryCompaniesTable({
                   key={company.id}
                   className="group/row transition-colors duration-200 hover:bg-blue-50/25"
                 >
-                  {/* # Rank */}
-
-                  <td className="py-4 px-4 text-center font-bold text-slate-400">{globalIndex}</td>
 
                   {/* Logo + Name */}
 
@@ -750,11 +743,10 @@ export default function CategoryCompaniesTable({
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:hidden">
-        {paginatedCompanies.map((company, index) => (
+        {paginatedCompanies.map((company) => (
           <CategoryCompanyCard
             key={company.id}
             company={company}
-            position={startIndex + index + 1}
           />
         ))}
       </div>
@@ -890,7 +882,7 @@ export default function CategoryCompaniesTable({
   );
 }
 
-function CategoryCompanyCard({ company, position }: { company: Company; position: number }) {
+function CategoryCompanyCard({ company }: { company: Company }) {
   const reviewCount = company.rating_count || company.reviews_count || company.total_reviews || 0;
 
   const rating =
@@ -932,8 +924,6 @@ function CategoryCompanyCard({ company, position }: { company: Company; position
                 </Link>
                 {isVerified && <CompanyVerifiedBadge size="sm" />}
               </div>
-
-              <span className="shrink-0 text-[10px] font-semibold text-slate-400">#{position}</span>
 
               <span className="block truncate text-xs text-slate-500">{location}</span>
             </div>
@@ -980,6 +970,8 @@ function CategoryCompanyActions({
   mobile?: boolean;
 }) {
   const canRequestQuote = canUsePaidConversion(company, 'quote');
+
+  if (mobile && !canRequestQuote) return null;
 
   return (
     <div
