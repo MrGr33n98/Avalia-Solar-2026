@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
+import { trackProductSelection } from '@/lib/products/product-comparison-events';
 import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
 import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 import dynamic from 'next/dynamic';
@@ -46,10 +47,10 @@ export default function ProductComparisonHost() {
           <div className="flex shrink-0 -space-x-1" aria-hidden="true">
             {items.slice(0, 1).map(item => <ProductThumbnail key={item.id} product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className="h-9 w-9 border border-white" />)}
           </div>
-          <button type="button" className="flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded')}><span aria-live="polite" className="min-w-0">{items.length}/4</span><ChevronUp className="h-3 w-3 shrink-0" aria-hidden="true" /></button>
+          <button type="button" className="flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => { if (dockMode !== 'expanded') trackProductSelection('comparison_dock_expanded', ids); setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded'); }}><span aria-live="polite" className="min-w-0">{items.length}/4</span><ChevronUp className="h-3 w-3 shrink-0" aria-hidden="true" /></button>
           {items.length >= 2 ? <button ref={trigger} type="button" className="h-11 shrink-0 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white" onClick={() => setOpen(true)}>{t('Comparar')}</button> :
             <Link href={catalogHref} aria-label={t('Explorar produtos')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"><Plus className="h-4 w-4" aria-hidden="true" /></Link>}
-          <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => setDockMode('minimized')}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
+          <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => { trackProductSelection('comparison_dock_minimized', ids); setDockMode('minimized'); }}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
         </div>
         {dockMode === 'expanded' && <div className="mt-2 border-t pt-2">
           <div className="grid max-h-36 grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto">
@@ -71,7 +72,7 @@ export default function ProductComparisonHost() {
           <div><DialogTitle>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
           <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('Fechar')}</Button>
         </div>
-        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onReplace={(id, product) => replace(id, { id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined })} onRequestQuote={() => setOpen(false)} />}
+        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onReplace={(id, product) => { replace(id, { id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }); trackProductSelection('product_comparison_replaced', ids.map(existing => existing === id ? product.id : existing), product.id); }} onRequestQuote={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   </>;
