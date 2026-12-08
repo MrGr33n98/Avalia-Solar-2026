@@ -491,7 +491,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
                       if (!anchor || anchor.target === '_blank') return;
                       const href = new URL(anchor.href, window.location.href);
-                      if (href.origin !== window.location.origin || !/\\/products\\/[^/]+$/.test(href.pathname) || href.pathname.endsWith('/compare')) return;
+                      if (href.origin !== window.location.origin || !/\/products\/[^/]+$/.test(href.pathname) || href.pathname.endsWith('/compare')) return;
                       writeCatalogReturn({ href: window.location.pathname + window.location.search, productId: product.id, y: window.scrollY, view: viewMode, at: Date.now(), pending: true });
                     }}>
                       <ProductCard
