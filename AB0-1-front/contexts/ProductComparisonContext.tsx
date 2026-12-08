@@ -56,7 +56,7 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
   const remove = useCallback((id: number) => setItems(previous => previous.filter(item => item.id !== id)), []);
   const clear = useCallback(() => { setItems([]); setOpenState(false); setDockMode('minimized'); }, []);
   const setOpen = useCallback((next: boolean) => { setOpenState(next && items.length >= 2); if (!next) setDockMode('minimized'); }, [items.length]);
-  const value = useMemo(() => ({ items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, remove, clear, open, setOpen, dockMode]);
+  const value = useMemo(() => ({ items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode]);
   const routeLocale = localeFromPath(pathname);
   const path = routeLocale && pathname ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
   const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(path || '') || path === '/';
