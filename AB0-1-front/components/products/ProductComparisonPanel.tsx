@@ -7,6 +7,7 @@ import { productsApiSafe, type ProductComparisonResponse, type ProductComparison
 import { track } from '@/lib/analytics/lazy';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { SavedProductComparisons } from './SavedProductComparisons';
+import { openQuoteWizard } from '@/lib/quote-wizard';
 
 const reasons: Record<ProductComparisonReason, string> = {
   conditions_unverified: 'Condições de medição não comprovadas',
@@ -74,9 +75,10 @@ export function specificationText(value: unknown): string {
   return 'Consultar ficha técnica';
 }
 
-export function ProductComparisonPanel({ ids, onRemove }: {
+export function ProductComparisonPanel({ ids, onRemove, onRequestQuote }: {
   ids: number[];
   onRemove?: (id: number) => void;
+  onRequestQuote?: () => void;
 }) {
   const [data, setData] = useState<ProductComparisonResponse | null>(null);
   const [error, setError] = useState(false);
@@ -205,7 +207,14 @@ export function ProductComparisonPanel({ ids, onRemove }: {
             const suppliers = getAuthorizedProductSuppliers(product.company_relationships);
             return <div key={product.id} className="space-y-1">
               <h3 className="text-sm font-semibold">{product.name}</h3>
-              {suppliers.length ? suppliers.map(supplier => <Link key={supplier.company_id + ':' + supplier.relationship_type} className="block text-sm text-blue-700 underline" href={'/companies/' + encodeURIComponent(supplier.company_slug)}>{supplier.company_name}</Link>) : <p className="text-xs text-slate-500">Nenhum fornecedor autorizado informado.</p>}
+              {suppliers.length ? suppliers.map(supplier => <div key={supplier.company_id + ':' + supplier.relationship_type} className="flex flex-wrap items-center gap-2">
+                <Link className="block text-sm text-blue-700 underline" href={'/companies/' + encodeURIComponent(supplier.company_slug)}>{supplier.company_name}</Link>
+                {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_RFQ_V1 === 'true' && supplier.quote_available === true && <Button size="sm" variant="outline" onClick={() => {
+                  onRequestQuote?.();
+                  openQuoteWizard({ preferredCompanyId: supplier.company_id, categoryId: product.category_id,
+                    source: 'compare', decisionContext: { source: 'compare', view_mode: 'compare', product_ids: [product.id] } });
+                }}>Solicitar orçamento</Button>}
+              </div>) : <p className="text-xs text-slate-500">Nenhum fornecedor autorizado informado.</p>}
             </div>;
           })}
           <p className="text-xs text-slate-500">Confirme disponibilidade e condições diretamente com o fornecedor.</p>
