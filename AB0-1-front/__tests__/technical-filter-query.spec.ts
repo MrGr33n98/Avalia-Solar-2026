@@ -10,6 +10,12 @@ describe('technical filter query', () => {
     expect(decodeTechnicalFilters(query)).toEqual(input);
   });
 
+  it('preserves multienum options across URL serialization', () => {
+    const query = encodeTechnicalFilters({ cell_architectures: ['topcon', 'hjt'] });
+    expect(query.getAll('specs[cell_architectures][in][]')).toEqual(['hjt', 'topcon']);
+    expect(decodeTechnicalFilters(query)).toEqual({ cell_architectures: ['hjt', 'topcon'] });
+  });
+
   it('ignores invalid intervals and reserved keys', () => {
     const query = new URLSearchParams();
     query.set('specs[potencia_wp][min]', '700');
