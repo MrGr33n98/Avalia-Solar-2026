@@ -14,11 +14,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
 
 import { ComparisonSponsoredRecommendation } from '@/components/compare/ComparisonSponsoredRecommendation';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { Button } from '@/components/ui/button';
+import { useProductComparison } from '@/contexts/ProductComparisonContext';
+import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
+import { localeFromPath, internationalHome } from '@/lib/i18n/routes';
 import { useComparison } from '@/hooks/useComparison';
 import type { Company } from '@/lib/api';
 import { track } from '@/lib/analytics/lazy';
@@ -123,6 +126,13 @@ export default function ComparisonFloatingBar() {
     maxComparison,
   } = useComparison();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const products = useProductComparison();
+  const surface = useSyncExternalStore(CommunicationSurfaceManager.subscribe, () => CommunicationSurfaceManager.active, () => 'none' as const);
+  const routeLocale = localeFromPath(pathname);
+  const route = routeLocale && pathname ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
+  const productRoute = route === '/products' || route?.startsWith('/products/');
+  const productDockActive = Boolean(products?.items.length && (productRoute || products.dockMode !== 'minimized'));
+  useEffect(() => { if (isModalOpen) return CommunicationSurfaceManager.claim('comparison'); }, [isModalOpen]);
   const [dockState, setDockState] = useState<'expanded' | 'minimized' | 'hidden'>('minimized');
   const [isClosedByUser, setIsClosedByUser] = useState(false);
   const prevCountRef = useRef(count);
@@ -246,13 +256,13 @@ export default function ComparisonFloatingBar() {
     openComparisonDock();
   };
 
-  if (pathname === '/compare') {
+  if (route === '/compare') {
     return null;
   }
 
   return (
     <>
-      {!isMobileExperience && !isClosedByUser ? (
+      {!isMobileExperience && !isClosedByUser && !productDockActive && surface === 'none' && !isModalOpen ? (
         <AnimatePresence>
           {dockState === 'minimized' ? (
           <div 
