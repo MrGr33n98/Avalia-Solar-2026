@@ -31,6 +31,8 @@ import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { ProductBrandIdentity, ProductThumbnail } from '@/components/products/ProductVisualIdentity';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 import { cn } from '@/lib/utils';
 import { canUsePaidConversion } from '@/lib/feature-access';
@@ -217,7 +219,7 @@ function SidebarCard({
   children: ReactNode;
 }) {
   return (
-    <section className={cn(surfaceClass, 'p-4')}>
+    <section className={cn(surfaceClass, 'p-3 sm:p-4')}>
       <div className="mb-4">
         <p className="text-[15px] font-medium leading-[1.4] text-[var(--color-text-primary)]">{title}</p>
       </div>
@@ -398,6 +400,7 @@ export default function ProductDetailClient({
   const description = localizedFields?.description || product.description;
   const labels = PRODUCT_LABELS[process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' ? locale : 'pt-BR'];
   const searchParams = useSearchParams();
+  const { t } = useCompareCopy();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -413,7 +416,7 @@ export default function ProductDetailClient({
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null);
 
   const priceValue = normalizePrice(product.price);
-  const priceAvailable = priceValue > 0;
+  const priceAvailable = priceValue > 0 && product.price_mode !== 'hidden' && product.price_mode !== 'on_request';
   const companyPath = buildCompanyPath(
     company?.slug || product.company?.slug,
     company?.name || product.company?.name,
@@ -567,8 +570,8 @@ export default function ProductDetailClient({
         </div>
       )}
 
-      <div className="mx-auto max-w-[1280px] px-5 py-4 pb-24 lg:pb-4">
-        <div className="mb-4">
+      <div className="mx-auto max-w-[1280px] px-3 py-3 pb-24 sm:px-5 lg:pb-4">
+        <div className="mb-3 hidden lg:block">
           <Link
             href="/products"
             className="inline-flex items-center gap-2 text-[13px] text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
@@ -584,12 +587,12 @@ export default function ProductDetailClient({
               <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
                 <div className="space-y-4">
                   <div className="overflow-hidden rounded-[var(--border-radius-lg)] bg-[var(--color-background-secondary)]">
-                    <div className="relative aspect-[4/3] w-full">
+                    <div className="relative h-[200px] w-full sm:h-[320px] lg:h-[360px]">
                       <Image
                         src={selectedImage || '/images/product-placeholder.svg'}
                         alt={product.name}
                         fill
-                        className="object-contain p-6"
+                        className="object-contain p-3 sm:p-6"
                         sizes="(max-width: 1024px) 100vw, 60vw"
                         onError={() => setSelectedImage('/images/product-placeholder.svg')}
                         priority
@@ -627,7 +630,7 @@ export default function ProductDetailClient({
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <SemanticBadge tone={isActive ? 'success' : 'danger'}>
-                      {isActive ? 'Disponível' : 'Inativo'}
+                      {isActive ? t('Produto ativo no catálogo') : 'Inativo'}
                     </SemanticBadge>
                     {product.sku ? <span onCopy={onCopySku}><SemanticBadge>SKU {product.sku}</SemanticBadge></span> : null}
                     {product.categories && product.categories.length > 0 ? (
@@ -647,10 +650,11 @@ export default function ProductDetailClient({
                     ) : null}
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2">
+                    <ProductBrandIdentity brand={product.brand} />
                     <div className="flex items-start justify-between gap-3">
                       <h1
-                        className="flex-1 text-[20px] font-medium leading-[1.35] text-[var(--color-text-primary)]"
+                        className="flex-1 text-[20px] font-semibold leading-[1.3] sm:text-2xl text-[var(--color-text-primary)]"
                         onCopy={onCopyTitle}
                       >
                         {product.name}
@@ -676,7 +680,7 @@ export default function ProductDetailClient({
                     <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
                       <p className={hintClass}>{labels.manufacturer}</p>
                       <p className="mt-2 text-[15px] font-medium leading-[1.4] text-[var(--color-text-primary)]">
-                        {company?.name || product.company?.name || labels.unknown}
+                        {product.brand?.name || labels.unknown}
                       </p>
                     </div>
                   </div>
@@ -945,12 +949,11 @@ export default function ProductDetailClient({
                   </Link>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
                   {relatedProducts.map((item, index) => {
                     const itemPath = buildProductPath(item.id, item.name);
                     const itemPrice = normalizePrice(item.price);
-                    const itemPriceAvailable = itemPrice > 0;
-                    const itemImage = item.image_url || item.image_urls?.[0] || null;
+                    const itemPriceAvailable = itemPrice > 0 && item.price_mode !== 'hidden' && item.price_mode !== 'on_request';
 
                     return (
                       <div
@@ -960,26 +963,15 @@ export default function ProductDetailClient({
                         <Link 
                           href={itemPath}
                           onClick={() => trackRelatedProduct(item.id, index)}
-                          className="relative aspect-[4/3] bg-[var(--color-background-secondary)] block"
+                          className="relative block bg-[var(--color-background-secondary)]"
                         >
-                          {itemImage ? (
-                            <Image
-                              src={itemImage}
-                              alt={item.name}
-                              fill
-                              className="object-contain p-5"
-                              sizes="(max-width: 768px) 100vw, 33vw"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-xs font-medium text-[var(--color-text-tertiary)]">
-                              Imagem indisponível
-                            </div>
-                          )}
+                          <ProductThumbnail product={item} className="h-28 w-full sm:h-36" />
                         </Link>
-                        <div className="space-y-3 p-4 flex-1 flex flex-col">
-                          <div className="space-y-2 flex-1">
+                        <div className="flex min-w-0 flex-1 flex-col gap-2 p-2 sm:p-3">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <ProductBrandIdentity brand={item.brand} />
                             <Link href={itemPath} onClick={() => trackRelatedProduct(item.id, index)} className="block group">
-                              <p className="text-[15px] font-medium leading-[1.5] text-[var(--color-text-primary)] group-hover:text-blue-600 transition-colors">
+                              <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--color-text-primary)] group-hover:text-blue-600 transition-colors">
                                 {item.name}
                               </p>
                             </Link>
@@ -1032,7 +1024,7 @@ export default function ProductDetailClient({
               </div>
             </SidebarCard>
 
-            <SidebarCard title={labels.manufacturer}>
+            <SidebarCard title={t('Empresa associada ao produto')}>
               <div className="space-y-4">
                 <div className="flex items-start gap-3">
                   <AvatarBadge name={company?.name || product.company?.name} logoUrl={company?.logo_url} />
@@ -1071,7 +1063,7 @@ export default function ProductDetailClient({
                   <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
                     <p className={hintClass}>{labels.projects}</p>
                     <p className="mt-2 text-[15px] font-medium text-[var(--color-text-primary)]">
-                      {projects.length ? formatNumber(projects.length) : formatNumber(company?.reviews_count || 0)}
+                      {formatNumber(projects.length)}
                     </p>
                   </div>
                 </div>
