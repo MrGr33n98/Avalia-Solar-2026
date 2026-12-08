@@ -33,6 +33,7 @@ export default defineConfig({
       testMatch: /.*(?:dashboard|sales-crm|enterprise-ultra-pro-glass).*\.spec\.ts/,
       use: {
         ...devices['iPad Mini'],
+        defaultBrowserType: 'chromium',
       },
     },
     {
