@@ -6,6 +6,7 @@ import { ChevronRight, Package } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { FeaturedProduct } from "@/lib/api";
 import { getFullImageUrl } from "@/utils/image";
+import { ProductComparisonToggle } from "@/components/products/ProductComparisonToggle";
 
 interface FeaturedProductCardProps {
   product: FeaturedProduct;
@@ -30,6 +31,7 @@ export default function FeaturedProductCard({
         : null;
 
   return (
+    <div className="flex h-full min-w-0 flex-col">
     <Link
       href={productHref}
       className="group block h-full w-full min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
@@ -148,5 +150,7 @@ export default function FeaturedProductCard({
         </div>
       </Card>
     </Link>
+    <ProductComparisonToggle product={product} className="self-start" />
+    </div>
   );
 }
