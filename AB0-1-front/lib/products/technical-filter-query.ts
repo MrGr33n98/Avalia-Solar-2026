@@ -13,7 +13,7 @@ export function encodeTechnicalFilters(filters: Record<string, ProductSpecFilter
         query.set(prefix + '[min]', String(value[0]));
         query.set(prefix + '[max]', String(value[1]));
       } else if (value.every(item => typeof item === 'string')) {
-        Array.from(new Set(value)).sort().forEach(item => query.append(prefix + '[in][]', String(item)));
+        Array.from(new Set<string>(value.filter((item): item is string => typeof item === 'string'))).sort().forEach(item => query.append(prefix + '[in][]', item));
       }
     } else if (typeof value === 'boolean' || typeof value === 'number') {
       if (typeof value === 'boolean' || Number.isFinite(value)) query.set(prefix + '[eq]', String(value));
