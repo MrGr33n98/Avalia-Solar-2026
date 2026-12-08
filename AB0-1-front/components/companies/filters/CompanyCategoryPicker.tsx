@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useId } from 'react';
+import React, { useState, useMemo, useId, useEffect } from 'react';
 import { useCategoriesTree, CategoryTreeNode } from '@/hooks/useCategoriesTree';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Search, X, Loader2, ChevronDown, Grid2X2 } from 'lucide-react';
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { CategoryIcon } from '@/components/categories/CategoryIcon';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 
 const COPY = {
   'pt-BR': ['Categorias', 'Buscar categorias...', 'Buscar categorias', 'Limpar busca de categorias', 'Selecionar categoria', 'Carregando categorias...', 'Nenhuma categoria encontrada', 'Tente buscar por outro termo.', 'Limpar Seleção', 'Cancelar', 'Confirmar', 'selecionadas', 'Fechar categorias', 'Expandir', 'Recolher'],
@@ -210,4 +212,30 @@ export function CompanyCategoryPicker({
       </div>
     </div>
   );
+}
+
+
+// Mounted only while open: each opening starts from the applied filter snapshot.
+// Radix handles focus containment, Escape, outside dismissal and document scroll lock.
+export function CompanyCategoryQuickPicker({ selectedIds, onApply, onClose, returnFocus }: {
+  selectedIds: number[];
+  onApply: (ids: number[]) => void;
+  onClose: () => void;
+  returnFocus?: HTMLElement | null;
+}) {
+  const [draft, setDraft] = useState(() => [...selectedIds]);
+  const { locale } = useLocale();
+  const copy = COPY[locale as keyof typeof COPY] || COPY['pt-BR'];
+  useEffect(() => {
+    CommunicationSurfaceManager.open('filters_drawer');
+    return () => CommunicationSurfaceManager.close('filters_drawer');
+  }, []);
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent fallbackTitle={copy[0]} aria-describedby={undefined} hideCloseButton
+      overlayClassName="bg-black/60 backdrop-blur-none"
+      className="bottom-0 left-1/2 top-auto flex h-[min(80dvh,640px)] max-h-[80dvh] w-full max-w-lg -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none rounded-t-2xl border-0 p-0 sm:rounded-b-none"
+      onCloseAutoFocus={event => { if (returnFocus?.isConnected) { event.preventDefault(); returnFocus.focus(); } }}>
+      <CompanyCategoryPicker selectedIds={draft} onChange={setDraft} onCancel={onClose} onConfirm={() => onApply(draft)} />
+    </DialogContent>
+  </Dialog>;
 }
