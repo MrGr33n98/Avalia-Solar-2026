@@ -4,6 +4,7 @@ import { useConversionUi } from '@/components/i18n/useConversionUi';
 import { useWizardCopy } from '@/components/i18n/useWizardCopy';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
+import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -58,6 +59,7 @@ export default function QuoteWizardModal() {
   const { t } = useWizardCopy();
   const stepLabels: Record<number, string> = { 1: labels.solution, 2: labels.project, 3: labels.contact, 4: labels.review };
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (open) return CommunicationSurfaceManager.claim('quote_wizard'); }, [open]);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<WizardFormState>(INITIAL_WIZARD_FORM);
   const [leadId, setLeadId] = useState<number | null>(null);

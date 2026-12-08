@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { useMobileNavNotifications } from '@/hooks/useMobileNavNotifications';
 import { openComparisonModal } from '@/lib/floating-widget-events';
+import { CommunicationSurfaceManager, isBlockingMarketplaceSurface } from '@/lib/communication-surface-manager';
 import { cn } from '@/lib/utils';
 import { shouldHideMobileNav, MOBILE_NAV_HEIGHT } from './mobileNavTokens';
 
@@ -42,6 +43,7 @@ export default function MobileBottomNav() {
   const router = useRouter();
 
   const { count } = useComparison();
+  const activeSurface = React.useSyncExternalStore(CommunicationSurfaceManager.subscribe, () => CommunicationSurfaceManager.active, () => 'none' as const);
   const productComparison = useProductComparison();
   const { isAuthenticated } = useAuth();
   const { isKeyboardOpen } = useVirtualKeyboard();
@@ -62,7 +64,7 @@ export default function MobileBottomNav() {
   const productCount = productComparison?.items.length ?? 0;
   const productSurface = originalPath === '/products' || originalPath?.startsWith('/products/');
   const productDockSurface = originalPath === '/' || /^\/(products|companies|categories|search)(\/|$)/.test(originalPath || '');
-  const preferProducts = Boolean(productComparison && productDockSurface && (productSurface || (productCount > 0 && count === 0)));
+  const preferProducts = Boolean(productComparison && productDockSurface && (productSurface || (productCount > 0 && (count === 0 || productComparison.dockMode !== 'minimized'))));
   const comparisonCount = preferProducts ? productCount : count;
   const isHomeActive = originalPath === '/';
   const isCompareActive =
@@ -115,7 +117,7 @@ export default function MobileBottomNav() {
   }, [isAuthenticated, router, toggleChat]);
 
   // Ocultar em rotas específicas (dashboard, reviewer, chat, etc.)
-  if (shouldHideMobileNav(pathname)) {
+  if (shouldHideMobileNav(pathname) || isBlockingMarketplaceSurface(activeSurface)) {
     return null;
   }
 

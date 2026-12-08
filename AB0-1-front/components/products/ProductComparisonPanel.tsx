@@ -13,6 +13,7 @@ import { openQuoteWizard } from '@/lib/quote-wizard';
 import { ProductAlternatives } from './ProductAlternatives';
 import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { technicalAttributeHref } from '@/lib/products/technical-discovery';
 import { comparisonGrid } from '@/lib/products/decision-specs';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
@@ -130,7 +131,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
   const groups = new Map<string, ProductComparisonResponse['comparisons']>();
   for (const row of (data?.presentation_rows ?? [...(data?.comparisons || []), ...(data?.non_comparable || [])])) {
     // Unknown or unvalidated values must not be interpreted as differences.
-    if (differences && (row.reason || new Set(row.values.map(v => JSON.stringify(v.value))).size < 2)) continue;
+    if (differences && (row.reason || row.values.some(v => v.status === 'conflicted' || v.status === 'revoked' || v.evidence_state) || new Set(row.values.map(v => JSON.stringify(v.value))).size < 2)) continue;
     const group = specificationGroup(row.key) + (data?.comparison_mode === 'heterogeneous' && row.family ? ' · ' + row.family : '');
     groups.set(group, [...(groups.get(group) || []), row]);
   }
@@ -191,17 +192,22 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
             <table className={"w-full table-fixed border-collapse " + MARKETPLACE_UI.compact} style={{ minWidth: comparisonGrid(data.products.length).minWidth }}>
               <colgroup><col style={{ width: comparisonGrid(data.products.length).criterionWidth }} />{data.products.map(p => <col key={p.id} />)}</colgroup><thead className="sr-only"><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={(row.family || '') + ':' + row.key + ':' + index} className="border-t">
-                <th scope="row" className="sticky left-0 z-10 break-words bg-white p-2 text-left align-top font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === row.key} onClick={() => {
-                    const next = expandedAttribute === row.key ? null : row.key;
+                <th scope="row" className="sticky left-0 z-10 break-words bg-white p-2 text-left align-top font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === (row.family || '') + ':' + row.key} onClick={() => {
+                    const next = expandedAttribute === (row.family || '') + ':' + row.key ? null : (row.family || '') + ':' + row.key;
                     setExpandedAttribute(next);
                     if (next) trackProductComparison('product_specs_expanded', ids, { attribute_key: row.key });
                   }}>{row.label}{row.unit && ' (' + row.unit + ')'}</button>
-                  {expandedAttribute === row.key && <span className="block text-[11px] text-slate-500">{row.reason ? t(reasons[row.reason]) : t('Fonte verificada')}</span>}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{t(reasons[row.reason])}</span>}</th>
+                  {expandedAttribute === (row.family || '') + ':' + row.key && <span className="block text-[11px] text-slate-500">{row.reason ? t(reasons[row.reason]) : t('Fonte verificada')}</span>}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{t(reasons[row.reason])}</span>}</th>
                 {data.products.map(p => {
                   const value = row.values.find(v => v.product_id === p.id);
-                  const source = value?.evidence?.status === 'verified' ? approvedSource(value.evidence.source_url) : null;
+                  const blockedEvidence = value?.status === 'revoked' || value?.status === 'conflicted' || Boolean(value?.evidence_state);
+                  const source = !blockedEvidence && value?.evidence?.status === 'verified' ? approvedSource(value.evidence.source_url) : null;
+                  const spec = p.specs?.find(s => s.key === row.key && (!row.family || s.product_type === row.family));
+                  const discoveryHref = !blockedEvidence && spec ? technicalAttributeHref(spec, process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true', process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true') : null;
                   return <td key={p.id} className="break-words border-l p-2 align-top">
                     {value?.status === 'not_applicable' ? t('Não se aplica') : value?.value === null || value?.value === undefined ? t('Não informado') : specificationText(value.value)}
+                    {blockedEvidence && <p className="mt-1 text-[11px] font-medium text-amber-800">{t(value?.status === 'revoked' || value?.evidence_state === 'revoked' ? 'Evidência revogada' : 'Evidência divergente')}</p>}
+                    {discoveryHref && <Link className="flex min-h-[44px] items-center text-[11px] text-blue-700 underline" href={discoveryHref}>{t('Explorar este atributo')}</Link>}
                     {source && <div className="mt-1 space-y-1 text-[11px]">
                       <a href={source.href} onClick={() => trackProductComparison('specification_source_opened', ids, { attribute_key: row.key })} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">{t("Fonte verificada")}</a>
                       {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => { setDocumentUrl(source.href); trackProductComparison('datasheet_opened', ids, { attribute_key: row.key }); }}>{t("Visualizar PDF")}</button>}
@@ -212,7 +218,7 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
             </table>
           </div>}
           {openGroup === group && rows.filter(row => row.key === 'power_warranty_milestones').flatMap(row => row.values).map(value => {
-            if (value.evidence?.status !== 'verified' || value.evidence.measurement_condition !== 'manufacturer_warranty') return null;
+            if (value.status === 'revoked' || value.status === 'conflicted' || value.evidence_state || value.evidence?.status !== 'verified' || value.evidence.measurement_condition !== 'manufacturer_warranty') return null;
             const points = warrantyMilestones(value.value);
             if (!points.length) return null;
             const name = data.products.find(product => product.id === value.product_id)?.name;

@@ -88,8 +88,16 @@ def request_with_retry(url: str, timeout: int = 30) -> dict[str, Any]:
 
 
 def xml_locs(body: str) -> list[str]:
+    # Only canonical sitemap entries belong to the page-host/duplicate gate.
+    # image:loc and video:content_loc are separate resources, not page URLs.
     root = ET.fromstring(body)
-    return [element.text.strip() for element in root.iter() if element.tag.endswith("loc") and element.text]
+    namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    prefix = namespace if root.tag.startswith(namespace) else ""
+    entry = {prefix + "urlset": "url", prefix + "sitemapindex": "sitemap"}.get(root.tag)
+    if entry is None:
+        raise ET.ParseError("Unexpected sitemap root")
+    return [loc.text.strip() for item in root.findall(prefix + entry)
+            for loc in item.findall(prefix + "loc") if loc.text and loc.text.strip()]
 
 
 def xml_lastmods(body: str) -> list[str]:

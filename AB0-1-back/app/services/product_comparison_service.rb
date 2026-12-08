@@ -88,6 +88,8 @@ class ProductComparisonService
                            'not_applicable'
                          elsif value[:value].nil?
                            'missing'
+                         elsif value[:evidence_state]
+                           value[:evidence_state]
                          elsif value[:evidence]
                            'verified'
                          else
@@ -141,7 +143,12 @@ class ProductComparisonService
 
     fingerprint = ProductSpecificationEvidence.fingerprint(spec)
     records = spec.product_specification_evidences.select { |record| record.value_fingerprint == fingerprint }
-    return result if records.any? { |record| %w[conflicted revoked].include?(record.verification_status) || record.revoked_at.present? }
+    if records.any? { |record| record.verification_status == 'revoked' || record.revoked_at.present? }
+      return result.merge(evidence_state: 'revoked')
+    end
+    if records.any? { |record| record.verification_status == 'conflicted' }
+      return result.merge(evidence_state: 'conflicted')
+    end
 
     evidence = records.select(&:current_verified?).max_by(&:verified_at)
     if evidence

@@ -122,7 +122,7 @@ module Api
         products = favorites.select { |favorite| favorite.favoritable_type == 'Product' }.map(&:favoritable).compact
         ActiveRecord::Associations::Preloader.new(
           records: products,
-          associations: [:company, :categories, { images_attachments: :blob }]
+          associations: [:company, :categories, { brand: { logo_attachment: :blob }, images_attachments: :blob }]
         ).call if products.any?
       end
     end

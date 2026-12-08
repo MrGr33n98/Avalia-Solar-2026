@@ -59,5 +59,26 @@ class TestPostDeployAuditGsc(unittest.TestCase):
         self.assertEqual(result["search_analytics_28d"]["rows"][0]["impressions"], 400)
 
 
+class TestSitemapCanonicalLocations(unittest.TestCase):
+    def test_image_location_does_not_enter_canonical_host_gate(self) -> None:
+        xml = """<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+          xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+          <url><loc>https://www.avaliasolar.com.br/products/example</loc>
+          <image:image><image:loc>https://api.avaliasolar.com.br/image.jpeg</image:loc></image:image></url>
+          <url><loc>https://unexpected.example/product</loc></url>
+        </urlset>"""
+        self.assertEqual(post_deploy_audit.xml_locs(xml), [
+            "https://www.avaliasolar.com.br/products/example",
+            "https://unexpected.example/product",
+        ])
+
+    def test_sitemap_index_and_duplicate_locations_are_preserved(self) -> None:
+        xml = """<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <sitemap><loc>https://www.avaliasolar.com.br/a.xml</loc></sitemap>
+          <sitemap><loc>https://www.avaliasolar.com.br/a.xml</loc></sitemap>
+        </sitemapindex>"""
+        self.assertEqual(post_deploy_audit.xml_locs(xml), ["https://www.avaliasolar.com.br/a.xml"] * 2)
+
+
 if __name__ == "__main__":
     unittest.main()

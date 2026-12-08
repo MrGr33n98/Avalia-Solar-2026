@@ -1,0 +1,57 @@
+name: Marketplace — deployed decision journey
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: HTTPS origin of the deployed Avalia Solar environment
+        required: true
+        type: string
+      product_a:
+        description: First real public product path (/products/...)
+        required: true
+        type: string
+      product_b:
+        description: Second distinct real public product path (/products/...)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  deployed-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: AB0-1-front
+    env:
+      MARKETPLACE_SMOKE_URL: ${{ inputs.origin }}
+      MARKETPLACE_SMOKE_PRODUCT_A: ${{ inputs.product_a }}
+      MARKETPLACE_SMOKE_PRODUCT_B: ${{ inputs.product_b }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: AB0-1-front/package-lock.json
+      - name: Validate approved public target
+        run: |
+          node - <<'NODE'
+          const origin = new URL(process.env.MARKETPLACE_SMOKE_URL);
+          if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash ||
+              !(origin.hostname === 'avaliasolar.com.br' || origin.hostname.endsWith('.avaliasolar.com.br'))) throw Error('Expected approved Avalia Solar origin');
+          const paths = [process.env.MARKETPLACE_SMOKE_PRODUCT_A, process.env.MARKETPLACE_SMOKE_PRODUCT_B];
+          if (new Set(paths).size !== 2 || paths.some(path => !/^\/products\/[a-zA-Z0-9_-]+$/.test(path) || path === '/products/compare')) throw Error('Expected two distinct public product paths');
+          NODE
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run deployed journey (read-only public browsing)
+        run: npx playwright test tests/e2e/marketplace-product-decision-release.spec.ts --project=chromium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marketplace-deployed-evidence
+          path: |
+            AB0-1-front/playwright-report
+            AB0-1-front/test-results
+          retention-days: 14

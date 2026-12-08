@@ -73,6 +73,15 @@ RSpec.describe 'Api::V1::Products comparison', type: :request do
       expect(response).to have_http_status(:ok)
       expect(JSON.parse(response.body).fetch('comparisons')).to include(hash_including('key' => 'potencia_wp'))
 
+      evidence = specs.last.product_specification_evidences.first
+      evidence.update!(verification_status: 'revoked', revoked_at: Time.current)
+      get '/api/v1/products/compare', params: { ids: [first_product.id, second_product.id] }
+      revoked = JSON.parse(response.body)
+      expect(revoked.fetch('comparisons')).to be_empty
+      value = revoked.fetch('presentation_rows').find { |row| row['key'] == 'potencia_wp' }.fetch('values').last
+      expect(value['status']).to eq('revoked')
+      expect(value).not_to have_key('evidence')
+
       specs.last.update!(value_number: 520)
       get '/api/v1/products/compare', params: { ids: [first_product.id, second_product.id] }
       expect(JSON.parse(response.body).fetch('non_comparable')).to include(hash_including('key' => 'potencia_wp', 'reason' => 'conditions_unverified'))

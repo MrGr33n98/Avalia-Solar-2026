@@ -15,7 +15,7 @@ export function trackProductComparison(event: ComparisonEvent, ids: number[], co
   if (context.attribute_key && !/^[a-z0-9_]{1,100}$/.test(context.attribute_key)) return;
   if (context.priority && !['neutral', 'efficiency', 'power', 'warranty', 'dimensions', 'technology', 'capacity', 'electrical', 'connectivity', 'thermal'].includes(context.priority)) return;
   const eventId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined;
-  track(event, { product_ids: ids, surface: 'product_comparison', ...context, ...(eventId ? { event_id: eventId } : {}) });
+  track(event, { product_ids: ids, surface: 'product_comparison', ...context }, eventId ? { eventId } : {});
 }
 
 
@@ -26,5 +26,5 @@ export function trackProductSelection(event: SelectionEvent, ids: number[], prod
   if (productId !== undefined && (!Number.isSafeInteger(productId) || productId <= 0)) return;
   const eventId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined;
   track(event, { product_ids: ids, ...(productId !== undefined ? { product_id: productId } : {}),
-    surface: 'product_comparison', ...(eventId ? { event_id: eventId } : {}) });
+    surface: 'product_comparison' }, eventId ? { eventId } : {});
 }
