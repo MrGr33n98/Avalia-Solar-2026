@@ -64,7 +64,7 @@ export default function MobileBottomNav() {
   const productCount = productComparison?.items.length ?? 0;
   const productSurface = originalPath === '/products' || originalPath?.startsWith('/products/');
   const productDockSurface = originalPath === '/' || /^\/(products|companies|categories|search)(\/|$)/.test(originalPath || '');
-  const preferProducts = Boolean(productComparison && productDockSurface && (productSurface || (productCount > 0 && count === 0)));
+  const preferProducts = Boolean(productComparison && productDockSurface && (productSurface || (productCount > 0 && (count === 0 || productComparison.dockMode !== 'minimized'))));
   const comparisonCount = preferProducts ? productCount : count;
   const isHomeActive = originalPath === '/';
   const isCompareActive =
