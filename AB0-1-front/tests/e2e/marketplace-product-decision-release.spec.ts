@@ -14,8 +14,9 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       await page.goto(new URL(first!, origin!).href);
       const a = page.getByRole('checkbox', { name: /Adicionar .*|Add .*|Comparar .*/i }).first();
       await expect(a).toBeEnabled();
-      await a.check();
+      await a.locator('xpath=..').click();
       await expect(a).toBeChecked();
+      await page.screenshot({ path: test.info().outputPath('first-selection.png') });
       const dock = page.getByTestId('product-comparison-dock');
       await expect(dock).toHaveAttribute('data-dock-mode', 'compact');
       const bounds = await dock.boundingBox();
@@ -25,13 +26,16 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       await page.goto(new URL(second!, origin!).href);
       const b = page.getByRole('checkbox', { name: /Adicionar .*|Add .*|Comparar .*/i }).first();
       await expect(b).toBeEnabled();
-      await b.check();
+      await b.locator('xpath=..').click();
       await dock.getByRole('button', { name: 'Comparar', exact: true }).click();
       const modal = page.getByRole('dialog');
       await expect(modal).toBeVisible();
       await expect(modal.getByRole('heading', { name: 'Comparar produtos' })).toBeVisible();
       await expect(modal.getByText('Visão geral', { exact: true })).toBeVisible();
       await expect(modal.getByRole('button', { name: 'Diferenças validadas' })).toBeVisible();
+      await expect(modal.getByTestId('comparison-matrix')).toBeVisible();
+      if (viewport.width < 768) await expect(page.getByTestId('mobile-nav-compare')).not.toBeVisible();
+      await page.screenshot({ path: test.info().outputPath('comparison-modal.png') });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       await modal.getByRole('button', { name: 'Fechar', exact: true }).click();
       await page.reload();
