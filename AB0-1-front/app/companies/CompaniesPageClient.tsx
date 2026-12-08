@@ -55,7 +55,7 @@ const MobileCompanyFiltersSheet = dynamic(
   { ssr: false }
 );
 import { useCompanyGeolocation } from '@/hooks/useCompanyGeolocation';
-import { CompanyCategoryPicker } from '@/components/companies/filters/CompanyCategoryPicker';
+import { CompanyCategoryQuickPicker } from '@/components/companies/filters/CompanyCategoryPicker';
 import { useCategoriesTree } from '@/hooks/useCategoriesTree';
 import {
   buildCompaniesCategoriesPath,
@@ -193,6 +193,7 @@ export function CompaniesContent({
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const { detectingGps: detectingLocation, gpsError, getCoordinates } = useCompanyGeolocation();
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
+  const categoryPickerTrigger = useRef<HTMLElement | null>(null);
   const { comparisonList, toggleComparison, canAddMore, isInComparison } = useComparison();
 
   const PAGE_SIZE = 12;
@@ -1064,7 +1065,10 @@ export function CompaniesContent({
                   filters={filters}
                   onOpenFilters={() => setIsFiltersOpen(true)}
                   onOpenLocation={handleNearMe}
-                  onOpenCategory={() => setIsCategoryPickerOpen(true)}
+                  onOpenCategory={() => {
+                    categoryPickerTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                    setIsCategoryPickerOpen(true);
+                  }}
                   onToggleVerified={handleToggleVerified}
                   categoryLabel={categoryLabel}
                   locationLabel={locationLabel}
@@ -1086,29 +1090,13 @@ export function CompaniesContent({
               </div>
 
               {isCategoryPickerOpen && (
-                <div
-                  className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/60 p-0 md:hidden"
-                  role="presentation"
-                  onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) setIsCategoryPickerOpen(false);
+                <CompanyCategoryQuickPicker selectedIds={filters.category_ids}
+                  returnFocus={categoryPickerTrigger.current}
+                  onApply={category_ids => {
+                    handleApplyFilters({ ...filters, category_ids, page: 1 });
+                    setIsCategoryPickerOpen(false);
                   }}
-                >
-                  <div
-                    className="w-full max-w-lg max-h-[80dvh]"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Selecionar categorias"
-                  >
-                    <CompanyCategoryPicker
-                      selectedIds={filters.category_ids}
-                      onChange={(category_ids) => {
-                        handleApplyFilters({ ...filters, category_ids, page: 1 });
-                        setIsCategoryPickerOpen(false);
-                      }}
-                      onClose={() => setIsCategoryPickerOpen(false)}
-                    />
-                  </div>
-                </div>
+                  onClose={() => setIsCategoryPickerOpen(false)} />
               )}
 
               {/* Desktop quick filters */}

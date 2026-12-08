@@ -56,6 +56,8 @@ export default function MobileCompanyFiltersSheet({
   const requestVersionRef = useRef(0);
   const countAbortRef = useRef<AbortController | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const categorySubviewRef = useRef<HTMLDivElement>(null);
+  const categoryTriggerRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
@@ -126,18 +128,27 @@ export default function MobileCompanyFiltersSheet({
     onClose();
   };
 
+  useEffect(() => {
+    if (!open || !isCategoryPickerOpen) return;
+    categorySubviewRef.current?.querySelector<HTMLElement>('button')?.focus();
+    return () => { if (categoryTriggerRef.current?.isConnected) categoryTriggerRef.current.focus(); };
+  }, [open, isCategoryPickerOpen]);
+
   // Keyboard Escape listener & Focus trap
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (isCategoryPickerOpen) {
+          setDraftCategoryIds(draftFilters.category_ids);
           setIsCategoryPickerOpen(false);
         } else {
           handleCancel();
         }
       } else if (e.key === 'Tab' && sheetRef.current) {
-        const focusable = sheetRef.current.querySelectorAll<HTMLElement>(
+        const focusRoot = isCategoryPickerOpen ? categorySubviewRef.current : sheetRef.current;
+        if (!focusRoot) return;
+        const focusable = focusRoot.querySelectorAll<HTMLElement>(
           'button:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         if (!focusable.length) return;
@@ -155,7 +166,7 @@ export default function MobileCompanyFiltersSheet({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isCategoryPickerOpen, filters]);
+  }, [open, isCategoryPickerOpen, filters, draftFilters.category_ids]);
 
   const wasOpenRef = useRef(false);
 
@@ -541,7 +552,11 @@ export default function MobileCompanyFiltersSheet({
             </h3>
             <button
               type="button"
-              onClick={() => setIsCategoryPickerOpen(true)}
+              ref={categoryTriggerRef}
+              onClick={() => {
+                 setDraftCategoryIds([...draftFilters.category_ids]);
+                 setIsCategoryPickerOpen(true);
+               }}
               className={cn(
                 'flex h-9 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
                 draftFilters.category_ids.length > 0
@@ -701,6 +716,7 @@ export default function MobileCompanyFiltersSheet({
         {/* Subvisão interna de Categorias (restringida à largura do drawer) */}
         {isCategoryPickerOpen && (
           <div
+            ref={categorySubviewRef}
             className="absolute inset-0 z-30 flex flex-col overflow-hidden rounded-l-2xl bg-white"
             role="dialog"
             aria-modal="true"
