@@ -3,16 +3,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
   Maximize2,
   Share2,
   Store,
-  X,
 } from 'lucide-react';
-import { buildProductPath } from '@/lib/slug';
 import type { Product } from '@/lib/api';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -26,11 +22,10 @@ import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { SavedProductComparisons } from './SavedProductComparisons';
 import { openQuoteWizard } from '@/lib/quote-wizard';
 import { ProductAlternatives } from './ProductAlternatives';
-import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
-import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { ProductBrandIdentity } from './ProductVisualIdentity';
+import { ProductComparisonCard } from '@/components/compare/modal/ProductComparisonCard';
 import { technicalAttributeHref } from '@/lib/products/technical-discovery';
 import { comparisonGrid } from '@/lib/products/decision-specs';
-import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const reasons: Record<ProductComparisonReason, string> = {
@@ -135,20 +130,6 @@ export function specificationText(value: unknown): string {
   return 'Consultar ficha técnica';
 }
 
-function formatPriceBRL(price: unknown): string | null {
-  const numeric = typeof price === 'number' ? price : typeof price === 'string' ? Number(price) : NaN;
-  if (!Number.isFinite(numeric) || numeric <= 0) return null;
-  try {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      maximumFractionDigits: 0,
-    }).format(numeric);
-  } catch {
-    return null;
-  }
-}
-
 function primaryCategoryLabel(product: Product): string | null {
   return product.categories?.[0]?.name || product.category?.name || null;
 }
@@ -203,7 +184,12 @@ export function ProductComparisonPanel({
         if (response.error) setError(true);
         else {
           setData(response);
-          trackProductComparison('product_compared', ids);
+          trackProductComparison('product_compared', ids, {
+            comparison_mode: response.comparison_mode,
+          });
+          trackProductComparison('comparison_modal_viewed', ids, {
+            comparison_mode: response.comparison_mode,
+          });
         }
       })
       .catch(() => {
@@ -460,116 +446,17 @@ export function ProductComparisonPanel({
                     {t('Critério')}
                   </div>
                 )}
-                {data.products.map(product => {
-                  const formattedPrice = formatPriceBRL(product.price);
-                  const coverage = coverageByProduct.get(product.id);
-                  return (
-                    <div
-                      key={product.id}
-                      className={
-                        'flex min-w-0 flex-col justify-between p-2.5 sm:p-3 ' +
-                        (hasCriteria ? 'border-l border-slate-200/80' : '')
-                      }
-                    >
-                      <div>
-                        {/* Reserved top action bar: ZERO overlap with thumbnail (G05, G07, G17) */}
-                        <div className="mb-1 flex items-center justify-end -mr-1.5 -mt-1">
-                          <FavoriteButton
-                            favoritableType="Product"
-                            favoritableId={product.id}
-                            source="product_comparison"
-                            className="h-[44px] w-[44px] text-slate-500"
-                          />
-                          {onReplace && (
-                            <button
-                              type="button"
-                              onClick={() => handleQuickReplace(product.id)}
-                              aria-label={t('Substituir {name}', { name: product.name })}
-                              title={t('Substituir')}
-                              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                            >
-                              <ArrowLeftRight className="h-[18px] w-[18px]" aria-hidden="true" />
-                            </button>
-                          )}
-                          {onRemove && (
-                            <button
-                              type="button"
-                              onClick={() => onRemove(product.id)}
-                              aria-label={t('Remover {name}', { name: product.name })}
-                              title={t('Remover')}
-                              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                            >
-                              <X className="h-[18px] w-[18px]" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Proportional thumbnail (G06) */}
-                        <ProductThumbnail
-                          product={product}
-                          className="mx-auto mb-2 h-[64px] w-[64px] sm:h-[84px] sm:w-[84px]"
-                        />
-
-                        {/* Brand identity with fallback (G04) */}
-                        <ProductBrandIdentity
-                          brand={product.brand}
-                          fallbackName={product.company?.name}
-                          showFallback
-                        />
-
-                        {/* Product title & SKU (G08) */}
-                        <p
-                          title={product.name}
-                          className="mt-1 line-clamp-2 break-words text-[13px] font-semibold leading-[18px] text-slate-950 sm:text-[14px] sm:leading-[20px]"
-                        >
-                          {product.name}
-                        </p>
-                        {product.sku && (
-                          <p
-                            title={product.sku}
-                            className="mt-0.5 truncate text-[11px] leading-[16px] text-slate-500"
-                          >
-                            {product.sku}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="mt-2 space-y-1.5">
-                        {formattedPrice && (
-                          <p className={MARKETPLACE_UI.price + ' text-slate-950'}>
-                            {formattedPrice}
-                          </p>
-                        )}
-
-                        {/* Technical coverage micro-indicator (G19) */}
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span
-                            className={
-                              'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ' +
-                              (coverage && coverage.reported > 0
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-slate-100 text-slate-500')
-                            }
-                          >
-                            {coverage && coverage.total > 0
-                              ? t('{reported}/{total} specs', {
-                                  reported: coverage.reported,
-                                  total: coverage.total,
-                                })
-                              : t('0 specs')}
-                          </span>
-                          <Link
-                            className="inline-flex items-center gap-0.5 text-[12px] font-medium text-blue-700 hover:underline"
-                            href={buildProductPath(product.id, product.name)}
-                          >
-                            <span>{t('Ver produto')}</span>
-                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                {data.products.map(product => (
+                  <ProductComparisonCard
+                    key={product.id}
+                    product={product}
+                    hasCriteria={hasCriteria}
+                    coverage={coverageByProduct.get(product.id)}
+                    onReplace={onReplace ? handleQuickReplace : undefined}
+                    onRemove={onRemove}
+                    t={t}
+                  />
+                ))}
               </div>
 
               {/* Technical Criteria Accordions */}
@@ -583,6 +470,11 @@ export function ProductComparisonPanel({
                       const next = openGroup === group ? null : group;
                       setOpenGroup(next);
                       setExpandedAttribute(null);
+                      if (next) {
+                        trackProductComparison('comparison_group_expanded', ids, {
+                          attribute_group: group,
+                        });
+                      }
                     }}
                   >
                     <span className="truncate">
@@ -931,6 +823,9 @@ export function ProductComparisonPanel({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => {
+                                  trackProductComparison('comparison_rfq_started', ids, {
+                                    source: 'comparison_modal',
+                                  });
                                   onRequestQuote?.();
                                   openQuoteWizard({
                                     preferredCompanyId: supplier.company_id,
@@ -1000,6 +895,7 @@ export function ProductComparisonPanel({
         </button>
         <Link
           href={sharePath}
+          onClick={() => trackProductComparison('comparison_full_page_clicked', ids)}
           aria-label={t('Comparação completa')}
           title={t('Comparação completa')}
           className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:w-auto sm:gap-1.5 sm:px-3"
@@ -1019,10 +915,10 @@ export function ProductComparisonPanel({
         }}
         aria-expanded={showSuppliers}
         className={
-          'inline-flex h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
+          'inline-flex h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
           (showSuppliers
-            ? 'border-slate-900 bg-slate-900 text-white'
-            : 'border-slate-300 bg-slate-50 text-slate-900 hover:bg-slate-100')
+            ? 'bg-slate-900 text-white hover:bg-slate-800'
+            : 'bg-blue-600 text-white shadow-[0_6px_16px_-4px_rgba(37,99,235,0.4)] hover:bg-blue-700')
         }
       >
         <Store className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
