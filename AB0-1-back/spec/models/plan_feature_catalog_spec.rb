@@ -43,5 +43,20 @@ RSpec.describe PlanFeatureCatalog do
 
       expect(tier).to eq('pro')
     end
+
+    it 'infers founding_partner for Founding Brand Partner plans' do
+      tier = described_class.infer_plan_tier(
+        name: 'Founding Brand Partner',
+        price: 490.0,
+        features: {}
+      )
+
+      expect(tier).to eq('founding_partner')
+      normalized = described_class.normalize({}, plan_tier: tier)
+      expect(normalized['show_alternatives']).to be(false)
+      expect(normalized['show_competitor_banners']).to be(false)
+      expect(normalized['verified_product']).to be(true)
+      expect(normalized['downloadable_materials']).to be(true)
+    end
   end
 end

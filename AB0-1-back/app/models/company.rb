@@ -962,8 +962,8 @@ end
 
     return true if status_allows_plan && plan.price.to_f.positive?
 
-    # Inferred tier 'pro' or 'enterprise' always counts as a paid plan for gating purposes
-    status_allows_plan && %w[pro enterprise].include?(inferred_plan_tier)
+    # Inferred tier 'pro', 'founding_partner', or 'enterprise' counts as a paid plan for gating purposes
+    status_allows_plan && %w[pro founding_partner enterprise].include?(inferred_plan_tier)
   end
 
   # Whether the marketplace may suggest competitor companies when a category
