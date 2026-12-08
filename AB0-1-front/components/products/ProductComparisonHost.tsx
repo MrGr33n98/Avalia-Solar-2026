@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { localeFromPath, internationalHome, publicNavigationPath } from '@/lib/i18n/routes';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { BannerSlot } from '@/components/banners/BannerSlot';
@@ -21,10 +22,12 @@ export default function ProductComparisonHost() {
   const { items, open, setOpen, remove, clear, setSelected } = state;
   const ids = items.map(item => item.id);
   const categoryId = items.every(item => item.categoryId === items[0].categoryId) ? items[0].categoryId : undefined;
-  const catalogHref = categoryId ? '/products?category_id=' + categoryId : '/products';
+  const locale = localeFromPath(pathname);
+  const path = locale && pathname ? pathname.slice(internationalHome(locale).length) || '/' : pathname;
+  const catalogHref = publicNavigationPath('/products', locale) + (categoryId ? '?category_id=' + categoryId : '');
   return <>
-    {pathname !== '/products/compare' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
-      className="fixed inset-x-3 bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+12px)] z-40 mx-auto max-w-xl rounded-xl border bg-white/95 px-3 py-2 shadow-lg backdrop-blur md:bottom-6">
+    {path !== '/products/compare' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
+      className="fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl rounded-xl border bg-white/95 px-2 py-2 shadow-lg backdrop-blur md:inset-x-3 md:bottom-6 md:px-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span aria-live="polite" className="flex-1 text-xs font-semibold">{t('{count} de 4 produtos', { count: items.length })}</span>
         <Button size="sm" variant="ghost" onClick={clear}>{t('Limpar')}</Button>
@@ -44,7 +47,7 @@ export default function ProductComparisonHost() {
           <div><DialogTitle>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
           <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('Fechar')}</Button>
         </div>
-        {open && <Panel ids={ids} onRemove={remove} onAdd={id => setSelected({ id, name: '' }, true)} onRequestQuote={() => setOpen(false)} />}
+        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id }, true)} onRequestQuote={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   </>;
