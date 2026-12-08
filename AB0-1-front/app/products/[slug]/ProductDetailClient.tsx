@@ -667,6 +667,7 @@ export default function ProductDetailClient({
                       />
                     </div>
                     <ProductComparisonToggle product={product} />
+                    {authorizedSuppliers.length > 0 && <a href="#product-suppliers" className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">{t('Encontrar fornecedores')}</a>}
                     {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
@@ -738,7 +739,7 @@ export default function ProductDetailClient({
                         </p>
 
                         <div className="space-y-3">
-                          <p className="text-[15px] font-medium text-[var(--color-text-primary)]">{labels.compatibility}</p>
+                          <p className="text-[15px] font-medium text-[var(--color-text-primary)]">{t('Empresas relacionadas')}</p>
                           {compatibilityCompanies.length ? (
                             <div className="flex flex-wrap gap-2">
                               {compatibilityCompanies.map((chip) => {
@@ -777,7 +778,7 @@ export default function ProductDetailClient({
                               })}
                             </div>
                           ) : (
-                            <p className={labelClass}>Ainda não há compatibilidades confirmadas para este produto.</p>
+                            <p className={labelClass}>{t('Nenhuma empresa relacionada informada.')}</p>
                           )}
                         </div>
                       </div>
@@ -1088,6 +1089,7 @@ export default function ProductDetailClient({
               </div>
             </SidebarCard>
 
+            <div id="product-suppliers" className="scroll-mt-24">
             {authorizedSuppliers.length > 0 ? (
               <SidebarCard title={labels.suppliers}>
                 <ul className="space-y-3">
@@ -1104,7 +1106,7 @@ export default function ProductDetailClient({
                         )}
                         className="text-[13px] font-medium text-[var(--color-text-primary)] hover:underline"
                       >
-                        {relationship.company_name}
+                        <span className="flex items-center gap-2"><AvatarBadge name={relationship.company_name} logoUrl={relationship.company_logo_url} />{relationship.company_name}</span>
                       </Link>
                       <p className={hintClass}>
                         {relationship.relationship_type === 'distributor'
@@ -1138,6 +1140,7 @@ export default function ProductDetailClient({
               </SidebarCard>
             ) : <SidebarCard title={labels.suppliers}><p className={hintClass}>{t('Fornecedores autorizados ainda não informados.')}</p></SidebarCard>}
 
+            </div>
             <SidebarCard title={labels.reviews}>
               <div className="space-y-4">
                 <div className="flex items-end gap-3">
