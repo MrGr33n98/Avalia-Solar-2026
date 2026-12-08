@@ -88,7 +88,7 @@ describe('marketplace visual and empty-state contract', () => {
     render(<ProductComparisonPanel ids={[1, 2]} onReplace={onReplace} />);
     expect(await screen.findByText('Equipamentos de categorias ou famílias diferentes')).toBeInTheDocument();
     expect(screen.getByText('Fabricante não informado')).toBeInTheDocument();
-    expect(screen.getAllByText('0 specs')).toHaveLength(2);
+    expect(screen.getAllByText('Ficha técnica pendente')).toHaveLength(2);
     expect(screen.queryByText('Critério')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Substituir Kit Solar 5kWp' })).toBeInTheDocument();
     expect(screen.getByTestId('comparison-footer')).toBeInTheDocument();
