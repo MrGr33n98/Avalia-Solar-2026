@@ -51,7 +51,8 @@ jobs:
             __tests__/product-comparison-selection.spec.ts \
             __tests__/product-comparison-cross-surface.spec.tsx \
             __tests__/product-comparison-panel.spec.tsx \
-            __tests__/product-decision-specs.spec.ts
+            __tests__/product-decision-specs.spec.ts \
+            __tests__/marketplace-release-hardening.spec.ts
 
   backend-contract:
     name: Comparison Rails request/model specs
