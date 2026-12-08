@@ -61,7 +61,8 @@ export default function MobileBottomNav() {
     : pathname;
   const productCount = productComparison?.items.length ?? 0;
   const productSurface = originalPath === '/products' || originalPath?.startsWith('/products/');
-  const preferProducts = Boolean(productComparison && (productSurface || (productCount > 0 && count === 0)));
+  const productDockSurface = originalPath === '/' || /^\/(products|companies|categories|search)(\/|$)/.test(originalPath || '');
+  const preferProducts = Boolean(productComparison && productDockSurface && (productSurface || (productCount > 0 && count === 0)));
   const comparisonCount = preferProducts ? productCount : count;
   const isHomeActive = originalPath === '/';
   const isCompareActive =
@@ -97,12 +98,12 @@ export default function MobileBottomNav() {
   const handleComparisonClick = useCallback(() => {
     if (preferProducts && productComparison) {
       if (productCount >= 2) productComparison.setOpen(true);
-      else router.push('/products');
+      else router.push(publicNavigationPath('/products', routeLocale));
       return;
     }
     if (count > 0) openComparisonModal();
     else router.push('/compare');
-  }, [count, router, preferProducts, productComparison, productCount]);
+  }, [count, router, preferProducts, productComparison, productCount, routeLocale]);
 
   const handleMessagesClick = useCallback(() => {
     if (isAuthenticated) {
