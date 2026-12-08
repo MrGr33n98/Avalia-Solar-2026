@@ -95,7 +95,7 @@ def xml_locs(body: str) -> list[str]:
     prefix = namespace if root.tag.startswith(namespace) else ""
     entry = {prefix + "urlset": "url", prefix + "sitemapindex": "sitemap"}.get(root.tag)
     if entry is None:
-        raise ValueError("Unexpected sitemap root")
+        raise ET.ParseError("Unexpected sitemap root")
     return [loc.text.strip() for item in root.findall(prefix + entry)
             for loc in item.findall(prefix + "loc") if loc.text and loc.text.strip()]
 
