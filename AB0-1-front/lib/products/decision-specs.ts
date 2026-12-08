@@ -23,6 +23,12 @@ export function keySpecifications(product: Pick<Product, 'specs'>): ProductSpeci
   return keys ? keys.flatMap(key => specs.filter(spec => spec.key === key).slice(0, 1)) : [];
 }
 
+function finiteNumber(value: unknown): number | null {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^-?\d+(?:\.\d+)?$/.test(value))) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 /** Descriptive proximity only, never compatibility or performance superiority.
  * Requires matching canonical families and at least two comparable numeric fields
  * with identical declared units. Does not promote records with missing data. */
@@ -35,8 +41,9 @@ export function technicalProximity(anchor: Product, candidate: Product): number 
     const a = anchor.specs?.find(spec => spec.key === key);
     const b = candidate.specs?.find(spec => spec.key === key);
     if (!a || !b || !a.unit || a.unit !== b.unit || a.value_unit !== a.unit || b.value_unit !== b.unit || !['decimal', 'integer'].includes(a.type) || a.type !== b.type) continue;
-    if (typeof a.value !== 'number' || typeof b.value !== 'number' || !Number.isFinite(a.value) || !Number.isFinite(b.value)) continue;
-    distances.push(Math.abs(a.value - b.value) / Math.max(Math.abs(a.value), Math.abs(b.value), 1));
+    const av = finiteNumber(a.value), bv = finiteNumber(b.value);
+    if (av === null || bv === null) continue;
+    distances.push(Math.abs(av - bv) / Math.max(Math.abs(av), Math.abs(bv), 1));
   }
   return distances.length >= 2 ? distances.reduce((sum, distance) => sum + distance, 0) / distances.length : null;
 }
