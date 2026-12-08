@@ -132,6 +132,7 @@ export default function MobileCompanyFiltersSheet({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (isCategoryPickerOpen) {
+          setDraftCategoryIds(draftFilters.category_ids);
           setIsCategoryPickerOpen(false);
         } else {
           handleCancel();
@@ -541,7 +542,10 @@ export default function MobileCompanyFiltersSheet({
             </h3>
             <button
               type="button"
-              onClick={() => setIsCategoryPickerOpen(true)}
+              onClick={() => {
+                 setDraftCategoryIds([...draftFilters.category_ids]);
+                 setIsCategoryPickerOpen(true);
+               }}
               className={cn(
                 'flex h-9 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
                 draftFilters.category_ids.length > 0
