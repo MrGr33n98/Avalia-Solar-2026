@@ -5,21 +5,25 @@ import Link from 'next/link';
 import type { Product } from '@/lib/api';
 import { productsApiSafe } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
+import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 function categoryOf(product: Product): number | undefined {
   const panel = product.categories?.find(category => category.seo_url === 'paineis-solares');
-  const id = panel?.id ?? product.category_id ?? product.category?.id;
+  const id = panel?.id ?? product.category_id ?? product.category?.id ?? product.categories?.[0]?.id;
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
 
-export function ProductAlternatives({ products, selectedIds, onAdd }: {
+export function ProductAlternatives({ products, selectedIds, onAdd, onReplace }: {
   products: Product[];
   selectedIds: number[];
   onAdd?: (product: Product) => void;
+  onReplace?: (id: number, product: Product) => void;
 }) {
   const { t } = useCompareCopy();
   const [anchorId, setAnchorId] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const [submittedQuery, setSubmittedQuery] = useState('');
   const [results, setResults] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -30,18 +34,18 @@ export function ProductAlternatives({ products, selectedIds, onAdd }: {
     setResults([]);
     setError(false);
     setLoading(false);
-    if (!category || !anchorId) return;
+    if ((!category || !anchorId) && !submittedQuery) return;
     let current = true;
     const controller = new AbortController();
     setLoading(true);
-    void productsApiSafe.getAllPaginated({ category_id: category, per_page: 12, signal: controller.signal })
+    void productsApiSafe.getAllPaginated({ category_id: category, q: submittedQuery || undefined, per_page: 12, signal: controller.signal })
       .then(response => { if (current) setResults(response.data.filter(product => !selectedIds.includes(product.id))); })
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; controller.abort(); };
     // The selected product IDs and category identify this discovery request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, anchorId, key]);
+  }, [category, anchorId, key, submittedQuery]);
 
   return <section className="space-y-2 rounded-lg border border-slate-200 p-3">
     <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -51,14 +55,15 @@ export function ProductAlternatives({ products, selectedIds, onAdd }: {
         {products.filter(product => categoryOf(product)).map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
       </select>
     </label>
+    <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setSubmittedQuery(query.trim().slice(0, 120)); }}><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Buscar fabricante ou modelo')} aria-label={t('Buscar fabricante ou modelo')} className="min-h-11 min-w-0 flex-1 rounded-lg border px-2 text-base" /><Button type="submit" variant="outline" size="sm">{t('Buscar')}</Button></form>
     {anchorId && <p className="text-xs text-slate-500">{t("Outros produtos da mesma categoria. Não representa equivalência técnica, estoque ou compatibilidade.")}</p>}
     {loading && <p role="status" className="text-xs">{t("Carregando alternativas...")}</p>}
     {error && <p role="alert" className="text-xs">{t("Não foi possível carregar alternativas.")}</p>}
-    {anchorId && !loading && !error && results.length === 0 && <p className="text-xs">{t("Nenhum outro produto retornado nesta consulta.")}</p>}
+    {(anchorId || submittedQuery) && !loading && !error && results.length === 0 && <p className="text-xs">{t("Nenhum outro produto retornado nesta consulta.")}</p>}
     {results.map(product => <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs" key={product.id}>
-      <span>{product.name}</span>
+      <ProductThumbnail product={product} className="h-12 w-12" /><div className="min-w-0 flex-1"><ProductBrandIdentity brand={product.brand} /><p className="break-words text-sm font-medium">{product.name}</p></div>
       {onAdd && selectedIds.length < 4 ? <Button size="sm" variant="outline" onClick={() => onAdd(product)}>{t("Adicionar à comparação")}</Button> :
-        product.slug ? <Link className="text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link> : null}
+        onReplace ? <label className="text-xs"><span className="sr-only">{t('Substituir produto')}</span><select aria-label={t('Substituir produto') + ': ' + product.name} value="" className="min-h-11 max-w-full rounded-lg border px-2 text-sm" onChange={event => { if (event.target.value) onReplace(Number(event.target.value), product); }}><option value="">{t('Substituir produto')}</option>{products.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : product.slug ? <Link className="text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link> : null}
     </div>)}
     {category && <Link className="text-xs text-blue-700 underline" href={'/products?category_id=' + category}>{t("Explorar categoria completa")}</Link>}
   </section>;
