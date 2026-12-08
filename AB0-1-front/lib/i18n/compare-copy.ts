@@ -2,6 +2,22 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Minimizar": ["Minimize","Minimizar","Minimizar","最小化"],
+  "Gerenciar seleção": ["Manage selection","Gestionar selección","Gerir seleção","管理选择"],
+  "Imagem indisponível": ["Image unavailable","Imagen no disponible","Imagem indisponível","图片不可用"],
+  "Nenhuma diferença validada.": ["No validated differences.","No hay diferencias verificadas.","Nenhuma diferença validada.","暂无已验证的差异。"],
+  "Especificações técnicas ainda não informadas para esta seleção.": ["Technical specifications have not been provided for this selection.","No se han indicado especificaciones técnicas para esta selección.","Ainda não foram indicadas especificações técnicas para esta seleção.","此选择尚无技术规格。"],
+  "Não se aplica": ["Not applicable","No aplica","Não aplicável","不适用"],
+  "Famílias técnicas diferentes: consulte os critérios aplicáveis a cada equipamento.": ["Different technical families: review the criteria applicable to each product.","Familias técnicas distintas: consulta los criterios aplicables a cada equipo.","Famílias técnicas diferentes: consulte os critérios aplicáveis a cada equipamento.","技术类别不同，请查看各设备适用的指标。"],
+  "Família técnica ainda não confirmada para todos os equipamentos.": ["The technical family is not confirmed for all products.","La familia técnica no está confirmada para todos los equipos.","Família técnica ainda não confirmada para todos os equipamentos.","部分设备的技术类别尚未确认。"],
+  "Visão geral": ["Overview","Vista general","Visão geral","概览"],
+  "Buscar fabricante ou modelo": ["Search manufacturer or model","Buscar fabricante o modelo","Pesquisar fabricante ou modelo","搜索制造商或型号"],
+  "Buscar": ["Search","Buscar","Pesquisar","搜索"],
+  "Substituir produto": ["Replace product","Sustituir producto","Substituir produto","替换产品"],
+  "Empresa associada ao produto": ["Company associated with the product","Empresa asociada al producto","Empresa associada ao produto","关联企业"],
+  "Produto ativo no catálogo": ["Active catalog product","Producto activo en el catálogo","Produto ativo no catálogo","目录中的有效产品"],
+  "Fornecedores autorizados ainda não informados.": ["No authorized suppliers listed yet.","Aún no se han indicado proveedores autorizados.","Ainda não foram indicados fornecedores autorizados.","暂无授权供应商信息。"],
+  "Produtos da mesma categoria ou empresa. A compatibilidade não foi confirmada.": ["Products in the same category or from the same company. Compatibility has not been confirmed.","Productos de la misma categoría o empresa. No se ha confirmado la compatibilidad.","Produtos da mesma categoria ou empresa. A compatibilidade não foi confirmada.","同类别或同企业产品，兼容性尚未确认。"],
   "Comparar produtos": ["Compare products","Comparar productos","Comparar produtos","比较产品"],
   "Comparação completa": ["Full comparison","Comparación completa","Comparação completa","完整比较"],
   "Consulte os critérios técnicos lado a lado.": ["View technical criteria side by side.","Consulta los criterios técnicos en paralelo.","Consulte os critérios técnicos lado a lado.","并排查看技术指标。"],
