@@ -83,11 +83,11 @@ export function CompanyCategoryPicker({
 
     return (
       <div key={node.id}>
-        <div className={cn('flex min-h-12 items-center border-b border-slate-100', isSelected && 'bg-blue-50/30')}>
+        <div className={cn('flex min-h-[48px] items-center border-b border-slate-100', isSelected && 'bg-blue-50/30')}>
         <label
           htmlFor={rowId}
           className={cn(
-            'flex min-h-12 min-w-0 flex-1 cursor-pointer select-none items-center gap-2 pr-2 transition-colors active:bg-slate-100/70 motion-reduce:transition-none touch-manipulation',
+            'flex min-h-[48px] min-w-0 flex-1 cursor-pointer select-none items-center gap-2 pr-2 transition-colors active:bg-slate-100/70 motion-reduce:transition-none touch-manipulation',
             'supports-[hover:hover]:hover:bg-slate-50',
             depth === 0 ? 'pl-4' : depth === 1 ? 'pl-7' : 'pl-10',
             isSelected && 'bg-blue-50/30'
@@ -98,7 +98,7 @@ export function CompanyCategoryPicker({
             checked={isSelected}
             onCheckedChange={() => handleToggle(node.id)}
             aria-label={copy[4] + ' ' + node.name}
-            className="relative -ml-3 -mr-2 h-11 w-11 shrink-0 border-0 bg-transparent text-white shadow-none before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:h-[16px] before:w-[16px] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded before:border before:border-slate-300 before:bg-white before:content-[''] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-0 data-[state=checked]:bg-transparent data-[state=checked]:before:border-blue-600 data-[state=checked]:before:bg-blue-600 [&_span]:relative [&_span]:z-10 [&_svg]:h-3 [&_svg]:w-3"
+            className="relative -ml-3 -mr-2 h-[44px] w-[44px] shrink-0 border-0 bg-transparent text-white shadow-none before:pointer-events-none before:absolute before:left-1/2 before:top-1/2 before:h-[16px] before:w-[16px] before:-translate-x-1/2 before:-translate-y-1/2 before:rounded before:border before:border-slate-300 before:bg-white before:content-[''] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-0 data-[state=checked]:bg-transparent data-[state=checked]:before:border-blue-600 data-[state=checked]:before:bg-blue-600 [&_span]:relative [&_span]:z-10 [&_svg]:h-3 [&_svg]:w-3"
           />
           <PickerIcon key={[node.slug, node.visual_key, node.icon_url, parent?.slug].join('|')} node={node} parent={parent} size={depth === 0 ? 32 : 28} />
           <span
@@ -112,7 +112,7 @@ export function CompanyCategoryPicker({
             {node.name}
           </span>
         </label>
-        {hasChildren && <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-600" aria-expanded={expanded} aria-controls={expanded ? childrenId : undefined}
+        {hasChildren && <button type="button" className="flex h-[44px] w-[44px] shrink-0 items-center justify-center text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-600" aria-expanded={expanded} aria-controls={expanded ? childrenId : undefined}
           aria-label={copy[expanded ? 14 : 13] + ' ' + node.name} disabled={Boolean(searchTerm.trim())}
           onClick={() => setExpansion(previous => ({ ...previous, [node.id]: !expanded }))}>
           <ChevronDown className={cn('h-4 w-4', expanded && 'rotate-180')} aria-hidden="true" />
@@ -136,7 +136,7 @@ export function CompanyCategoryPicker({
       <div className="sticky top-0 z-10 shrink-0 border-b border-slate-100 bg-white p-3 sm:p-4">
         <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
           <div className="min-w-0"><h2 className="text-sm font-semibold text-slate-900">{copy[0]}</h2><p aria-live="polite" className="text-xs text-slate-500">{selectedIds.length} {copy[11]}</p></div>
-          {(onCancel || onClose) && <button type="button" onClick={onCancel || onClose} aria-label={copy[12]} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-600"><X className="h-4 w-4" /></button>}
+          {(onCancel || onClose) && <button type="button" onClick={onCancel || onClose} aria-label={copy[12]} className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-600"><X className="h-4 w-4" /></button>}
         </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
@@ -146,7 +146,7 @@ export function CompanyCategoryPicker({
             aria-label={copy[2]}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-[44px] w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-10 text-sm text-slate-800 transition-colors placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            className="h-[44px] w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-10 text-[16px] text-slate-800 transition-colors placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {searchTerm && (
             <button
@@ -185,7 +185,7 @@ export function CompanyCategoryPicker({
           size="sm"
           onClick={handleClear}
           disabled={selectedIds.length === 0}
-          className="min-h-11 text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+          className="min-h-[44px] text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
         >
           {copy[8]}
         </Button>
@@ -195,7 +195,7 @@ export function CompanyCategoryPicker({
               variant="outline"
               size="sm"
               onClick={onCancel || onClose}
-              className="min-h-11 text-xs rounded-lg border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
+              className="min-h-[44px] text-xs rounded-lg border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
             >
               {copy[9]}
             </Button>
@@ -204,7 +204,7 @@ export function CompanyCategoryPicker({
             size="sm"
             onClick={onConfirm || onClose}
             disabled={!onConfirm && !onClose}
-            className="min-h-11 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2 font-semibold shadow-sm shadow-blue-500/10 transition-colors"
+            className="min-h-[44px] text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2 font-semibold shadow-sm shadow-blue-500/10 transition-colors"
           >
             {copy[10]}
           </Button>
@@ -227,8 +227,7 @@ export function CompanyCategoryQuickPicker({ selectedIds, onApply, onClose, retu
   const { locale } = useLocale();
   const copy = COPY[locale as keyof typeof COPY] || COPY['pt-BR'];
   useEffect(() => {
-    CommunicationSurfaceManager.open('filters_drawer');
-    return () => CommunicationSurfaceManager.close('filters_drawer');
+    return CommunicationSurfaceManager.claim('filters_drawer');
   }, []);
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent fallbackTitle={copy[0]} aria-describedby={undefined} hideCloseButton
