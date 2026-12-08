@@ -50,7 +50,8 @@ jobs:
             components/compare/__tests__/useCompareDiscovery.test.tsx \
             __tests__/product-comparison-selection.spec.ts \
             __tests__/product-comparison-cross-surface.spec.tsx \
-            __tests__/product-comparison-panel.spec.tsx
+            __tests__/product-comparison-panel.spec.tsx \
+            __tests__/product-decision-specs.spec.ts
 
   backend-contract:
     name: Comparison Rails request/model specs
