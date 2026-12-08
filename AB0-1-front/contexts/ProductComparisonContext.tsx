@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { localeFromPath, internationalHome } from '@/lib/i18n/routes';
-import { changeComparisonSelection, parseComparisonSelection, PRODUCT_COMPARISON_STORAGE_KEY, type ComparisonProduct } from '@/lib/products/comparison-selection';
+import { changeComparisonSelection, replaceComparisonProduct, parseComparisonSelection, PRODUCT_COMPARISON_STORAGE_KEY, type ComparisonProduct } from '@/lib/products/comparison-selection';
 
 const ProductComparisonHost = dynamic(() => import('@/components/products/ProductComparisonHost'), { ssr: false, loading: () => null });
 
@@ -15,6 +15,7 @@ type ComparisonState = {
   items: ComparisonProduct[];
   ready: boolean;
   setSelected: (product: ComparisonProduct, checked: boolean) => void;
+  replace: (id: number, product: ComparisonProduct) => void;
   remove: (id: number) => void;
   clear: () => void;
   open: boolean;
@@ -51,10 +52,11 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
     setItems(previous => changeComparisonSelection(previous, product, checked));
     if (checked) setDockMode('compact');
   }, []);
+  const replace = useCallback((id: number, product: ComparisonProduct) => setItems(previous => replaceComparisonProduct(previous, id, product)), []);
   const remove = useCallback((id: number) => setItems(previous => previous.filter(item => item.id !== id)), []);
   const clear = useCallback(() => { setItems([]); setOpenState(false); setDockMode('minimized'); }, []);
   const setOpen = useCallback((next: boolean) => { setOpenState(next && items.length >= 2); if (!next) setDockMode('minimized'); }, [items.length]);
-  const value = useMemo(() => ({ items, ready, setSelected, remove, clear, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, remove, clear, open, setOpen, dockMode]);
+  const value = useMemo(() => ({ items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, remove, clear, open, setOpen, dockMode]);
   const routeLocale = localeFromPath(pathname);
   const path = routeLocale && pathname ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
   const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(path || '') || path === '/';
