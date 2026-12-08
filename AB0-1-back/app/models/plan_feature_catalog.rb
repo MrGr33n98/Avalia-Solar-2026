@@ -1,5 +1,5 @@
 module PlanFeatureCatalog
-  PLAN_TIERS = %w[free essential pro enterprise].freeze
+  PLAN_TIERS = %w[free essential pro founding_partner enterprise].freeze
 
   FEATURE_DEFINITIONS = {
     'premium_profile' => {
@@ -500,6 +500,48 @@ module PlanFeatureCatalog
       'show_competitor_banners' => false,
       'profile_media_direct_update' => false
     },
+    'founding_partner' => {
+      'setup_fee' => 0,
+      'setup_included' => true,
+      'premium_profile' => true,
+      'brand_hero_carousel' => true,
+      'brand_hero_slides_limit' => 3,
+      'onboarding_session' => true,
+      'ideal_customer_block' => true,
+      'promo_banner' => true,
+      'verified_product' => true,
+      'highlight_badges' => true,
+      'custom_ctas' => true,
+      'whatsapp_contact_button' => true,
+      'pricing_table' => true,
+      'special_offer' => true,
+      'sponsored_description' => true,
+      'downloadable_materials' => true,
+      'projects_showcase' => true,
+      'content_intent_analytics' => true,
+      'media_gallery' => true,
+      'media_upload' => true,
+      'p2p_chat' => true,
+      'ai_live_inbox' => true,
+      'company_ai_assistant' => true,
+      'company_categories_limit' => 12,
+      'service_area_states_limit' => 3,
+      'service_area_cities_limit' => 30,
+      'national_coverage' => true,
+      'local_seo_visibility' => true,
+      'product_images_limit' => 10,
+      'featured_products' => 6,
+      'featured_review' => true,
+      'social_proof' => true,
+      'faq_block' => true,
+      'advanced_analytics' => true,
+      'leads_marketplace' => true,
+      'financing_simulation' => true,
+      'sector_question_limit' => 10,
+      'show_alternatives' => false,
+      'show_competitor_banners' => false,
+      'profile_media_direct_update' => true
+    },
     'pro' => {
       'setup_fee' => 499,
       'premium_profile' => true,
@@ -540,6 +582,48 @@ module PlanFeatureCatalog
       'show_alternatives' => false,
       'show_competitor_banners' => false,
       'profile_media_direct_update' => false
+    },
+    'founding_partner' => {
+      'setup_fee' => 0,
+      'setup_included' => true,
+      'premium_profile' => true,
+      'brand_hero_carousel' => true,
+      'brand_hero_slides_limit' => 3,
+      'onboarding_session' => true,
+      'ideal_customer_block' => true,
+      'promo_banner' => true,
+      'verified_product' => true,
+      'highlight_badges' => true,
+      'custom_ctas' => true,
+      'whatsapp_contact_button' => true,
+      'pricing_table' => true,
+      'special_offer' => true,
+      'sponsored_description' => true,
+      'downloadable_materials' => true,
+      'projects_showcase' => true,
+      'content_intent_analytics' => true,
+      'media_gallery' => true,
+      'media_upload' => true,
+      'p2p_chat' => true,
+      'ai_live_inbox' => true,
+      'company_ai_assistant' => true,
+      'company_categories_limit' => 12,
+      'service_area_states_limit' => 3,
+      'service_area_cities_limit' => 30,
+      'national_coverage' => true,
+      'local_seo_visibility' => true,
+      'product_images_limit' => 10,
+      'featured_products' => 6,
+      'featured_review' => true,
+      'social_proof' => true,
+      'faq_block' => true,
+      'advanced_analytics' => true,
+      'leads_marketplace' => true,
+      'financing_simulation' => true,
+      'sector_question_limit' => 10,
+      'show_alternatives' => false,
+      'show_competitor_banners' => false,
+      'profile_media_direct_update' => true
     },
     'enterprise' => {
       'setup_fee' => 1499,
@@ -680,6 +764,7 @@ module PlanFeatureCatalog
 
       lower_name = name.to_s.downcase
       return 'enterprise' if lower_name.include?('enterprise')
+      return 'founding_partner' if lower_name.include?('founding')
       return 'pro' if lower_name.match?(/\b(pro|premium|pago)\b/)
       return 'essential' if lower_name.match?(/\b(essential|essencial)\b/)
       return 'free' if lower_name.match?(/\b(free|gratis|gratuito)\b/) || (price.to_f.zero? && lower_name.match?(/\b(basic|basico)\b/))
