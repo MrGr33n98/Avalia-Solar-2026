@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { buildProductPath } from '@/lib/slug';
 import type { Product } from '@/lib/api';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -169,14 +170,14 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
         {groups.size === 0 && <p role="status" className="rounded-lg border bg-slate-50 p-3 text-sm">{t(differences ? 'Nenhuma diferença validada.' : 'Especificações técnicas ainda não informadas para esta seleção.')}</p>}
         <div className="max-h-[58dvh] max-w-full overflow-auto rounded-xl border border-slate-200" data-testid="comparison-matrix" tabIndex={0} aria-label={t("Critérios técnicos")}>
           <div style={{ minWidth: comparisonGrid(data.products.length).minWidth }}>
-        <div className="sticky top-0 z-20 grid border-b bg-white" style={comparisonGrid(data.products.length)}><div className="sticky left-0 z-30 flex items-end bg-white p-2 text-xs font-semibold text-slate-600">{t("Critério")}</div>
+        <div className="sticky top-0 z-20 grid border-b bg-white" style={{ gridTemplateColumns: comparisonGrid(data.products.length).gridTemplateColumns, minWidth: comparisonGrid(data.products.length).minWidth }}><div className="sticky left-0 z-30 flex items-end bg-white p-2 text-xs font-semibold text-slate-600">{t("Critério")}</div>
           {data.products.map(product => <div key={product.id} className="relative min-w-0 border-l border-slate-200 p-2">
-            <div className="flex items-center justify-end gap-1"><FavoriteButton favoritableType="Product" favoritableId={product.id} source="product_comparison" /></div>
+            <div className="absolute right-0 top-0 flex items-center justify-end gap-1"><FavoriteButton favoritableType="Product" favoritableId={product.id} source="product_comparison" /></div>
             <ProductThumbnail product={product} className="mx-auto mb-1 h-[56px] w-full sm:h-[80px]" />
             <ProductBrandIdentity brand={product.brand} />
-            <p className={"mt-1 break-words " + MARKETPLACE_UI.cardTitle}>{product.name}</p>
-            {product.sku && <p className="break-all text-[11px] text-slate-500">{product.sku}</p>}
-            {product.slug && <Link className="text-xs text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link>}
+            <p title={product.name} className={"mt-1 line-clamp-2 break-words " + MARKETPLACE_UI.cardTitle}>{product.name}</p>
+            {product.sku && <p title={product.sku} className="truncate text-[11px] text-slate-500">{product.sku}</p>}
+            <Link className="text-xs text-blue-700 underline" href={buildProductPath(product.id, product.name)}>{t("Ver produto")}</Link>
             {onRemove && <Button size="sm" variant="ghost" onClick={() => onRemove(product.id)} aria-label={t('Remover {name}', { name: product.name })}>{t("Remover")}</Button>}
           </div>)}
         </div>
@@ -188,9 +189,9 @@ export function ProductComparisonPanel({ ids, onRemove, onAdd, onReplace, onRequ
           }}><span>{group.split(' · ').map(part => t(part)).join(' · ')} ({rows.length})</span><span aria-hidden>{openGroup === group ? '−' : '+'}</span></button>
           {openGroup === group && <div>
             <table className={"w-full table-fixed border-collapse " + MARKETPLACE_UI.compact} style={{ minWidth: comparisonGrid(data.products.length).minWidth }}>
-              <colgroup><col style={{ width: 112 }} />{data.products.map(p => <col key={p.id} />)}</colgroup><thead className="sr-only"><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
+              <colgroup><col style={{ width: comparisonGrid(data.products.length).criterionWidth }} />{data.products.map(p => <col key={p.id} />)}</colgroup><thead className="sr-only"><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">{t("Critério")}</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={(row.family || '') + ':' + row.key + ':' + index} className="border-t">
-                <th scope="row" className="sticky left-0 z-10 w-[112px] break-words bg-white p-2 text-left align-top font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === row.key} onClick={() => {
+                <th scope="row" className="sticky left-0 z-10 break-words bg-white p-2 text-left align-top font-medium"><button type="button" className="text-left underline decoration-dotted" aria-expanded={expandedAttribute === row.key} onClick={() => {
                     const next = expandedAttribute === row.key ? null : row.key;
                     setExpandedAttribute(next);
                     if (next) trackProductComparison('product_specs_expanded', ids, { attribute_key: row.key });
