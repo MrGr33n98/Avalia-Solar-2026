@@ -51,9 +51,11 @@ async function getProductPageData(productId: number): Promise<{
     companyId ? productsApiSafe.getByCompany(companyId) : Promise.resolve([]),
   ]);
 
-  const relatedProducts = companyProducts
-    .filter((item) => item.id !== product.id)
-    .slice(0, 3);
+  // Category-based discovery is not a statement of technical equivalence.
+  const categoryProducts = categoryId ? (await productsApiSafe.getAllPaginated({ category_id: categoryId, per_page: 8 })).data : [];
+  const relatedProducts = Array.from(new Map([...companyProducts, ...categoryProducts]
+    .filter(item => item.id !== product.id && (!item.status || item.status === 'active'))
+    .map(item => [item.id, item])).values()).slice(0, 6);
 
   return {
     product,
