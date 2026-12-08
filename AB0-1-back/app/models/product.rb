@@ -159,6 +159,7 @@ class Product < ApplicationRecord
       {
         company_id: relationship.company_id,
         company_name: relationship.company.name,
+        company_logo_url: relationship.company.logo_url,
         company_slug: relationship.company.slug,
         relationship_type: relationship.relationship_type,
         authorized: relationship.authorized,
