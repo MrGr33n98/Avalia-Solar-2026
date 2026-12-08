@@ -5,9 +5,11 @@ class ProductSpecification < ApplicationRecord
 
   belongs_to :product
   belongs_to :spec_template
+  has_many :product_specification_evidences, dependent: :destroy
 
   validates :spec_template_id, uniqueness: { scope: :product_id }
   validate :value_presence_for_required
+  validate :structured_value_is_valid, if: :will_save_change_to_value_json?
 
   delegate :key, :label, :value_type, :unit, :filterable, :sortable, :comparable, :seo_weight, to: :spec_template
 
@@ -53,6 +55,14 @@ class ProductSpecification < ApplicationRecord
   end
 
   private
+
+  def structured_value_is_valid
+    return unless spec_template
+    typed_range(value_json) if value_type == 'range'
+    typed_multienum(value_json) if value_type == 'multienum'
+  rescue ArgumentError => e
+    errors.add(:value_json, e.message)
+  end
 
   def value_presence_for_required
     return unless spec_template&.required?
