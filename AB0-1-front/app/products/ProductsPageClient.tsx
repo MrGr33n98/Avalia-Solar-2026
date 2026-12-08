@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef, Suspense, useTransition } from 'react';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
@@ -38,6 +39,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
   const { locale } = useLocale();
   const labels = useCatalogUi();
+  const { t: comparisonText } = useCompareCopy();
   const catalogLocale = process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -472,8 +474,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                         density="compact"
                       />
                       {comparisonEnabled && <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-xs font-medium text-slate-700">
-                        <input type="checkbox" checked={comparisonIds.includes(product.id)} disabled={comparisonIds.length >= 4 && !comparisonIds.includes(product.id)} onChange={() => toggleComparison(product.id)} aria-label={'Comparar ' + product.name} />
-                        Comparar
+                        <input type="checkbox" checked={comparisonIds.includes(product.id)} disabled={comparisonIds.length >= 4 && !comparisonIds.includes(product.id)} onChange={() => toggleComparison(product.id)} aria-label={comparisonText('Comparar {name}', { name: product.name })} />
+                        {comparisonText('Comparar')}
                       </label>}
                     </div>
                   ))}
@@ -559,16 +561,16 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         </div>
       </div>
       {comparisonEnabled && comparisonIds.length > 0 && <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto mt-3 flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-xl border bg-white/95 p-3 shadow-lg backdrop-blur sm:bottom-4">
-        <span className="text-xs font-semibold" aria-live="polite">{comparisonIds.length} de 4 produtos</span>
-        <Button variant="ghost" size="sm" onClick={() => setComparisonIds([])}>Limpar</Button>
-        <Button size="sm" disabled={comparisonIds.length < 2} onClick={() => setComparisonOpen(true)}>Comparar produtos</Button>
+        <span className="text-xs font-semibold" aria-live="polite">{comparisonText('{count} de 4 produtos', { count: comparisonIds.length })}</span>
+        <Button variant="ghost" size="sm" onClick={() => setComparisonIds([])} >{comparisonText('Limpar')}</Button>
+        <Button size="sm" disabled={comparisonIds.length < 2} onClick={() => setComparisonOpen(true)} >{comparisonText('Comparar produtos')}</Button>
       </div>}
       {comparisonEnabled && <Dialog open={comparisonOpen} onOpenChange={setComparisonOpen}>
         <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col overflow-y-auto p-3 sm:h-auto sm:max-h-[90dvh] sm:p-4" hideCloseButton>
           {comparisonOpen && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={filters.category !== 'all' ? Number(filters.category) : undefined} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
-            <div><DialogTitle>Comparar produtos</DialogTitle><DialogDescription>Consulte os critérios técnicos lado a lado.</DialogDescription></div>
-            <Button variant="ghost" size="sm" onClick={() => setComparisonOpen(false)}>Fechar</Button>
+            <div><DialogTitle >{comparisonText('Comparar produtos')}</DialogTitle><DialogDescription >{comparisonText('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
+            <Button variant="ghost" size="sm" onClick={() => setComparisonOpen(false)} >{comparisonText('Fechar')}</Button>
           </div>
           {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} onAdd={toggleComparison} onRequestQuote={() => setComparisonOpen(false)} />}
         </DialogContent>
