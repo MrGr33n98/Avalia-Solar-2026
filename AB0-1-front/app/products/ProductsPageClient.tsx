@@ -24,6 +24,9 @@ import { usePageTracking } from '@/hooks/usePageTracking';
 import { useDebounce } from '@/hooks/useDebounce';
 import Link from 'next/link';
 import { track } from '@/lib/analytics/lazy';
+import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
+import { readCatalogReturn, writeCatalogReturn, clearCatalogReturn, sameCatalogLocation } from '@/lib/products/catalog-return';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { useFirstDataVisible } from '@/lib/analytics/first-data-visible';
 
 function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialData: InitialProducts | null; initialSearchParamsKey: string }) {
@@ -47,6 +50,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     return Number.isSafeInteger(page) && page > 0 ? page : 1;
   });
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Grade compacta como padrão; lista continua disponível
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  useEffect(() => { if (mobileFiltersOpen) return CommunicationSurfaceManager.claim('filters_drawer'); }, [mobileFiltersOpen]);
   const itemsPerPage = 12;
   const technicalPilotEnabled = process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true';
   const [panelFamily, setPanelFamily] = useState(() => technicalPilotEnabled && searchParams.get('product_type') === 'solar.painel');
@@ -111,12 +116,24 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   } = useProducts(hookParams, hydratedInitial);
 
   useFirstDataVisible('/products', products.length, 'products_first_card_painted');
+  useEffect(() => {
+    if (loading || isPending || error) return;
+    const saved = readCatalogReturn();
+    if (!saved?.pending || !sameCatalogLocation(saved.href, window.location.pathname + window.location.search)) return;
+    setViewMode(saved.view);
+    const timer = requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => { window.scrollTo({ top: saved.y, behavior: 'instant' }); clearCatalogReturn(); });
+      restoreFrame.current = frame;
+    });
+    return () => { cancelAnimationFrame(timer); if (restoreFrame.current !== null) cancelAnimationFrame(restoreFrame.current); };
+  }, [loading, isPending, error, searchParams]);
+  const restoreFrame = useRef<number | null>(null);
 
   // Telemetria: busca/resultados carregados
   useEffect(() => {
     if (!loading) {
       track('search_results_loaded', {
-        search_term: debouncedSearchQuery || '',
+        has_search: Boolean(debouncedSearchQuery),
         results_count: total,
       });
     }
@@ -366,7 +383,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
           <div className="lg:hidden">
-            <Sheet>
+            <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
               <SheetTrigger asChild>
                 <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 !min-h-11 rounded-lg border-slate-200 bg-white text-xs font-semibold shadow-none">
                   <Filter className="w-4 h-4" />
@@ -449,13 +466,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             ) : paginatedProducts.length > 0 ? (
               <div className="space-y-3">
                 <div data-testid="products-results-grid" data-view={viewMode} className={cn(
-                  "gap-2 sm:gap-3",
+                  MARKETPLACE_UI.gridGap,
                   viewMode === 'grid'
                     ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
-                    <div key={product.id} className="min-w-0">
+                    <div key={product.id} className="min-w-0" onClickCapture={event => {
+                      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                      const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+                      if (!anchor || anchor.target === '_blank') return;
+                      const href = new URL(anchor.href, window.location.href);
+                      if (href.origin !== window.location.origin || !/\\/products\\/[^/]+$/.test(href.pathname) || href.pathname.endsWith('/compare')) return;
+                      writeCatalogReturn({ href: window.location.pathname + window.location.search, productId: product.id, y: window.scrollY, view: viewMode, at: Date.now(), pending: true });
+                    }}>
                       <ProductCard
                         product={product}
                         layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
