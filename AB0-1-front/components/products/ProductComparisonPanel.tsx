@@ -51,6 +51,16 @@ export function warrantyMilestones(value: unknown): WarrantyPoint[] {
   return points;
 }
 
+function approvedSource(value: string | undefined): URL | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 export function specificationText(value: unknown): string {
   if (value === null || value === undefined) return 'Não informado';
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
@@ -75,6 +85,7 @@ export function ProductComparisonPanel({ ids, onRemove }: {
   const [shareFeedback, setShareFeedback] = useState('');
   const [showSuppliers, setShowSuppliers] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [documentUrl, setDocumentUrl] = useState<string | null>(null);
   const key = ids.join(',');
   useEffect(() => {
     let current = true;
@@ -83,6 +94,7 @@ export function ProductComparisonPanel({ ids, onRemove }: {
     setOpenGroup(null);
     setShowSuppliers(false);
     setShareFeedback('');
+    setDocumentUrl(null);
     if (ids.length < 2 || ids.length > 4) return;
     void productsApiSafe.compare(ids).then(response => {
       if (!current) return;
@@ -148,11 +160,45 @@ export function ProductComparisonPanel({ ids, onRemove }: {
               <thead><tr><th scope="col" className="sticky left-0 bg-white p-2 text-left">Critério</th>{data.products.map(p => <th scope="col" key={p.id} className="min-w-24 p-2 text-left">{p.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, index) => <tr key={row.key + ':' + index} className="border-t">
                 <th scope="row" className="sticky left-0 min-w-28 bg-white p-2 text-left font-medium">{row.label}{row.unit && ' (' + row.unit + ')'}{row.reason && <span className="block text-[11px] font-normal text-slate-500">{reasons[row.reason]}</span>}</th>
-                {data.products.map(p => <td key={p.id} className="p-2">{specificationText(row.values.find(v => v.product_id === p.id)?.value)}</td>)}
+                {data.products.map(p => {
+                  const value = row.values.find(v => v.product_id === p.id);
+                  const source = value?.evidence?.status === 'verified' ? approvedSource(value.evidence.source_url) : null;
+                  return <td key={p.id} className="p-2 align-top">
+                    {specificationText(value?.value)}
+                    {source && <div className="mt-1 space-y-1 text-[11px]">
+                      <a href={source.href} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">Fonte verificada</a>
+                      {source.pathname.toLowerCase().endsWith('.pdf') && <button type="button" className="min-h-11 text-blue-700 underline" onClick={() => setDocumentUrl(source.href)}>Visualizar PDF</button>}
+                    </div>}
+                  </td>;
+                })}
               </tr>)}</tbody>
             </table>
           </div>}
+          {openGroup === group && rows.filter(row => row.key === 'power_warranty_milestones').flatMap(row => row.values).map(value => {
+            if (value.evidence?.status !== 'verified' || value.evidence.measurement_condition !== 'manufacturer_warranty') return null;
+            const points = warrantyMilestones(value.value);
+            if (!points.length) return null;
+            const name = data.products.find(product => product.id === value.product_id)?.name;
+            return <figure key={value.product_id} className="border-t p-3">
+              <figcaption className="text-xs font-semibold">{name} · Pontos de garantia documentados</figcaption>
+              <div className="mt-2 space-y-2">
+                {points.map(point => <div key={point.year} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-xs">
+                  <span>{point.year} anos</span><div className="h-2 rounded bg-slate-100" aria-hidden="true"><div className="h-full rounded bg-blue-600" style={{ width: point.retained_power_pct + '%' }} /></div><span>{point.retained_power_pct}%</span>
+                </div>)}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">Apenas pontos comprovados; sem projeção anual.</p>
+            </figure>;
+          })}
         </section>)}
+        {documentUrl && <section className="space-y-2 rounded-lg border p-3" aria-label="Visualizador de datasheet">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Datasheet</h3>
+            <Button variant="ghost" size="sm" onClick={() => setDocumentUrl(null)}>Fechar documento</Button>
+          </div>
+          <iframe title="Visualização do datasheet" src={documentUrl} loading="lazy" sandbox="" referrerPolicy="no-referrer" className="h-[45dvh] w-full rounded border" />
+          <a href={documentUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-blue-700 underline">Abrir PDF em nova aba</a>
+          <p className="text-xs text-slate-500">Se o navegador bloquear a visualização, abra a fonte em nova aba.</p>
+        </section>}
         {showSuppliers && <section aria-label="Fornecedores dos produtos" className="space-y-2 rounded-lg border p-3">
           {data.products.map(product => {
             const suppliers = getAuthorizedProductSuppliers(product.company_relationships);
