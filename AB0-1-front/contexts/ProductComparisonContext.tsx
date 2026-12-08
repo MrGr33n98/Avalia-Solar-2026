@@ -8,7 +8,10 @@ import { changeComparisonSelection, parseComparisonSelection, PRODUCT_COMPARISON
 
 const ProductComparisonHost = dynamic(() => import('@/components/products/ProductComparisonHost'), { ssr: false, loading: () => null });
 
+export type ProductDockMode = 'minimized' | 'compact' | 'expanded';
 type ComparisonState = {
+  dockMode: ProductDockMode;
+  setDockMode: (mode: ProductDockMode) => void;
   items: ComparisonProduct[];
   ready: boolean;
   setSelected: (product: ComparisonProduct, checked: boolean) => void;
@@ -28,6 +31,7 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
   const [items, setItems] = useState<ComparisonProduct[]>([]);
   const [ready, setReady] = useState(false);
   const [open, setOpenState] = useState(false);
+  const [dockMode, setDockMode] = useState<ProductDockMode>('minimized');
 
   useEffect(() => {
     if (!enabled) return;
@@ -40,16 +44,17 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
     try { sessionStorage.setItem(PRODUCT_COMPARISON_STORAGE_KEY, JSON.stringify(items)); } catch { /* in-memory selection remains available */ }
   }, [enabled, ready, items]);
 
-  useEffect(() => { setOpenState(false); }, [pathname]);
+  useEffect(() => { setOpenState(false); setDockMode('minimized'); }, [pathname]);
   useEffect(() => { if (items.length < 2) setOpenState(false); }, [items.length]);
 
   const setSelected = useCallback((product: ComparisonProduct, checked: boolean) => {
     setItems(previous => changeComparisonSelection(previous, product, checked));
+    if (checked) setDockMode('compact');
   }, []);
   const remove = useCallback((id: number) => setItems(previous => previous.filter(item => item.id !== id)), []);
-  const clear = useCallback(() => { setItems([]); setOpenState(false); }, []);
-  const setOpen = useCallback((next: boolean) => setOpenState(next && items.length >= 2), [items.length]);
-  const value = useMemo(() => ({ items, ready, setSelected, remove, clear, open, setOpen }), [items, ready, setSelected, remove, clear, open, setOpen]);
+  const clear = useCallback(() => { setItems([]); setOpenState(false); setDockMode('minimized'); }, []);
+  const setOpen = useCallback((next: boolean) => { setOpenState(next && items.length >= 2); if (!next) setDockMode('minimized'); }, [items.length]);
+  const value = useMemo(() => ({ items, ready, setSelected, remove, clear, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, remove, clear, open, setOpen, dockMode]);
   const routeLocale = localeFromPath(pathname);
   const path = routeLocale && pathname ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
   const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(path || '') || path === '/';
