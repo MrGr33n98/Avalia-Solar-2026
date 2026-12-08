@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: spec014-frontend-performance-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   spec014-contracts:
     name: Spec 014 TypeScript + Jest + Lint
@@ -20,8 +24,8 @@ jobs:
       run:
         working-directory: AB0-1-front
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
           cache: npm
@@ -64,8 +68,8 @@ jobs:
       # The public pages must compile without authenticated/API secrets.
       NEXT_PUBLIC_API_URL: https://api.avaliasolar.com.br
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
           cache: npm
@@ -78,7 +82,7 @@ jobs:
         run: node script/performance/inspect-route-bundles.mjs --output .next/spec014-route-bundles.md
       - name: Publish bundle evidence (even on build failure)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: spec014-build-bundle-report
           if-no-files-found: warn
