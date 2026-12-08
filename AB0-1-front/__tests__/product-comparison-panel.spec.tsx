@@ -63,4 +63,34 @@ describe('marketplace visual and empty-state contract', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Diferenças validadas' }));
     expect(screen.getByText('Nenhuma diferença validada.')).toBeInTheDocument();
   });
+
+  it('omits empty criterion column, warns on category mismatch, and exposes brand fallback, coverage, and quick replace', async () => {
+    const onReplace = jest.fn();
+    (productsApiSafe.compare as jest.Mock).mockResolvedValue({
+      products: [
+        {
+          id: 1,
+          name: 'Kit Solar 5kWp',
+          categories: [{ id: 10, name: 'Kits Solares' }],
+          brand: { id: 10, name: 'SunTech', slug: 'suntech', initials: 'ST' },
+        },
+        {
+          id: 2,
+          name: 'Inversor 5kW',
+          categories: [{ id: 20, name: 'Inversores' }],
+        },
+      ],
+      comparison_mode: 'unresolved',
+      presentation_rows: [],
+      comparisons: [],
+      non_comparable: [],
+    });
+    render(<ProductComparisonPanel ids={[1, 2]} onReplace={onReplace} />);
+    expect(await screen.findByText('Equipamentos de categorias ou famílias diferentes')).toBeInTheDocument();
+    expect(screen.getByText('Fabricante não informado')).toBeInTheDocument();
+    expect(screen.getAllByText('0 specs')).toHaveLength(2);
+    expect(screen.queryByText('Critério')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Substituir Kit Solar 5kWp' })).toBeInTheDocument();
+    expect(screen.getByTestId('comparison-footer')).toBeInTheDocument();
+  });
 });

@@ -11,7 +11,6 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { localeFromPath, internationalHome, publicNavigationPath } from '@/lib/i18n/routes';
-import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { useProductComparison } from '@/contexts/ProductComparisonContext';
@@ -92,14 +91,107 @@ export default function ProductComparisonHost() {
       </>}
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { event.preventDefault(); requestAnimationFrame(() => { if (CommunicationSurfaceManager.active !== 'none') return; const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="mobile-nav-compare"]') || document.querySelector<HTMLElement>('[data-testid="product-comparison-dock"] button'); if (target instanceof HTMLElement && target.isConnected) target.focus(); }); }}>
-        {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} className="mx-auto w-full max-w-[1050px]" showDisclosure showLoadingSkeleton={false} lazy={false} />}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
-          <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
-          <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('Fechar')}</Button>
+      <DialogContent
+        hideCloseButton
+        className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-0 overflow-hidden rounded-none border-0 bg-white p-0 pl-0 pr-0 pt-0 pb-0 sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:border sm:border-slate-200/80 sm:pl-0 sm:pr-0"
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          requestAnimationFrame(() => {
+            if (CommunicationSurfaceManager.active !== 'none') return;
+            const previous = restoreFocus.current;
+            const target =
+              previous?.isConnected && previous.getClientRects().length
+                ? previous
+                : document.querySelector<HTMLElement>('[data-testid="mobile-nav-compare"]') ||
+                  document.querySelector<HTMLElement>('[data-testid="product-comparison-dock"] button');
+            if (target instanceof HTMLElement && target.isConnected) target.focus();
+          });
+        }}
+      >
+        <header className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-3 pt-[max(8px,var(--sat))] pb-2 sm:px-6 sm:py-3">
+          <div className="min-w-0 flex-1">
+            <DialogTitle className={"truncate text-slate-950 " + MARKETPLACE_UI.modalTitle}>
+              {t('Comparar produtos')}
+            </DialogTitle>
+            <DialogDescription className="sr-only sm:not-sr-only sm:mt-0.5 sm:text-xs sm:text-slate-500">
+              {t('Consulte os critérios técnicos lado a lado.')}
+            </DialogDescription>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                trackProductSelection('comparison_dock_minimized', ids);
+                setDockMode('minimized');
+                setOpen(false);
+              }}
+              aria-label={t('Minimizar')}
+              title={t('Minimizar')}
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <ChevronDown className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={t('Fechar')}
+              title={t('Fechar')}
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {open && (
+            <Panel
+              ids={ids}
+              shellMode
+              topBanner={
+                <BannerSlot
+                  placement="compare_page_top"
+                  page="product_comparison"
+                  categoryId={categoryId}
+                  limit={3}
+                  className="mx-auto w-full max-w-[1050px]"
+                  showDisclosure
+                  showLoadingSkeleton={false}
+                  lazy={false}
+                />
+              }
+              onRemove={remove}
+              onAdd={product =>
+                setSelected(
+                  {
+                    id: product.id,
+                    name: product.name,
+                    categoryId: product.category_id ?? product.category?.id,
+                    imageUrl: product.image_url,
+                    brandName: product.brand?.name,
+                    brandLogoUrl: product.brand?.logo_url ?? undefined,
+                  },
+                  true
+                )
+              }
+              onReplace={(id, product) => {
+                replace(id, {
+                  id: product.id,
+                  name: product.name,
+                  categoryId: product.category_id ?? product.category?.id,
+                  imageUrl: product.image_url,
+                  brandName: product.brand?.name,
+                  brandLogoUrl: product.brand?.logo_url ?? undefined,
+                });
+                trackProductSelection(
+                  'product_comparison_replaced',
+                  ids.map(existing => (existing === id ? product.id : existing)),
+                  product.id
+                );
+              }}
+              onRequestQuote={() => setOpen(false)}
+            />
+          )}
         </div>
-        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onReplace={(id, product) => { replace(id, { id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }); trackProductSelection('product_comparison_replaced', ids.map(existing => existing === id ? product.id : existing), product.id); }} onRequestQuote={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   </>;
