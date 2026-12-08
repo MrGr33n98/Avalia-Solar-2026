@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Product } from '@/lib/api';
+import { enabledTechnicalFamily } from '@/lib/products/technical-discovery';
 import { fetchApiPublic } from '@/lib/api-public';
 
 export type InitialProducts = {
@@ -49,13 +50,15 @@ export const getInitialProducts = cache(async (search: string): Promise<InitialP
   const sort = params.get('sort');
   if (sort && sort !== 'relevance') query.sort = sort.slice(0, 40);
   const technicalEnabled = process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true';
+  const allFamilies = process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true';
   const family = params.get('product_type');
+  const enabledFamily = enabledTechnicalFamily(family, allFamilies, technicalEnabled);
   const hasSpecs = Array.from(params.keys()).some(key => key.startsWith('specs['));
   // The client and server must never display unfiltered products for an unsupported technical deep link.
-  if ((family || hasSpecs) && (!technicalEnabled || family !== 'solar.painel')) return null;
+  if ((family || hasSpecs) && !enabledFamily) return null;
   const technicalParams = new URLSearchParams();
-  if (technicalEnabled && family === 'solar.painel') {
-    query.product_type = family;
+  if (enabledFamily) {
+    query.product_type = enabledFamily;
     for (const [key, value] of params.entries()) {
       if (!key.startsWith('specs[')) continue;
       if (!/^specs\[[a-z0-9_]+\]\[(min|max|eq|in)\](\[\])?$/.test(key)) return null;
