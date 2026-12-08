@@ -29,7 +29,7 @@ export default function ProductComparisonHost() {
     return () => CommunicationSurfaceManager.close('comparison');
   }, [open]);
   if (!state || !state.items.length) return null;
-  const { items, setOpen, remove, clear, setSelected, dockMode, setDockMode } = state;
+  const { items, setOpen, remove, clear, setSelected, replace, dockMode, setDockMode } = state;
   const ids = items.map(item => item.id);
   const categoryId = items.every(item => item.categoryId === items[0].categoryId) ? items[0].categoryId : undefined;
   const locale = localeFromPath(pathname);
@@ -65,13 +65,13 @@ export default function ProductComparisonHost() {
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { if (trigger.current) { event.preventDefault(); trigger.current.focus(); } }}>
+        onCloseAutoFocus={event => { if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus(); } }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
           <div><DialogTitle>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
           <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('Fechar')}</Button>
         </div>
-        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onRequestQuote={() => setOpen(false)} />}
+        {open && <Panel ids={ids} onRemove={remove} onAdd={product => setSelected({ id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined }, true)} onReplace={(id, product) => replace(id, { id: product.id, name: product.name, categoryId: product.category_id ?? product.category?.id, imageUrl: product.image_url, brandName: product.brand?.name, brandLogoUrl: product.brand?.logo_url ?? undefined })} onRequestQuote={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   </>;
