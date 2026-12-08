@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { productsApiSafe, type ProductComparisonResponse, type ProductComparisonReason } from '@/lib/api-client';
 import { track } from '@/lib/analytics/lazy';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
+import { SavedProductComparisons } from './SavedProductComparisons';
 
 const reasons: Record<ProductComparisonReason, string> = {
   conditions_unverified: 'Condições de medição não comprovadas',
@@ -210,6 +211,7 @@ export function ProductComparisonPanel({ ids, onRemove }: {
           <p className="text-xs text-slate-500">Confirme disponibilidade e condições diretamente com o fornecedor.</p>
         </section>}
         <div className="flex flex-wrap justify-end gap-2">
+          {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={ids} />}
           <Button variant="outline" onClick={shareComparison}>Compartilhar</Button>
           <Button asChild variant="outline"><Link href={sharePath}>Comparação completa</Link></Button>
           <Button onClick={() => setShowSuppliers(value => !value)} aria-expanded={showSuppliers}>Encontrar fornecedores</Button>
