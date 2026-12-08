@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { trackProductSelection } from '@/lib/products/product-comparison-events';
 import { ProductThumbnail, ProductBrandIdentity } from './ProductVisualIdentity';
+import { COMPARISON_STORAGE_KEY, parseStoredComparisonIds } from '@/lib/comparison/comparison-storage';
 import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -17,6 +18,15 @@ import { useProductComparison } from '@/contexts/ProductComparisonContext';
 import { toast } from 'sonner';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
+function subscribeCompanies(callback: () => void) {
+  window.addEventListener('avalia:comparison-updated', callback);
+  window.addEventListener('storage', callback);
+  return () => { window.removeEventListener('avalia:comparison-updated', callback); window.removeEventListener('storage', callback); };
+}
+function companySelectionCount() {
+  try { return parseStoredComparisonIds(localStorage.getItem(COMPARISON_STORAGE_KEY)).length; } catch { return 0; }
+}
+
 const Panel = dynamic(() => import('./ProductComparisonPanel').then(mod => mod.ProductComparisonPanel), { ssr: false });
 
 export default function ProductComparisonHost() {
@@ -27,6 +37,7 @@ export default function ProductComparisonHost() {
   const restoreFocus = useRef<HTMLElement | null>(null);
   const [interacting, setInteracting] = useState(false);
   const surface = useSyncExternalStore(CommunicationSurfaceManager.subscribe, () => CommunicationSurfaceManager.active, () => 'none');
+  const companyCount = useSyncExternalStore(subscribeCompanies, companySelectionCount, () => 0);
   const open = state?.open ?? false;
   useEffect(() => {
     if (!open) return;
@@ -47,9 +58,11 @@ export default function ProductComparisonHost() {
   const categoryId = items.every(item => item.categoryId === items[0].categoryId) ? items[0].categoryId : undefined;
   const locale = localeFromPath(pathname);
   const path = locale && pathname ? pathname.slice(internationalHome(locale).length) || '/' : pathname;
+  const productRoute = path === '/products' || path?.startsWith('/products/');
+  const showDock = productRoute || companyCount === 0 || dockMode !== 'minimized';
   const catalogHref = publicNavigationPath('/products', locale) + (categoryId ? '?category_id=' + categoryId : '');
   return <>
-    {path !== '/products/compare' && !open && surface === 'none' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
+    {path !== '/products/compare' && showDock && !open && surface === 'none' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
       data-dock-mode={dockMode}
       onPointerEnter={() => setInteracting(true)} onPointerLeave={() => setInteracting(false)}
       onFocusCapture={() => setInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false); }}
@@ -80,7 +93,7 @@ export default function ProductComparisonHost() {
     </aside>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent hideCloseButton className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col gap-2 overflow-y-auto p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:p-4"
-        onCloseAutoFocus={event => { const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="mobile-nav-compare"]'); if (target instanceof HTMLElement && target.isConnected) { event.preventDefault(); target.focus(); } }}>
+        onCloseAutoFocus={event => { event.preventDefault(); requestAnimationFrame(() => { if (CommunicationSurfaceManager.active !== 'none') return; const previous = restoreFocus.current; const target = previous?.isConnected && previous.getClientRects().length ? previous : document.querySelector<HTMLElement>('[data-testid="mobile-nav-compare"]') || document.querySelector<HTMLElement>('[data-testid="product-comparison-dock"] button'); if (target instanceof HTMLElement && target.isConnected) target.focus(); }); }}>
         {open && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
           <div><DialogTitle className={MARKETPLACE_UI.modalTitle}>{t('Comparar produtos')}</DialogTitle><DialogDescription>{t('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
