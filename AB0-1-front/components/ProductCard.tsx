@@ -9,6 +9,8 @@ import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge'
 import { hasVerifiedProductCertification, hasVerifiedSupplier } from '@/lib/products/trust-badges';
 import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
+import { ProductBrandIdentity } from '@/components/products/ProductVisualIdentity';
+import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 import { track } from '@/lib/analytics/lazy';
 import { resolveBrandContext } from '@/lib/analytics/brand';
@@ -99,11 +101,6 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
 
   // Extract real specifications (no mock)
 
-  const installments = useMemo(() => {
-    if (!priceAvailable) return null;
-    const instVal = priceValue / 12;
-    return instVal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }, [priceValue, priceAvailable]);
 
   const ldJson = useMemo(
     () => ({
@@ -112,10 +109,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
       name: product.name,
       image: displayImage || undefined,
       description: product.short_description || product.description || '',
-      brand: {
-        '@type': 'Brand',
-        name: companyName,
-      },
+      ...(product.brand?.name ? { brand: { '@type': 'Brand', name: product.brand.name } } : {}),
       offers: {
         '@type': 'Offer',
         priceCurrency: 'BRL',
@@ -141,7 +135,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
               key={idx}
               className="inline-flex items-center rounded-md bg-[#f1f5f9] px-2.5 py-1 text-xs font-bold text-[#475569] shadow-sm"
             >
-              {spec.value}
+              {formatProductSpecificationValue(spec.value)}
             </span>
           ))
         : null;
@@ -249,11 +243,6 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                     <div className="text-2xl font-black text-slate-900 leading-none">
                       R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </div>
-                    {!compact && installments && (
-                      <div className="text-[10px] font-semibold text-slate-400">
-                        10x de R$ {installments} sem juros
-                      </div>
-                    )}
                   </>
                 ) : (
                   <div className="text-sm font-bold text-slate-500">Preço sob consulta</div>
@@ -323,7 +312,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
               aria-label={`Ver detalhes de ${product.name}`}
               className="block"
             >
-              <div className={cn("relative w-full overflow-hidden bg-white", compact ? "h-36 sm:h-40 lg:h-44" : "aspect-[4/3]")}>
+              <div className={cn("relative w-full overflow-hidden bg-white", compact ? "h-28 sm:h-36 lg:h-40" : "aspect-[4/3]")}>
                 {displayImage ? (
                   <Image
                     src={displayImage}
@@ -381,12 +370,13 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             <Link href={friendlyUrl} className="block transition-colors group-hover:text-blue-700">
               <h2
                 itemProp="name"
-                className={cn("text-sm font-bold leading-snug text-slate-900", compact ? "line-clamp-3 [overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
+                className={cn("text-sm font-semibold leading-snug text-slate-900", compact ? "line-clamp-2 min-h-[2.25rem] [overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
               >
                 {product.name}
               </h2>
             </Link>
 
+            <ProductBrandIdentity brand={product.brand} />
             {/* Brand / Fornecedor */}
             <div className="flex min-w-0 items-center gap-1 text-[11px] font-semibold text-slate-500 mt-0.5">
               <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
@@ -411,15 +401,10 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                 <>
                   <div className="flex items-baseline gap-1">
                     <meta itemProp="priceCurrency" content="BRL" />
-                    <span itemProp="price" className={cn("font-bold text-slate-900 tabular-nums", compact ? "text-sm [overflow-wrap:anywhere] sm:text-base" : "text-lg font-black")}>
+                    <span itemProp="price" className={cn("font-semibold text-slate-900 tabular-nums", compact ? "text-sm [overflow-wrap:anywhere] sm:text-base" : "text-lg font-black")}>
                       R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
-                  {!compact && installments && (
-                    <span className="text-[10px] font-medium text-slate-500 text-left mt-0.5">
-                      10x de R$ {installments} sem juros
-                    </span>
-                  )}
                 </>
               ) : (
                 <span className={cn("font-semibold text-blue-700", compact ? "text-xs" : "text-sm bg-blue-50/50 border border-blue-100 rounded-lg px-2.5 py-1 w-fit")}>
@@ -447,7 +432,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                   })
                 }
               >
-                {canRequestQuote ? 'Ver Detalhes e Orçamento' : 'Ver Detalhes'}
+                {compact ? 'Ver detalhes' : canRequestQuote ? 'Ver Detalhes e Orçamento' : 'Ver Detalhes'}
               </Link>
             </Button>
           </CardFooter>
