@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { BannerSlot } from '@/components/banners/BannerSlot';
 import { productsApiSafe, type ProductComparisonResponse, type ProductComparisonReason } from '@/lib/api-client';
 import { track } from '@/lib/analytics/lazy';
 
@@ -33,10 +32,9 @@ export function specificationText(value: unknown): string {
   return 'Consultar ficha técnica';
 }
 
-export function ProductComparisonPanel({ ids, onRemove, categoryId }: {
+export function ProductComparisonPanel({ ids, onRemove }: {
   ids: number[];
   onRemove?: (id: number) => void;
-  categoryId?: number;
 }) {
   const [data, setData] = useState<ProductComparisonResponse | null>(null);
   const [error, setError] = useState(false);
@@ -67,7 +65,6 @@ export function ProductComparisonPanel({ ids, onRemove, categoryId }: {
   }
   return (
     <div className="min-w-0 space-y-3">
-      <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={categoryId} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />
       <p className="text-xs text-slate-600">{ids.length} produtos selecionados · Dados técnicos sem ranking patrocinado.</p>
       {ids.length < 2 ? <p role="status">Selecione pelo menos dois produtos.</p> : error ? <p role="alert">Não foi possível carregar a comparação.</p> : !data ? <p role="status">Carregando comparação...</p> : <>
         <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
