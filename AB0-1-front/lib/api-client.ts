@@ -1162,7 +1162,7 @@ export const productsApiSafe = {
       }
       return { data: [], meta: { total: 0, page: 1, per_page: 12, total_pages: 0 } };
     } catch (error) {
-      if (isAbortError(error) || params?.signal?.aborted || params?.product_type || params?.technicalQuery) throw error;
+      if (isAbortError(error) || params?.signal || params?.product_type || params?.technicalQuery) throw error;
       console.error('Error fetching products paginated:', error);
       return { data: [], meta: { total: 0, page: 1, per_page: 12, total_pages: 0 } };
     }
