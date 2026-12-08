@@ -22,8 +22,6 @@ export function SavedProductComparisons({ ids, list = false }: { ids: number[]; 
   const [reload, setReload] = useState(0);
   useEffect(() => {
     setItems([]);
-    setMessage('');
-    setBusy(false);
     if (!list || !owner) return;
     let active = true;
     void fetchApi<{ data: Saved[] }>(route).then(response => {
@@ -31,6 +29,7 @@ export function SavedProductComparisons({ ids, list = false }: { ids: number[]; 
     }).catch(() => { if (active) setMessage('Não foi possível carregar comparações salvas.'); });
     return () => { active = false; };
   }, [list, owner, reload, identity]);
+  useEffect(() => { setMessage(''); setBusy(false); }, [identity]);
 
   const save = async () => {
     if (busy || ids.length < 2 || ids.length > 4) return;
