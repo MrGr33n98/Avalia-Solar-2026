@@ -949,6 +949,7 @@ export default function ProductDetailClient({
                   </Link>
                 </div>
 
+                <p className="text-xs text-slate-500">{t("Produtos da mesma categoria ou empresa. A compatibilidade não foi confirmada.")}</p>
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
                   {relatedProducts.map((item, index) => {
                     const itemPath = buildProductPath(item.id, item.name);
@@ -1135,7 +1136,7 @@ export default function ProductDetailClient({
                   ))}
                 </ul>
               </SidebarCard>
-            ) : null}
+            ) : <SidebarCard title={labels.suppliers}><p className={hintClass}>{t('Fornecedores autorizados ainda não informados.')}</p></SidebarCard>}
 
             <SidebarCard title={labels.reviews}>
               <div className="space-y-4">
