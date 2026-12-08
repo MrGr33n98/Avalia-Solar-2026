@@ -9,6 +9,7 @@ import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge'
 import { hasVerifiedProductCertification, hasVerifiedSupplier } from '@/lib/products/trust-badges';
 import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
+import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { ProductBrandIdentity } from '@/components/products/ProductVisualIdentity';
 import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
@@ -190,6 +191,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                   </h2>
                 </Link>
 
+                <ProductBrandIdentity brand={product.brand} />
                 <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-500">
                   <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
                   {supplierBadge}
@@ -370,7 +372,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             <Link href={friendlyUrl} className="block transition-colors group-hover:text-blue-700">
               <h2
                 itemProp="name"
-                className={cn("text-sm font-semibold leading-snug text-slate-900", compact ? "line-clamp-2 min-h-[2.25rem] [overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
+                className={cn(MARKETPLACE_UI.cardTitle, "text-slate-900", compact ? "line-clamp-2 min-h-[2.25rem] [overflow-wrap:anywhere]" : "line-clamp-2 min-h-[2.5rem]")}
               >
                 {product.name}
               </h2>
@@ -401,7 +403,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                 <>
                   <div className="flex items-baseline gap-1">
                     <meta itemProp="priceCurrency" content="BRL" />
-                    <span itemProp="price" className={cn("font-semibold text-slate-900 tabular-nums", compact ? "text-sm [overflow-wrap:anywhere] sm:text-base" : "text-lg font-black")}>
+                    <span itemProp="price" className={cn("font-semibold text-slate-900 tabular-nums", compact ? MARKETPLACE_UI.price + " [overflow-wrap:anywhere]" : "text-lg font-black")}>
                       R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
