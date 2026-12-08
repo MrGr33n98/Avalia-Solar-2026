@@ -43,7 +43,7 @@ class ProductComparisonService
 
   def load_products(ids)
     Product.active_status
-           .includes(product_specifications: :spec_template, categories: [], company: [])
+           .includes(product_specifications: [:spec_template, :product_specification_evidences], categories: [], company: [])
            .where(id: ids)
            .index_by(&:id)
   end
@@ -77,7 +77,8 @@ class ProductComparisonService
   end
 
   def non_comparable_reason(template, specs)
-    missing_template_reason(specs) || unit_reason(template, specs) || value_reason(specs) || 'conditions_unverified'
+    missing_template_reason(specs) || unit_reason(template, specs) || value_reason(specs) ||
+      (ProductSpecifications::ComparisonEvidencePolicy.call(template, specs) ? nil : 'conditions_unverified')
   end
 
   def missing_template_reason(specs)
