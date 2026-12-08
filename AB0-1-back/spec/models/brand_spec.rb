@@ -157,4 +157,23 @@ RSpec.describe Brand, type: :model do
       end
     end
   end
+
+  describe 'campos de vitrine' do
+    it 'aceita apenas selos comerciais conhecidos' do
+      expect(build(:brand, partner_tier: 'founding_partner')).to be_valid
+      brand = build(:brand, partner_tier: 'gold')
+      expect(brand).not_to be_valid
+      expect(brand.errors[:partner_tier]).to be_present
+    end
+
+    it 'normaliza selo em branco para nil' do
+      brand = create(:brand, partner_tier: '')
+      expect(brand.partner_tier).to be_nil
+    end
+
+    it 'não destaca por padrão e rejeita posição negativa' do
+      expect(create(:brand).featured).to be(false)
+      expect(build(:brand, featured_position: -1)).not_to be_valid
+    end
+  end
 end
