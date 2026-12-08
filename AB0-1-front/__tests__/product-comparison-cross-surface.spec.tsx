@@ -17,6 +17,9 @@ const products = [{ id: 1, name: 'A', status: 'active' }, { id: 2, name: 'B', st
 function Probe() {
   const state = useProductComparison();
   return <>
+    <output data-testid="dock">{state?.dockMode}</output>
+    <button onClick={() => state?.setDockMode('minimized')}>Minimize</button>
+    <button onClick={() => state?.setDockMode('expanded')}>Expand</button>
     <output data-testid="ids">{state?.items.map(item => item.id).join(',')}</output>
     <button onClick={() => state?.setOpen(true)}>Open modal</button>
     <output data-testid="open">{String(state?.open)}</output>
@@ -33,6 +36,12 @@ describe('product compare cross-surface', () => {
     await waitFor(() => expect(first).toBeEnabled());
     fireEvent.click(first);
     expect(screen.getByTestId('ids')).toHaveTextContent('1');
+    expect(screen.getByTestId('dock')).toHaveTextContent('compact');
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));
+    expect(screen.getByTestId('dock')).toHaveTextContent('minimized');
+    expect(screen.getByTestId('ids')).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+    expect(screen.getByTestId('dock')).toHaveTextContent('expanded');
     fireEvent.click(screen.getByRole('button', { name: 'Open modal' }));
     expect(screen.getByTestId('open')).toHaveTextContent('false');
 
