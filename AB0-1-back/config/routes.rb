@@ -442,6 +442,8 @@ Rails.application.routes.draw do
 
       resources :recommendations, only: %i[index]
 
+      resources :saved_product_comparisons, only: %i[index create destroy]
+
       resources :favorites, only: %i[index create destroy] do
         collection do
           delete :by_item
