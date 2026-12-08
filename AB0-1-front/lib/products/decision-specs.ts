@@ -4,6 +4,7 @@ const FAMILY_KEYS: Record<string, readonly string[]> = {
   'solar.painel': ['potencia_wp', 'eficiencia_pct', 'tipo_celula', 'garantia_produto_anos'],
   'solar.inversor': ['potencia_kw', 'fases', 'mppt', 'eficiencia_pct'],
   'solar.bateria': ['capacidade_kwh', 'tecnologia', 'potencia_saida_kw', 'tensao_v'],
+  'solar.kit': ['potencia_kwp', 'geracao_mensal_kwh', 'tensao_sistema_v', 'garantia_anos'],
   'ev.wallbox': ['potencia_kw', 'conector_tipo', 'fases', 'corrente_max_a'],
   'ev.dc_rapido': ['potencia_kw', 'conectores', 'tensao_v', 'corrente_a'],
   'ev.ocpp_software': ['ocpp_version', 'billing', 'multi_site', 'api'],
@@ -54,8 +55,20 @@ export function orderDiscovery(anchor: Product, candidates: Product[]): Product[
     .map(item => item.product);
 }
 
-export function comparisonGrid(count: number) {
+export function comparisonGrid(count: number, hasCriteria = true) {
+  if (!hasCriteria) {
+    const productWidth = count <= 2 ? 0 : 156;
+    return {
+      gridTemplateColumns: 'repeat(' + count + ', minmax(' + productWidth + 'px, 1fr))',
+      minWidth: count <= 2 ? 0 : count * productWidth,
+      criterionWidth: 0,
+    };
+  }
   const criterionWidth = count <= 2 ? 88 : 112;
   const productWidth = count <= 2 ? 100 : 128;
-  return { gridTemplateColumns: criterionWidth + 'px repeat(' + count + ', minmax(' + productWidth + 'px, 1fr))', minWidth: criterionWidth + count * productWidth, criterionWidth };
+  return {
+    gridTemplateColumns: criterionWidth + 'px repeat(' + count + ', minmax(' + productWidth + 'px, 1fr))',
+    minWidth: criterionWidth + count * productWidth,
+    criterionWidth,
+  };
 }

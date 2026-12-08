@@ -33,7 +33,17 @@ describe('canonical product decision contract', () => {
   });
   it('keeps matrix columns bounded and handles structured values', () => {
     expect(comparisonGrid(2)).toMatchObject({ minWidth: 288, criterionWidth: 88 });
+    expect(comparisonGrid(2, false)).toMatchObject({
+      minWidth: 0,
+      criterionWidth: 0,
+      gridTemplateColumns: 'repeat(2, minmax(0px, 1fr))',
+    });
     expect(comparisonGrid(4).minWidth).toBe(624);
+    expect(
+      keySpecifications(
+        product(9, [spec('potencia_kwp', 5.5, 'kWp', 'solar.kit'), spec('garantia_anos', 12, 'anos', 'solar.kit')])
+      ).map(s => s.key)
+    ).toEqual(['potencia_kwp', 'garantia_anos']);
     expect(formatProductSpecificationValue(['MC4', 'Type 2'])).toBe('MC4, Type 2');
     expect(formatProductSpecificationValue({ min: -40, max: 85 })).toBe('-40 – 85');
     expect(formatProductSpecificationValue({ min: 85, max: -40 })).toBe('Não informado');

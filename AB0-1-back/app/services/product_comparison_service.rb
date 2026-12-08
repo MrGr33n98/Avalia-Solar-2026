@@ -98,7 +98,19 @@ class ProductComparisonService
       end
       row
     end
-    { comparison_mode: mode, product_families: families, presentation_rows: rows }
+    coverage = products.to_h do |product|
+      applicable = rows.map { |row| row[:values].find { |value| value[:product_id] == product.id } }
+                       .reject { |value| value.nil? || value[:status] == 'not_applicable' }
+      [
+        product.id,
+        {
+          reported: applicable.count { |value| !value[:value].nil? },
+          verified: applicable.count { |value| value[:status] == 'verified' },
+          total: applicable.size
+        }
+      ]
+    end
+    { comparison_mode: mode, product_families: families, presentation_rows: rows, technical_coverage: coverage }
   end
 
   def comparison_row(template, products)
