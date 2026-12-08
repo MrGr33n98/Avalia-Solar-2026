@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ProductComparisonPanel, specificationGroup, specificationText } from '@/components/products/ProductComparisonPanel';
+import { ProductComparisonPanel, specificationGroup, specificationText, warrantyMilestones } from '@/components/products/ProductComparisonPanel';
 import { productsApiSafe } from '@/lib/api-client';
 
 jest.mock('@/lib/api-client', () => ({ productsApiSafe: { compare: jest.fn() } }));
@@ -13,6 +13,13 @@ describe('ProductComparisonPanel', () => {
     expect(specificationGroup('garantia_produto_anos')).toBe('Garantias e durabilidade');
     expect(specificationGroup('temp_coef_pct')).toBe('Desempenho térmico');
   });
+  it('accepts only explicit valid warranty milestones without extrapolation', () => {
+    expect(warrantyMilestones([{ year: 15, retained_power_pct: '90' }, { year: 30, retained_power_pct: '87.4' }])).toEqual([
+      { year: 15, retained_power_pct: 90 }, { year: 30, retained_power_pct: 87.4 }
+    ]);
+    expect(warrantyMilestones([{ year: 15, retained_power_pct: 90 }, { year: 30, retained_power_pct: 95 }])).toEqual([]);
+  });
+
   it('shows descriptive values on expansion and excludes unvalidated differences', async () => {
     (productsApiSafe.compare as jest.Mock).mockResolvedValue({
       products: [{ id: 1, name: 'Painel A' }, { id: 2, name: 'Painel B' }],
