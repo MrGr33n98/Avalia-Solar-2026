@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ProductComparisonPanel, specificationGroup, specificationText, warrantyMilestones } from '@/components/products/ProductComparisonPanel';
 import { productsApiSafe } from '@/lib/api-client';
 
@@ -37,7 +37,7 @@ describe('ProductComparisonPanel', () => {
     expect(accordion).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(accordion);
     expect(screen.getByText('450')).toBeInTheDocument();
-    expect(screen.getByText('Não informado')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Não informado')).toBeInTheDocument();
     expect(screen.getByText('Condições de medição não comprovadas')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Diferenças validadas' }));
     expect(screen.queryByText('450')).not.toBeInTheDocument();
