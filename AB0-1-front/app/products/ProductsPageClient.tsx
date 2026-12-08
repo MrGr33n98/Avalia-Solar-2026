@@ -7,6 +7,8 @@ import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
 import ProductCard from '@/components/ProductCard';
+import { ProductComparisonPanel } from '@/components/products/ProductComparisonPanel';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductsHeader } from '@/components/products/ProductsHeader';
 import { ProductsFilters } from '@/components/products/ProductsFilters';
@@ -47,6 +49,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   });
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Grade compacta como padrão; lista continua disponível
   const itemsPerPage = 12;
+  const comparisonEnabled = process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 === 'true';
+  const [comparisonIds, setComparisonIds] = useState<number[]>([]);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const toggleComparison = (id: number) => {
+    setComparisonIds(previous => previous.includes(id) ? previous.filter(value => value !== id) : previous.length < 4 ? [...previous, id] : previous);
+  };
 
   // Filter States — initialised from URL for shareability / back-navigation
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
@@ -431,12 +439,17 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
-                      density="compact"
-                    />
+                    <div key={product.id} className="min-w-0">
+                      <ProductCard
+                        product={product}
+                        layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
+                        density="compact"
+                      />
+                      {comparisonEnabled && <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-xs font-medium text-slate-700">
+                        <input type="checkbox" checked={comparisonIds.includes(product.id)} disabled={comparisonIds.length >= 4 && !comparisonIds.includes(product.id)} onChange={() => toggleComparison(product.id)} aria-label={'Comparar ' + product.name} />
+                        Comparar
+                      </label>}
+                    </div>
                   ))}
                 </div>
                 
@@ -519,6 +532,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </main>
         </div>
       </div>
+      {comparisonEnabled && comparisonIds.length > 0 && <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto mt-3 flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-xl border bg-white/95 p-3 shadow-lg backdrop-blur sm:bottom-4">
+        <span className="text-xs font-semibold" aria-live="polite">{comparisonIds.length} de 4 produtos</span>
+        <Button variant="ghost" size="sm" onClick={() => setComparisonIds([])}>Limpar</Button>
+        <Button size="sm" disabled={comparisonIds.length < 2} onClick={() => setComparisonOpen(true)}>Comparar produtos</Button>
+      </div>}
+      {comparisonEnabled && <Dialog open={comparisonOpen} onOpenChange={setComparisonOpen}>
+        <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col overflow-y-auto p-3 sm:h-auto sm:max-h-[90dvh] sm:p-4" hideCloseButton>
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
+            <div><DialogTitle>Comparar produtos</DialogTitle><DialogDescription>Consulte os critérios técnicos lado a lado.</DialogDescription></div>
+            <Button variant="ghost" size="sm" onClick={() => setComparisonOpen(false)}>Fechar</Button>
+          </div>
+          {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} categoryId={filters.category !== 'all' ? Number(filters.category) : undefined} />}
+        </DialogContent>
+      </Dialog>}
     </div>
   );
 }
