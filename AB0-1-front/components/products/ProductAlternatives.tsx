@@ -16,7 +16,7 @@ function categoryOf(product: Product): number | undefined {
 export function ProductAlternatives({ products, selectedIds, onAdd }: {
   products: Product[];
   selectedIds: number[];
-  onAdd?: (id: number) => void;
+  onAdd?: (product: Product) => void;
 }) {
   const { t } = useCompareCopy();
   const [anchorId, setAnchorId] = useState<number | null>(null);
@@ -57,7 +57,7 @@ export function ProductAlternatives({ products, selectedIds, onAdd }: {
     {anchorId && !loading && !error && results.length === 0 && <p className="text-xs">{t("Nenhum outro produto retornado nesta consulta.")}</p>}
     {results.map(product => <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs" key={product.id}>
       <span>{product.name}</span>
-      {onAdd && selectedIds.length < 4 ? <Button size="sm" variant="outline" onClick={() => onAdd(product.id)}>{t("Adicionar à comparação")}</Button> :
+      {onAdd && selectedIds.length < 4 ? <Button size="sm" variant="outline" onClick={() => onAdd(product)}>{t("Adicionar à comparação")}</Button> :
         product.slug ? <Link className="text-blue-700 underline" href={'/products/' + encodeURIComponent(product.slug)}>{t("Ver produto")}</Link> : null}
     </div>)}
     {category && <Link className="text-xs text-blue-700 underline" href={'/products?category_id=' + category}>{t("Explorar categoria completa")}</Link>}
