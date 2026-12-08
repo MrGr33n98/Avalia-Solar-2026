@@ -1,0 +1,9 @@
+# Cross-surface product comparison correction
+
+Root cause: PR #372 kept selection, checkbox and dialog inside ProductsPageClient, so navigation to a product detail discarded the selection and offered no compare action.
+
+This correction moves selection to ProductComparisonProvider under the existing app Providers. It uses a dedicated sessionStorage key (same browser tab, across routes and reloads; no account association or long-lived persistence), strict unique IDs, limit four, explicit add/remove, and a lazily loaded host. Reuses CompareCheckboxControl, ProductComparisonPanel, BannerSlot, compare_page_top and existing API. The company comparison store remains separate.
+
+Entry points: listing ProductCard horizontal/vertical, search ProductCardEnhanced, detail header, related products, Quick View, company featured products; no nested controls inside product links. PWA compare tab selects product comparison on product routes (or when there is product selection and no company selection); otherwise preserves company comparison. On one selection, the dock navigates to catalog, on two through four opens dialog. Existing alternatives can add real products by identity. The page /products/compare retains its shareable URL-based renderer.
+
+Release gate: NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1=true at frontend build after staging, with migrated evidence schema and functioning public comparison endpoint. Filter flags remain independent. No change to dataset, rankings, ad service, backend API, entitlements or production environment. Tests: selection rules and cross-route provider/control interaction; existing UI and API suites remain applicable. Must validate Desktop/PWA browser journeys, safe area, keyboard, simultaneous company/product docks, quote wizard, ad delivery and localized surfaces before activation. No real browser or production test claimed by this document.
