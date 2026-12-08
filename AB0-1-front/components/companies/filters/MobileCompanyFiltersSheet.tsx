@@ -100,7 +100,7 @@ export default function MobileCompanyFiltersSheet({
   useEffect(() => {
     if (open) {
       setIsRendered(true);
-      CommunicationSurfaceManager.open('filters_drawer');
+      const releaseSurface = CommunicationSurfaceManager.claim('filters_drawer');
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
 
@@ -111,7 +111,7 @@ export default function MobileCompanyFiltersSheet({
       return () => {
         cancelAnimationFrame(anim);
         document.body.style.overflow = prevOverflow;
-        CommunicationSurfaceManager.close('filters_drawer');
+        releaseSurface();
       };
     } else {
       setIsEntered(false);
