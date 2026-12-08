@@ -9,6 +9,7 @@ import { CompanyVerifiedBadge } from '@/components/company/CompanyVerifiedBadge'
 import { hasVerifiedProductCertification, hasVerifiedSupplier } from '@/lib/products/trust-badges';
 import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
+import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 import { track } from '@/lib/analytics/lazy';
 import { resolveBrandContext } from '@/lib/analytics/brand';
 import { cn } from '@/lib/utils';
@@ -259,6 +260,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                 )}
               </div>
 
+              <ProductComparisonToggle product={product} />
               {/* Action Buttons */}
               <Button
                 asChild
@@ -428,7 +430,8 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
           </CardContent>
 
           {/* Footer Section - CTA */}
-          <CardFooter className={cn("mt-auto pt-0", compact ? "px-2 pb-2 sm:px-3 sm:pb-3" : "p-4 pt-0")}>
+          <CardFooter className={cn("mt-auto flex-col items-stretch pt-0", compact ? "px-2 pb-2 sm:px-3 sm:pb-3" : "p-4 pt-0")}>
+            <ProductComparisonToggle product={product} />
             <Button
               asChild
               className={cn("w-full border-slate-900 bg-white text-xs font-semibold text-slate-900 hover:bg-slate-900 hover:text-white", compact ? "min-h-11 h-auto whitespace-normal rounded-lg border px-1.5 py-1 text-center leading-4 transition-colors" : "h-10 rounded-xl border-2 font-extrabold transition-all shadow-sm")}

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { CompanyProvider } from '@/context/CompanyContext';
 import { LocationProvider } from '@/contexts/LocationContext';
+import { ProductComparisonProvider } from '@/contexts/ProductComparisonContext';
 import { QueryProvider } from '@/lib/QueryProvider';
 // P1 PERF FIX: ApolloProvider e Context7Provider removidos do global provider.
 // Apollo só é necessário em /dashboard, /compare, /review-dashboard.
@@ -202,7 +203,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         <AuthProvider>
           <CompanyProvider>
             <LocationProvider>
-              {children}
+              <ProductComparisonProvider>{children}</ProductComparisonProvider>
               {showDeferredModals && (
                 <>
                   <QuoteWizardModal />

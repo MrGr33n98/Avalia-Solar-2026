@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { Product } from '@/lib/api';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { productsApiSafe, type ProductComparisonResponse, type ProductComparisonReason } from '@/lib/api-client';
@@ -80,7 +81,7 @@ export function specificationText(value: unknown): string {
 export function ProductComparisonPanel({ ids, onRemove, onAdd, onRequestQuote }: {
   ids: number[];
   onRemove?: (id: number) => void;
-  onAdd?: (id: number) => void;
+  onAdd?: (product: Product) => void;
   onRequestQuote?: () => void;
 }) {
   const { t } = useCompareCopy();

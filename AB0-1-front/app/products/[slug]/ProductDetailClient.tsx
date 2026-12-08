@@ -31,6 +31,7 @@ import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { getAuthorizedProductSuppliers } from '@/lib/product-suppliers';
 import { QuoteCTA } from '@/components/quote/QuoteCTA';
 import { FavoriteButton } from '@/components/favorites/FavoriteButton';
+import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 import { cn } from '@/lib/utils';
 import { canUsePaidConversion } from '@/lib/feature-access';
 import { normalizeReviewList } from '@/lib/reviews/normalizeReviewList';
@@ -661,6 +662,7 @@ export default function ProductDetailClient({
                         source="product_detail"
                       />
                     </div>
+                    <ProductComparisonToggle product={product} />
                     {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
@@ -991,6 +993,7 @@ export default function ProductDetailClient({
                           <p className="text-[15px] font-medium text-[#f5a623]">
                             {itemPriceAvailable ? formatCurrency(itemPrice) : labels.askPrice}
                           </p>
+                          <ProductComparisonToggle product={item} />
                         </div>
                       </div>
                     );

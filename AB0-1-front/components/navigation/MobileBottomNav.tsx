@@ -9,6 +9,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { formatNavigationCount } from '@/lib/i18n/navigation';
 import { localeFromPath, internationalHome, publicNavigationPath } from '@/lib/i18n/routes';
 import { useComparison } from '@/hooks/useComparison';
+import { useProductComparison } from '@/contexts/ProductComparisonContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { useMobileNavNotifications } from '@/hooks/useMobileNavNotifications';
@@ -41,6 +42,7 @@ export default function MobileBottomNav() {
   const router = useRouter();
 
   const { count } = useComparison();
+  const productComparison = useProductComparison();
   const { isAuthenticated } = useAuth();
   const { isKeyboardOpen } = useVirtualKeyboard();
   const { unreadMessagesCount, toggleChat } = useMobileNavNotifications();
@@ -57,6 +59,11 @@ export default function MobileBottomNav() {
   const originalPath = routeLocale
     ? pathname.slice(internationalHome(routeLocale).length) || '/'
     : pathname;
+  const productCount = productComparison?.items.length ?? 0;
+  const productSurface = originalPath === '/products' || originalPath?.startsWith('/products/');
+  const productDockSurface = originalPath === '/' || /^\/(products|companies|categories|search)(\/|$)/.test(originalPath || '');
+  const preferProducts = Boolean(productComparison && productDockSurface && (productSurface || (productCount > 0 && count === 0)));
+  const comparisonCount = preferProducts ? productCount : count;
   const isHomeActive = originalPath === '/';
   const isCompareActive =
     originalPath === '/compare' ||
@@ -89,12 +96,14 @@ export default function MobileBottomNav() {
   }, [isSearchActive, router]);
 
   const handleComparisonClick = useCallback(() => {
-    if (count > 0) {
-      openComparisonModal();
-    } else {
-      router.push('/compare');
+    if (preferProducts && productComparison) {
+      if (productCount >= 2) productComparison.setOpen(true);
+      else router.push(publicNavigationPath('/products', routeLocale));
+      return;
     }
-  }, [count, router]);
+    if (count > 0) openComparisonModal();
+    else router.push('/compare');
+  }, [count, router, preferProducts, productComparison, productCount, routeLocale]);
 
   const handleMessagesClick = useCallback(() => {
     if (isAuthenticated) {
@@ -129,15 +138,15 @@ export default function MobileBottomNav() {
     {
       id: 'compare',
       label: messages.compare,
-      ariaLabel: `${messages.compare}: ${formatNavigationCount(messages.selected, count, locale)}`,
+      ariaLabel: `${messages.compare}: ${formatNavigationCount(messages.selected, comparisonCount, locale)}`,
       icon: ArrowRightLeft,
       active: isCompareActive,
       onClick: handleComparisonClick,
       badge:
-        count > 0
+        comparisonCount > 0
           ? {
-              count,
-              label: formatNavigationCount(messages.selected, count, locale),
+              count: comparisonCount,
+              label: formatNavigationCount(messages.selected, comparisonCount, locale),
               testId: 'compare-badge',
             }
           : undefined,
