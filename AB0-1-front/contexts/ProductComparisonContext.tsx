@@ -51,7 +51,7 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
   const setOpen = useCallback((next: boolean) => setOpenState(next && items.length >= 2), [items.length]);
   const value = useMemo(() => ({ items, ready, setSelected, remove, clear, open, setOpen }), [items, ready, setSelected, remove, clear, open, setOpen]);
   const routeLocale = localeFromPath(pathname);
-  const path = routeLocale ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
+  const path = routeLocale && pathname ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
   const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(path || '') || path === '/';
   return <Context.Provider value={enabled ? value : null}>
     {children}
