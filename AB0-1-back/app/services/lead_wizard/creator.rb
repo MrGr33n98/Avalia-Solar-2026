@@ -283,6 +283,7 @@ module LeadWizard
       attribution.merge!(identity_fields) if identity_fields.present?
       raw_context = normalize_hash(@params['decision_context']).slice(*DECISION_CONTEXT_KEYS)
       decision_context = sanitize_decision_context(raw_context)
+      validate_product_context(lead, decision_context)
       decision_context['company_id'] = lead.company_id if lead.company_id.present?
       decision_context['category_id'] = lead.category_id if lead.category_id.present?
       attribution['decision_context'] = decision_context if decision_context.present?
@@ -298,6 +299,37 @@ module LeadWizard
       assign_if_present(lead, :landing_path, utm['landing_path'])
       assign_if_present(lead, :referrer_host, utm['referrer_host'])
       assign_if_present(lead, :attribution_json, attribution) if attribution.present?
+    end
+
+    def validate_product_context(lead, context)
+      submitted = normalize_hash(@params['decision_context'])
+      return unless submitted.key?('product_ids')
+
+      if ENV['PRODUCT_COMPARISON_RFQ_ENABLED'] != 'true'
+        @errors['product_ids'] = ['product RFQ is not enabled']
+        return
+      end
+      raw = submitted['product_ids']
+      unless raw.is_a?(Array) && raw.size.between?(1, 4) &&
+             raw.all? { |id| id.is_a?(Integer) || (id.is_a?(String) && /\A[0-9]{1,16}\z/.match?(id)) }
+        @errors['product_ids'] = ['invalid product selection']
+        return
+      end
+      ids = raw.map(&:to_i)
+      unless ids.all? { |id| id.positive? && id <= 9_007_199_254_740_991 } && ids.uniq.size == ids.size &&
+             lead.company_id.present? && lead.consent_at.present? && submitted['source'] == 'compare'
+        @errors['product_ids'] = ['product RFQ requires a supplier and consent']
+        return
+      end
+      available = Product.active_status
+      available = available.where(company_id: nil).or(available.where(company_id: Company.active_status.select(:id)))
+      authorized = CompanyProduct.visible.where(company_id: lead.company_id, authorized: true,
+        relationship_type: %w[distributor reseller authorized_partner], product_id: available.where(id: ids).select(:id)).pluck(:product_id)
+      unless authorized.sort == ids.sort
+        @errors['product_ids'] = ['one or more products are unavailable from the selected supplier']
+        return
+      end
+      context['product_ids'] = ids
     end
 
     def source_value
