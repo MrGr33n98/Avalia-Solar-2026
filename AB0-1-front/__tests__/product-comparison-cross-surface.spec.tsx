@@ -24,6 +24,7 @@ function Probe() {
     <button onClick={() => state?.setOpen(true)}>Open modal</button>
     <output data-testid="open">{String(state?.open)}</output>
     <button onClick={() => state?.clear()}>Clear</button>
+    <button onClick={() => state?.restoreIfEmpty([{ id: 1, name: "A" }])}>Undo</button>
   </>;
 }
 
@@ -74,6 +75,17 @@ describe('product compare cross-surface', () => {
     expect(screen.queryByRole('checkbox', { name: 'Adicionar Inactive' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Remover A' }));
     expect(screen.getByRole('checkbox', { name: 'Adicionar E' })).toBeEnabled();
+  });
+
+  it('restores a cleared selection without overwriting a new selection', async () => {
+    render(<ProductComparisonProvider enabled><ProductComparisonToggle product={products[1]} /><Probe /></ProductComparisonProvider>);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Adicionar B' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByTestId('ids')).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Adicionar B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByTestId('ids')).toHaveTextContent('2');
   });
 
   it('keeps the rollout flag off as a rollback path', () => {
