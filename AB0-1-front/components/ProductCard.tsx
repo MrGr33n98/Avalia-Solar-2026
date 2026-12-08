@@ -57,7 +57,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
   );
 
   const priceValue = Number(product.price || 0);
-  const priceAvailable = Number.isFinite(priceValue) && priceValue > 0;
+  const priceAvailable = Number.isFinite(priceValue) && priceValue > 0 && product.price_mode !== 'hidden' && product.price_mode !== 'on_request';
 
   const statusLabel =
     product.status === 'active'
@@ -241,7 +241,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
                 {priceAvailable ? (
                   <>
                     <div className="text-2xl font-black text-slate-900 leading-none">
-                      R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      {product.price_mode === 'starting_at' ? 'A partir de ' : ''}R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </div>
                   </>
                 ) : (
