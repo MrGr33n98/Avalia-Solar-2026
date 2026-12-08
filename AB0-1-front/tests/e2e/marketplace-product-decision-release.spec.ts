@@ -6,7 +6,7 @@ const origin = process.env.MARKETPLACE_SMOKE_URL;
 const first = process.env.MARKETPLACE_SMOKE_PRODUCT_A;
 const second = process.env.MARKETPLACE_SMOKE_PRODUCT_B;
 
-for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
   test.describe('Marketplace release decision journey ' + viewport.width, () => {
     test.use({ viewport });
     test.skip(!origin || !first || !second, 'Requires explicit deployed origin and two public product paths');
@@ -20,7 +20,15 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       const dock = page.getByTestId('product-comparison-dock');
       await expect(dock).toHaveAttribute('data-dock-mode', 'compact');
       const bounds = await dock.boundingBox();
-      expect(bounds?.height).toBeLessThanOrEqual(72);
+      expect(bounds).not.toBeNull();
+      expect(bounds!.height).toBeLessThanOrEqual(64);
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
+      if (viewport.width < 768) {
+        const navBounds = await page.getByTestId('mobile-bottom-nav').boundingBox();
+        expect(navBounds).not.toBeNull();
+        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(navBounds!.y + 1);
+      }
       await page.getByRole('button', { name: 'Minimizar', exact: true }).click();
       await expect(dock).toHaveAttribute('data-dock-mode', 'minimized');
       await page.goto(new URL(second!, origin!).href);
@@ -33,7 +41,11 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       await expect(modal.getByRole('heading', { name: 'Comparar produtos' })).toBeVisible();
       await expect(modal.getByText('Visão geral', { exact: true })).toBeVisible();
       await expect(modal.getByRole('button', { name: 'Diferenças validadas' })).toBeVisible();
-      await expect(modal.getByTestId('comparison-matrix')).toBeVisible();
+      const matrix = modal.getByTestId('comparison-matrix');
+      await expect(matrix).toBeVisible();
+      expect(await matrix.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(viewport.width);
+      await modal.getByRole('button', { name: 'Diferenças validadas' }).click();
+      await modal.getByRole('button', { name: 'Todos os critérios' }).click();
       if (viewport.width < 768) await expect(page.getByTestId('mobile-nav-compare')).not.toBeVisible();
       await page.screenshot({ path: test.info().outputPath('comparison-modal.png') });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
