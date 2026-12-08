@@ -34,7 +34,7 @@ export function technicalProximity(anchor: Product, candidate: Product): number 
   for (const key of keys) {
     const a = anchor.specs?.find(spec => spec.key === key);
     const b = candidate.specs?.find(spec => spec.key === key);
-    if (!a || !b || !a.unit || a.unit !== b.unit || !['decimal', 'integer'].includes(a.type) || a.type !== b.type) continue;
+    if (!a || !b || !a.unit || a.unit !== b.unit || a.value_unit !== a.unit || b.value_unit !== b.unit || !['decimal', 'integer'].includes(a.type) || a.type !== b.type) continue;
     if (typeof a.value !== 'number' || typeof b.value !== 'number' || !Number.isFinite(a.value) || !Number.isFinite(b.value)) continue;
     distances.push(Math.abs(a.value - b.value) / Math.max(Math.abs(a.value), Math.abs(b.value), 1));
   }
