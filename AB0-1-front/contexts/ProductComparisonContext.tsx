@@ -18,6 +18,7 @@ type ComparisonState = {
   replace: (id: number, product: ComparisonProduct) => void;
   remove: (id: number) => void;
   clear: () => void;
+  restoreIfEmpty: (snapshot: ComparisonProduct[]) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
 };
@@ -55,8 +56,11 @@ export function ProductComparisonProvider({ children, enabled = process.env.NEXT
   const replace = useCallback((id: number, product: ComparisonProduct) => setItems(previous => replaceComparisonProduct(previous, id, product)), []);
   const remove = useCallback((id: number) => setItems(previous => previous.filter(item => item.id !== id)), []);
   const clear = useCallback(() => { setItems([]); setOpenState(false); setDockMode('minimized'); }, []);
+  const restoreIfEmpty = useCallback((snapshot: ComparisonProduct[]) => {
+    setItems(previous => previous.length ? previous : parseComparisonSelection(JSON.stringify(snapshot)));
+  }, []);
   const setOpen = useCallback((next: boolean) => { setOpenState(next && items.length >= 2); if (!next) setDockMode('minimized'); }, [items.length]);
-  const value = useMemo(() => ({ items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode]);
+  const value = useMemo(() => ({ items, ready, setSelected, replace, remove, clear, restoreIfEmpty, open, setOpen, dockMode, setDockMode }), [items, ready, setSelected, replace, remove, clear, open, setOpen, dockMode]);
   const routeLocale = localeFromPath(pathname);
   const path = routeLocale && pathname ? pathname.slice(internationalHome(routeLocale).length) || '/' : pathname;
   const publicSurface = /^\/(products|companies|categories|search)(\/|$)/.test(path || '') || path === '/';
