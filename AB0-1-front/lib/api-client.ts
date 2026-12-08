@@ -135,6 +135,7 @@ export type ProductComparisonReason =
   | 'value_unknown';
 
 export interface ProductComparisonValue {
+  status?: 'not_applicable' | 'missing' | 'verified' | 'source_reported';
   product_id: number;
   value: unknown;
   unit: string | null;
@@ -142,6 +143,7 @@ export interface ProductComparisonValue {
 }
 
 export interface ProductComparisonRow {
+  family?: string;
   key: string;
   label: string;
   unit: string | null;
@@ -151,6 +153,9 @@ export interface ProductComparisonRow {
 }
 
 export interface ProductComparisonResponse {
+  comparison_mode?: 'homogeneous' | 'heterogeneous' | 'unresolved';
+  product_families?: Record<string, string[]>;
+  presentation_rows?: ProductComparisonRow[];
   products: Product[];
   comparisons: ProductComparisonRow[];
   non_comparable: ProductComparisonRow[];
