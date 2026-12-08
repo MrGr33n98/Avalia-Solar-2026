@@ -38,22 +38,21 @@ export default function ProductComparisonHost() {
   return <>
     {path !== '/products/compare' && !open && surface === 'none' && <aside aria-label={t('Comparar produtos')} data-testid="product-comparison-dock"
       data-dock-mode={dockMode}
-      className="fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur-md md:inset-x-3 md:bottom-6">
+      className={(dockMode === 'minimized' ? 'hidden md:block ' : '') + "fixed left-3 right-[5rem] bottom-[calc(var(--mobile-nav-height,4rem)+env(safe-area-inset-bottom)+16px)] z-[60] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur-md md:inset-x-3 md:bottom-6"}>
       {dockMode === 'minimized' ? <button type="button" className="flex h-11 w-full items-center justify-between gap-2 px-2 text-xs font-semibold" onClick={() => setDockMode('compact')}>
         <span>{t('{count} de 4 produtos', { count: items.length })}</span><ChevronUp className="h-4 w-4" aria-hidden="true" />
       </button> : <>
         <div className="flex min-w-0 items-center gap-1">
           <div className="flex shrink-0 -space-x-1" aria-hidden="true">
-            {items.slice(0, 2).map(item => <ProductThumbnail key={item.id} product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className="h-9 w-9 border border-white" />)}
+            {items.slice(0, 1).map(item => <ProductThumbnail key={item.id} product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className="h-9 w-9 border border-white" />)}
           </div>
-          <div className="min-w-0 flex-1"><p aria-live="polite" className="truncate text-xs font-semibold">{t('{count} de 4 produtos', { count: items.length })}</p></div>
+          <button type="button" className="flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded')}><span aria-live="polite" className="min-w-0">{items.length}/4</span><ChevronUp className="h-3 w-3 shrink-0" aria-hidden="true" /></button>
           {items.length >= 2 ? <button ref={trigger} type="button" className="h-11 shrink-0 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white" onClick={() => setOpen(true)}>{t('Comparar')}</button> :
             <Link href={catalogHref} aria-label={t('Explorar produtos')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"><Plus className="h-4 w-4" aria-hidden="true" /></Link>}
-          <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-expanded={dockMode === 'expanded'} aria-label={t('Gerenciar seleção')} onClick={() => setDockMode(dockMode === 'expanded' ? 'compact' : 'expanded')}><ChevronUp className="h-4 w-4" aria-hidden="true" /></button>
           <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-600" aria-label={t('Minimizar')} onClick={() => setDockMode('minimized')}><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
         </div>
         {dockMode === 'expanded' && <div className="mt-2 border-t pt-2">
-          <div className="grid max-h-36 grid-cols-2 gap-2 overflow-y-auto">
+          <div className="grid max-h-36 grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto">
             {items.map(item => <div key={item.id} className="flex min-w-0 items-center gap-1 rounded-lg border p-1">
               <ProductThumbnail product={{ id: item.id, name: item.name, image_url: item.imageUrl }} className="h-9 w-9" />
               <div className="min-w-0 flex-1"><ProductBrandIdentity brand={item.brandName ? { name: item.brandName, logo_url: item.brandLogoUrl } : undefined} /><p className="truncate text-xs font-medium">{item.name || String(item.id)}</p></div>
