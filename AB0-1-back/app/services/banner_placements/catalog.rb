@@ -6,7 +6,7 @@ module BannerPlacements
       'home_top' => Entry.new('home_top', 'Topo da página inicial', ['/'], [1200, 160], 'premium', 'active'),
       'categories_top' => Entry.new('categories_top', 'Topo de categorias', ['/categories/*'], [1200, 300], 'premium', 'active'),
       'compare_hero' => Entry.new('compare_hero', 'Destaque no Comparador', ['/compare*'], [1200, 300], 'premium', 'active'),
-      'compare_page_top' => Entry.new('compare_page_top', 'Topo do Comparador', ['/compare*'], [1200, 160], 'premium', 'active'),
+      'compare_page_top' => Entry.new('compare_page_top', 'Topo do Comparador', ['/compare*', '/products*'], [1200, 160], 'premium', 'active'),
       'compare_page_inline' => Entry.new('compare_page_inline', 'Conteúdo no Comparador', ['/compare*'], [1200, 160], 'premium', 'active'),
       'compare_page_sidebar' => Entry.new('compare_page_sidebar', 'Lateral no Comparador', ['/compare*'], [300, 600], 'premium', 'active'),
       'company_profile_about_inline' => Entry.new('company_profile_about_inline', 'Sobre a Empresa', ['/companies/:id*'], [1200, 160], 'premium', 'active'),

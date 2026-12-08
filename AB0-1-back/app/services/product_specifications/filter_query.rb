@@ -45,6 +45,29 @@ module ProductSpecifications
         matches = matches.where('value_number <= ?', values['max']) if values.key?('max')
         matches = matches.where(value_number: values['eq']) if values.key?('eq')
         matches
+      when 'range'
+        raise InvalidFilter, 'Invalid range operator' unless (expression.keys - %w[min max]).empty?
+        values = expression.transform_values do |value|
+          literal = value.to_s
+          raise InvalidFilter, 'Invalid number' unless (value.is_a?(String) || value.is_a?(Numeric)) &&
+            literal.bytesize <= 32 && ProductSpecification::DECIMAL_PATTERN.match?(literal)
+          number = BigDecimal(literal)
+          raise InvalidFilter, 'Invalid number' unless number.finite? && number.abs < ProductSpecification::DECIMAL_LIMIT
+          number
+        end
+        raise InvalidFilter, 'Invalid interval' if values['min'] && values['max'] && values['min'] > values['max']
+        matches = StructuredValues.range_scope(matches)
+        matches = matches.where("(#{StructuredValues::RANGE_MAX}) >= :bound", bound: values['min']) if values.key?('min')
+        matches = matches.where("(#{StructuredValues::RANGE_MIN}) <= :bound", bound: values['max']) if values.key?('max')
+        matches
+      when 'multienum'
+        raise InvalidFilter, 'Invalid categorical operator' unless expression.keys == ['in']
+        values = expression['in']
+        unless values.is_a?(Array) && values.size.between?(1, 50) &&
+               values.all? { |value| value.is_a?(String) && Array(template.enum_values).include?(value) }
+          raise InvalidFilter, 'Invalid options'
+        end
+        values.uniq.map { |value| StructuredValues.contains_option(matches, value) }.reduce(&:or)
       when 'enum', 'string'
         raise InvalidFilter, 'Invalid categorical operator' unless expression.keys == ['in']
         values = expression['in']

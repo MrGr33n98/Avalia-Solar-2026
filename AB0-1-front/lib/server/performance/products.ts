@@ -48,12 +48,33 @@ export const getInitialProducts = cache(async (search: string): Promise<InitialP
   if (supplierRating && ['2','3','4','5'].includes(supplierRating)) query.supplier_min_rating = Number(supplierRating);
   const sort = params.get('sort');
   if (sort && sort !== 'relevance') query.sort = sort.slice(0, 40);
+  const technicalEnabled = process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true';
+  const family = params.get('product_type');
+  const hasSpecs = Array.from(params.keys()).some(key => key.startsWith('specs['));
+  // The client and server must never display unfiltered products for an unsupported technical deep link.
+  if ((family || hasSpecs) && (!technicalEnabled || family !== 'solar.painel')) return null;
+  const technicalParams = new URLSearchParams();
+  if (technicalEnabled && family === 'solar.painel') {
+    query.product_type = family;
+    for (const [key, value] of params.entries()) {
+      if (!key.startsWith('specs[')) continue;
+      if (!/^specs\[[a-z0-9_]+\]\[(min|max|eq|in)\](\[\])?$/.test(key)) return null;
+      technicalParams.append(key, value);
+    }
+  }
+  const technicalSuffix = technicalParams.size ? '?' + technicalParams.toString() : '';
+  const facetQuery = { ...query };
+  delete facetQuery.page;
+  delete facetQuery.per_page;
+  delete facetQuery.include_specs;
+  delete facetQuery.sort;
   try {
     const [response, filters] = await Promise.all([
-      fetchApiPublic<unknown>('products', {
+      fetchApiPublic<unknown>('products' + technicalSuffix, {
         params: query, revalidate: 60, tags: ['products'], timeoutMs: 5000, silent: true,
       }),
-      fetchApiPublic<unknown, null>('products/filters', {
+      fetchApiPublic<unknown, null>('products/filters' + technicalSuffix, {
+        ...(query.product_type ? { params: facetQuery } : {}),
         revalidate: 300, tags: ['products-filters'], timeoutMs: 5000, silent: true, fallback: null,
       }),
     ]);

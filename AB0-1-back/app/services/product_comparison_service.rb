@@ -35,15 +35,17 @@ class ProductComparisonService
   end
 
   def positive_integer_id(raw_id)
-    id = raw_id.is_a?(String) ? Integer(raw_id, 10) : Integer(raw_id)
-    id if id.positive?
+    return unless raw_id.is_a?(Integer) || (raw_id.is_a?(String) && /\A[0-9]{1,16}\z/.match?(raw_id))
+    id = raw_id.to_i
+    id if id.positive? && id <= 9_007_199_254_740_991
   rescue ArgumentError, TypeError
     nil
   end
 
   def load_products(ids)
-    Product.active_status
-           .includes(product_specifications: :spec_template, categories: [], company: [])
+    active = Product.active_status
+    active.where(company_id: nil).or(active.where(company_id: Company.active_status.select(:id)))
+           .includes(product_specifications: [:spec_template, :product_specification_evidences], categories: [], company: [])
            .where(id: ids)
            .index_by(&:id)
   end
@@ -77,7 +79,8 @@ class ProductComparisonService
   end
 
   def non_comparable_reason(template, specs)
-    missing_template_reason(specs) || unit_reason(template, specs) || value_reason(specs) || 'conditions_unverified'
+    missing_template_reason(specs) || unit_reason(template, specs) || value_reason(specs) ||
+      (ProductSpecifications::ComparisonEvidencePolicy.call(template, specs) ? nil : 'conditions_unverified')
   end
 
   def missing_template_reason(specs)
@@ -97,7 +100,21 @@ class ProductComparisonService
   end
 
   def comparison_value(product, spec)
-    { product_id: product.id, value: spec&.value, unit: spec&.value_unit }
+    result = { product_id: product.id, value: spec&.value, unit: spec&.value_unit }
+    return result unless spec
+
+    fingerprint = ProductSpecificationEvidence.fingerprint(spec)
+    records = spec.product_specification_evidences.select { |record| record.value_fingerprint == fingerprint }
+    return result if records.any? { |record| %w[conflicted revoked].include?(record.verification_status) || record.revoked_at.present? }
+
+    evidence = records.select(&:current_verified?).max_by(&:verified_at)
+    if evidence
+      result[:evidence] = {
+        status: 'verified', source_url: evidence.source_url, document_revision: evidence.document_revision,
+        measurement_condition: evidence.measurement_condition
+      }
+    end
+    result
   end
 
   def success(products, rows)

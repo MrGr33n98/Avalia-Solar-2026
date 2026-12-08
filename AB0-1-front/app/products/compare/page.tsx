@@ -2,6 +2,11 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { BannerSlot } from '@/components/banners/BannerSlot';
+import { ProductComparisonPanel } from '@/components/products/ProductComparisonPanel';
+import { SavedProductComparisons } from '@/components/products/SavedProductComparisons';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import {
   productsApiSafe,
   type ProductComparisonReason,
@@ -158,10 +163,27 @@ function CompareContent() {
   );
 }
 
+function PremiumCompareContent() {
+  const { t } = useCompareCopy();
+  const params = useSearchParams();
+  const ids = parseProductIds(params.get('ids') || '');
+  return (
+    <main className="mx-auto max-w-7xl space-y-3 px-3 py-4 sm:px-6">
+      <BannerSlot placement="compare_page_top" page="product_comparison" limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold sm:text-2xl">{t("Comparar produtos")}</h1>
+        <Button asChild variant="outline" size="sm"><Link href="/products">{t("Explorar produtos")}</Link></Button>
+      </div>
+      {ids ? <ProductComparisonPanel ids={ids} /> : <p role="status" className="text-sm">{t("Selecione de dois a quatro produtos ativos no catálogo.")}</p>}
+      {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 === 'true' && <SavedProductComparisons ids={[]} list />}
+    </main>
+  );
+}
+
 export default function ProductsComparePage() {
   return (
     <Suspense fallback={<div className="container mx-auto px-4 py-8 text-center">Carregando comparador...</div>}>
-      <CompareContent />
+      {process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 === 'true' ? <PremiumCompareContent /> : <CompareContent />}
     </Suspense>
   );
 }

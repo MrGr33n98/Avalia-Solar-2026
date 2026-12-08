@@ -5,9 +5,11 @@ class ProductSpecification < ApplicationRecord
 
   belongs_to :product
   belongs_to :spec_template
+  has_many :product_specification_evidences, dependent: :destroy
 
   validates :spec_template_id, uniqueness: { scope: :product_id }
   validate :value_presence_for_required
+  validate :structured_value_is_valid, if: :will_save_change_to_value_json?
 
   delegate :key, :label, :value_type, :unit, :filterable, :sortable, :comparable, :seo_weight, to: :spec_template
 
@@ -19,7 +21,7 @@ class ProductSpecification < ApplicationRecord
       value_boolean
     when 'enum', 'string'
       value_string
-    when 'range', 'json'
+    when 'range', 'multienum', 'json'
       value_json
     else
       return value_json unless value_json.nil?
@@ -41,7 +43,11 @@ class ProductSpecification < ApplicationRecord
       assign_enum_value(raw_value)
     when 'string'
       self.value_string = string_value(raw_value)
-    when 'range', 'json'
+    when 'range'
+      self.value_json = typed_range(raw_value)
+    when 'multienum'
+      self.value_json = typed_multienum(raw_value)
+    when 'json'
       self.value_json = raw_value
     else
       raise ArgumentError, "Tipo de especificação inválido para #{key}"
@@ -49,6 +55,14 @@ class ProductSpecification < ApplicationRecord
   end
 
   private
+
+  def structured_value_is_valid
+    return unless spec_template
+    typed_range(value_json) if value_type == 'range'
+    typed_multienum(value_json) if value_type == 'multienum'
+  rescue ArgumentError => e
+    errors.add(:value_json, e.message)
+  end
 
   def value_presence_for_required
     return unless spec_template&.required?
@@ -73,6 +87,29 @@ class ProductSpecification < ApplicationRecord
     number
   rescue ArgumentError, TypeError
     raise decimal_error
+  end
+
+  def typed_range(raw)
+    return nil if raw.nil?
+    raise ArgumentError, "Intervalo inválido para #{key}" unless raw.is_a?(Hash)
+    bounds = raw.stringify_keys
+    raise ArgumentError, "Intervalo inválido para #{key}" unless bounds.keys.sort == %w[max min]
+    lower = numeric_value(bounds['min'])
+    upper = numeric_value(bounds['max'])
+    raise ArgumentError, "Intervalo inválido para #{key}" unless lower && upper && lower <= upper
+
+    { 'min' => lower.to_s('F'), 'max' => upper.to_s('F') }
+  end
+
+  def typed_multienum(raw)
+    return nil if raw.nil?
+    allowed = Array(spec_template.enum_values)
+    unless raw.is_a?(Array) && raw.size.between?(1, 50) &&
+           raw.all? { |entry| entry.is_a?(String) && allowed.include?(entry) } && raw.uniq.size == raw.size
+      raise ArgumentError, "Multienum inválido para #{key}"
+    end
+
+    raw.sort
   end
 
   def assign_numeric_value(raw_value, integer: false)

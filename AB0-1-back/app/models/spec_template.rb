@@ -1,5 +1,5 @@
 class SpecTemplate < ApplicationRecord
-  SUPPORTED_TYPES = %w[decimal integer boolean enum string range json].freeze
+  SUPPORTED_TYPES = %w[decimal integer boolean enum multienum string range json].freeze
 
   has_many :product_specifications, dependent: :destroy
 

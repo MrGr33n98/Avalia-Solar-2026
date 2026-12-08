@@ -616,6 +616,7 @@ export interface ProductCompanyRelationship {
   company_slug: string;
   relationship_type: string;
   authorized: boolean;
+  quote_available?: boolean;
   territories: unknown;
   offers: ProductOfferSummary[];
 }

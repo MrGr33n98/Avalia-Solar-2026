@@ -145,6 +145,27 @@ export function ProductsFilters({
       )
     }
 
+    if (spec.type === 'multienum') {
+      if (!Array.isArray(spec.options)) return null
+      const selected = typeof current === 'string' ? [current] : Array.isArray(current) ? current.filter((item): item is string => typeof item === 'string') : []
+      return (
+        <fieldset key={spec.key} className="space-y-1">
+          <legend className="text-sm font-medium text-slate-700">{label}</legend>
+          {spec.options.map(option => {
+            const value = String(option)
+            return <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 text-xs">
+              <input type="checkbox" checked={selected.includes(value)} onChange={event => {
+                const next = event.target.checked ? [...selected, value] : selected.filter(item => item !== value)
+                handleSpecCheckbox(spec.key, next.length ? next : null)
+              }} />
+              <span>{value}</span>
+              {spec.optionCounts?.[value] !== undefined && <span className="ml-auto text-slate-500">({spec.optionCounts[value]})</span>}
+            </label>
+          })}
+        </fieldset>
+      )
+    }
+
     if (spec.type === 'enum' || spec.type === 'string') {
       if (!Array.isArray(spec.options) || spec.options.length === 0) return null
       return (
@@ -160,7 +181,7 @@ export function ProductsFilters({
             <SelectContent>
               <SelectItem value="all">{labels.any}</SelectItem>
               {Array.isArray(spec.options) && spec.options.map((opt) => (
-                <SelectItem key={String(opt)} value={String(opt)}>{String(opt)}</SelectItem>
+                <SelectItem key={String(opt)} value={String(opt)}>{String(opt)}{spec.optionCounts?.[String(opt)] !== undefined ? ' (' + spec.optionCounts[String(opt)] + ')' : ''}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -168,14 +189,14 @@ export function ProductsFilters({
       )
     }
 
-    if (spec.type === 'decimal' || spec.type === 'integer') {
+    if (spec.type === 'decimal' || spec.type === 'integer' || spec.type === 'range') {
       const numericOptions = !Array.isArray(spec.options) && typeof spec.options === 'object' ? spec.options : null
       if (numericOptions?.min == null || numericOptions?.max == null) return null
       const min = Number(numericOptions.min)
       const max = Number(numericOptions.max)
       if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return null
       const step = spec.type === 'integer' ? 1 : Math.min(0.01, (max - min) / 100)
-      const currentRange = Array.isArray(current) ? current : [min, max]
+      const currentRange = Array.isArray(current) && current.length === 2 && typeof current[0] === 'number' && typeof current[1] === 'number' ? current : [min, max]
 
       return (
         <div key={spec.key} className="space-y-2">
@@ -250,7 +271,7 @@ export function ProductsFilters({
           {Object.entries(activeSpecFilters || {}).map(([key, value]) => (
             value !== undefined && value !== null && value !== '' && value !== 'all' ? (
               <Badge key={key} variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onSpecFilterChange?.(key, null)}>
-                {specByKey.get(key)?.label || key}: {Array.isArray(value) ? `${value[0]} - ${value[1]}` : String(value)} <X className="h-3 w-3" />
+                {specByKey.get(key)?.label || key}: {Array.isArray(value) ? value.join(typeof value[0] === 'number' ? ' – ' : ', ') : String(value)} <X className="h-3 w-3" />
               </Badge>
             ) : null
           ))}

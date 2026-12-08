@@ -24,7 +24,7 @@ interface UseProductsParams {
   technicalQuery?: string;
 }
 
-export type ProductSpecFilterValue = string | number | boolean | [number, number] | null;
+export type ProductSpecFilterValue = string | number | boolean | [number, number] | string[] | null;
 
 export interface ProductSpecFilterMeta {
   key: string;
@@ -33,6 +33,7 @@ export interface ProductSpecFilterMeta {
   unit?: string | null;
   product_type?: string | null;
   seo_weight?: number | null;
+  optionCounts?: Record<string, number>;
   options?: string[] | boolean[] | { min?: number | null; max?: number | null } | null;
 }
 
@@ -146,6 +147,7 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
           setTechnicalFiltersEnabled(filters.technical_filters_enabled === true);
           setFiltersMeta((filters.filters || []).map((facet: ProductSpecFilterMeta) => ({
             ...facet,
+            optionCounts: Array.isArray(facet.options) ? Object.fromEntries(facet.options.filter((option: any) => option && typeof option === 'object' && Number.isFinite(option.count)).map((option: any) => [String(option.value), option.count])) : undefined,
             options: Array.isArray(facet.options)
               ? facet.options.map((option: any) => typeof option === 'object' && option !== null ? option.value : option)
               : facet.options,

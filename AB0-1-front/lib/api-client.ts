@@ -138,6 +138,7 @@ export interface ProductComparisonValue {
   product_id: number;
   value: unknown;
   unit: string | null;
+  evidence?: { status: 'verified'; source_url: string; document_revision: string; measurement_condition: string };
 }
 
 export interface ProductComparisonRow {

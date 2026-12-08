@@ -1,12 +1,17 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef, Suspense, useTransition } from 'react';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
+import { encodeTechnicalFilters, decodeTechnicalFilters } from '@/lib/products/technical-filter-query';
 import ProductCard from '@/components/ProductCard';
+import { BannerSlot } from '@/components/banners/BannerSlot';
+import { ProductComparisonPanel } from '@/components/products/ProductComparisonPanel';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductsHeader } from '@/components/products/ProductsHeader';
 import { ProductsFilters } from '@/components/products/ProductsFilters';
@@ -34,6 +39,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
   const { locale } = useLocale();
   const labels = useCatalogUi();
+  const { t: comparisonText } = useCompareCopy();
   const catalogLocale = process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -47,6 +53,14 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   });
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Grade compacta como padrão; lista continua disponível
   const itemsPerPage = 12;
+  const technicalPilotEnabled = process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true';
+  const [panelFamily, setPanelFamily] = useState(() => technicalPilotEnabled && searchParams.get('product_type') === 'solar.painel');
+  const comparisonEnabled = process.env.NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 === 'true';
+  const [comparisonIds, setComparisonIds] = useState<number[]>([]);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const toggleComparison = (id: number) => {
+    setComparisonIds(previous => previous.includes(id) ? previous.filter(value => value !== id) : previous.length < 4 ? [...previous, id] : previous);
+  };
 
   // Filter States — initialised from URL for shareability / back-navigation
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
@@ -59,7 +73,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       Number(searchParams.get('price_max') || 0)
     ] as [number, number],
     sort: searchParams.get('sort') || 'relevance',
-    specs: {} as Record<string, ProductSpecFilterValue>,
+    specs: (panelFamily ? decodeTechnicalFilters(new URLSearchParams(searchParams.toString())) : {}) as Record<string, ProductSpecFilterValue>,
     minRating: ['2','3','4','5'].includes(searchParams.get('supplier_min_rating') || '') ? searchParams.get('supplier_min_rating')! : 'all',
     onlyVerified: searchParams.get('supplier_verified') === 'true',
   });
@@ -75,6 +89,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     [filters.specs]
   );
 
+  const technicalQuery = useDebounce(useMemo(() => panelFamily ? encodeTechnicalFilters(filters.specs).toString() : '', [panelFamily, filters.specs]), 300);
   // Build backend params — search/category/sort delegated to backend
   const hookParams = useMemo(() => ({
     q: debouncedSearchQuery || undefined,
@@ -89,8 +104,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
-    include_specs: hasActiveSpecFilters || undefined,
-  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters]);
+    include_specs: !panelFamily && hasActiveSpecFilters || undefined,
+    product_type: panelFamily ? 'solar.painel' : undefined,
+    technicalQuery: panelFamily ? technicalQuery : undefined,
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters, panelFamily, technicalQuery]);
 
   const {
     products,
@@ -130,6 +147,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (previousUrlKey.current !== searchParams.toString()) return;
     const params = new URLSearchParams();
     if (searchQuery) params.set('search', searchQuery);
+    if (panelFamily) {
+      params.set('product_type', 'solar.painel');
+      new URLSearchParams(technicalQuery).forEach((value, key) => params.append(key, value));
+    }
     if (filters.category !== 'all') params.set('category_id', filters.category);
     if (filters.company !== 'all') params.set('company_id', filters.company);
     if (filters.brand !== 'all') params.set('brand_id', filters.brand);
@@ -143,7 +164,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (nextUrl !== `/products${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
       startTransition(() => router.replace(nextUrl, { scroll: false }));
     }
-  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage]);
+  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage, panelFamily, technicalQuery]);
 
   // React to history navigation without clobbering an in-progress local filter edit.
   const previousUrlKey = useRef(searchParams.toString());
@@ -151,6 +172,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     const key = searchParams.toString();
     if (key === previousUrlKey.current) return;
     previousUrlKey.current = key;
+    const nextPanelFamily = technicalPilotEnabled && searchParams.get('product_type') === 'solar.painel';
+    setPanelFamily(nextPanelFamily);
     const pageFromUrl = Number(searchParams.get('page'));
     const normalizedPage = Number.isSafeInteger(pageFromUrl) && pageFromUrl > 0 ? pageFromUrl : 1;
     setCurrentPage((current) => current === normalizedPage ? current : normalizedPage);
@@ -172,7 +195,8 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         Number.isFinite(min) && min >= 0 ? min : 0,
         Number.isFinite(max) && max > 0 ? max : 0,
       ];
-      if (current.category === nextCategory && current.company === nextCompany &&
+      const nextSpecs = nextPanelFamily ? decodeTechnicalFilters(new URLSearchParams(key)) : panelFamily ? {} : current.specs;
+      if (JSON.stringify(current.specs) === JSON.stringify(nextSpecs) && current.category === nextCategory && current.company === nextCompany &&
           current.brand === nextBrand && current.sort === nextSort && current.minRating === nextRating && current.onlyVerified === nextVerified &&
           current.priceRange[0] === nextPriceRange[0] && current.priceRange[1] === nextPriceRange[1]) {
         return current;
@@ -186,9 +210,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         minRating: nextRating,
         onlyVerified: nextVerified,
         priceRange: nextPriceRange,
+        specs: nextSpecs,
       };
     });
-  }, [searchParams, maxPrice]);
+  }, [searchParams, maxPrice, technicalPilotEnabled, panelFamily]);
 
   // Legacy technical filtering remains local until the family-specific API is integrated.
   const activeSpecFilters = useMemo(() => Object.entries(filters.specs || {}).filter(
@@ -196,6 +221,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   ), [filters.specs]);
 
   const filteredProducts = useMemo(() => {
+    if (panelFamily) return products;
     return products.filter(product => {
       // Dynamic spec filters
 
@@ -212,9 +238,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           const current = specMap[key];
           if (current === undefined) return false;
 
-          if (Array.isArray(selected) && selected.length === 2 && typeof selected[0] === 'number') {
+          if (Array.isArray(selected) && selected.length === 2 && typeof selected[0] === 'number' && typeof selected[1] === 'number') {
             const numeric = typeof current === 'number' ? current : parseFloat(String(current ?? '0'));
             if (numeric < selected[0] || numeric > selected[1]) return false;
+          } else if (Array.isArray(selected)) {
+            if (!selected.some(value => Array.isArray(current) ? current.includes(value) : current === value)) return false;
           } else if (typeof selected === 'boolean') {
             if (!!current !== selected) return false;
           } else {
@@ -228,7 +256,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
       return true;
     });
-  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified]);
+  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified, panelFamily]);
 
   const paginatedProducts = filteredProducts;
 
@@ -236,7 +264,14 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     key: keyof typeof filters,
     value: any
   ) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
+    if (key === 'category') {
+      const category = categoriesMeta.find(item => String(item.id) === String(value));
+      const isPanel = technicalPilotEnabled && (category?.seo_url === 'paineis-solares' || category?.slug === 'paineis-solares');
+      setPanelFamily(isPanel);
+      setFilters(prev => ({ ...prev, [key]: value, specs: {} }));
+    } else {
+      setFilters(prev => ({ ...prev, [key]: value }));
+    }
     setCurrentPage(1); // Reset page on filter change
     
     // Telemetria: filtro aplicado
@@ -247,6 +282,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   };
 
   const clearFilters = () => {
+    setPanelFamily(false);
     setFilters({
       category: 'all',
       company: 'all',
@@ -431,12 +467,17 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
-                      density="compact"
-                    />
+                    <div key={product.id} className="min-w-0">
+                      <ProductCard
+                        product={product}
+                        layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
+                        density="compact"
+                      />
+                      {comparisonEnabled && <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-xs font-medium text-slate-700">
+                        <input type="checkbox" checked={comparisonIds.includes(product.id)} disabled={comparisonIds.length >= 4 && !comparisonIds.includes(product.id)} onChange={() => toggleComparison(product.id)} aria-label={comparisonText('Comparar {name}', { name: product.name })} />
+                        {comparisonText('Comparar')}
+                      </label>}
+                    </div>
                   ))}
                 </div>
                 
@@ -519,6 +560,21 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </main>
         </div>
       </div>
+      {comparisonEnabled && comparisonIds.length > 0 && <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto mt-3 flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-xl border bg-white/95 p-3 shadow-lg backdrop-blur sm:bottom-4">
+        <span className="text-xs font-semibold" aria-live="polite">{comparisonText('{count} de 4 produtos', { count: comparisonIds.length })}</span>
+        <Button variant="ghost" size="sm" onClick={() => setComparisonIds([])} >{comparisonText('Limpar')}</Button>
+        <Button size="sm" disabled={comparisonIds.length < 2} onClick={() => setComparisonOpen(true)} >{comparisonText('Comparar produtos')}</Button>
+      </div>}
+      {comparisonEnabled && <Dialog open={comparisonOpen} onOpenChange={setComparisonOpen}>
+        <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[1280px] flex-col overflow-y-auto p-3 sm:h-auto sm:max-h-[90dvh] sm:p-4" hideCloseButton>
+          {comparisonOpen && <BannerSlot placement="compare_page_top" page="product_comparison" categoryId={filters.category !== 'all' ? Number(filters.category) : undefined} limit={3} showDisclosure showLoadingSkeleton={false} lazy={false} />}
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
+            <div><DialogTitle >{comparisonText('Comparar produtos')}</DialogTitle><DialogDescription >{comparisonText('Consulte os critérios técnicos lado a lado.')}</DialogDescription></div>
+            <Button variant="ghost" size="sm" onClick={() => setComparisonOpen(false)} >{comparisonText('Fechar')}</Button>
+          </div>
+          {comparisonOpen && <ProductComparisonPanel ids={comparisonIds} onRemove={toggleComparison} onAdd={toggleComparison} onRequestQuote={() => setComparisonOpen(false)} />}
+        </DialogContent>
+      </Dialog>}
     </div>
   );
 }
