@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 type Saved = { id: number; product_ids: number[]; unavailable_count: number; created_at: string };
 const route = '/saved_product_comparisons';
 const sharePath = (ids: number[]) => '/products/compare?ids=' + ids.join(',');
 
 export function SavedProductComparisons({ ids, list = false }: { ids: number[]; list?: boolean }) {
+  const { t } = useCompareCopy();
   const { isAuthenticated, user, loading: authLoading } = useAuth();
   const owner = isAuthenticated ? String(user?.id ?? '') : '';
   const identity = owner + ':' + ids.join(',');
@@ -61,16 +63,16 @@ export function SavedProductComparisons({ ids, list = false }: { ids: number[]; 
     }
   };
   return <div className="space-y-2">
-    {ids.length >= 2 && ids.length <= 4 && <Button variant="outline" size="sm" disabled={authLoading || busy} onClick={save}>Salvar comparação</Button>}
-    {message && <p role="status" className="text-xs">{message}</p>}
-    {list && owner && <section aria-label="Comparações salvas" className="space-y-2 rounded-lg border p-3">
-      <h2 className="text-sm font-semibold">Minhas comparações</h2>
-      {!items.length && <p className="text-xs text-slate-500">Nenhuma comparação salva nesta página.</p>}
+    {ids.length >= 2 && ids.length <= 4 && <Button variant="outline" size="sm" disabled={authLoading || busy} onClick={save}>{t("Salvar comparação")}</Button>}
+    {message && <p role="status" className="text-xs">{t(message)}</p>}
+    {list && owner && <section aria-label={t('Comparações salvas')} className="space-y-2 rounded-lg border p-3">
+      <h2 className="text-sm font-semibold">{t("Minhas comparações")}</h2>
+      {!items.length && <p className="text-xs text-slate-500">{t("Nenhuma comparação salva nesta página.")}</p>}
       {items.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>{item.product_ids.length} produtos{item.unavailable_count > 0 && ' · ' + item.unavailable_count + ' indisponíveis'}</span>
+        <span>{t('{count} produtos', { count: item.product_ids.length })}{item.unavailable_count > 0 && ' · ' + t('{count} indisponíveis', { count: item.unavailable_count })}</span>
         <div className="flex gap-1">
-          {item.product_ids.length >= 2 && <Button asChild variant="outline" size="sm"><Link href={sharePath(item.product_ids)}>Abrir</Link></Button>}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => remove(item.id)}>Excluir</Button>
+          {item.product_ids.length >= 2 && <Button asChild variant="outline" size="sm"><Link href={sharePath(item.product_ids)}>{t("Abrir")}</Link></Button>}
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => remove(item.id)}>{t("Excluir")}</Button>
         </div>
       </div>)}
     </section>}
