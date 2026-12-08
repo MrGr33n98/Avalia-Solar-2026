@@ -47,3 +47,19 @@ The earlier 50 tasks + 20 cross-cutting specifications are overlapping planning 
 
 ## Quality gate
 Require CI TypeScript/Jest/RSpec, plus real product pairs on 320/390/1440 viewport and physical installed PWA; confirm category icons, cards, selection minimize/recover, image fallback, favorites ownership, same and mixed families, unknown specs, replacement, no global overflow, ads fail-open, no fake commercial claims. Opt-in test: tests/e2e/marketplace-product-decision-release.spec.ts with MARKETPLACE_SMOKE_URL, MARKETPLACE_SMOKE_PRODUCT_A, MARKETPLACE_SMOKE_PRODUCT_B, no writes or real quote. It checks representative widths, not physical devices or full accessibility. Measure API p95 ≤400ms; interaction ≤100ms; initial modal ≤200ms; LCP ≤2.5s, INP ≤200ms, CLS ≤0.1 at p75 field; TTFB ≤600ms target. No claimed passes without logs. Release must verify deployed SHA, actual flags, browser screenshots and rollback via existing build/feature gate. Preserve current Ads, Reviews, ranking and RFQ entitlements.
+
+
+## Second implementation pass — 2026-12-08
+The first candidate head 7e3d470 passed all six observed pull-request workflows. That evidence applies only to that SHA, not the subsequent commits.
+
+Added in the second pass:
+- Shared scroll container and fixed-width first column; aligned sticky product identities and technical rows; two-product minimum width 288 CSS px, four-product 624 CSS px.
+- Priorities available from actual criterion groups, including electrical, capacity, connectivity and thermal; reorders groups only. No automatic winner.
+- Canonical specification family and actual declared value unit exposed additively. Key specs for panels, inverters, batteries, AC/DC charging and OCPP software. Range and multienum rendering.
+- Bounded descriptive similarity on at least two numeric attributes in the same canonical family and matching declared units. Not validated performance or compatibility. Same-brand discovery and bounded category/brand queries. PDP discovery requests execute concurrently.
+- Product detail swipe gallery, accessible image selection, key specs, related-product empty state, compact horizontal internal tabs.
+- Shareable comparison page can add/replace and remove when at least two products remain; URL remains the source of truth.
+- First-product dock feedback expires after five seconds when idle; clear offers undo without overwriting a new selection; attempted focus restoration on close.
+- New decision-domain tests and expanded CI gate; cross-surface undo regression.
+
+Remaining acceptance gates: exact physical-device geometry, full overlay arbitration between product/company/quote/chat surfaces, modal focus validation, complete token application, attribute deep links and preserved catalog scroll, favorite-based discovery, market-aware similarity, explicit variants and compatibility evidence, product ads art geometry, analytics registry/dashboard and consent/dedup verification, production data coverage and field performance. No import, deploy, migrations or feature flag changes in this pass. New head must pass CI before merging.
