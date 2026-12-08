@@ -2,6 +2,8 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Empresas relacionadas": ["Related companies","Empresas relacionadas","Empresas relacionadas","关联企业"],
+  "Nenhuma empresa relacionada informada.": ["No related companies listed.","No se han indicado empresas relacionadas.","Nenhuma empresa relacionada indicada.","暂无关联企业。"],
   "Minimizar": ["Minimize","Minimizar","Minimizar","最小化"],
   "Gerenciar seleção": ["Manage selection","Gestionar selección","Gerir seleção","管理选择"],
   "Imagem indisponível": ["Image unavailable","Imagen no disponible","Imagem indisponível","图片不可用"],
