@@ -35,14 +35,16 @@ class ProductComparisonService
   end
 
   def positive_integer_id(raw_id)
-    id = raw_id.is_a?(String) ? Integer(raw_id, 10) : Integer(raw_id)
-    id if id.positive?
+    return unless raw_id.is_a?(Integer) || (raw_id.is_a?(String) && /\A[0-9]{1,16}\z/.match?(raw_id))
+    id = raw_id.to_i
+    id if id.positive? && id <= 9_007_199_254_740_991
   rescue ArgumentError, TypeError
     nil
   end
 
   def load_products(ids)
-    Product.active_status
+    active = Product.active_status
+    active.where(company_id: nil).or(active.where(company_id: Company.active_status.select(:id)))
            .includes(product_specifications: [:spec_template, :product_specification_evidences], categories: [], company: [])
            .where(id: ids)
            .index_by(&:id)
