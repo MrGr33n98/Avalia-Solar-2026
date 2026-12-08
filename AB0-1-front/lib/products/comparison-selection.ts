@@ -44,3 +44,10 @@ export function changeComparisonSelection(items: ComparisonProduct[], product: C
   return [...items, { id: product.id, name: product.name.slice(0, 240), ...visualFields(product),
     ...(isValidProductId(product.categoryId) ? { categoryId: product.categoryId } : {}) }];
 }
+
+/** Atomic replacement preserves order and never duplicates an already selected ID. */
+export function replaceComparisonProduct(items: ComparisonProduct[], oldId: number, product: ComparisonProduct): ComparisonProduct[] {
+  if (!isValidProductId(product.id) || !items.some(item => item.id === oldId) || items.some(item => item.id === product.id)) return items;
+  const next = changeComparisonSelection([], product, true)[0];
+  return next ? items.map(item => item.id === oldId ? next : item) : items;
+}
