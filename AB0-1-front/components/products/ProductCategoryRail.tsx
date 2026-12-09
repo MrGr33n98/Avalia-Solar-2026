@@ -67,7 +67,7 @@ export function ProductCategoryRail({
       data-testid="product-category-rail"
       className="w-full border-y border-slate-200/70 bg-white"
     >
-      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-3 py-2 sm:px-6">
         <Carousel
           setApi={setApi}
           opts={{
@@ -82,7 +82,7 @@ export function ProductCategoryRail({
             {items.map((category) => (
               <CarouselItem
                 key={category.key}
-                className="basis-[132px] pl-2 md:basis-[148px] md:pl-[10px] lg:basis-1/6 lg:pl-3"
+                className="basis-[136px] pl-2 md:basis-[156px] md:pl-2.5 lg:basis-[172px] lg:pl-3"
               >
                 {isLoading ? (
                   <div

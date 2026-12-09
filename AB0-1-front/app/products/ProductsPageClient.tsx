@@ -12,14 +12,16 @@ import { encodeTechnicalFilters, decodeTechnicalFilters } from '@/lib/products/t
 import ProductCard from '@/components/ProductCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductsHeader } from '@/components/products/ProductsHeader';
-import { ProductsFilters } from '@/components/products/ProductsFilters';
+import { ProductsFilters, type FilterState, type FilterValue } from '@/components/products/ProductsFilters';
 import { ProductCategoryRail } from '@/components/products/ProductCategoryRail';
+import { ProductQuickFilters } from '@/components/products/ProductQuickFilters';
+import { CompactPagination } from '@/components/products/CompactPagination';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
+import { BannerSlot } from '@/components/banners/BannerSlot';
 import { Button } from '@/components/ui/button';
 import { Filter, Building2, ChevronRight, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { usePageTracking } from '@/hooks/usePageTracking';
@@ -269,19 +271,19 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
       return true;
     });
-  }, [products, activeSpecFilters, filters.minRating, filters.onlyVerified, technicalFamily, allFamiliesEnabled]);
+  }, [products, activeSpecFilters, technicalFamily, allFamiliesEnabled]);
 
   const paginatedProducts = filteredProducts;
 
   const handleFilterChange = (
-    key: keyof typeof filters,
-    value: any
+    key: keyof FilterState,
+    value: FilterValue
   ) => {
     if (key === 'category') {
       const category = categoriesMeta.find(item => String(item.id) === String(value));
       const isPanel = category?.seo_url === 'paineis-solares' || category?.slug === 'paineis-solares';
       setTechnicalFamily(isPanel ? enabledTechnicalFamily('solar.painel', allFamiliesEnabled, technicalPilotEnabled) : null);
-      setFilters(prev => ({ ...prev, [key]: value, specs: {} }));
+      setFilters(prev => ({ ...prev, category: String(value ?? 'all'), specs: {} }));
     } else {
       setFilters(prev => ({ ...prev, [key]: value }));
     }
@@ -307,7 +309,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   };
 
   const formattedTotal = total.toLocaleString('pt-BR');
-  const resultNoun = total === 1 ? 'resultado encontrado' : 'resultados encontrados';
 
   if (unsupportedTechnicalLink) {
     return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href="/products">{t('Explorar produtos')}</Link></section>;
@@ -332,9 +333,26 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           {labels.updateProducts}
         </span>
       )}
-      <ProductsHeader />
+      <ProductsHeader
+        searchQuery={searchQuery}
+        onSearchChange={(value) => {
+          setSearchQuery(value);
+          setCurrentPage(1);
+        }}
+        onSearchSubmit={(value) => {
+          setSearchQuery(value);
+          setCurrentPage(1);
+          track('product_search_submitted', {
+            query_length: value.length,
+            category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
+          });
+        }}
+        activeCategoryName={selectedCategoryName}
+        totalCount={total}
+        categoryId={filters.category !== 'all' ? Number(filters.category) : undefined}
+      />
       {catalogLocale ? (
-        <p lang={catalogLocale} className="mx-auto max-w-7xl px-3 py-1.5 text-xs leading-4 text-slate-600 sm:px-6">
+        <p lang={catalogLocale} className="mx-auto max-w-[1440px] px-3 py-1.5 text-xs leading-4 text-slate-600 sm:px-6">
           {PREVIEW_MESSAGES[catalogLocale].partial}
         </p>
       ) : null}
@@ -359,7 +377,26 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />
 
-      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 sm:py-4">
+      <ProductQuickFilters
+        activeQuery={searchQuery}
+        onSelectTag={(tag) => {
+          setSearchQuery(tag);
+          setCurrentPage(1);
+          track('product_filter_applied', { filter_key: 'technology_quick', value: tag || 'cleared' });
+        }}
+      />
+
+      <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-4">
+        <BannerSlot
+          placement="products_category_top"
+          page="products"
+          categoryId={filters.category !== 'all' ? Number(filters.category) : undefined}
+          limit={1}
+          className="mb-3 w-full"
+          showDisclosure
+          showLoadingSkeleton={false}
+          lazy={false}
+        />
         {allFamiliesEnabled && <label className="mb-2 flex flex-wrap items-center gap-2 text-[13px] font-medium">{t('Família técnica')}
           <select value={technicalFamily || ''} aria-label={t('Família técnica')} className="min-h-[44px] min-w-0 flex-1 rounded-lg border bg-white px-2 text-[16px] sm:max-w-xs"
             onChange={event => { setTechnicalFamily(enabledTechnicalFamily(event.target.value, allFamiliesEnabled, technicalPilotEnabled)); setFilters(previous => ({ ...previous, specs: {} })); setCurrentPage(1); }}>
@@ -404,9 +441,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                   {labels.orderFilter}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="flex h-[100dvh] w-[90vw] max-w-[400px] flex-col gap-0 overflow-hidden bg-white p-0" aria-describedby={undefined}>
-                <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] pr-16">
-                  <SheetTitle className="text-base font-semibold">{labels.filters}</SheetTitle>
+              <SheetContent side="bottom" className="flex h-[88dvh] max-h-[92dvh] w-full flex-col gap-0 overflow-hidden rounded-t-[20px] bg-white p-0" aria-describedby={undefined}>
+                <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-200" aria-hidden="true" />
+                <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-2.5 pr-16">
+                  <SheetTitle className="text-base font-semibold text-slate-950">{labels.filters}</SheetTitle>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
                   <ProductsFilters hideHeading 
@@ -425,17 +463,17 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     companiesCount={0}
                   />
                 </div>
-                <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                  <Button variant="outline" className="min-h-11 flex-1" onClick={clearFilters}>{labels.clear}</Button>
-                  <SheetClose asChild><Button className="min-h-11 flex-1">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</Button></SheetClose>
+                <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <Button variant="outline" className="min-h-[48px] flex-1" onClick={clearFilters}>{labels.clear}</Button>
+                  <SheetClose asChild><Button className="min-h-[48px] flex-1 bg-blue-600 text-white hover:bg-blue-700">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</Button></SheetClose>
                 </footer>
               </SheetContent>
             </Sheet>
           </div>
 
-          {/* Desktop Sidebar Filters */}
-          <aside className="hidden w-64 flex-shrink-0 lg:block">
-            <div className="sticky top-24 rounded-lg border border-slate-200 bg-white p-3 shadow-none">
+          {/* Desktop Sidebar Filters (264px canonical width) */}
+          <aside className="hidden w-[264px] flex-shrink-0 lg:block">
+            <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-none">
               <ProductsFilters 
                 filters={filters}
                 onFilterChange={handleFilterChange}
@@ -482,7 +520,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 <div data-testid="products-results-grid" data-view={viewMode} className={cn(
                   MARKETPLACE_UI.gridGap,
                   viewMode === 'grid'
-                    ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+                    ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
@@ -503,38 +541,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                   ))}
                 </div>
                 
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <Pagination className="pt-4">
-                    <PaginationContent>
-                      <PaginationItem>
-                        <PaginationPrevious 
-                          href="#" 
-                          onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
-                          className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
-                        />
-                      </PaginationItem>
-                      {Array.from({ length: totalPages }).map((_, i) => (
-                        <PaginationItem key={i}>
-                          <PaginationLink 
-                            href="#" 
-                            isActive={currentPage === i + 1}
-                            onClick={(e) => { e.preventDefault(); setCurrentPage(i + 1); }}
-                          >
-                            {i + 1}
-                          </PaginationLink>
-                        </PaginationItem>
-                      ))}
-                      <PaginationItem>
-                        <PaginationNext 
-                          href="#" 
-                          onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
-                          className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
-                        />
-                      </PaginationItem>
-                    </PaginationContent>
-                  </Pagination>
-                )}
+                {/* Compact Pagination (max 7 buttons, ready for 12,000+ products — RC10) */}
+                <CompactPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={(page) => setCurrentPage(page)}
+                />
               </div>
             ) : (
               /* Enhanced Empty State */

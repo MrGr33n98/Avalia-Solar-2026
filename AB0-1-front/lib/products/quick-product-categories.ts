@@ -10,7 +10,7 @@ export const QUICK_PRODUCT_CATEGORIES = [
     label: 'Painéis solares',
     name: 'Painéis Solares',
     imageSrc: '/3d-refined/A10_paineis-solares-256.webp',
-    surfaces: ['navbar'],
+    surfaces: ['rail', 'navbar'],
     aliases: [
       'paineis-solares',
       'painel-solar',
@@ -80,7 +80,7 @@ export const QUICK_PRODUCT_CATEGORIES = [
     label: 'Kits solares',
     name: 'Kits Solares',
     imageSrc: '/3d-refined/G01_kits-solares-para-autossuficiencia-256.webp',
-    surfaces: ['navbar'],
+    surfaces: ['rail', 'navbar'],
     aliases: ['kits-solares', 'kit-solar', 'kits-fotovoltaicos', 'kit-fotovoltaico'],
     exclude: [],
   },
@@ -89,7 +89,7 @@ export const QUICK_PRODUCT_CATEGORIES = [
 export type QuickProductCategoryKey = (typeof QUICK_PRODUCT_CATEGORIES)[number]['key'];
 
 /**
- * `rail`: carrossel de /products (layout fixo de seis cards).
+ * `rail`: carrossel de /products (inclui painéis solares e kits solares).
  * `navbar`: menu Produtos da navbar desktop.
  */
 export type QuickProductCategorySurface = 'rail' | 'navbar';

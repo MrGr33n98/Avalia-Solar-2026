@@ -21,7 +21,7 @@ import type {
   ProductSpecFilterValue,
 } from "@/hooks/useProducts"
 
-interface FilterState {
+export interface FilterState {
   category: string
   company: string
   brand: string
@@ -32,9 +32,16 @@ interface FilterState {
   onlyVerified?: boolean
 }
 
+export type FilterValue =
+  | string
+  | boolean
+  | [number, number]
+  | Record<string, ProductSpecFilterValue>
+  | undefined
+
 interface ProductsFiltersProps {
   filters: FilterState
-  onFilterChange: (key: keyof FilterState, value: any) => void
+  onFilterChange: (key: keyof FilterState, value: FilterValue) => void
   onSpecFilterChange?: (key: string, value: ProductSpecFilterValue) => void
   categories: ProductCategoryFilter[]
   companies: ProductCompanyFilter[]
@@ -69,8 +76,8 @@ export function ProductsFilters({
   onClearFilters,
   hideHeading = false,
   showSort = true,
-  totalProducts = 0,
-  companiesCount = 0
+  totalProducts: _totalProducts = 0,
+  companiesCount: _companiesCount = 0
 }: ProductsFiltersProps) {
   const labels = useCatalogUi()
   const instanceId = useId()
@@ -196,15 +203,56 @@ export function ProductsFilters({
       const max = Number(numericOptions.max)
       if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return null
       const step = spec.type === 'integer' ? 1 : Math.min(0.01, (max - min) / 100)
-      const currentRange = Array.isArray(current) && current.length === 2 && typeof current[0] === 'number' && typeof current[1] === 'number' ? current : [min, max]
+      const currentRange: [number, number] =
+        Array.isArray(current) &&
+        current.length === 2 &&
+        typeof current[0] === 'number' &&
+        typeof current[1] === 'number'
+          ? [current[0], current[1]]
+          : [min, max]
+
+      const updateNumericBound = (bound: 'min' | 'max', raw: string) => {
+        const parsed = raw.trim() === '' ? (bound === 'min' ? min : max) : Number(raw)
+        if (!Number.isFinite(parsed)) return
+        const clamped = Math.min(Math.max(parsed, min), max)
+        const next: [number, number] =
+          bound === 'min'
+            ? [Math.min(clamped, currentRange[1]), currentRange[1]]
+            : [currentRange[0], Math.max(clamped, currentRange[0])]
+        handleSpecCheckbox(spec.key, next)
+      }
 
       return (
         <div key={spec.key} className="space-y-2">
           <div className="flex justify-between items-center text-xs">
             <Label className="text-slate-700 font-medium">{label}{spec.unit ? ` (${spec.unit})` : ''}</Label>
-            <span className="font-semibold text-slate-500">
+            <span className="font-semibold tabular-nums text-slate-500">
               {currentRange[0]} - {currentRange[1]}
             </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={min}
+              max={max}
+              step={step}
+              aria-label={`${label} mínimo`}
+              value={currentRange[0]}
+              onChange={(event) => updateNumericBound('min', event.target.value)}
+              className="h-9 rounded-lg border-slate-200 px-2 text-xs tabular-nums"
+            />
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={min}
+              max={max}
+              step={step}
+              aria-label={`${label} máximo`}
+              value={currentRange[1]}
+              onChange={(event) => updateNumericBound('max', event.target.value)}
+              className="h-9 rounded-lg border-slate-200 px-2 text-xs tabular-nums"
+            />
           </div>
           <Slider
             value={currentRange as [number, number]}
