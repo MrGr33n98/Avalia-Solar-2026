@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import type {
   CampaignReviewProject,
   Category,
@@ -15,6 +15,7 @@ import {
 } from '@/lib/api-client';
 import { orderDiscovery } from '@/lib/products/decision-specs';
 import { buildProductJsonLd } from '@/lib/seo/product-jsonld';
+import { buildProductPath } from '@/lib/slug';
 import ProductDetailClient from './ProductDetailClient';
 
 interface Props {
@@ -88,14 +89,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.avaliasolar.com.br';
-    const canonicalUrl = `${siteUrl}/products/${params.slug}`;
-    const description = product.description?.trim() || undefined;
+    const canonicalPath = buildProductPath(product.id, product.name);
+    const canonicalUrl = `${siteUrl}${canonicalPath}`;
+    const isDraftOrInactive = Boolean(product.status && product.status !== 'active');
+    const seoTitle = product.seo_title?.trim() || `${product.name} | Avalia Solar`;
+    const description =
+      product.seo_description?.trim() || product.description?.trim() || undefined;
 
     return {
-      title: `${product.name} | Avalia Solar`,
+      title: seoTitle,
       description,
+      ...(isDraftOrInactive ? { robots: { index: false, follow: false } } : {}),
       openGraph: {
-        title: `${product.name} - Produto de Energia Solar`,
+        title: seoTitle,
         description,
         url: canonicalUrl,
         type: 'website',
@@ -103,7 +109,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
       twitter: {
         card: 'summary_large_image',
-        title: `${product.name} | Avalia Solar`,
+        title: seoTitle,
         description,
       },
       alternates: {
@@ -134,15 +140,51 @@ export default async function ProductDetailPage({ params }: Props) {
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.avaliasolar.com.br';
-  const canonicalUrl = `${siteUrl}/products/${params.slug}`;
+  const canonicalPath = buildProductPath(pageData.product.id, pageData.product.name);
+  const expectedSlug = canonicalPath.replace(/^\/products\//, '');
 
+  if (params.slug !== expectedSlug) {
+    permanentRedirect(canonicalPath);
+  }
+
+  const canonicalUrl = `${siteUrl}${canonicalPath}`;
   const jsonLd = buildProductJsonLd(pageData.product, canonicalUrl);
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Início', item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: 'Produtos', item: `${siteUrl}/products` },
+      ...(pageData.category?.name
+        ? [
+            {
+              '@type': 'ListItem',
+              position: 3,
+              name: pageData.category.name,
+              item: `${siteUrl}/products?category=${pageData.category.id}`,
+            },
+          ]
+        : []),
+      {
+        '@type': 'ListItem',
+        position: pageData.category?.name ? 4 : 3,
+        name: pageData.product.name,
+        item: canonicalUrl,
+      },
+    ],
+  };
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c'),
+        }}
       />
       <ProductDetailClient {...pageData} />
     </>

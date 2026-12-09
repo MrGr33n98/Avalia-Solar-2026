@@ -19,6 +19,7 @@ from cli_anything.avalia.modules.marketplace_pim import register_marketplace_pim
 from cli_anything.avalia.modules.reviews_reputation import register_reviews_reputation_module
 from cli_anything.avalia.modules.state_onboarding import register_state_onboarding_module
 from cli_anything.avalia.modules.local_seo_v3 import register_local_seo_v3_module
+from cli_anything.avalia.modules.solar_panel_ingestion import register_solar_panel_ingestion_module
 
 
 def register_enterprise_modules(
@@ -87,3 +88,9 @@ def register_enterprise_modules(
             pass_ctx=pass_ctx,
             execute_command=execute_command,
         )
+    # Solar Panel Technical Catalog Ingestion V1 & W16 Entity Reconciliation
+    register_solar_panel_ingestion_module(
+        root_products_group=root_products_group,
+        pass_ctx=pass_ctx,
+        execute_command=execute_command,
+    )

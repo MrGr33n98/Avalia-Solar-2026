@@ -1,18 +1,33 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useProductImage } from '@/hooks/useProductImage';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
+import { resolveProductIllustrativeFallback } from '@/lib/products/solar-panel-visual-engine';
+import type { ProductSpecification } from '@/lib/api';
 import { Building2, Package } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export function ProductThumbnail({
   product,
   className = '',
 }: {
-  product: { id: number; name: string; image_url?: string | null; image_urls?: string[] | null };
+  product: {
+    id: number;
+    name: string;
+    image_url?: string | null;
+    image_urls?: string[] | null;
+    specs?: ProductSpecification[] | null;
+    categories?: Array<{ name?: string | null; seo_url?: string | null }> | null;
+    category?: { name?: string | null; seo_url?: string | null } | null;
+    product_type?: string | null;
+  };
   className?: string;
 }) {
-  const { src, onError } = useProductImage(product);
+  const { src: officialSrc, onError } = useProductImage(product);
+  const illustrative = !officialSrc ? resolveProductIllustrativeFallback(product) : null;
+  const resolvedSrc = officialSrc || illustrative?.src || '';
   const { t } = useCompareCopy();
   return (
     <span
@@ -21,14 +36,14 @@ export function ProductThumbnail({
         className
       }
     >
-      {src ? (
+      {resolvedSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src}
-          alt={product.name}
+          src={resolvedSrc}
+          alt={illustrative ? illustrative.alt : product.name}
           loading="lazy"
           decoding="async"
-          onError={onError}
+          onError={officialSrc ? onError : undefined}
           className="h-full w-full object-contain p-1"
         />
       ) : (
@@ -37,6 +52,60 @@ export function ProductThumbnail({
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Brand Identity V2 horizontal header for ProductCard (W7).
+ * - Fixed 44px height, horizontal brand logo left (104x26 desktop / 80x22 PWA), action slot right.
+ * - Never uses a circular logo container and never substitutes supplier logos automatically.
+ */
+export function ProductBrandHeader({
+  brand,
+  action,
+  className = '',
+}: {
+  brand?: { name: string; logo_url?: string | null; initials?: string } | null;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const brandName = brand?.name?.trim() || '';
+  const { src, onError } = useProductImage({
+    id: brandName || 'brand-placeholder',
+    image_url: brandName ? brand?.logo_url : undefined,
+  });
+
+  return (
+    <div
+      data-testid="product-brand-header"
+      className={cn(
+        'flex h-11 w-full items-center justify-between gap-2 border-b border-slate-100 bg-white px-2.5 sm:px-3',
+        className
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-center">
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={brandName}
+            loading="lazy"
+            decoding="async"
+            onError={onError}
+            className="h-[22px] max-w-[80px] w-auto object-contain object-left sm:h-[26px] sm:max-w-[104px]"
+          />
+        ) : brandName ? (
+          <span className="truncate text-xs font-semibold tracking-tight text-slate-800 sm:text-[13px]">
+            {brandName}
+          </span>
+        ) : (
+          <span className="truncate text-[11px] font-medium text-slate-400">
+            Marca em curadoria
+          </span>
+        )}
+      </div>
+      {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
+    </div>
   );
 }
 
