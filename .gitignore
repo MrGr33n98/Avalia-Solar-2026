@@ -305,3 +305,4 @@ scripts/auth/
 
 # Arquivos gerados e saídas temporárias
 /outputs/
+/documents/
