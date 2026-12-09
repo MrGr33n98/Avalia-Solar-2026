@@ -19,12 +19,14 @@ export function ProductCategoryCard({
   const [imageFailed, setImageFailed] = React.useState(false);
   const labels = useCatalogUi();
   const categoryLabels = {
+    paineis: [labels.railPanels, labels.railPanels],
     inversores: [labels.railInverters, labels.railInverters],
     baterias: [labels.railBatteries, labels.railBatteries],
     estruturas: [labels.railMounting, labels.railMountingFull],
     carregadores: [labels.railChargers, labels.railChargersFull],
     cabos: [labels.railCables, labels.railCablesFull],
     microinversores: [labels.railMicroinverters, labels.railMicroinverters],
+    kits: [labels.railKits, labels.railKits],
   } as const;
   const [label, name] = categoryLabels[category.key];
   const available = category.categoryId !== null;

@@ -69,4 +69,36 @@ describe('resolveQuickProductCategories', () => {
     expect(result[4].categoryId).toBe(31);
     expect(result[4].count).toBe(3);
   });
+
+  it('na navbar inclui painéis solares e kits, resolvidos por slugs reais', () => {
+    const result = resolveQuickProductCategories(
+      [
+        category(41, 'Painéis Solares', 'paineis-solares', 12),
+        category(42, 'Kits Solares', 'kits-solares', 2),
+        category(17, 'Inversores', 'inversores', 1),
+      ],
+      'navbar'
+    );
+    expect(result.map((item) => item.key)).toEqual([
+      'paineis',
+      'inversores',
+      'baterias',
+      'estruturas',
+      'carregadores',
+      'cabos',
+      'microinversores',
+      'kits',
+    ]);
+    expect(result[0]).toMatchObject({ categoryId: 41, count: 12 });
+    expect(result[1]).toMatchObject({ categoryId: 17, count: 1 });
+    expect(result[7]).toMatchObject({ categoryId: 42, count: 2 });
+  });
+
+  it('não confunde painéis com outras categorias', () => {
+    const result = resolveQuickProductCategories(
+      [category(90, 'Painel de Monitoramento', 'monitoramento', 3)],
+      'navbar'
+    );
+    expect(result[0].categoryId).toBeNull();
+  });
 });

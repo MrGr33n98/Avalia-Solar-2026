@@ -800,6 +800,8 @@ Rails.application.routes.draw do
       resources :banner_globals, only: [:index]
       resources :badges, param: :slug, only: [:show]
 
+      # Precisa vir antes de resources :products para não colidir com products/:id
+      get 'products/navigation', to: 'product_navigation#show'
       resources :products, only: %i[index show] do
         member do
           get :reviews

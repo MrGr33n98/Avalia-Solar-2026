@@ -20,6 +20,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import { useNotificationStore } from '@/store/notificationStore';
 import { preloadCategoriesTree } from '@/hooks/useCategoriesTree';
+import { preloadProductNavigation } from '@/hooks/useProductNavigation';
 
 const CompanySwitcher = dynamic(
   () => import('./company/CompanySwitcher').then((mod) => ({ default: mod.CompanySwitcher })),
@@ -39,14 +40,22 @@ const CategoriesMegaMenu = dynamic(loadCategoriesMegaMenu, {
   loading: () => null,
 });
 
+const loadProductsMegaMenu = () =>
+  import('./products/ProductsMegaMenu').then((mod) => mod.ProductsMegaMenu);
+
+const ProductsMegaMenu = dynamic(loadProductsMegaMenu, {
+  ssr: false,
+  loading: () => null,
+});
+
 const MobileCategoriesDrawer = dynamic(
   () => import('./navigation/MobileCategoriesDrawer').then((mod) => mod.MobileCategoriesDrawer),
   { ssr: false, loading: () => null }
 );
 
+// "Como funciona" saiu da navegação primária desktop e segue acessível no rodapé (Suporte).
 const primaryLinks = [
   { label: 'companies', href: '/companies' },
-  { label: 'howItWorks', href: '/#como-funciona' },
   { label: 'content', href: '/blog' },
 ] as const;
 
@@ -58,12 +67,17 @@ export default function Navbar() {
   const [mobileDrawerMounted, setMobileDrawerMounted] = useState(false);
   const megaMenuRef = useRef<HTMLDivElement | null>(null);
   const megaMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [isProductsMenuOpen, setIsProductsMenuOpen] = useState(false);
+  const [productsMenuMounted, setProductsMenuMounted] = useState(false);
+  const productsMenuRef = useRef<HTMLDivElement | null>(null);
+  const productsMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { user, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const reviewerMobileShell = isAuthenticated && user?.role === 'review' && !!pathname?.startsWith('/review-dashboard');
   const publicPath = (path: string) => publicNavigationPath(path, localeFromPath(pathname));
   const categoriesMegaMenuId = 'categories-mega-menu';
+  const productsMegaMenuId = 'products-mega-menu';
   const mobileCategoriesDrawerId = 'mobile-categories-drawer';
 
   const {
@@ -102,6 +116,7 @@ export default function Navbar() {
 
   const openMegaMenu = () => {
     prewarmMegaMenu();
+    setIsProductsMenuOpen(false);
     setIsMegaMenuOpen(true);
   };
 
@@ -112,8 +127,34 @@ export default function Navbar() {
 
   const toggleMegaMenu = () => {
     prewarmMegaMenu();
+    setIsProductsMenuOpen(false);
     setIsMegaMenuOpen((current) => !current);
   };
+
+  const prewarmProductsMenu = useCallback(() => {
+    if (!productsMenuMounted) setProductsMenuMounted(true);
+    void loadProductsMegaMenu();
+    preloadProductNavigation();
+  }, [productsMenuMounted]);
+
+  const openProductsMenu = () => {
+    prewarmProductsMenu();
+    setIsMegaMenuOpen(false);
+    setIsProductsMenuOpen(true);
+  };
+
+  const toggleProductsMenu = () => {
+    prewarmProductsMenu();
+    setIsMegaMenuOpen(false);
+    setIsProductsMenuOpen((current) => !current);
+  };
+
+  const closeProductsMenu = useCallback(() => {
+    setIsProductsMenuOpen(false);
+    productsMenuTriggerRef.current?.focus();
+  }, []);
+
+  const dismissProductsMenu = useCallback(() => setIsProductsMenuOpen(false), []);
 
   const openMobileDrawer = () => {
     if (!mobileDrawerMounted) setMobileDrawerMounted(true);
@@ -132,6 +173,25 @@ export default function Navbar() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isMegaMenuOpen]);
+
+  useEffect(() => {
+    if (!isProductsMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (productsMenuRef.current && !productsMenuRef.current.contains(event.target as Node)) {
+        setIsProductsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isProductsMenuOpen]);
+
+  // Troca de rota fecha os menus desktop.
+  useEffect(() => {
+    setIsMegaMenuOpen(false);
+    setIsProductsMenuOpen(false);
+  }, [pathname]);
 
   if (pathname?.startsWith('/f/')) return null;
   if (pathname?.startsWith('/dashboard')) return null;
@@ -218,6 +278,47 @@ export default function Navbar() {
                   id={categoriesMegaMenuId}
                   isOpen={isMegaMenuOpen}
                   onClose={closeMegaMenu}
+                />
+              ) : null}
+            </div>
+
+            <div
+              ref={productsMenuRef}
+              className="relative"
+              onPointerEnter={prewarmProductsMenu}
+              onMouseEnter={openProductsMenu}
+              onMouseLeave={dismissProductsMenu}
+            >
+              <Button
+                ref={productsMenuTriggerRef}
+                type="button"
+                variant="ghost"
+                data-testid="navbar-products-trigger"
+                className={cn(
+                  'h-[38px] xl:h-[40px] whitespace-nowrap rounded-md px-1.5 xl:px-2.5 text-xs xl:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 hover:text-brand-blue',
+                  isProductsMenuOpen && 'bg-slate-50 text-brand-blue'
+                )}
+                onClick={toggleProductsMenu}
+                onFocus={prewarmProductsMenu}
+                aria-expanded={isProductsMenuOpen}
+                aria-controls={productsMenuMounted ? productsMegaMenuId : undefined}
+              >
+                {messages.products}
+                <ChevronDown
+                  className={cn(
+                    'ml-1 h-3.5 w-3.5 transition-transform',
+                    isProductsMenuOpen && 'rotate-180'
+                  )}
+                  aria-hidden="true"
+                />
+              </Button>
+
+              {productsMenuMounted ? (
+                <ProductsMegaMenu
+                  id={productsMegaMenuId}
+                  isOpen={isProductsMenuOpen}
+                  onClose={closeProductsMenu}
+                  onNavigate={dismissProductsMenu}
                 />
               ) : null}
             </div>

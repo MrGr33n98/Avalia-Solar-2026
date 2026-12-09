@@ -3,7 +3,7 @@
 ActiveAdmin.register Brand do
   menu label: 'Fabricantes (Marcas)', parent: 'Reviews', priority: 3
 
-  permit_params :name, :slug, :status, :logo, aliases: []
+  permit_params :name, :slug, :status, :logo, :featured, :featured_position, :partner_tier, aliases: []
 
   controller do
     def scoped_collection
@@ -33,6 +33,8 @@ ActiveAdmin.register Brand do
   filter :name
   filter :slug
   filter :status, as: :select, collection: Brand::STATUSES
+  filter :featured
+  filter :partner_tier, as: :select, collection: Brand::PARTNER_TIERS
   filter :created_at
 
   index do
@@ -53,6 +55,10 @@ ActiveAdmin.register Brand do
     column :status do |brand|
       status_tag brand.status, class: brand.status == 'active' ? 'yes' : 'no'
     end
+    column 'Destaque (menu Produtos)' do |brand|
+      brand.featured ? "Sim (#{brand.featured_position || '-'})" : 'Não'
+    end
+    column :partner_tier
     column :created_at
     actions
   end
@@ -75,6 +81,9 @@ ActiveAdmin.register Brand do
       row 'Aliases' do |brand|
         Array(brand.aliases).join(', ')
       end
+      row :featured
+      row :featured_position
+      row :partner_tier
       row :created_at
       row :updated_at
     end
@@ -86,6 +95,15 @@ ActiveAdmin.register Brand do
       f.input :slug, hint: 'Deixe em branco para gerar automaticamente a partir do nome'
       f.input :status, as: :select, collection: Brand::STATUSES
       f.input :aliases_raw, as: :string, label: 'Aliases (separados por vírgula)', input_html: { value: Array(f.object.aliases).join(', ') }
+    end
+
+    f.inputs 'Vitrine (menu Produtos da navbar)' do
+      f.input :featured, label: 'Destacar no menu Produtos',
+                         hint: 'A marca só aparece se tiver ao menos um produto ativo.'
+      f.input :featured_position, label: 'Posição no destaque', hint: 'Menor número aparece primeiro.'
+      f.input :partner_tier, as: :select, collection: Brand::PARTNER_TIERS, include_blank: 'Nenhum',
+                             label: 'Selo comercial',
+                             hint: 'Preencha somente após contrato assinado. Exibe o selo "Parceiro fundador".'
     end
 
     f.inputs 'Identidade Visual (Logo Curado)' do

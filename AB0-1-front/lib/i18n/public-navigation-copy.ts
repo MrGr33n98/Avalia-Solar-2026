@@ -2,6 +2,84 @@ import type { Locale } from './navigation';
 
 const TARGETS: Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 const COPY: Record<string, readonly string[]> = {
+  "Produtos": [
+    "Products",
+    "Productos",
+    "Produtos",
+    "产品"
+  ],
+  "Equipamentos solares": [
+    "Solar equipment",
+    "Equipos solares",
+    "Equipamentos solares",
+    "太阳能设备"
+  ],
+  "Compare especificações e fornecedores": [
+    "Compare specs and suppliers",
+    "Compara especificaciones y proveedores",
+    "Compare especificações e fornecedores",
+    "比较规格与供应商"
+  ],
+  "Não foi possível carregar as categorias agora.": [
+    "We couldn't load the categories right now.",
+    "No fue posible cargar las categorías ahora.",
+    "Não foi possível carregar as categorias agora.",
+    "暂时无法加载分类。"
+  ],
+  "O catálogo completo continua disponível.": [
+    "The full catalog is still available.",
+    "El catálogo completo sigue disponible.",
+    "O catálogo completo continua disponível.",
+    "完整目录仍可访问。"
+  ],
+  "Carregando categorias de produtos": [
+    "Loading product categories",
+    "Cargando categorías de productos",
+    "A carregar categorias de produtos",
+    "正在加载产品分类"
+  ],
+  "Nenhuma categoria de produto publicada ainda.": [
+    "No product categories published yet.",
+    "Aún no hay categorías de productos publicadas.",
+    "Ainda não há categorias de produtos publicadas.",
+    "尚未发布产品分类。"
+  ],
+  "1 produto": [
+    "1 product",
+    "1 producto",
+    "1 produto",
+    "1 个产品"
+  ],
+  "{count} produtos": [
+    "{count} products",
+    "{count} productos",
+    "{count} produtos",
+    "{count} 个产品"
+  ],
+  "Marcas": [
+    "Brands",
+    "Marcas",
+    "Marcas",
+    "品牌"
+  ],
+  "Parceiro fundador": [
+    "Founding partner",
+    "Socio fundador",
+    "Parceiro fundador",
+    "创始合作伙伴"
+  ],
+  "Categorias e marcas vêm do catálogo publicado": [
+    "Categories and brands come from the published catalog",
+    "Las categorías y marcas provienen del catálogo publicado",
+    "Categorias e marcas provêm do catálogo publicado",
+    "分类和品牌来自已发布的目录"
+  ],
+  "Ver todos os produtos": [
+    "View all products",
+    "Ver todos los productos",
+    "Ver todos os produtos",
+    "查看全部产品"
+  ],
   "Integração MCP para IA": [
     "MCP integration for AI",
     "Integración MCP para IA",

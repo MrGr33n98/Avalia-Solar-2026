@@ -4,6 +4,8 @@ class Brand < ApplicationRecord
   LOGO_MAX_SIZE = 2.megabytes
   ALLOWED_LOGO_CONTENT_TYPES = %w[image/png image/jpeg image/webp].freeze
   STATUSES = %w[active disabled archived].freeze
+  # Selo comercial exibido na vitrine. Só deve ser preenchido após contrato assinado.
+  PARTNER_TIERS = %w[founding_partner].freeze
 
   has_one_attached :logo
   has_many :products, dependent: :nullify
@@ -14,6 +16,8 @@ class Brand < ApplicationRecord
   validates :name, presence: true
   validates :slug, presence: true, uniqueness: { case_sensitive: false }
   validates :status, inclusion: { in: STATUSES }
+  validates :partner_tier, inclusion: { in: PARTNER_TIERS }, allow_nil: true
+  validates :featured_position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
   validate :validate_logo_attachment, if: -> { logo.attached? }
   validate :validate_aliases_format
 
@@ -101,6 +105,7 @@ class Brand < ApplicationRecord
     self.name = name.to_s.strip if name.present?
     self.slug = slug.to_s.strip.downcase if slug.present?
     self.status = status.presence || 'active'
+    self.partner_tier = partner_tier.presence
     if aliases.is_a?(Array)
       self.aliases = aliases.map { |a| a.to_s.strip }.reject(&:blank?).uniq
     end
