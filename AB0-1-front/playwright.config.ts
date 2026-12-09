@@ -5,9 +5,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // Configurable CI parallelism (default 2 workers on PR critical suite, 4 on full/nightly)
-  // while keeping local developer parallelism unbounded.
-  workers: process.env.CI ? Math.max(1, Number(process.env.PLAYWRIGHT_WORKERS || 2)) : undefined,
+  // CI shares one Rails/Redis stack and authenticated fixtures (including logout_all
+  // JWT revocation). Keep CI serialized by default to prevent cross-worker races.
+  workers: process.env.CI ? Math.max(1, Number(process.env.PLAYWRIGHT_WORKERS || 1)) : undefined,
   reporter: 'html',
   use: {
     baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
