@@ -50,8 +50,9 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 
 export function normalizeProductNavigation(payload: unknown): ProductNavigationData {
   const record = asRecord(payload);
-  const rawCategories = Array.isArray(record?.categories) ? record.categories : [];
-  const rawBrands = Array.isArray(record?.brands) ? record.brands : [];
+  if (!record) return { categories: [], brands: [] };
+  const rawCategories = Array.isArray(record.categories) ? record.categories : [];
+  const rawBrands = Array.isArray(record.brands) ? record.brands : [];
 
   const categories = rawCategories.flatMap((item): ProductCategoryFilter[] => {
     const category = asRecord(item);
