@@ -254,6 +254,8 @@ RSpec.describe 'Sitemaps API', type: :request do
   end
 
   describe 'GET /api/v1/sitemaps/products' do
+    before { Rails.cache.delete('sitemap_products_p1_50') }
+
     it 'retorna produtos ativos de empresas ativas com slug, image_url HTTPS e meta.last_modified' do
       active_company = create(:company, status: 'active')
       inactive_company = create(:company, status: 'inactive')
@@ -264,6 +266,10 @@ RSpec.describe 'Sitemaps API', type: :request do
         status: 'active',
         company: active_company,
         image_url: 'https://cdn.avaliasolar.com.br/inversor.png'
+      )
+      standalone_product = Product.create!(
+        name: 'Painel Solar Técnico', sku: "PV-#{SecureRandom.hex(4)}",
+        status: 'active', price_mode: 'hidden'
       )
       Product.create!(
         name: 'Produto Rascunho',
@@ -281,7 +287,7 @@ RSpec.describe 'Sitemaps API', type: :request do
         company: inactive_company
       )
 
-      get '/api/v1/sitemaps/products'
+      get '/api/v1/sitemaps/products', params: { per_page: 50 }
 
       expect(response).to have_http_status(:ok)
       body = JSON.parse(response.body)
@@ -291,14 +297,15 @@ RSpec.describe 'Sitemaps API', type: :request do
           'id' => active_product.id,
           'slug' => "#{active_product.id}-inversor-solar-5kw",
           'image_url' => 'https://cdn.avaliasolar.com.br/inversor.png'
-        )
+        ),
+        a_hash_including('id' => standalone_product.id)
       )
     end
 
     it 'retorna 503 com Cache-Control no-store em caso de falha' do
-      allow(Product).to receive(:joins).and_raise(StandardError, 'db down')
+      allow(Product).to receive(:left_joins).and_raise(StandardError, 'db down')
 
-      get '/api/v1/sitemaps/products'
+      get '/api/v1/sitemaps/products', params: { per_page: 50 }
 
       expect(response).to have_http_status(:service_unavailable)
       expect(response.headers['Cache-Control']).to eq('no-store')
