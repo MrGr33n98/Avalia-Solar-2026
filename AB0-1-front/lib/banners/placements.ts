@@ -16,6 +16,10 @@ export const BANNER_PLACEMENTS = {
     HERO: 'home_hero',
     TOP: 'home_top',
   },
+  PRODUCTS: {
+    HERO: 'products_hero',
+    CATEGORY_TOP: 'products_category_top',
+  },
 } as const;
 
 /** Conjunto canônico de placements laterais/verticais (largura máxima restrita a 300px). */
@@ -49,6 +53,8 @@ export const HORIZONTAL_PLACEMENTS = new Set<string>([
   'navbar',
   'financing_simulator_micro_banner',
   'comparison_floating_bar',
+  'products_hero',
+  'products_category_top',
 ]);
 
 /**
@@ -95,6 +101,8 @@ export const BANNER_PLACEMENT_ASPECT_RATIOS: Record<string, string> = {
   comparison_floating_bar: '6/1',
   groups_right_rail: '1/2',
   company_access_sidebar: '6/5',
+  products_hero: '6/1',
+  products_category_top: '15/2',
 };
 
 export interface PlacementDisplaySpec {

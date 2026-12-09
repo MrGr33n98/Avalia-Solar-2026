@@ -27,7 +27,9 @@ module BannerPlacements
       'compare_page_bottom' => Entry.new('compare_page_bottom', 'Rodapé do Comparador', ['/compare*'], [1200, 160], 'premium', 'active'),
       'comparison_floating_bar' => Entry.new('comparison_floating_bar', 'Barra flutuante do Comparador', ['/compare*'], [720, 120], 'premium', 'active'),
       'groups_right_rail' => Entry.new('groups_right_rail', 'Lateral de Comunidades', ['/groups/*'], [300, 600], 'premium', 'active'),
-      'company_access_sidebar' => Entry.new('company_access_sidebar', 'Lateral de Acesso Empresarial', ['/select-company*'], [300, 250], 'premium', 'active')
+      'company_access_sidebar' => Entry.new('company_access_sidebar', 'Lateral de Acesso Empresarial', ['/select-company*'], [300, 250], 'premium', 'active'),
+      'products_hero' => Entry.new('products_hero', 'Hero do Catálogo de Produtos', ['/products*'], [1440, 240], 'premium', 'active'),
+      'products_category_top' => Entry.new('products_category_top', 'Topo de Categoria de Produtos', ['/products*'], [1200, 160], 'premium', 'active')
     }.freeze
     def self.keys
       ENTRIES.keys
