@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Navbar from '@/components/Navbar';
 import { useCategories } from '@/hooks/useCategories';
 import { Category } from '@/lib/api';
@@ -74,6 +74,17 @@ jest.mock('@/hooks/useCategories', () => ({
 jest.mock('@/components/categories/CategoriesMegaMenu', () => ({
   CategoriesMegaMenu: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div data-testid="categories-mega-menu">Mega Menu</div> : null,
+}));
+
+// Mock ProductsMegaMenu
+jest.mock('@/components/products/ProductsMegaMenu', () => ({
+  ProductsMegaMenu: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div data-testid="products-mega-menu">Produtos Menu</div> : null,
+}));
+
+const mockPreloadProductNavigation = jest.fn();
+jest.mock('@/hooks/useProductNavigation', () => ({
+  preloadProductNavigation: () => mockPreloadProductNavigation(),
 }));
 
 // Mock MobileCategoriesDrawer
@@ -191,7 +202,8 @@ describe('Navbar', () => {
     render(<Navbar />);
 
     expect(screen.getByRole('link', { name: 'Empresas' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Como funciona' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Produtos/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Como funciona' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Conteúdo' })).toBeInTheDocument();
 
     // Check for new components (ticker desabilitado temporariamente acima da navbar)
@@ -199,6 +211,41 @@ describe('Navbar', () => {
     expect(screen.getByTestId('navbar-search')).toBeInTheDocument();
     expect(screen.getAllByTestId('location-search')).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Categorias/i })).toBeInTheDocument();
+  });
+
+  it('abre o menu Produtos pelo gatilho e pré-carrega os metadados do catálogo', async () => {
+    render(<Navbar />);
+
+    const trigger = screen.getByTestId('navbar-products-trigger');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(mockPreloadProductNavigation).toHaveBeenCalled();
+    expect(await screen.findByTestId('products-mega-menu')).toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    await waitFor(() => expect(screen.queryByTestId('products-mega-menu')).not.toBeInTheDocument());
+  });
+
+  it('nunca mantém Categorias e Produtos abertos ao mesmo tempo', async () => {
+    render(<Navbar />);
+
+    const productsTrigger = screen.getByTestId('navbar-products-trigger');
+    const categoriesTrigger = screen.getByRole('button', { name: /Categorias/i });
+
+    fireEvent.click(productsTrigger);
+    expect(await screen.findByTestId('products-mega-menu')).toBeInTheDocument();
+
+    fireEvent.click(categoriesTrigger);
+    expect(await screen.findByTestId('categories-mega-menu')).toBeInTheDocument();
+    expect(productsTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('products-mega-menu')).not.toBeInTheDocument();
+
+    fireEvent.click(productsTrigger);
+    expect(await screen.findByTestId('products-mega-menu')).toBeInTheDocument();
+    expect(categoriesTrigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('mantém navegação principal e menu da conta para usuário autenticado', () => {
