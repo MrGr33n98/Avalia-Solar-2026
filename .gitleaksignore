@@ -1,0 +1,2 @@
+# Falso positivo: valor fictício de teste do staging doctor (corrigido no commit seguinte).
+68c389a549513bf2b5346cf5ef928fcbeb58064d:scripts/staging/tests/test_staging_doctor.py:generic-api-key:39

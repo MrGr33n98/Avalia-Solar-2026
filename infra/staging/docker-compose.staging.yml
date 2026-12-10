@@ -1,0 +1,126 @@
+# Staging isolado do Avalia Solar. Projeto, volumes, rede e containers próprios; sem portas de DB/Redis
+# publicadas; app só no loopback (TLS no proxy do host). Variáveis obrigatórias falham fechado (:?).
+# Validar antes de subir:
+#   docker compose -f docker-compose.staging.yml --env-file .env.staging config --format json \
+#     | python3 scripts/staging/staging_doctor.py --compose-json - --production-env <.env de produção>
+name: avalia-solar-staging
+
+x-backend-env: &backend_env
+  RAILS_ENV: production
+  DEPLOY_ENVIRONMENT: staging
+  RAILS_LOG_TO_STDOUT: "true"
+  DOCKER: "true"
+  DATABASE_URL: postgresql://${STAGING_POSTGRES_USER:?}:${STAGING_POSTGRES_PASSWORD:?}@db:5432/${STAGING_POSTGRES_DB:-avalia_solar_staging}
+  POSTGRES_HOST: db
+  REDIS_URL: redis://redis:6379/1
+  SEARCH_ENABLED: "false"
+  APP_HOST: ${STAGING_API_ORIGIN:?Defina a origem HTTPS da API de staging}
+  OAUTH_FULL_HOST: ${STAGING_API_ORIGIN:?}
+  FRONTEND_URL: ${STAGING_SITE_URL:?Defina a URL HTTPS do site de staging}
+  ACTIVE_STORAGE_SERVICE: ${STAGING_ACTIVE_STORAGE_SERVICE:-local}
+  SPACES_BUCKET: ${STAGING_SPACES_BUCKET:-}
+  SAFE_EMAIL_DOMAINS: ${STAGING_SAFE_EMAIL_DOMAINS:?Defina os domínios que podem receber e-mail em staging}
+  STRIPE_SECRET_KEY: ${STAGING_STRIPE_SECRET_KEY:-}
+  MERCADOPAGO_ACCESS_TOKEN: ${STAGING_MERCADOPAGO_ACCESS_TOKEN:-}
+  N8N_WEBHOOK_URL: ${STAGING_N8N_WEBHOOK_URL:-}
+  WAHA_BASE_URL: ""
+  VOICE_REVIEWS_PROVIDER: disabled
+
+services:
+  db:
+    image: postgres:14
+    restart: unless-stopped
+    mem_limit: ${STAGING_POSTGRES_MEMORY_LIMIT:-256m}
+    pids_limit: 128
+    environment:
+      POSTGRES_USER: ${STAGING_POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${STAGING_POSTGRES_DB:-avalia_solar_staging}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks: [staging-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${STAGING_POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: ${STAGING_REDIS_MEMORY_LIMIT:-128m}
+    command: redis-server --appendonly yes --maxmemory 96mb --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    networks: [staging-internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    image: ${BACKEND_IMAGE:?Use uma imagem imutável staging-<sha>}
+    restart: unless-stopped
+    mem_limit: ${STAGING_BACKEND_MEMORY_LIMIT:-512m}
+    pids_limit: 256
+    env_file: .env.staging
+    environment:
+      <<: *backend_env
+      PORT: "3001"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${STAGING_BACKEND_PORT:-3201}:3001"
+    networks: [staging-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3001/health/liveness >/dev/null"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 180s
+
+  worker:
+    image: ${BACKEND_IMAGE:?}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: ${STAGING_WORKER_MEMORY_LIMIT:-384m}
+    pids_limit: 256
+    command: bundle exec sidekiq
+    env_file: .env.staging
+    environment:
+      <<: *backend_env
+    depends_on:
+      backend: { condition: service_healthy }
+    networks: [staging-internal]
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?Use uma imagem imutável staging-<sha>}
+    restart: unless-stopped
+    mem_limit: ${STAGING_FRONTEND_MEMORY_LIMIT:-256m}
+    pids_limit: 256
+    environment:
+      NODE_ENV: production
+      DEPLOY_ENVIRONMENT: staging
+      PORT: "3000"
+      NEXT_PUBLIC_API_URL: ${STAGING_API_ORIGIN:?}/api/v1
+      NEXT_PUBLIC_API_BASE_URL: ${STAGING_API_ORIGIN:?}
+      NEXT_PUBLIC_SITE_URL: ${STAGING_SITE_URL:?}
+      API_PROXY_TARGET: http://backend:3001
+      API_URL_INTERNAL: http://backend:3001/api/v1
+      NEXT_PUBLIC_ENABLE_ANALYTICS: "false"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+    depends_on:
+      backend: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${STAGING_FRONTEND_PORT:-3200}:3000"
+    networks: [staging-internal]
+
+volumes:
+  db_data:
+  redis_data:
+
+networks:
+  staging-internal:
+    driver: bridge
