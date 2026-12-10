@@ -1,0 +1,96 @@
+{
+  "version": "1.0.0",
+  "family": "solar.painel",
+  "policy": "shared_deterministic_templates_only",
+  "illustrative_badge_required": true,
+  "templates": {
+    "thin-film": {
+      "key": "thin-film",
+      "path": "/product-templates/solar-panel/thin-film.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 19558,
+      "sha256": "97784bfe631e57b6b83bd1c3fb68d70df91830ac9852ded19e23f7679af64d0b",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar filme fino (ilustrativo)"
+    },
+    "generic": {
+      "key": "generic",
+      "path": "/product-templates/solar-panel/generic.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 27462,
+      "sha256": "415ea5227fb22536fc60310497c7342aeec4ea13026023553940b13931e13317",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar fotovoltaico (imagem ilustrativa genérica)"
+    },
+    "bipv": {
+      "key": "bipv",
+      "path": "/product-templates/solar-panel/bipv.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 24958,
+      "sha256": "6ad9c34ea7361b25f0a2eea407d394e5e70a41bf4febc38ed7c08f11b63076a7",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar BIPV integrado à arquitetura (ilustrativo)"
+    },
+    "polycrystalline": {
+      "key": "polycrystalline",
+      "path": "/product-templates/solar-panel/polycrystalline.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 38036,
+      "sha256": "fca2aa7a6bc27f12b8283e5e8822e0e9e12d8e19938e7ba286a85d971d71fbdd",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar policristalino (ilustrativo)"
+    },
+    "flexible": {
+      "key": "flexible",
+      "path": "/product-templates/solar-panel/flexible.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 26190,
+      "sha256": "e2ba028ab495c09a5d304375af263b5aaf36b07f026ecf5471c84cae677d3803",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar flexível (ilustrativo)"
+    },
+    "bifacial": {
+      "key": "bifacial",
+      "path": "/product-templates/solar-panel/bifacial.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 38206,
+      "sha256": "10c59e40d8a86709173ecd08683d7c61ed4d387867f39ee2ceeee7cf57a33627",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar bifacial vidro duplo (ilustrativo)"
+    },
+    "full-black": {
+      "key": "full-black",
+      "path": "/product-templates/solar-panel/full-black.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 20846,
+      "sha256": "e72a7a79c677e28f3deabdab93044852affc09ffd634a383ebbbcfbbf70d6213",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar Full Black (ilustrativo)"
+    },
+    "monocrystalline": {
+      "key": "monocrystalline",
+      "path": "/product-templates/solar-panel/monocrystalline.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 33578,
+      "sha256": "d598a8ff18296d3ceb1f6bc56b58e25f53aa7bff4572c9ab21a0d4448c34ba4b",
+      "illustrative": true,
+      "label": "Imagem ilustrativa",
+      "alt_pt_br": "Painel solar monocristalino (ilustrativo)"
+    }
+  }
+}

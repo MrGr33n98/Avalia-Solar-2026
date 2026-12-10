@@ -11,8 +11,10 @@ import type { Product } from '@/lib/api';
 import { ProductQuickView } from '@/components/products/ProductQuickView';
 import { keySpecifications } from '@/lib/products/decision-specs';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
-import { ProductBrandIdentity } from '@/components/products/ProductVisualIdentity';
+import { ProductBrandHeader, ProductBrandIdentity } from '@/components/products/ProductVisualIdentity';
+import { resolveProductIllustrativeFallback } from '@/lib/products/solar-panel-visual-engine';
 import { formatProductSpecificationValue } from '@/lib/product-specifications';
+import { buildProductPath } from '@/lib/slug';
 import { ProductComparisonToggle } from '@/components/products/ProductComparisonToggle';
 import { track } from '@/lib/analytics/lazy';
 import { resolveBrandContext } from '@/lib/analytics/brand';
@@ -53,19 +55,38 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
   const priceAvailable = Number.isFinite(priceValue) && priceValue > 0 && product.price_mode !== 'hidden' && product.price_mode !== 'on_request';
 
   const { src: displayImage, direct: directImage, onError: handleImageError } = useProductImage(product);
+  const illustrativeFallback = useMemo(
+    () => (!displayImage ? resolveProductIllustrativeFallback(product) : null),
+    [displayImage, product]
+  );
+  const effectiveImage = displayImage || illustrativeFallback?.src || '';
+  const isIllustrativeImage = Boolean(!displayImage && illustrativeFallback);
 
-  const slugify = (text: string) =>
-    text
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+  const friendlyUrl = useMemo(
+    () => buildProductPath(product.id, product.name),
+    [product.id, product.name]
+  );
 
-  const friendlyUrl = useMemo(() => {
-    const base = slugify(product.name || String(product.id));
-    return `/products/${product.id}-${base}`;
-  }, [product.id, product.name]);
+  const nominalPowerLabel = useMemo(() => {
+    if (!Array.isArray(product.specs) || product.specs.length === 0) return null;
+    const powerSpec = product.specs.find(
+      (s) => s.key === 'potencia_wp' || s.key === 'power_range_wp'
+    );
+    if (!powerSpec || powerSpec.value === null || powerSpec.value === undefined) return null;
+    const formatted = formatProductSpecificationValue(powerSpec.value);
+    if (!formatted) return null;
+    const unit = powerSpec.value_unit || powerSpec.unit || 'Wp';
+    return `${formatted} ${unit}`.trim();
+  }, [product.specs]);
+
+  const cardTechnicalSpecs = useMemo(() => {
+    if (!Array.isArray(product.specs) || product.specs.length === 0) return [];
+    const preferredKeys = ['eficiencia_pct', 'efficiency_range_pct', 'cell_architectures', 'garantia_produto_anos'];
+    const picked = preferredKeys
+      .map((k) => product.specs?.find((s) => s.key === k))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s && s.value !== null && s.value !== undefined));
+    return (picked.length > 0 ? picked : keySpecifications(product)).slice(0, 3);
+  }, [product]);
 
   const companyName = product.company?.name || 'Fornecedor não informado';
   const supplierVerified = hasVerifiedSupplier(product);
@@ -126,19 +147,27 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             className={cn("w-full overflow-hidden border-slate-200 bg-white relative", compact ? "grid grid-cols-[96px_minmax(0,1fr)] gap-0 rounded-xl md:flex md:flex-row" : "flex flex-col md:flex-row rounded-2xl hover:shadow-lg")}
           >
             {/* Left: Image Box */}
-            <div className={cn("relative flex shrink-0 items-center justify-center border-r border-slate-100 bg-slate-50/50", compact ? "w-full p-1 md:w-32" : "w-full p-4 md:w-64")}>
+            <div className={cn("relative flex shrink-0 flex-col items-center justify-center border-r border-slate-100 bg-slate-50/50", compact ? "w-full p-1 md:w-32" : "w-full p-4 md:w-64")}>
               <Link href={friendlyUrl} className={cn("relative block w-full", compact ? "h-[108px] md:h-28" : "h-44 min-h-[11rem]")}>
                 <Image
-                  src={displayImage || '/images/product-placeholder.svg'}
-                  alt={product.name}
+                  src={effectiveImage || '/images/product-placeholder.svg'}
+                  alt={isIllustrativeImage && illustrativeFallback ? illustrativeFallback.alt : product.name}
                   fill
                   className="object-contain p-4 transition-transform duration-500 hover:scale-105"
-                  onError={handleImageError}
+                  onError={displayImage ? handleImageError : undefined}
                   unoptimized={directImage || undefined}
                   sizes="(max-width: 640px) 100vw, 256px"
                   loading="lazy"
                 />
               </Link>
+              {isIllustrativeImage ? (
+                <span
+                  data-testid="illustrative-image-badge"
+                  className="mt-1 inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-slate-600"
+                >
+                  Imagem ilustrativa
+                </span>
+              ) : null}
 
               {/* Badges Overlay */}
               <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5">
@@ -280,22 +309,35 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
           ref={cardRef}
           className={cn("flex h-full min-w-0 flex-col overflow-hidden border border-slate-200 bg-white", compact ? "rounded-lg shadow-none transition-colors hover:border-blue-300" : "rounded-2xl shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg")}
         >
-          {/* Image Section */}
-          <div className="relative cursor-pointer">
+          {/* Brand Identity V2 Header (W7): horizontal logo left + favorite right, zero overlap */}
+          <ProductBrandHeader
+            brand={product.brand}
+            action={
+              <FavoriteButton
+                favoritableType="Product"
+                favoritableId={product.id}
+                source="product_card"
+                className="h-11 w-11 -mr-1.5 bg-transparent text-slate-400 shadow-none hover:bg-slate-50 hover:text-red-500"
+              />
+            }
+          />
+
+          {/* Image Section (W6/W8): official image or deterministic template with visible illustrative label */}
+          <div className="relative cursor-pointer bg-slate-50/40">
             <Link
               href={friendlyUrl}
               aria-label={`Ver detalhes de ${product.name}`}
               className="block"
             >
-              <div className={cn("relative w-full overflow-hidden bg-white", compact ? "h-28 sm:h-36 lg:h-40" : "aspect-[4/3]")}>
-                {displayImage ? (
+              <div className={cn("relative w-full overflow-hidden bg-white", compact ? "h-[112px] sm:h-[136px]" : "aspect-[4/3]")}>
+                {effectiveImage ? (
                   <Image
-                    src={displayImage}
-                    alt={product.name}
+                    src={effectiveImage}
+                    alt={isIllustrativeImage && illustrativeFallback ? illustrativeFallback.alt : product.name}
                     fill
-                    className={cn("object-contain", compact ? "px-2 pb-1 pt-7" : "p-6 transition-transform duration-500 group-hover:scale-105")}
-                    onError={handleImageError}
-                  unoptimized={directImage || undefined}
+                    className={cn("object-contain", compact ? "p-2.5 sm:p-3" : "p-5 transition-transform duration-500 group-hover:scale-105")}
+                    onError={displayImage ? handleImageError : undefined}
+                    unoptimized={directImage || undefined}
                     sizes={compact ? "(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw" : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"}
                     loading="lazy"
                   />
@@ -307,31 +349,35 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
               </div>
             </Link>
 
-            {/* Badges Overlay */}
-            <div className={cn("absolute z-10 flex flex-col", compact ? "left-1.5 top-1.5 gap-0.5" : "left-3 top-3 gap-1.5")}>
-              {product.featured && (
-                <span className={cn("inline-flex items-center rounded-md border border-blue-200 bg-blue-50 py-0.5 text-[9px] font-semibold uppercase text-blue-700", compact ? "px-1 leading-3" : "px-2 tracking-wider shadow-sm")}>
-                  Destaque
-                </span>
-              )}
-              {certificationBadge}
-            </div>
+            {/* Badges Overlay (left only, never overlapping brand header or favorite) */}
+            {(product.featured || certificationBadge) ? (
+              <div className={cn("absolute z-10 flex flex-col", compact ? "left-2 top-2 gap-1" : "left-3 top-3 gap-1.5")}>
+                {product.featured && (
+                  <span className={cn("inline-flex items-center rounded-md border border-blue-200 bg-blue-50 py-0.5 text-[9px] font-semibold uppercase text-blue-700", compact ? "px-1.5 leading-3" : "px-2 tracking-wider shadow-sm")}>
+                    Destaque
+                  </span>
+                )}
+                {certificationBadge}
+              </div>
+            ) : null}
 
-            {/* Favorite Icon (Coração) */}
-            <div className={cn("absolute z-10", compact ? "right-1 top-1" : "right-3 top-3")}>
-              <FavoriteButton
-                favoritableType="Product"
-                favoritableId={product.id}
-                source="product_card"
-                className={cn("bg-white/95 text-slate-400 hover:text-red-500", compact ? "h-11 w-11" : "h-8 w-8 shadow-sm")}
-              />
-            </div>
+            {/* Mandatory illustrative caption (W6) */}
+            {isIllustrativeImage ? (
+              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/80 px-2.5 py-1 sm:px-3">
+                <span
+                  data-testid="illustrative-image-badge"
+                  className="text-[11px] font-medium leading-4 text-slate-500"
+                >
+                  Imagem ilustrativa
+                </span>
+              </div>
+            ) : null}
           </div>
 
           {/* Content Section */}
-          <CardContent className={cn("flex min-w-0 flex-grow flex-col", compact ? "gap-1 p-2 pt-1.5 sm:p-3" : "gap-2 p-4 pt-3")}>
+          <CardContent className={cn("flex min-w-0 flex-grow flex-col", compact ? "gap-1.5 p-2.5 sm:p-3" : "gap-2 p-4 pt-3")}>
             {/* Category & Rating */}
-            <div className={cn("flex min-w-0 items-start justify-between gap-1 text-[10px] text-slate-500", compact ? "font-medium leading-3.5" : "font-bold uppercase tracking-widest")}>
+            <div className={cn("flex min-w-0 items-start justify-between gap-1 text-[11px] text-slate-500", compact ? "font-medium leading-4" : "font-bold uppercase tracking-widest")}>
               <span className="min-w-0 [overflow-wrap:anywhere]">{categoryName}</span>
               {ratingAvg !== undefined && ratingAvg !== null ? (
                 <div title="Avaliação do fornecedor" className="flex shrink-0 items-center gap-0.5 normal-case font-semibold text-slate-700">
@@ -351,35 +397,61 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
               </h2>
             </Link>
 
-            <ProductBrandIdentity brand={product.brand} />
-            {/* Brand / Fornecedor */}
-            <div className="flex min-w-0 items-center gap-1 text-[11px] font-semibold text-slate-500 mt-0.5">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
-              {supplierBadge}
-            </div>
+            {/* Nominal Power highlight (W8) */}
+            {nominalPowerLabel ? (
+              <div
+                data-testid="product-nominal-power"
+                className="text-[17px] font-semibold leading-6 tracking-tight text-[#0A1E3F] tabular-nums sm:text-[20px] sm:leading-[26px]"
+              >
+                {nominalPowerLabel}
+              </div>
+            ) : null}
 
-            {/* Price block */}
-            <div
-              className={cn("mt-auto flex min-w-0 flex-col", compact ? "pt-1" : "pt-3")}
-              itemProp="offers"
-              itemScope
-              itemType="https://schema.org/Offer"
-            >
-              {priceAvailable ? (
-                <>
-                  <div className="flex items-baseline gap-1">
-                    <meta itemProp="priceCurrency" content="BRL" />
-                    <span itemProp="price" className={cn("font-semibold text-slate-900 tabular-nums", compact ? MARKETPLACE_UI.price + " [overflow-wrap:anywhere]" : "text-lg font-black")}>
-                      {product.price_mode === 'starting_at' ? 'A partir de ' : ''}R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <span className={cn("font-semibold text-blue-700", compact ? "text-xs" : "text-sm bg-blue-50/50 border border-blue-100 rounded-lg px-2.5 py-1 w-fit")}>
-                  {canRequestQuote ? 'Consultar Preço e Orçamento' : 'Ver detalhes do produto'}
+            {/* Compact technical attributes (W8) */}
+            {cardTechnicalSpecs.length > 0 ? (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {cardTechnicalSpecs.map((spec) => (
+                  <span
+                    key={spec.key}
+                    className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-slate-700"
+                  >
+                    {formatProductSpecificationValue(spec.value)}
+                    {spec.value_unit ? ` ${spec.value_unit}` : ''}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {/* Supplier row (only when a real company exists) */}
+            {product.company?.name ? (
+              <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] font-medium text-slate-500">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{companyName}</span>
+                {supplierBadge}
+              </div>
+            ) : null}
+
+            {/* Price block — never emits Offer microdata when no commercial price exists (W5/W9) */}
+            {priceAvailable ? (
+              <div
+                className={cn("mt-auto flex min-w-0 flex-col", compact ? "pt-1" : "pt-3")}
+                itemProp="offers"
+                itemScope
+                itemType="https://schema.org/Offer"
+              >
+                <div className="flex items-baseline gap-1">
+                  <meta itemProp="priceCurrency" content="BRL" />
+                  <span itemProp="price" className={cn("font-semibold text-slate-900 tabular-nums", compact ? MARKETPLACE_UI.price + " [overflow-wrap:anywhere]" : "text-lg font-black")}>
+                    {product.price_mode === 'starting_at' ? 'A partir de ' : ''}R$ {priceValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className={cn("mt-auto flex min-w-0 flex-col", compact ? "pt-1" : "pt-2")}>
+                <span className={cn("font-medium text-slate-500", compact ? "text-[11px]" : "text-xs")}>
+                  {canRequestQuote ? 'Preço sob consulta' : 'Catálogo técnico'}
                 </span>
-              )}
-            </div>
+              </div>
+            )}
           </CardContent>
 
           {/* Footer Section - CTA */}

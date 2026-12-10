@@ -55,8 +55,9 @@ module Api
         per_page = [[params[:per_page].to_i, 1].max, 1000].min
 
         payload = Rails.cache.fetch("sitemap_products_p#{page}_#{per_page}", expires_in: 30.minutes) do
-          scope = ::Product.joins(:company)
-                           .where(products: { status: 'active' }, companies: { status: 'active' })
+          scope = ::Product.left_joins(:company)
+                           .where(products: { status: 'active' })
+                           .where('products.company_id IS NULL OR companies.status = ?', 'active')
                            .order('products.id ASC')
 
           records = scope.limit(per_page).offset((page - 1) * per_page)

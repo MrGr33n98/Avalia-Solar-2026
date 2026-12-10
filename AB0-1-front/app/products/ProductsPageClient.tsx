@@ -14,7 +14,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ProductsHeader } from '@/components/products/ProductsHeader';
 import { ProductsFilters, type FilterState, type FilterValue } from '@/components/products/ProductsFilters';
 import { ProductCategoryRail } from '@/components/products/ProductCategoryRail';
-import { ProductQuickFilters } from '@/components/products/ProductQuickFilters';
+import {
+  ProductQuickFilters,
+  toggleStructuredQuickFilter,
+} from '@/components/products/ProductQuickFilters';
 import { CompactPagination } from '@/components/products/CompactPagination';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { BannerSlot } from '@/components/banners/BannerSlot';
@@ -378,11 +381,21 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       />
 
       <ProductQuickFilters
-        activeQuery={searchQuery}
-        onSelectTag={(tag) => {
-          setSearchQuery(tag);
+        activeSpecs={filters.specs}
+        onToggleSpecFilter={(quickFilter) => {
+          const nextSpecs = toggleStructuredQuickFilter(filters.specs, quickFilter);
+          if (!technicalFamily && Object.keys(nextSpecs).length > 0) {
+            setTechnicalFamily(
+              enabledTechnicalFamily('solar.painel', allFamiliesEnabled, technicalPilotEnabled)
+            );
+          }
+          setFilters((prev) => ({ ...prev, specs: nextSpecs }));
           setCurrentPage(1);
-          track('product_filter_applied', { filter_key: 'technology_quick', value: tag || 'cleared' });
+          track('product_filter_applied', {
+            filter_key: quickFilter.specKey,
+            value: String(quickFilter.specValue),
+            source: 'technology_quick_structured',
+          });
         }}
       />
 

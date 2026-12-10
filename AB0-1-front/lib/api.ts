@@ -694,6 +694,8 @@ export interface Product {
   category_id?: number;
   status?: string;
   featured?: boolean;
+  seo_title?: string | null;
+  seo_description?: string | null;
   /** Optional server-validated evidence. Absence never implies certification. */
   certification?: {
     status: 'verified' | 'pending' | 'revoked' | 'expired';
