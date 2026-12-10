@@ -169,3 +169,15 @@ describe('BannerSlot', () => {
     expect(container).toHaveAttribute('data-position', 'compare_page_sidebar');
   });
 });
+
+describe('products_hero format routing', () => {
+  it.each(['photo_with_html', 'image_only'] as const)('renders %s in exactly one surface', creative_mode => {
+    mockUseBannersQuery.mockReturnValue({
+      data: [{ id: 920, title: 'Campaign', image_url: 'https://example.com/ad.webp', position: 'products_hero', creative_mode }],
+      isLoading: false, error: null,
+    } as ReturnType<typeof useBannersQuery>);
+    render(<><BannerSlot placement="products_hero" creativeSurface="background" lazy={false} />
+      <BannerSlot placement="products_hero" creativeSurface="legacy" lazy={false} /></>);
+    expect(screen.getAllByTestId('banner-container')).toHaveLength(1);
+  });
+});
