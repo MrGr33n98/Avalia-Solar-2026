@@ -738,6 +738,35 @@ def register_solar_panel_ingestion_module(
                 raise AvaliaValidationError(str(exc)) from exc
         execute_command(ctx, "products solar-panels package", "R0", _run, _render_human)
 
+    @solar_panels_group.command("brand-curation")
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--previous-curation", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="brand_curation.csv das ondas anteriores.")
+    @click.option("--existing-brands", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="brands.jsonl do snapshot do banco.")
+    @click.option("--provenance", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--distributor-manufacturers", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+                  default=None, help="Lista pública de fabricantes (corroboração de nome).")
+    @click.option("--wave", type=click.IntRange(1), default=5, show_default=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def brand_curation_cmd(ctx: Any, package_dir: Path, previous_curation: Path, existing_brands: Path,
+                           provenance: Path, distributor_manufacturers: Optional[Path], wave: int,
+                           output: Path) -> None:
+        """[R0] Gera a onda incremental de curadoria de marcas (payload brand.create + revisão)."""
+        from cli_anything.avalia.modules import catalog_brand_curation
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_brand_curation.build_wave(
+                    package_dir=package_dir, previous_curation=previous_curation, existing_brands=existing_brands,
+                    provenance=provenance, output=output, wave=wave,
+                    distributor_manufacturers=distributor_manufacturers)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels brand-curation", "R0", _run, _render_human)
+
     def _load_plan_or_fail(plan_dir: Path) -> dict[str, Any]:
         try:
             return pipeline.load_plan(plan_dir)
