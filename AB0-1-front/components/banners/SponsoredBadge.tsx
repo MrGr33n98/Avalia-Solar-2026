@@ -1,4 +1,6 @@
 import React from 'react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { cn } from '@/lib/utils';
 
 export interface SponsoredBadgeProps {
@@ -22,7 +24,8 @@ export interface SponsoredBadgeProps {
  * Desktop (>= 768px):
  * - Preserva estilo anterior: md:right-4 md:top-4 md:h-auto md:rounded-full md:px-3 md:py-2 md:text-xs md:leading-normal
  */
-export function SponsoredBadge({ className, label = 'Patrocinado', inline = false }: SponsoredBadgeProps) {
+export function SponsoredBadge({ className, label, inline = false }: SponsoredBadgeProps) {
+  const { locale } = useLocale();
   return (
     <span
       className={cn(
@@ -41,7 +44,7 @@ export function SponsoredBadge({ className, label = 'Patrocinado', inline = fals
       )}
       data-testid="sponsored-badge"
     >
-      {label}
+      {label ?? discoveryCopy(locale).sponsored}
     </span>
   );
 }
