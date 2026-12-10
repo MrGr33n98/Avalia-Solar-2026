@@ -193,10 +193,10 @@ module MissionControl
         op('company_service.suspend', model: 'CompanyService', id_key: 'company_service_id', dept: 'companies', risk: 'R3', rev: 'compensatable', handler: :catalog,
            schema: { reason: { type: :string, required: true, max: 500 } }, desc: 'Suspende serviço da empresa'),
         op('brand.create', model: 'Brand', id_key: nil, dept: 'products', risk: 'R2', rev: 'compensatable', handler: :catalog,
-           schema: { name: { type: :string, required: true, max: 120 }, slug: { type: :string, max: 120 }, aliases: { type: :string_array, max_items: 20, item_max: 80 }, status: { type: :string, in: %w[active inactive] } },
+           schema: { name: { type: :string, required: true, max: 120 }, slug: { type: :string, max: 120 }, aliases: { type: :string_array, max_items: 20, item_max: 80 }, status: { type: :string, in: %w[active disabled] } },
            desc: 'Cadastra marca no catálogo'),
         op('brand.update_aliases', model: 'Brand', id_key: 'brand_id', dept: 'products', risk: 'R2', rev: 'compensatable', handler: :catalog,
-           schema: { aliases: { type: :string_array, required: true, max_items: 30, item_max: 80 }, status: { type: :string, in: %w[active inactive] } },
+           schema: { aliases: { type: :string_array, required: true, max_items: 30, item_max: 80 }, status: { type: :string, in: %w[active disabled] } },
            desc: 'Atualiza aliases e status da marca'),
 
         # --- RF-004 & RF-005: Reviews & Content ---
