@@ -55,7 +55,7 @@ Queda após commit e retomada (T12) e corrida concorrente (T10, via advisory loc
 ## 4. Matriz de testes
 | Camada | Comando | Resultado |
 |---|---|---|
-| Python CLI | `pytest cli_anything/avalia/tests` | 305 passed |
+| Python CLI | `pytest cli_anything/avalia/tests` | 306 passed |
 | Rails ledger/policy/paridade/visibilidade | `rspec spec/services/solar_panel_ingestion spec/policies/solar_panel_ingestion_policy_spec.rb spec/models/product_specification_catalog_parity_spec.rb spec/requests/api/v1/catalog_ingestion_visibility_spec.rb` | 91 examples, 0 failures |
 | Regressão sitemap/filtros | `rspec spec/requests/api/v1/sitemaps_spec.rb spec/requests/api/v1/products_filtering_spec.rb` (no mesmo run) | 138 examples, 0 failures |
 | Migration | `db:migrate` → `db:rollback` → `db:migrate` em banco descartável | ok |

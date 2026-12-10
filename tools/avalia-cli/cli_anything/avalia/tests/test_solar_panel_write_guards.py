@@ -27,6 +27,7 @@ def gateway(monkeypatch):
         return 0, 'log ruidoso\n' + catalog_gateway.RESULT_MARKER + json.dumps(body) + '\n', ''
 
     monkeypatch.setattr(catalog_gateway, '_subprocess_transport', fake)
+    monkeypatch.setenv(catalog_gateway.COMMAND_ENV, json.dumps(['gateway-de-teste']))
     return calls, responses
 
 
@@ -84,6 +85,13 @@ def test_apply_recusa_plano_diferente_do_aprovado(source, tmp_path, gateway):  #
                            '--reason', 'retomada local', '--apply')
     assert result.exit_code == 2 and 'PLAN_STALE' in data['data']['message']
     assert [c['action'] for c in calls] == ['status']
+
+
+def test_sem_comando_configurado_falha_fechado(gateway, monkeypatch):
+    monkeypatch.delenv(catalog_gateway.COMMAND_ENV)
+    result, data = _invoke('status', '--run-id', 'r1')
+    assert result.exit_code == 2 and catalog_gateway.COMMAND_ENV in data['data']['message']
+    assert gateway[0] == []
 
 
 def test_erros_do_gateway_e_rollback_default_dry_run(gateway):

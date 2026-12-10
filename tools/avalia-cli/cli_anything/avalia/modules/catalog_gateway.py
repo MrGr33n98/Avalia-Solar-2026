@@ -16,8 +16,9 @@ from typing import Any, Callable, Optional
 from cli_anything.avalia.utils.avalia_backend import AvaliaBackendError, AvaliaValidationError
 
 COMMAND_ENV = 'AVALIA_CATALOG_GATEWAY_CMD'
-DEFAULT_LOCAL_COMMAND = ['docker', 'exec', '-i', 'ab0-backend', 'bundle', 'exec', 'rails', 'runner',
-                         'script/catalog_ingestion_gateway.rb']
+# Sem comando padrão: `rails runner` dentro do container da aplicação pode causar OOM.
+# O operador aponta explicitamente um container efêmero (ex.: docker run --rm -i <imagem> bundle exec
+# rails runner script/catalog_ingestion_gateway.rb).
 RESULT_MARKER = 'CATALOG_INGESTION_RESULT '
 
 Transport = Callable[[list[str], str], tuple[int, str, str]]
@@ -34,7 +35,8 @@ def resolve_command(env: str) -> list[str]:
             'Ingestão em produção não autorizada (W7): exige aprovação humana explícita, backup e janela.')
     raw = os.environ.get(COMMAND_ENV)
     if not raw:
-        return list(DEFAULT_LOCAL_COMMAND)
+        raise AvaliaValidationError(
+            f'Configure {COMMAND_ENV} com o comando (lista JSON) de um container efêmero do backend.')
     command = json.loads(raw)
     if not isinstance(command, list) or not command or not all(isinstance(p, str) for p in command):
         raise AvaliaValidationError(f'{COMMAND_ENV} deve ser uma lista JSON de strings')

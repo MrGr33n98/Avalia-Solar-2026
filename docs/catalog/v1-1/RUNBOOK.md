@@ -52,8 +52,7 @@ avalia --json products solar-panels rollback --run-id <uuid> --actor-email <oper
 - Não há hard delete. Repetir é no-op.
 
 ## 6. Transporte
-- **Padrão local:** `docker exec -i ab0-backend bundle exec rails runner script/catalog_ingestion_gateway.rb`.
-- **Outro alvo:** `AVALIA_CATALOG_GATEWAY_CMD` (lista JSON).
+- **Obrigatório:** `AVALIA_CATALOG_GATEWAY_CMD` (lista JSON) apontando para um container efêmero do backend, ex.: `["docker","run","--rm","-i",...,"bundle","exec","rails","runner","script/catalog_ingestion_gateway.rb"]`. Sem ele, a CLI recusa (fail-closed). Não há padrão com `docker exec` no container da aplicação.
 - **`--env prod`:** sempre recusado pela CLI.
 - **Produção no Rails:** só aceita escrita com `CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN=<plan_sha256>`, depois da autorização humana (W7).
 - **Memória:** não rodar `rails runner` dentro do container `ab0-backend` de produção (risco de OOM registrado). Usar um container efêmero.
