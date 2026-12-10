@@ -193,7 +193,7 @@ export function BannerContainer({
         metadata: {
           title: banner.title,
           position: position || banner.position,
-          link: banner.link_url || banner.link || null,
+          link: banner.cta_href || banner.link_url || banner.link || null,
           page,
           sponsored: Boolean(banner.sponsored),
           audience_key: getBannerAudienceKey(),
@@ -222,13 +222,13 @@ export function BannerContainer({
   );
 
   const trackBannerClick = React.useCallback(
-    (banner: BannerData) => {
+    (banner: BannerData, sharedClickId?: string) => {
       const bannerId = Number(banner.id);
       if (!Number.isFinite(bannerId)) return;
 
-      const destinationUrl = banner.link_url || banner.link || null;
+      const destinationUrl = banner.cta_href || banner.link_url || banner.link || null;
       const placement = position || banner.position || 'unknown';
-      const clickInstanceId = createEventId();
+      const clickInstanceId = sharedClickId || createEventId();
 
       void analyticsApi.trackBannerEvent({
         banner_id: bannerId,
@@ -326,16 +326,22 @@ export function BannerContainer({
         </div>
         {heroReady && (
           <div className="absolute right-[12px] top-[10px] z-20 flex max-w-[128px] flex-col items-end gap-[2px] sm:right-6 sm:max-w-[176px]">
-            {heroBanner.sponsored && <SponsoredBadge inline label={copy.sponsored} />}
-            {heroBanner.cta_enabled !== false && (heroBanner.link_url || heroBanner.link || heroBanner.cta_href) && (
+            {heroBanner.cta_enabled !== false && (heroBanner.link_url || heroBanner.link || heroBanner.cta_href) ? (
               <Link href={`/api/v1/banner_clicks/${heroBanner.id}`} target="_blank" prefetch={false}
                 rel="sponsored nofollow noopener noreferrer"
-                className="pointer-events-auto inline-flex min-h-[28px] items-center rounded-md bg-white/15 px-2 text-[11px] font-semibold text-white underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                className="pointer-events-auto inline-flex min-h-[44px] flex-col items-end justify-center gap-[2px] rounded-md bg-black/30 px-2 text-[11px] font-semibold text-white underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                 aria-label={`${copy.campaignAction}: ${heroBanner.title}`}
-                onClick={() => trackBannerClick(heroBanner)}>
+                onClick={event => {
+                  const clickId = createEventId();
+                  const params = new URLSearchParams({ click_instance_id: clickId });
+                  if (heroBanner.delivery_id) params.set('delivery_id', heroBanner.delivery_id);
+                  event.currentTarget.setAttribute('href', `/api/v1/banner_clicks/${heroBanner.id}?${params}`);
+                  trackBannerClick(heroBanner, clickId);
+                }}>
+                {heroBanner.sponsored && <SponsoredBadge inline label={copy.sponsored} />}
                 {copy.campaignAction}
               </Link>
-            )}
+            ) : heroBanner.sponsored ? <SponsoredBadge inline label={copy.sponsored} /> : null}
           </div>
         )}
       </div>
