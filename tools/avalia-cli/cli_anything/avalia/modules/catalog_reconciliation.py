@@ -6,6 +6,8 @@ import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from cli_anything.avalia.modules.catalog_spec_validation import validate_value
+
 
 def _name(value):
     return ' '.join(unicodedata.normalize('NFKC', value or '').casefold().split())
@@ -49,19 +51,45 @@ def reconcile_brands(names, brands):
     return result
 
 
+def brand_coverage(products, brands):
+    """Conta produtos por entidade declarada sem inferir seu papel comercial."""
+    counts = Counter()
+    conflicts = Counter()
+    for product in products:
+        name = product.get('reported_entity') or ''
+        counts[name] += 1
+        if any(str(reason).startswith('brand_model_mismatch') for reason in product.get('quarantine_reasons', [])):
+            conflicts[name] += 1
+    candidates = {row['reported_entity']: row for row in reconcile_brands(counts, brands)}
+    ordered = sorted(counts, key=lambda name: (-counts[name], name))
+    entities = [{**candidates[name], 'entity_role': 'unknown', 'product_count': counts[name],
+                 'identity_conflicts': conflicts[name]} for name in ordered]
+    top = {str(size): {'entities': min(size, len(ordered)),
+                       'products': sum(counts[name] for name in ordered[:size])}
+           for size in (10, 25, 50, 100)}
+    return {'total_products': len(products), 'total_entities': len(entities), 'top': top, 'entities': entities}
+
+
 def reconcile_specs(spec_rows, templates):
     templates_by_key = defaultdict(list)
     for template in templates:
         if template.get('product_type') == 'solar.painel':
             templates_by_key[template['key']].append(template)
     coverage = Counter()
+    values_by_key = defaultdict(list)
     for row in spec_rows:
         coverage.update(row['specifications'].keys())
+        for key, value in row['specifications'].items():
+            values_by_key[key].append(value)
     result = []
     for key, count in sorted(coverage.items()):
         matches = templates_by_key[key]
         status = 'missing_template' if not matches else 'requires_review'
+        outcomes = Counter()
+        if len(matches) == 1:
+            outcomes.update(validate_value(value, matches[0])['status'] for value in values_by_key[key])
         result.append({'canonical_key': key, 'coverage': count, 'status': status,
                        'template_ids': [item['id'] for item in matches],
-                       'reason': 'tipos e unidades ainda não validados'})
+                       'value_validation': dict(outcomes),
+                       'reason': 'unidade de origem e definições do código exigem conferência'})
     return result

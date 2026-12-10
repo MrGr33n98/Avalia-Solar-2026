@@ -1,4 +1,4 @@
-from cli_anything.avalia.modules.catalog_reconciliation import reconcile_brands, reconcile_specs, resolve_category
+from cli_anything.avalia.modules.catalog_reconciliation import brand_coverage, reconcile_brands, reconcile_specs, resolve_category
 
 
 def test_categoria_exata_nao_e_aprovada_sem_validar_consumidores():
@@ -24,3 +24,14 @@ def test_atributos_sem_template_nao_sao_descartados():
     assert result['bifacial']['status'] == 'missing_template'
     assert result['desconhecido']['coverage'] == 1
     assert result['potencia_wp']['status'] == 'requires_review'
+
+
+def test_pareto_conta_entidades_sem_inventar_papel():
+    products = [{'reported_entity': 'A', 'quarantine_reasons': ['brand_model_mismatch:Trina']},
+                {'reported_entity': 'A', 'quarantine_reasons': []},
+                {'reported_entity': 'B', 'quarantine_reasons': []}]
+    result = brand_coverage(products, [])
+    assert result['total_products'] == 3
+    assert result['top']['10']['products'] == 3
+    assert result['entities'][0]['identity_conflicts'] == 1
+    assert result['entities'][0]['entity_role'] == 'unknown'
