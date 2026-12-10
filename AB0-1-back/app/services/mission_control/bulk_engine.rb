@@ -17,6 +17,8 @@ module MissionControl
 
     def self.create_and_preview!(actor:, operation:, source_format:, raw_payload:, chunk_size: 50, max_concurrency: 2)
       raise Denied unless actor&.admin?
+
+      BulkGovernance.ensure_stage!(:preview)
       raise InvalidBatch unless %w[csv json].include?(source_format.to_s)
       raise InvalidBatch unless raw_payload.is_a?(String) && raw_payload.bytesize.between?(1, MAX_BYTES)
       raise InvalidBatch unless TypedAdapters.supported?(operation)
@@ -101,28 +103,52 @@ module MissionControl
       end
     end
 
+    REAPPROVABLE_STATUSES = %w[approved paused completed_with_errors].freeze
+
+    # Aprovação inicial (previewed -> approved) ou renovação de uma aprovação expirada, sem mudar o status.
     def self.approve!(batch:, actor:, expected_digest:, reason:, password: nil, otp: nil)
       raise Denied unless actor&.admin?
-      raise Conflict unless batch.batch_digest == expected_digest && batch.status == 'previewed'
+
+      BulkGovernance.ensure_stage!(:approve)
+      BulkGovernance.operator_user!(actor)
+      raise Conflict unless batch.batch_digest == expected_digest
+      raise Conflict unless batch.status == 'previewed' ||
+                            (REAPPROVABLE_STATUSES.include?(batch.status) && BulkGovernance.approval_expired?(batch))
       raise InvalidBatch unless reason.is_a?(String) && reason.strip.present? && reason.length <= 500
 
-      if ENV['MISSION_CONTROL_LOCAL_APPLY_ENABLED'] == 'true'
-        admin = AdminUser.find_by(id: ENV['MISSION_CONTROL_OPERATOR_ADMIN_ID'])
-        raise Denied unless admin && LocalOperatorMfa.consume!(admin: admin, password: password.to_s, otp: otp.to_s)
-      end
+      risk_tier = TypedAdapters.spec(batch.operation)[:risk_tier]
+      BulkGovernance.verify_mfa!(risk_tier: risk_tier, password: password, otp: otp)
 
-      batch.update!(status: 'approved', approved_by: actor, approval_reason: reason.strip, approved_at: Time.current)
-      AuditLogger.log!(action: 'bulk.approve', actor: actor, resource: batch, risk_tier: 'R3',
-                       details: { batch_digest: expected_digest, reason: reason.strip })
+      batch.with_lock do
+        status = batch.status == 'previewed' ? 'approved' : batch.status
+        batch.update!(status: status, approved_by: actor, approval_reason: reason.strip, approved_at: Time.current)
+      end
+      AuditLogger.log!(action: 'bulk.approve', actor: actor, resource: batch, risk_tier: risk_tier,
+                       details: { batch_digest: expected_digest, reason: reason.strip,
+                                  expires_at: (batch.approved_at + BulkGovernance.approval_ttl).iso8601 })
       batch
     end
 
-    def self.execute!(batch:, actor:, async: false)
+    def self.ensure_executable!(batch:, actor:)
       raise Denied unless actor&.admin?
+
+      BulkGovernance.ensure_stage!(:execute)
+      BulkGovernance.operator_user!(actor)
+      raise BulkGovernance::Blocked, 'APPROVAL_EXPIRED' if BulkGovernance.approval_expired?(batch)
+    end
+
+    def self.execute!(batch:, actor:, async: false)
+      ensure_executable!(batch: batch, actor: actor)
       raise Conflict unless %w[approved paused queued].include?(batch.status)
 
       if async
-        batch.update!(status: 'queued')
+        batch.with_lock do
+          raise Conflict unless %w[approved paused].include?(batch.status)
+
+          batch.update!(status: 'queued')
+        end
+        AuditLogger.log!(action: 'bulk.enqueue', actor: actor, resource: batch, risk_tier: 'R2',
+                         details: { batch_digest: batch.batch_digest })
         MissionControl::BulkBatchWorker.perform_later(batch.id, actor.id)
         return batch
       end
@@ -130,9 +156,21 @@ module MissionControl
       process_batch!(batch: batch, actor: actor)
     end
 
+    # Reivindica o lote atomicamente: dois workers/requests nunca processam o mesmo lote ao mesmo tempo.
+    def self.claim!(batch)
+      batch.with_lock do
+        raise Conflict unless %w[approved paused queued].include?(batch.status)
+
+        batch.update!(status: 'running', started_at: batch.started_at || Time.current)
+      end
+    end
+
     def self.process_batch!(batch:, actor:)
-      admin = AdminUser.find_by(id: ENV['MISSION_CONTROL_OPERATOR_ADMIN_ID']) || AdminUser.first
-      batch.update!(status: 'running', started_at: batch.started_at || Time.current)
+      ensure_executable!(batch: batch, actor: actor)
+      admin = BulkGovernance.operator_admin!
+      claim!(batch)
+      AuditLogger.log!(action: 'bulk.execute_start', actor: actor, resource: batch, risk_tier: 'R2',
+                       details: { batch_digest: batch.batch_digest })
 
       loop do
         batch.reload
@@ -142,11 +180,23 @@ module MissionControl
         break if chunk.empty?
 
         chunk.each do |item|
+          break if BulkGovernance.kill_switch?
+
           process_item!(batch: batch, item: item, admin: admin)
         end
+        next unless BulkGovernance.kill_switch?
+
+        batch.update!(status: 'paused')
+        AuditLogger.log!(action: 'bulk.kill_switch_pause', actor: actor, resource: batch, risk_tier: 'R2',
+                         status: 'blocked')
+        break
       end
 
-      reconcile!(batch)
+      reconcile!(batch).tap do |result|
+        AuditLogger.log!(action: 'bulk.execute_finish', actor: actor, resource: result, risk_tier: 'R2',
+                         details: result.report.slice('succeeded_items', 'failed_items', 'pending_items',
+                                                      'receipts_digest', 'reconciliation'))
+      end
     end
 
     def self.process_item!(batch:, item:, admin:)
@@ -158,6 +208,10 @@ module MissionControl
       input = item.payload
 
       ActiveRecord::Base.transaction do
+        # Idempotência sob concorrência: só um processo aplica um item pendente.
+        item.lock!
+        next unless item.status == 'pending'
+
         record = id_key ? TypedAdapters.record(operation, input.fetch(id_key), lock: true) : nil
         before_state = record ? SecretRedactor.redact_hash(record.attributes) : {}
         planned = TypedAdapters.changes(record, input)
@@ -197,6 +251,7 @@ module MissionControl
       failed = batch.mission_control_bulk_items.where(status: 'failed').count
       pending = batch.mission_control_bulk_items.where(status: 'pending').count
       processed = succeeded + failed
+      receipts = receipts_for(batch)
 
       final_status = if %w[paused cancelled].include?(batch.status)
                        batch.status
@@ -218,42 +273,160 @@ module MissionControl
           succeeded_items: succeeded,
           failed_items: failed,
           pending_items: pending,
+          receipts_digest: receipts[:digest],
+          reconciliation: verify_targets(batch),
           reconciled_at: Time.current.iso8601
         )
       )
       batch
     end
 
+    # Recibo determinístico do lote: um hash por item processado (chave de idempotência, status,
+    # alvo e estado final) e um hash do conjunto, que permite auditar o que foi aplicado.
+    def self.receipts_for(batch)
+      rows = batch.mission_control_bulk_items.where(status: %w[succeeded failed compensated]).order(:row_number)
+                  .pluck(:idempotency_key, :status, :target_id, :after_state)
+      receipts = rows.map do |key, status, target_id, after_state|
+        Digest::SHA256.hexdigest(Mcp::CanonicalPayloadService.to_canonical_json(
+                                   'idempotency_key' => key, 'status' => status,
+                                   'target_id' => target_id, 'after_state' => after_state || {}
+                                 ))
+      end
+      { count: receipts.size, digest: Digest::SHA256.hexdigest(receipts.join("\n")) }
+    end
+
+    # Reconciliação: confirma que cada item aplicado aponta para um registro que existe.
+    def self.verify_targets(batch)
+      spec = TypedAdapters.spec(batch.operation)
+      model = Adapters::Catalog::MODEL_MAP.fetch(spec[:model_name]).call
+      ids = batch.mission_control_bulk_items.where(status: 'succeeded').where.not(target_id: nil).pluck(:target_id)
+      found = ids.empty? ? 0 : model.where(id: ids).count
+      { verified: found, missing: ids.uniq.size - found }
+    end
+
+    # Pausar e cancelar são sempre permitidos a admins (inclusive com kill switch): só reduzem risco.
     def self.pause!(batch:, actor:)
       raise Denied unless actor&.admin?
-      raise Conflict unless %w[running queued approved].include?(batch.status)
 
-      batch.update!(status: 'paused')
+      batch.with_lock do
+        raise Conflict unless %w[running queued approved].include?(batch.status)
+
+        batch.update!(status: 'paused')
+      end
+      AuditLogger.log!(action: 'bulk.pause', actor: actor, resource: batch, risk_tier: 'R1')
       batch
     end
 
     def self.resume!(batch:, actor:)
-      raise Denied unless actor&.admin?
+      ensure_executable!(batch: batch, actor: actor)
       raise Conflict unless batch.status == 'paused'
 
-      batch.update!(status: 'approved')
+      AuditLogger.log!(action: 'bulk.resume', actor: actor, resource: batch, risk_tier: 'R2')
       execute!(batch: batch, actor: actor, async: false)
     end
 
     def self.cancel!(batch:, actor:)
       raise Denied unless actor&.admin?
-      raise Conflict if %w[completed rolled_back cancelled].include?(batch.status)
 
-      batch.update!(status: 'cancelled', finished_at: Time.current)
+      batch.with_lock do
+        raise Conflict if %w[completed rolled_back cancelled running].include?(batch.status)
+
+        batch.update!(status: 'cancelled', finished_at: Time.current)
+      end
+      AuditLogger.log!(action: 'bulk.cancel', actor: actor, resource: batch, risk_tier: 'R1')
       batch
     end
 
     def self.retry_failed!(batch:, actor:)
+      ensure_executable!(batch: batch, actor: actor)
+
+      batch.with_lock do
+        raise Conflict unless %w[completed_with_errors paused].include?(batch.status)
+
+        batch.mission_control_bulk_items.where(status: 'failed')
+             .update_all(status: 'pending', error_code: nil, error_message: nil, updated_at: Time.current)
+        batch.update!(status: 'approved')
+      end
+      AuditLogger.log!(action: 'bulk.retry_failed', actor: actor, resource: batch, risk_tier: 'R2')
+      execute!(batch: batch, actor: actor, async: false)
+    end
+
+    ROLLBACK_SOURCE_STATUSES = %w[completed completed_with_errors paused cancelled].freeze
+    IMMUTABLE_COLUMNS = %w[id created_at updated_at].freeze
+
+    # Rollback homologável do lote: desfaz, em ordem reversa, cada item aplicado a partir do snapshot.
+    # Nunca sobrescreve um registro alterado depois do lote (stale), nunca restaura valor redigido e
+    # nunca apaga um registro criado que já tenha dependentes.
+    def self.rollback!(batch:, actor:, expected_digest:, reason:, password: nil, otp: nil)
       raise Denied unless actor&.admin?
 
-      batch.mission_control_bulk_items.where(status: 'failed').update_all(status: 'pending', error_code: nil, error_message: nil)
-      batch.update!(status: 'approved')
-      execute!(batch: batch, actor: actor, async: false)
+      BulkGovernance.ensure_stage!(:rollback)
+      BulkGovernance.operator_user!(actor)
+      raise Conflict unless batch.batch_digest == expected_digest && ROLLBACK_SOURCE_STATUSES.include?(batch.status)
+      raise InvalidBatch unless reason.is_a?(String) && reason.strip.present? && reason.length <= 500
+
+      spec = TypedAdapters.spec(batch.operation)
+      raise Conflict if spec[:reversibility] == 'irreversible_external'
+
+      BulkGovernance.verify_mfa!(risk_tier: 'R3', password: password, otp: otp)
+      model = Adapters::Catalog::MODEL_MAP.fetch(spec[:model_name]).call
+      outcome = Hash.new(0)
+      items = batch.mission_control_bulk_items.where(status: 'succeeded').order(row_number: :desc).to_a
+      items.each { |item| outcome[rollback_item!(item, model)] += 1 }
+
+      final = outcome.keys.all?('compensated') ? 'rolled_back' : batch.status
+      batch.update!(status: final, report: batch.report.merge(
+        rollback: outcome.merge('reason' => reason.strip, 'at' => Time.current.iso8601),
+        receipts_digest: receipts_for(batch)[:digest]
+      ))
+      AuditLogger.log!(action: 'bulk.rollback', actor: actor, resource: batch, risk_tier: 'R3',
+                       details: { outcome: outcome, batch_digest: expected_digest, reason: reason.strip })
+      batch
+    end
+
+    def self.rollback_item!(item, model)
+      snapshot = MissionControlSnapshot.find_by(mission_control_bulk_item: item)
+      return 'no_snapshot' unless snapshot
+
+      ActiveRecord::Base.transaction do
+        record = model.lock.find_by(id: snapshot.record_id)
+        next 'missing' unless record
+        next 'stale' if stale?(record, snapshot)
+
+        if snapshot.before_state.blank?
+          next 'has_dependents' if dependents?(record)
+
+          record.destroy!
+        else
+          restore = snapshot.before_state.reject do |key, value|
+            IMMUTABLE_COLUMNS.include?(key) || value == '[REDACTED]' || !record.has_attribute?(key) ||
+              snapshot.after_state[key] == value
+          end
+          changed_redacted = snapshot.before_state.any? do |key, value|
+            value == '[REDACTED]' && snapshot.after_state[key] != value
+          end
+          next 'redacted_field' if changed_redacted
+
+          record.update!(restore)
+        end
+        item.update!(status: 'compensated')
+        'compensated'
+      end
+    end
+
+    def self.stale?(record, snapshot)
+      return false unless snapshot.recorded_updated_at
+
+      record.updated_at.utc.iso8601(6) != snapshot.recorded_updated_at.utc.iso8601(6)
+    end
+
+    def self.dependents?(record)
+      record.class.reflect_on_all_associations.any? do |assoc|
+        next false unless %i[has_many has_one].include?(assoc.macro) && !assoc.through_reflection?
+
+        relation = record.public_send(assoc.name)
+        assoc.macro == :has_one ? relation.present? : relation.exists?
+      end
     end
 
     def self.parse_rows(format, raw, operation)

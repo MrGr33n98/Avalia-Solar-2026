@@ -88,18 +88,23 @@ def register_bulk_commands(root: click.Group, pass_ctx: Any) -> None:
         except (AgentError, ValueError) as exc:
             raise click.ClickException(str(exc)) from None
 
+    def _mfa_prompt(ctx: Any) -> dict[str, str]:
+        if ctx.as_json:
+            return {}
+        return {
+            "password": click.prompt("Senha AdminUser do operador", hide_input=True, default="", show_default=False),
+            "otp": click.prompt("Código MFA", hide_input=True, default="", show_default=False),
+        }
+
     @bulk_group.command("approve")
     @click.argument("batch_id", type=click.IntRange(1))
     @click.option("--digest", required=True)
     @click.option("--reason", required=True)
     @pass_ctx
     def approve_cmd(ctx: Any, batch_id: int, digest: str, reason: str) -> None:
-        """Aprova lote vinculado ao digest SHA-256 (com MFA quando local apply ativo) [R3]."""
+        """Aprova lote vinculado ao digest SHA-256; MFA obrigatório em produção e em R3/R4 [R3]."""
         try:
-            payload: dict[str, Any] = {"digest": digest, "reason": reason}
-            if ctx.env == "local" and not ctx.as_json:
-                payload["password"] = click.prompt("Senha AdminUser", hide_input=True, default="", show_default=False)
-                payload["otp"] = click.prompt("Código MFA (se exigido)", hide_input=True, default="", show_default=False)
+            payload: dict[str, Any] = {"digest": digest, "reason": reason, **_mfa_prompt(ctx)}
             res = _request(ctx.env, "POST", f"/api/v1/admin/mission_control_bulk_batches/{batch_id}/approve", _operator_token(), payload)
             emit(ctx, res)
         except AgentError as exc:
@@ -114,6 +119,21 @@ def register_bulk_commands(root: click.Group, pass_ctx: Any) -> None:
         try:
             res = _request(ctx.env, "POST", f"/api/v1/admin/mission_control_bulk_batches/{batch_id}/execute",
                            _operator_token(), {"async": run_async})
+            emit(ctx, res)
+        except AgentError as exc:
+            raise click.ClickException(str(exc)) from None
+
+    @bulk_group.command("rollback")
+    @click.argument("batch_id", type=click.IntRange(1))
+    @click.option("--digest", required=True)
+    @click.option("--reason", required=True)
+    @pass_ctx
+    def rollback_cmd(ctx: Any, batch_id: int, digest: str, reason: str) -> None:
+        """Desfaz o lote pelos snapshots (sem sobrescrever registro alterado depois) com MFA [R3]."""
+        try:
+            payload: dict[str, Any] = {"digest": digest, "reason": reason, **_mfa_prompt(ctx)}
+            res = _request(ctx.env, "POST", f"/api/v1/admin/mission_control_bulk_batches/{batch_id}/rollback",
+                           _operator_token(), payload)
             emit(ctx, res)
         except AgentError as exc:
             raise click.ClickException(str(exc)) from None
