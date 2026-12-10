@@ -45,3 +45,18 @@ RSpec.describe ProductSpecification, 'paridade com o validador do catálogo' do
     end
   end
 end
+
+RSpec.describe SolarPanelIngestion::TemplateDigest, 'paridade com catalog_contract.template_schema_digest' do
+  it 'produz o mesmo digest que o Python para o contrato de seeds' do
+    fixtures = Rails.root.join('spec/fixtures/files/catalog')
+    contract = JSON.parse(fixtures.join('solar_panel_seed_contract.json').read)
+    expected = JSON.parse(fixtures.join('template_digest.json').read)
+    SpecTemplate.where(product_type: 'solar.painel').delete_all
+    (contract['enterprise_seed'] + contract['structured_seed']).each do |definition|
+      SpecTemplate.create!(definition.slice('key', 'label', 'value_type', 'unit', 'required')
+                                     .merge(product_type: 'solar.painel', enum_values: definition['enum_values'] || []))
+    end
+    expect(SpecTemplate.where(product_type: 'solar.painel').count).to eq(expected['template_count'])
+    expect(described_class.current).to eq(expected['seed_contract_digest'])
+  end
+end
