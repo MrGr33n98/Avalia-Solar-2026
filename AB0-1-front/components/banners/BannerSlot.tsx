@@ -28,6 +28,8 @@ interface BannerSlotProps {
   categoryId?: number;
   blockCompetitors?: boolean;
   showLoadingSkeleton?: boolean;
+  /** Split one delivered campaign by creative format, never by paid status. */
+  creativeSurface?: 'background' | 'legacy';
 }
 
 export function BannerSlot({
@@ -46,6 +48,7 @@ export function BannerSlot({
   categoryId,
   blockCompetitors = false,
   showLoadingSkeleton = true,
+  creativeSurface,
 }: BannerSlotProps) {
   // Banners que estão comprovadamente no topo da tela carregam imediatamente (e.g. hero)
   const isTopPlacement =
@@ -153,6 +156,12 @@ export function BannerSlot({
 
   // Slice to the actual limit
   finalBanners = finalBanners.slice(0, limit);
+  if (creativeSurface) {
+    finalBanners = finalBanners.filter(banner => {
+      const background = banner.creative_mode === 'photo_with_html' && Boolean(normalizeBannerImageUrl(banner.image_url));
+      return creativeSurface === 'background' ? background : !background;
+    });
+  }
   // Se houver erros na API ou não houver banners elegíveis com arte renderizável
   if (error || finalBanners.length === 0) {
     return fallback ? <>{fallback}</> : null;
@@ -200,6 +209,7 @@ export function BannerSlot({
       page={page || (placement.startsWith('compare_') ? 'compare' : undefined)}
       className={className}
       showDisclosure={showDisclosure}
+      heroBackground={creativeSurface === 'background'}
     />
   );
 }
