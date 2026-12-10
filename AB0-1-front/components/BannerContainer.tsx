@@ -319,6 +319,7 @@ export function BannerContainer({
 
   try {
     const displaySpec = position ? getPlacementDisplaySpec(position) : undefined;
+    const isCompaniesTop = position === 'companies_top';
     const isCompactControls = position ? [
       'company_profile_about_inline',
       'home_top',
@@ -417,7 +418,7 @@ export function BannerContainer({
           onMediaError={() => handleMediaError(banner)}
           onMediaLoad={() => handleMediaLoad(banner)}
         />
-        {banner.sponsored && <SponsoredBadge />}
+        {banner.sponsored && !isCompaniesTop && <SponsoredBadge />}
       </>
     );
 
@@ -428,6 +429,7 @@ export function BannerContainer({
       if (!isSidebar && isEditorialCreative && (banner.headline?.trim() || banner.subtitle?.trim())) {
         return (
           <HorizontalBannerCreative
+            compact={isCompaniesTop}
             banner={banner}
             priority={isPriority}
             sizes={getSizes(position)}
@@ -480,9 +482,27 @@ export function BannerContainer({
       );
     };
 
-    const items = displayBanners.map((banner, idx) =>
-      renderBannerItem(banner, priority && idx === 0)
-    );
+    const items = displayBanners.map((banner, idx) => {
+      const creative = renderBannerItem(banner, priority && idx === 0);
+      if (!isCompaniesTop) return creative;
+
+      const editorial = banner.creative_mode === 'photo_with_html' &&
+        Boolean(banner.headline?.trim() || banner.subtitle?.trim());
+
+      return (
+        <div data-testid="companies-top-banner-frame" className="w-full min-w-0 overflow-hidden rounded-lg bg-white">
+          <div data-testid="companies-top-banner-disclosure" className="flex h-5 items-center justify-end px-2">
+            {banner.sponsored && <SponsoredBadge inline />}
+          </div>
+          <div data-testid="companies-top-banner-artwork" className={cn(
+            'relative w-full min-w-0 overflow-hidden rounded-lg bg-slate-50',
+            editorial ? 'min-h-[74px]' : displaySpec?.aspectRatioClass
+          )}>
+            {creative}
+          </div>
+        </div>
+      );
+    });
 
     const aspectRatios = displaySpec?.aspectRatioClass
       ? undefined
@@ -507,7 +527,9 @@ export function BannerContainer({
         <PremiumBannerCarousel
           items={items}
           aspectRatios={aspectRatios}
-          aspectRatio={displaySpec?.aspectRatioClass || BANNER_PLACEMENT_ASPECT_RATIOS[position || '']}
+          aspectRatio={isCompaniesTop ? '' : displaySpec?.aspectRatioClass || BANNER_PLACEMENT_ASPECT_RATIOS[position || '']}
+          className={isCompaniesTop ? 'rounded-lg shadow-none hover:shadow-none' : undefined}
+          controlsBelow={isCompaniesTop}
           autoplayDelay={4000}
           onActiveIndexChange={(index) => {
             activeIndexRef.current = index;
