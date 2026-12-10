@@ -458,7 +458,7 @@ export function BannerContainer({
       }
 
       return (
-        <div className="relative w-full h-full bg-muted/20">
+        <div className={cn("w-full h-full bg-muted/20", isCompaniesTop ? "absolute inset-0" : "relative")}>
           {banner.link_url || banner.link ? (
             <Link
               href={`/api/v1/banner_clicks/${banner.id}`}
@@ -495,7 +495,7 @@ export function BannerContainer({
             {banner.sponsored && <SponsoredBadge inline />}
           </div>
           <div data-testid="companies-top-banner-artwork" className={cn(
-            'relative w-full min-w-0 overflow-hidden rounded-lg bg-slate-50',
+            'relative w-full min-w-0 overflow-hidden bg-slate-50',
             editorial ? 'min-h-[74px]' : displaySpec?.aspectRatioClass
           )}>
             {creative}
@@ -528,7 +528,7 @@ export function BannerContainer({
           items={items}
           aspectRatios={aspectRatios}
           aspectRatio={isCompaniesTop ? '' : displaySpec?.aspectRatioClass || BANNER_PLACEMENT_ASPECT_RATIOS[position || '']}
-          className={isCompaniesTop ? 'rounded-lg shadow-none hover:shadow-none' : undefined}
+          className={isCompaniesTop ? 'rounded-none shadow-none hover:shadow-none' : undefined}
           controlsBelow={isCompaniesTop}
           autoplayDelay={4000}
           onActiveIndexChange={(index) => {
