@@ -4,24 +4,25 @@
 
 - Branch: `feat/catalog-pipeline-v1-1` (base `origin/main` @ `b048cc7dc`, que contém #387–#391)
 - Worktree local: `/tmp/avalia-catalog-engine-v1-1`
-- Dados reais (fora do Git): `<repo principal>/documents/` — `dataset_solar_completo.csv`, `Avalia_Solar_Proveniencia_SEM_PRECOS_INTERNA.csv`, `pdfs/`, `catalog-dump-snapshot-20261210/` (snapshot R0 de produção, 13 templates)
+- Dados reais (fora do Git): `<repo principal>/documents/` — `dataset_apenas_specs.csv` (11.902), `dataset_solar_completo.csv` (fonte bruta de potência/eficiência), `Avalia_Solar_Proveniencia_SEM_PRECOS_INTERNA.csv`, `pdfs/`, `catalog-dump-snapshot-20261210/`
 - RSpec local: imagem `ab0-backend-test:latest`, rede `spec027-test`, Postgres `spec027-pg`, banco isolado `avalia_catalog_ledger_test`
+- "7 comandos" = validate, preview, dry-run, apply, status, audit, rollback (+ approve/resume). "15 artefatos" = `catalog_pipeline.ARTIFACTS` + manifest.json.
 
 ## Etapas
 
 | # | Etapa | Estado |
 |---|---|---|
-| 1 | Matriz dataset × seeds Rails × snapshot (17 atributos) | parcial — contrato dos seeds em `spec/fixtures/files/catalog/solar_panel_seed_contract.json`; falta cruzar com dataset e snapshot |
-| 2 | Validação de tipos/unidades/precisão dos 17 atributos | parcial — tipos cobertos pela fixture de paridade; falta unidades/precisão por atributo |
-| 3 | Equivalência Python × Rails (fixture compartilhada) | concluída — `spec_value_cases.json`; RSpec 58/58, pytest 292/292 (2026-12-10) |
-| 4 | Integração dump/reconciliation/spec_validation/datasheets | pendente |
-| 5 | 15 artefatos | pendente |
-| 6 | 7 comandos CLI | pendente |
-| 7 | Execução integral 11.902 | pendente |
-| 8 | Pareto 1.342 entidades | pendente |
-| 9 | Inventário de datasheets | pendente |
-| 10 | Plano imutável não autorizado | pendente |
-| 11 | Ledger Rails + idempotência + resume + rollback (ambiente isolado) | pendente |
+| 1 | Matriz dataset × seeds Rails × snapshot | concluída no pipeline (`attribute_matrix.*`) |
+| 2 | Tipos/unidades/precisão | concluída (`spec_validation.json`); achado: 8.375 potências são faixa de família |
+| 3 | Equivalência Python × Rails | concluída (valores + digest de templates) |
+| 4 | Integração dump/reconciliation/spec_validation/datasheets | concluída (`catalog_pipeline.build_plan`) |
+| 5 | 15 artefatos | concluída no código; falta execução final com PDFs |
+| 6 | 7 comandos CLI | em andamento |
+| 7 | Execução integral 11.902 | smoke OK (52 s sem PDFs) |
+| 8 | Pareto 1.342 entidades | concluída (`entity_pareto.*`) |
+| 9 | Inventário de datasheets | pendente execução com `--pdfs-dir` |
+| 10 | Plano imutável não autorizado | pendente execução final |
+| 11 | Ledger Rails + idempotência + resume + rollback | concluída, commit 8d94def58, RSpec 87/87 |
 | 12 | E2E + piloto local | pendente |
 | 13 | Docs, commits, PR, CI | pendente |
 | 14 | Piloto staging 20 produtos | bloqueado — exige aprovação humana dos gates |
