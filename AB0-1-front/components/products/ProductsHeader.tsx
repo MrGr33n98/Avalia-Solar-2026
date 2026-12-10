@@ -51,7 +51,7 @@ export function ProductsHeader({
       </div>
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-[10px] px-[12px] py-[14px] sm:gap-4 sm:px-6 sm:py-6 pointer-events-none">
         <div className="flex flex-col gap-1.5 sm:max-w-3xl">
-          <div className="flex min-h-[28px] flex-wrap items-center gap-1 pr-[132px] sm:pr-[180px]">
+          <div className="flex min-h-[46px] flex-wrap items-center gap-1 pr-[132px] sm:pr-[180px]">
             <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-300">
               {copy.eyebrow}
             </span>
