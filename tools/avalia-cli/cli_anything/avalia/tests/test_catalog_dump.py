@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 
 import pytest
@@ -29,6 +30,16 @@ def test_dump_integral_deterministico_e_sem_autorizacao(tmp_path):
     result = CliRunner().invoke(cli, ['--json', 'catalog', 'dump', 'validate', str(tmp_path / 'first')])
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)['data']['valid'] is True
+    product_path = tmp_path / 'second' / 'products.jsonl'
+    altered = [json.loads(line) for line in product_path.read_text(encoding='utf-8').splitlines()]
+    altered[0]['price'] = 100
+    product_path.write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in altered), encoding='utf-8')
+    manifest_path = tmp_path / 'second' / 'manifest.json'
+    changed_manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    changed_manifest['files']['products.jsonl'] = hashlib.sha256(product_path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(changed_manifest), encoding='utf-8')
+    with pytest.raises(ValueError, match='política comercial'):
+        validate_dump(tmp_path / 'second')
     (tmp_path / 'first' / 'products.jsonl').write_text('{}\n', encoding='utf-8')
     with pytest.raises(ValueError, match='checksum'):
         validate_dump(tmp_path / 'first')

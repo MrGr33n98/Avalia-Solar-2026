@@ -34,6 +34,11 @@ def validate_dump(directory: Path):
             return [json.loads(line) for line in stream]
     products = read_jsonl('products.jsonl')
     specs = read_jsonl('specifications.jsonl')
+    for product in products:
+        if (product.get('status') != 'draft' or 'price' not in product or product['price'] is not None or
+                product.get('price_mode') != 'hidden' or product.get('featured') is not False or
+                product.get('eligible_for_draft_import') is not False):
+            raise ValueError('Produto viola política comercial ou autorização de revisão')
     ids = [p['source_id'] for p in products]
     skus = [p['sku'] for p in products]
     spec_ids = [s['source_id'] for s in specs]
