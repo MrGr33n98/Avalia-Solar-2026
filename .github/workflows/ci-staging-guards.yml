@@ -1,0 +1,53 @@
+name: CI — Staging Isolation Guards
+
+on:
+  pull_request:
+    paths:
+      - 'infra/staging/**'
+      - 'scripts/staging/**'
+      - '.github/workflows/cd-staging.yml'
+      - '.github/workflows/ci-staging-guards.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Node endpoint gate tests
+        run: node --test scripts/staging/tests/validate-staging-endpoints.test.mjs
+
+      - name: Python staging doctor tests
+        run: |
+          python3 -m pip install --quiet pytest==8.3.4
+          python3 -m pytest -q scripts/staging/tests/test_staging_doctor.py
+
+      - name: Staging Compose template passes the doctor
+        working-directory: infra/staging
+        run: |
+          cat > .env.staging <<'ENV'
+          STAGING_POSTGRES_USER=ci
+          STAGING_POSTGRES_PASSWORD=ci-only-password
+          STAGING_API_ORIGIN=https://api.staging.example.test
+          STAGING_SITE_URL=https://staging.example.test
+          STAGING_SAFE_EMAIL_DOMAINS=example.test
+          BACKEND_IMAGE=ghcr.io/example/backend:staging-ci
+          FRONTEND_IMAGE=ghcr.io/example/frontend:staging-ci
+          ENV
+          docker compose -f docker-compose.staging.yml --env-file .env.staging config --format json \
+            | python3 -I ../../scripts/staging/staging_doctor.py --compose-json -
+
+      - name: cd-staging has no production fallback
+        run: |
+          if grep -nE "api\.avaliasolar\.com\.br|'https://(www\.)?avaliasolar\.com\.br" .github/workflows/cd-staging.yml; then
+            echo "::error::cd-staging must not fall back to production endpoints."
+            exit 1
+          fi
