@@ -13,7 +13,12 @@ module SpecTemplates
       { key: 'power_warranty_milestones', label: 'Garantia de potência', value_type: 'json' },
       { key: 'pmax_temp_coefficient_pct', label: 'Coeficiente térmico Pmax', value_type: 'decimal', unit: '%/°C' },
       { key: 'voc_temp_coefficient_pct', label: 'Coeficiente térmico Voc', value_type: 'decimal', unit: '%/°C' },
-      { key: 'isc_temp_coefficient_pct', label: 'Coeficiente térmico Isc', value_type: 'decimal', unit: '%/°C' }
+      { key: 'isc_temp_coefficient_pct', label: 'Coeficiente térmico Isc', value_type: 'decimal', unit: '%/°C' },
+      { key: 'bifacial', label: 'Bifacial', value_type: 'boolean' },
+      { key: 'max_system_voltage_v', label: 'Tensão máxima do sistema', value_type: 'decimal', unit: 'V' },
+      { key: 'height_mm', label: 'Altura', value_type: 'decimal', unit: 'mm' },
+      { key: 'width_mm', label: 'Largura', value_type: 'decimal', unit: 'mm' },
+      { key: 'depth_mm', label: 'Espessura', value_type: 'decimal', unit: 'mm' }
     ].freeze
 
     def self.call(dry_run: true)

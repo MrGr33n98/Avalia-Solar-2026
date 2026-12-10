@@ -228,6 +228,46 @@
       "unit": "%/°C",
       "enum_values": null,
       "required": false
+    },
+    {
+      "key": "bifacial",
+      "label": "Bifacial",
+      "value_type": "boolean",
+      "unit": null,
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "max_system_voltage_v",
+      "label": "Tensão máxima do sistema",
+      "value_type": "decimal",
+      "unit": "V",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "height_mm",
+      "label": "Altura",
+      "value_type": "decimal",
+      "unit": "mm",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "width_mm",
+      "label": "Largura",
+      "value_type": "decimal",
+      "unit": "mm",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "depth_mm",
+      "label": "Espessura",
+      "value_type": "decimal",
+      "unit": "mm",
+      "enum_values": null,
+      "required": false
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
  "schema_version": "1.0",
  "description": "Digest de templates espelhado entre catalog_contract.template_schema_digest (Python) e SolarPanelIngestion::TemplateDigest (Ruby).",
- "seed_contract_digest": "9e9036bd0e2768792761ec0992ac5a69948a6d63905d2dea4ebe68e535398c36",
- "template_count": 25
+ "seed_contract_digest": "2795833fe298521e64affac5043206e8b628a7036908a1ff1ac76d843823c6e9",
+ "template_count": 30
 }

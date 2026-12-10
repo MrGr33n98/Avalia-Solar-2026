@@ -78,10 +78,10 @@ def test_digest_de_templates_igual_ao_do_rails():
 def test_mapper_registra_exclusoes_e_invalidos_sem_descartar():
     templates = {t['key']: t for t in load_templates(SEED_CONTRACT)}
     specs, excluded, invalid = map_specifications(
-        {'potencia_wp': 262.5, 'eficiencia_pct': 21.5, 'height_mm': 1722.0, 'bifacial': False}, templates)
-    assert specs == {'eficiencia_pct': '21.5'}
-    assert excluded == [{'key': 'bifacial', 'reason': 'no_target_template'},
-                        {'key': 'height_mm', 'reason': 'no_target_template'}]
+        {'potencia_wp': 262.5, 'eficiencia_pct': 21.5, 'height_mm': 1722.0, 'bifacial': False,
+         'chave_sem_template': 'x'}, templates)
+    assert specs == {'bifacial': False, 'eficiencia_pct': '21.5', 'height_mm': '1722'}
+    assert excluded == [{'key': 'chave_sem_template', 'reason': 'no_target_template'}]
     assert invalid == [{'key': 'potencia_wp', 'status': 'type_conversion_required'}]
 
 
