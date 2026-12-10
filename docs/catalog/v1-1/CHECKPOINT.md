@@ -24,5 +24,5 @@
 | 10 | Plano imutável não autorizado | concluída — 0 elegíveis (sem decisões), `import_authorized=false` |
 | 11 | Ledger Rails + idempotência + resume + rollback | concluída, commit 8d94def58, RSpec 87/87 |
 | 12 | E2E + piloto local | concluída — `avalia_catalog_pilot`, ver RELATORIO.md §3 |
-| 13 | Docs, commits, PR, CI | docs ok (ADR/RUNBOOK/RELATORIO); PR/CI em andamento |
-| 14 | Piloto staging 20 produtos | bloqueado — exige aprovação humana dos gates |
+| 13 | Docs, commits, PR, CI | concluída — PR #394 |
+| 14 | Piloto staging de 20 | preparado (pacote + COMMANDS.md); execução aguarda decisão de marca SoliTek, seed estruturado e autorização |
