@@ -69,9 +69,9 @@ Cobertura T01–T30:
 ## 5. Bloqueadores e gaps (go/no-go: **NO-GO** para qualquer escrita fora de ambiente descartável)
 1. **Decisões de marca e categoria:** nenhuma aprovada. As 1.342 entidades não têm correspondência entre as 3 marcas de produção. Exige curadoria humana, priorizada pelo Pareto.
 2. **Famílias com faixa de potência (70% da base):** precisa de decisão editorial — dividir em variantes por potência ou modelar a família como produto. Hoje ficam bloqueadas.
-3. **Templates estruturados ausentes em produção:** rodar `SolarPanelStructuredSeed` em produção é escrita produtiva e exige autorização. Cinco atributos não têm template em nenhum seed.
+3. **Templates estruturados ausentes em produção:** rodar `SolarPanelStructuredSeed` (agora com 17 templates, todos os atributos do dataset cobertos) em staging e produção é escrita e exige autorização.
 4. **G11 — visibilidade:** `Product.visible` exige `featured IN (true, NULL)`. Um painel importado com `featured=false` não aparece nesse escopo mesmo depois de publicado. Precisa de decisão antes da publicação (não altera ranking).
-5. **Performance:** lote de 100 em 68 s (meta 60 s). Hipótese não verificada: `Category#update_metrics!` por produto. Medir em staging antes de ajustar.
+5. **Performance (débito técnico P2, aceito para a V1.1):** lote de 100 em 68 s (meta original de 60 s). Hipótese não verificada: `Category#update_metrics!` por produto.
 6. **Direitos:** proveniência e PDFs com direitos `pendente`. Publicar datasheets ou republicar a base exige aprovação.
 7. **Sem staging no CLI:** ambientes `local` e `prod`. O piloto de 20 em staging (W6-02) depende de ambiente e de autorização.
 8. **Ledger de decisões:** as decisões entram no plano por digest, mas ainda não há tabela de decisões auditável (W2-02 parcial).
@@ -83,3 +83,6 @@ Cobertura T01–T30:
 3. Autorizar o seed estruturado em staging e depois em produção.
 4. Autorizar o piloto de 20 em staging, com backup e janela.
 5. Aprovar direitos de base e datasheets antes de qualquer publicação.
+
+## 7. Pacote de ingestão (pós-relatório)
+Ver `PACOTE-INGESTAO.md`. O plano definitivo `b74f3c4e…` tem 2.280 aptos, 8.178 em revisão e 1.444 em quarentena. O lote de homologação tem 20 itens (SoliTek), seguido de 23 lotes progressivos. Comandos exatos em `documents/catalog-ingestion-package-v1-1-20261210/COMMANDS.md`.

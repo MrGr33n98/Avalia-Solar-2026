@@ -658,7 +658,7 @@ def register_solar_panel_ingestion_module(
 
     @root_products_group.group("solar-panels")
     def solar_panels_group() -> None:
-        """Ingestão técnica de painéis solares V1.1: validate, preview, dry-run, approve, apply, resume, status, audit, rollback."""
+        """Ingestão técnica de painéis solares V1.1: validate, preview, dry-run, package, approve, apply, resume, status, audit, rollback."""
 
     @solar_panels_group.command("validate")
     @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
@@ -717,6 +717,26 @@ def register_solar_panel_ingestion_module(
                 raise AvaliaValidationError(str(exc)) from exc
             return {"status": "planned", "import_authorized": False, **result}
         execute_command(ctx, "products solar-panels dry-run", "R0", _run, _render_human)
+
+    @solar_panels_group.command("package")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git) para o pacote de ingestão.")
+    @click.option("--category-id", type=int, default=None, help="Categoria canônica validada (vai para os templates).")
+    @click.option("--category-evidence", default=None)
+    @pass_ctx
+    def package_cmd(ctx: Any, plan_dir: Path, output: Path, category_id: Optional[int],
+                    category_evidence: Optional[str]) -> None:
+        """[R0] Gera o pacote de ingestão: aptos/revisão/quarentena, marcas, lotes e checksums."""
+        from cli_anything.avalia.modules import catalog_package
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_package.build_package(plan_dir, output, category_id=category_id,
+                                                     category_evidence=category_evidence)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels package", "R0", _run, _render_human)
 
     def _load_plan_or_fail(plan_dir: Path) -> dict[str, Any]:
         try:
