@@ -7,9 +7,9 @@ import { BannerContainer, type BannerData } from '@/components/BannerContainer';
 
 jest.mock('next/image', () => ({
   __esModule: true,
-  default: ({ alt, onError, sizes, className }: { alt?: string; onError?: () => void; sizes?: string; className?: string }) => (
+  default: ({ alt, onError, onLoad, sizes, className }: { alt?: string; onError?: () => void; onLoad?: () => void; sizes?: string; className?: string }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img data-testid="banner-image" alt={alt || ''} onError={onError} sizes={sizes} className={className} />
+    <img data-testid="banner-image" alt={alt || ''} onError={onError} onLoad={onLoad} sizes={sizes} className={className} />
   ),
 }));
 
@@ -253,5 +253,36 @@ describe('companies_top — geometria responsiva V2', () => {
     expect(screen.queryByTestId('companies-top-banner-frame')).not.toBeInTheDocument();
     expect(screen.getByTestId('premium-carousel')).toHaveAttribute('data-controls-below', 'false');
     expect(screen.getByTestId('banner-image')).toHaveClass('object-cover');
+  });
+});
+
+describe('products_hero — background creative safety', () => {
+  const banner: BannerData = { ...editorialBanner, id: 920, position: 'products_hero', delivery_id: 'delivery-920' };
+  it('requires loaded media before disclosure, retains campaign identity and does not render a carousel', () => {
+    render(<BannerContainer banners={[banner]} position="products_hero" heroBackground />);
+    expect(screen.getByTestId('products-hero-campaign')).toBeInTheDocument();
+    expect(screen.queryByTestId('sponsored-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('premium-carousel')).not.toBeInTheDocument();
+    fireEvent.load(screen.getByTestId('banner-image'));
+    expect(screen.getByTestId('sponsored-badge')).toBeInTheDocument();
+    const action = screen.getByRole('link', { name: /Ver campanha/ });
+    fireEvent.click(action);
+    const params = new URL(action.getAttribute('href')!, 'https://example.test').searchParams;
+    expect(params.get('click_instance_id')).toBeTruthy();
+    expect(params.get('delivery_id')).toBe('delivery-920');
+    expect(analyticsApi.trackBannerEvent).toHaveBeenCalledWith(expect.objectContaining({
+      banner_id: 920, event_type: 'click', delivery_id: 'delivery-920',
+      click_instance_id: params.get('click_instance_id'),
+    }));
+  });
+  it('does not use rasterized text art as a cover background', () => {
+    render(<BannerContainer banners={[{ ...banner, creative_mode: 'image_only' }]} position="products_hero" heroBackground />);
+    expect(screen.queryByTestId('products-hero-campaign')).not.toBeInTheDocument();
+  });
+  it('removes failed background media and sponsored controls', () => {
+    render(<BannerContainer banners={[banner]} position="products_hero" heroBackground />);
+    fireEvent.error(screen.getByTestId('banner-image'));
+    expect(screen.queryByTestId('products-hero-campaign')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sponsored-badge')).not.toBeInTheDocument();
   });
 });
