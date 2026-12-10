@@ -66,10 +66,9 @@ module Api
 
           {
             data: records.map do |id, name, updated_at, image_url|
-              slug_part = name.to_s.parameterize.presence || 'produto'
               {
                 id: id,
-                slug: "#{id}-#{slug_part}",
+                slug: ::Seo::ProductPath.slug(id, name),
                 name: name,
                 updated_at: updated_at,
                 image_url: safe_https_url(image_url)

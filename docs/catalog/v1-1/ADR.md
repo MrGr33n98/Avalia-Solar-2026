@@ -49,3 +49,35 @@ Decisão de produto: preservar a família comercial e desdobrar variantes só qu
 - **Direitos:** o datasheet é usado só como evidência técnica interna. Associar ou publicar o PDF continua dependendo da aprovação de direitos.
 
 Resultado real: de 8.375 famílias, 1.144 foram expandidas em 5.635 variantes. No plano v2 `7e2aa623…`, 5.460 dessas variantes estão aptas e 175 em revisão (conflitos herdados).
+
+## ADR-10 — Arquitetura SEO de produtos (URLs, metadados, grupos)
+
+**Status:** aceito (2026-12-10). **Contexto:** 7.740 produtos aptos (plano v2), referência competitiva
+`silizium.com.br/produto-original-Inversor-Hopewind-HSNV50K-G01-50kW-Trifasico-380V` e alvo proposto
+`/products/inversor-hopewind-hsnv50k-g01-50kw-trifasico-380v`.
+
+**Decisões**
+
+1. **URL canônica mantém o ID**: `/products/{id}-{slug(nome)}` (já em produção). O ID dá unicidade e
+   persistência sem coluna nova: renomear gera 308 para o slug novo (a página já redireciona qualquer
+   sufixo divergente) e nunca 404. O slug semântico (`painel-solar-{marca}-{modelo}-{potência}-wp`) entrega
+   a mesma semântica do alvo. URL sem ID exigiria coluna `slug` única + tabela de histórico de slugs para
+   301 — rejeitado agora: a prévia mostra 4 colisões sem ID (identidades duplicadas na fonte) e não há
+   ganho de ranking que justifique migração de schema e de todas as URLs existentes.
+2. **Uma única regra de slug** (port de `lib/slug.ts`): `Seo::ProductPath` no backend (sitemap, MCP) e
+   `catalog_seo.frontend_slugify` na CLI, com vetores de paridade em Jest e RSpec. O `parameterize` do
+   Rails divergia em 120/7.740 nomes ("_", "ß", "²"), publicando no sitemap URLs que respondem 308.
+3. **Metadados individualizados** (`catalog_seo`): título `{marca} {modelo} {potência} Wp | Avalia Solar`
+   sem repetir a potência já presente no modelo (exceto extremos de faixa), sufixo removido acima de 60,
+   truncamento só do modelo até 70 preservando marca e potência; descrição em frases inteiras ≤ 155.
+   O gerador anterior cortava 7.715 descrições no meio da palavra e repetia títulos de variantes.
+4. **Variantes**: cada variante é um `Product` com URL própria; a família é preservada em
+   `source.family_source_id`. **ProductGroup** (`isVariantOf`/`hasVariant`) fica para quando existir uma
+   página de família — publicar `ProductGroup` sem URL própria e sem `variesBy` verificável não é feito.
+5. **Duplicidade semântica** (mesma marca + modelo + potência em `source_id` diferentes) é bloqueio de
+   identidade: 4 grupos / 8 itens (CNBM JT SHh 360-380W listado duas vezes na fonte) vão para revisão.
+6. **Hreflang**: páginas de produto são pt-BR; não há conteúdo localizado de produto publicado. Nenhum
+   `alternates.languages` é emitido até o conteúdo existir (evita hreflang para páginas inexistentes).
+7. **Taxonomia/breadcrumbs**: `Início > Produtos > {categoria} > {produto}` (JSON-LD já emitido pela
+   página); a categoria canônica dos painéis ainda depende da decisão de categoria do pacote.
+8. **Sitemap**: só produtos `active` de empresas ativas (já em produção) — drafts importados não entram.

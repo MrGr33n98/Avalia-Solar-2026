@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from cli_anything.avalia.modules import solar_panel_ingestion as ingestion
+from cli_anything.avalia.modules import catalog_seo
 from cli_anything.avalia.modules.catalog_contract import (
     PRODUCT_TYPE, SCHEMA_VERSION, build_item, canonical_text, contract_value, decimal_string, load_templates,
     map_specifications, missing_required, sha256_file, sha256_text, template_schema_digest,
@@ -338,10 +339,8 @@ def _variant_item(norm, raw, source_specs, family_reasons, variant, record, targ
     v_norm.update({
         'source_id': f"{norm['source_id']}:{power}wp", 'sku': f"{norm['sku']}-{power}W", 'name': name,
         'seo': {**norm['seo'],
-                'seo_title': f'{entity} {model} {power} Wp | Avalia Solar'.replace('  ', ' ').strip()[:70],
-                'seo_description': (f'Ficha técnica do módulo fotovoltaico {entity} {model}: potência de {power} Wp, '
-                                    f'eficiência de {efficiency}%. Consulte especificações elétricas, mecânicas e '
-                                    f'térmicas no Avalia Solar.')[:160]},
+                'seo_title': catalog_seo.build_seo_title(entity, model, power),
+                'seo_description': catalog_seo.build_seo_description(entity, model, power, efficiency)},
     })
     item = build_item(v_norm, raw_row=raw, source_digests=digests, specifications=specifications,
                       excluded=excluded, brand_id=brand_id, category_id=category_id)
