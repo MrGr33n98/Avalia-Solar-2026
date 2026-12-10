@@ -1,6 +1,8 @@
 import * as React from 'react';
 import Image from 'next/image';
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { cn } from '@/lib/utils';
 import type { ResolvedQuickProductCategory } from '@/lib/products/quick-product-categories';
@@ -18,6 +20,7 @@ export function ProductCategoryCard({
 }: ProductCategoryCardProps) {
   const [imageFailed, setImageFailed] = React.useState(false);
   const labels = useCatalogUi();
+  const { locale } = useLocale();
   const categoryLabels = {
     paineis: [labels.railPanels, labels.railPanels],
     inversores: [labels.railInverters, labels.railInverters],
@@ -32,9 +35,9 @@ export function ProductCategoryCard({
   const available = category.categoryId !== null;
   const countLabel =
     category.count === null
-      ? labels.railUnavailable
+      ? (available ? discoveryCopy(locale).countUnknown : labels.railUnavailable)
       : (category.count === 1 ? labels.railCountOne : labels.railCountMany)
-          .replace('{count}', String(category.count));
+          .replace('{count}', new Intl.NumberFormat(locale).format(category.count));
 
   return (
     <button
@@ -46,7 +49,7 @@ export function ProductCategoryCard({
       disabled={!available}
       onClick={() => onSelect(category)}
       className={cn(
-        'flex min-h-[64px] w-full items-center gap-1 rounded-lg border',
+        'flex min-h-[56px] w-full items-center gap-1 rounded-lg border',
         'border-slate-200 bg-white px-1.5 py-1.5 text-left shadow-none',
         'transition-colors focus-visible:outline-none focus-visible:ring-2',
         'focus-visible:ring-blue-600 focus-visible:ring-offset-2',
