@@ -174,7 +174,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     // On browser back/forward, the URL is authoritative. Never rewrite a
     // just-arrived navigation with stale pagination state.
     if (unsupportedTechnicalLink || previousUrlKey.current !== searchParams.toString()) return;
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams.toString());
+    // Preserve unrelated navigation/attribution params, rewrite only owned filters.
+    for (const key of ['search', 'category_id', 'category', 'company_id', 'company', 'brand_id', 'sort',
+      'supplier_verified', 'supplier_min_rating', 'page', 'price_min', 'price_max', 'product_type']) params.delete(key);
+    for (const key of Array.from(params.keys())) if (key.startsWith('specs[')) params.delete(key);
     if (searchQuery) params.set('search', searchQuery);
     if (technicalFamily) {
       params.set('product_type', technicalFamily);
