@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
 import click
@@ -1460,6 +1461,33 @@ def market_supply_demand_gaps_cmd(ctx: CliContext, min_leads: int, limit: int) -
 @cli.group("catalog")
 def catalog_group() -> None:
     """Catálogo técnico de produtos, marcas e prova de instalação [R0/R2]."""
+
+
+@catalog_group.group('dump')
+def catalog_dump_group() -> None:
+    """Exportação offline de revisão sem autorização de importação [R0]."""
+
+
+@catalog_dump_group.command('build')
+@click.option('--dataset', required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option('--provenance', required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option('--output', required=True, type=click.Path(path_type=Path))
+@pass_ctx
+def catalog_dump_build_cmd(ctx, dataset, provenance, output):
+    from cli_anything.avalia.modules.catalog_dump import build_dump
+
+    execute_command(ctx, 'catalog.dump.build', 'R0', lambda: build_dump(dataset, provenance, output),
+                    lambda data, skin: click.echo(json.dumps(data, ensure_ascii=False)))
+
+
+@catalog_dump_group.command('validate')
+@click.argument('directory', type=click.Path(exists=True, file_okay=False, path_type=Path))
+@pass_ctx
+def catalog_dump_validate_cmd(ctx, directory):
+    from cli_anything.avalia.modules.catalog_dump import validate_dump
+
+    execute_command(ctx, 'catalog.dump.validate', 'R0', lambda: validate_dump(directory),
+                    lambda data, skin: click.echo(json.dumps(data, ensure_ascii=False)))
 
 
 @catalog_group.command("overview")
