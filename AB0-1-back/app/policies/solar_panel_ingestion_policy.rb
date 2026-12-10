@@ -1,0 +1,2 @@
+class SolarPanelIngestionPolicy < ApplicationPolicy
+end
