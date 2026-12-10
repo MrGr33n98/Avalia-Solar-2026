@@ -21,6 +21,7 @@ interface PremiumBannerCarouselProps {
   onItemClick?: (index: number) => void;
   onActiveIndexChange?: (index: number) => void;
   compactControls?: boolean;
+  controlsBelow?: boolean;
 }
 
 export function PremiumBannerCarousel({
@@ -32,6 +33,7 @@ export function PremiumBannerCarousel({
   onItemClick,
   onActiveIndexChange,
   compactControls = false,
+  controlsBelow = false,
 }: PremiumBannerCarouselProps) {
   const [api, setApi] = React.useState<CarouselApi>();
   const [selectedIndex, setSelectedIndex] = React.useState(0);
@@ -166,7 +168,7 @@ export function PremiumBannerCarousel({
           ))}
         </CarouselContent>
 
-        {items.length > 1 && (
+        {items.length > 1 && !controlsBelow && (
           <>
             {/*
               Botões nativos — sem Button/CVA/variant para eliminar
@@ -257,7 +259,7 @@ export function PremiumBannerCarousel({
 
       {/* Mobile indicators live below the image, never on top of the creative. */}
       {items.length > 1 && (
-        <div className="mt-0 flex h-4 items-center justify-center gap-1.5 bg-transparent md:hidden">
+        <div className={cn("mt-0 flex items-center justify-center gap-1.5 bg-transparent", controlsBelow ? "h-8" : "h-4 md:hidden")}>
           {scrollSnaps.map((_, index) => {
               const active = index === selectedIndex;
               return (
@@ -265,7 +267,7 @@ export function PremiumBannerCarousel({
                   key={index}
                   type="button"
                   onClick={() => api?.scrollTo(index)}
-                  className="flex h-5 w-5 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className={cn("flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600", controlsBelow ? "h-8 w-8" : "h-5 w-5")}
                   aria-label={`Ir para slide ${index + 1}`}
                   aria-current={active ? 'true' : undefined}
                 >
