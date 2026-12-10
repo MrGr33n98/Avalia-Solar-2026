@@ -27,7 +27,10 @@ module SolarPanelIngestion
 
       required = templates.where(required: true).pluck(:key)
       absent = required.select { |key| specifications[key].nil? }
-      raise Error.new('MISSING_REQUIRED_SPECIFICATION', "Obrigatórias ausentes: #{absent.sort.join(', ')}") if absent.any?
+      return unless absent.any?
+
+      raise Error.new('MISSING_REQUIRED_SPECIFICATION',
+                      "Obrigatórias ausentes: #{absent.sort.join(', ')}")
     end
   end
 end

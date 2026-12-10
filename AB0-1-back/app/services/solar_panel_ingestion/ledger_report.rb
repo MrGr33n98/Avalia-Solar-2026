@@ -17,9 +17,12 @@ module SolarPanelIngestion
           actor_id: event.actor_id, reason: event.reason, correlation_id: event.correlation_id,
           metadata: event.metadata }
       end
-      { **status(run).except(:processable_source_ids), events: events,
-        items: run.items.map { |i| { source_id: i.source_id, sku: i.sku, status: i.status, product_id: i.product_id,
-                                     error_code: i.error_code, retryable: i.retryable } } }
+      { **status(run).except(:processable_source_ids), events: events, items: run.items.map { |i| item_summary(i) } }
+    end
+
+    def item_summary(item)
+      { source_id: item.source_id, sku: item.sku, status: item.status, product_id: item.product_id,
+        error_code: item.error_code, retryable: item.retryable }
     end
 
     def batch_summary(batch)

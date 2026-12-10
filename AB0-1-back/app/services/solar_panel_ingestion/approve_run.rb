@@ -41,7 +41,11 @@ module SolarPanelIngestion
     def validate_header!(plan)
       raise Error.new('CONTRACT_INVALID', 'Versão de plano incompatível') unless
         plan['schema_version'] == Contract::SCHEMA_VERSION && plan['product_type'] == Contract::PRODUCT_TYPE
-      raise Error.new('CONTRACT_INVALID', 'Plano não pode autorizar importação') unless plan['import_authorized'] == false
+
+      unless plan['import_authorized'] == false
+        raise Error.new('CONTRACT_INVALID',
+                        'Plano não pode autorizar importação')
+      end
       raise Error.new('TEMPLATE_DRIFT', 'Templates do ambiente divergem do plano') unless
         plan['template_schema_digest'] == TemplateDigest.current
       raise Error.new('PLAN_EMPTY', 'Plano sem itens elegíveis') if eligible_entries(plan).empty?

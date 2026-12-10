@@ -9,6 +9,7 @@ module SolarPanelIngestion
       new(**args).call
     end
 
+    # rubocop:disable Metrics/ParameterLists -- contrato explícito do lote auditado (ator, plano, limite, motivo)
     def initialize(actor:, run:, payloads:, limit:, reason:, correlation_id:)
       @actor = actor
       @run = run
@@ -17,6 +18,7 @@ module SolarPanelIngestion
       @reason = reason.to_s.strip
       @correlation_id = correlation_id
     end
+    # rubocop:enable Metrics/ParameterLists
 
     def call
       authorize!
@@ -66,7 +68,11 @@ module SolarPanelIngestion
     def process(item, batch)
       payload_text = @payloads[item.source_id]
       return fail_item(item, batch, 'PAYLOAD_MISSING', retryable: true) if payload_text.nil?
-      return fail_item(item, batch, 'PAYLOAD_MISMATCH') unless Digest::SHA256.hexdigest(payload_text) == item.payload_sha256
+
+      unless Digest::SHA256.hexdigest(payload_text) == item.payload_sha256
+        return fail_item(item, batch,
+                         'PAYLOAD_MISMATCH')
+      end
 
       write_item(item, batch, JSON.parse(payload_text))
     rescue ActiveRecord::RecordNotUnique

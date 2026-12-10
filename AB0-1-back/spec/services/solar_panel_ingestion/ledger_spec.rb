@@ -239,6 +239,8 @@ RSpec.describe 'SolarPanelIngestion ledger' do
       expect(Product.find_by!(sku: 'AS-PV-T2').status).to eq('active')
       expect(preexisting.reload.status).to eq('draft')
       expect(run.reload.status).to eq('rollback_partial')
+      expect(run.items.where(status: 'rollback_blocked').pluck(:source_id, :error_code))
+        .to eq([%w[2 NOT_DRAFT], %w[3 MODIFIED_EXTERNALLY]])
     end
 
     it 'repetir rollback é no-op e nunca faz hard delete (T16)' do

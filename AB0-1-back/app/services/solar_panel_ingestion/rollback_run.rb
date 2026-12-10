@@ -19,6 +19,7 @@ module SolarPanelIngestion
       return plan if !@apply || plan[:eligible].empty?
 
       start_rollback
+      mark_blocked
       results = plan[:eligible].map { |entry| archive(entry[:item]) }
       finish(results)
     end
@@ -30,6 +31,7 @@ module SolarPanelIngestion
       raise Error.new('REASON_REQUIRED', 'Motivo obrigatório') if @reason.length < 5
       raise Error.new('WRONG_ENVIRONMENT', 'Execução aprovada para outro ambiente') unless
         @run.environment_key == Environment.key
+
       Environment.ensure_writable!(@run.plan_sha256) if @apply
     end
 
@@ -74,6 +76,14 @@ module SolarPanelIngestion
         CatalogIngestionRun::ROLLBACKABLE.include?(@run.status)
 
       transition('rollback_pending')
+    end
+
+    def mark_blocked
+      plan[:blocked].each do |entry|
+        item = entry[:item]
+        settle(item, 'rollback_blocked', entry[:reason]) unless item.status == 'rollback_blocked' &&
+                                                                item.error_code == entry[:reason]
+      end
     end
 
     # Revalida sob lock do produto antes de arquivar via modelo (callbacks preservados).
