@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,8 +25,15 @@ function ResetPasswordContent() {
   const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
   const [autoLoginToken, setAutoLoginToken] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  // A limpeza da URL (replaceState) gera novo searchParams no Next 14.1+ e o StrictMode
+  // reexecuta efeitos: sem esta trava, a 2ª execução não acha mais o fragmento e
+  // sobrescreve o token válido com "Token não encontrado".
+  const tokenReadRef = useRef(false);
 
   useEffect(() => {
+    if (tokenReadRef.current) return;
+    tokenReadRef.current = true;
+
     // SEGURANÇA: Extrair token do hash fragment (não da query string)
     const hash = window.location.hash;
     

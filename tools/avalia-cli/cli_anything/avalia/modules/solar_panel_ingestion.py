@@ -700,19 +700,23 @@ def register_solar_panel_ingestion_module(
     @click.option("--decisions", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
                   help="Decisões curadas de marca/categoria (revisor + evidência). Sem elas nada é elegível.")
     @click.option("--target-environment", default="local", show_default=True)
+    @click.option("--variant-evidence", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="JSONL de variantes comprovadas por datasheet (ADR-09); famílias sem evidência seguem bloqueadas.")
     @click.option("--report-dir", type=click.Path(path_type=Path), required=True,
                   help="Diretório novo (fora do Git) para o plano e os 15 artefatos.")
     @pass_ctx
     def dry_run_cmd(ctx: Any, csv_path: Path, provenance_csv: Path, full_source: Optional[Path], templates: Path,
                     snapshot_dir: Optional[Path], seed_contract: Optional[Path], pdfs_dir: Optional[Path],
-                    decisions: Optional[Path], target_environment: str, report_dir: Path) -> None:
+                    decisions: Optional[Path], target_environment: str, variant_evidence: Optional[Path],
+                    report_dir: Path) -> None:
         """[R0] Gera o plano imutável (não autorizado) e os 15 artefatos, sem escrita no banco."""
         def _run() -> dict[str, Any]:
             try:
                 result = pipeline.build_plan(dataset=csv_path, provenance=provenance_csv, templates=templates,
                                              output=report_dir, snapshot_dir=snapshot_dir, seed_contract=seed_contract,
                                              pdfs_dir=pdfs_dir, decisions=decisions, full_source=full_source,
-                                             target_environment=target_environment)
+                                             target_environment=target_environment,
+                                             variant_evidence=variant_evidence)
             except (ValueError, FileExistsError) as exc:
                 raise AvaliaValidationError(str(exc)) from exc
             return {"status": "planned", "import_authorized": False, **result}

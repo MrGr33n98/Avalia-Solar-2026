@@ -25,4 +25,9 @@
 | 11 | Ledger Rails + idempotência + resume + rollback | concluída, commit 8d94def58, RSpec 87/87 |
 | 12 | E2E + piloto local | concluída — `avalia_catalog_pilot`, ver RELATORIO.md §3 |
 | 13 | Docs, commits, PR, CI | concluída — PR #394 |
-| 14 | Piloto staging de 20 | preparado (pacote + COMMANDS.md); execução aguarda decisão de marca SoliTek, seed estruturado e autorização |
+| 14 | Piloto staging de 20 | BLOQUEADO — isolamento não comprovado (ver STAGING-BLOQUEIO.md); nenhuma escrita |
+
+## Fase operacional (10/12/2026)
+- Curadoria de 501 marcas: pacote em documents/catalog-brand-curation-v1-1-20261210 (validado no BulkEngine, não executado).
+- ADR-09 famílias/variantes implementado; plano v2 7e2aa623… (7.740 aptos).
+- Correções: reset-password (token no fragmento) e status de brand.create/update_aliases.

@@ -265,10 +265,101 @@ def _write_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
 
 
+# --- Arquitetura híbrida família/variantes (ADR-09) -------------------------------------------
+# A família comercial é preservada no plano; só vira variante a potência nominal listada no datasheet
+# (sequência contínua com os dois extremos da faixa) com eficiência da mesma linha de classes.
+RANGE_DERIVED_REASONS = {'family_power_range', 'family_efficiency_range', 'missing_required:potencia_wp',
+                         'missing_required:eficiencia_pct'}
+VARIANT_STEPS = {5, 10, 15, 20, 25}
+
+
+def load_variant_evidence(path: Path | None) -> dict[str, Any]:
+    if path is None:
+        return {'records': {}, 'sha256': None}
+    records = {}
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.strip():
+            record = json.loads(line)
+            if record['source_id'] in records:
+                raise ValueError(f'Evidência de variantes duplicada: {record["source_id"]}')
+            records[record['source_id']] = record
+    return {'records': records, 'sha256': sha256_file(path)}
+
+
+def check_variant_evidence(record: dict[str, Any], raw: dict[str, str], source_specs: dict[str, Any],
+                           reasons: list[str], pdfs_dir: Path | None) -> str | None:
+    """Retorna o motivo de rejeição ou None. Nunca aceita evidência fora da faixa ou desvinculada da linha."""
+    if 'family_power_range' not in reasons:
+        return 'not_a_family_range'
+    if record.get('row_sha256') != sha256_text(canonical_text(raw)):
+        return 'row_mismatch'
+    power_range = source_specs.get('power_range_wp') or {}
+    powers = [int(v['power_wp']) for v in record.get('variants', [])]
+    if len(powers) < 3 or powers != sorted(set(powers)):
+        return 'insufficient_variants'
+    steps = {b - a for a, b in zip(powers, powers[1:])}
+    if len(steps) != 1 or next(iter(steps)) not in VARIANT_STEPS:
+        return 'irregular_step'
+    if Decimal(str(powers[0])) != Decimal(power_range.get('min', '-1')) or \
+            Decimal(str(powers[-1])) != Decimal(power_range.get('max', '-1')):
+        return 'range_endpoints_mismatch'
+    eff_range = source_specs.get('efficiency_range_pct')
+    effs = [Decimal(v['efficiency_pct']) for v in record['variants']]
+    if eff_range:
+        low, high = Decimal(eff_range['min']) - Decimal('0.05'), Decimal(eff_range['max']) + Decimal('0.05')
+        if any(e < low or e > high for e in effs):
+            return 'efficiency_out_of_range'
+    if effs != sorted(effs):
+        return 'efficiency_not_monotonic'
+    if pdfs_dir is not None:
+        pdf = pdfs_dir / f"{record['source_id']}.pdf"
+        if not pdf.is_file():
+            return 'pdf_missing'
+        if sha256_file(pdf) != record.get('pdf_sha256'):
+            return 'pdf_changed'
+    return None
+
+
+def _variant_item(norm, raw, source_specs, family_reasons, variant, record, targets_by_key, target, digests,
+                  brand_id, category_id):
+    power = int(variant['power_wp'])
+    efficiency = variant['efficiency_pct']
+    entity, model = norm['reported_entity'], norm['model']
+    specs = dict(source_specs)
+    specs['potencia_wp'] = power
+    specs['eficiencia_pct'] = Decimal(efficiency)
+    specifications, excluded, invalid = map_specifications(specs, targets_by_key)
+    reasons = [r for r in family_reasons if r not in RANGE_DERIVED_REASONS
+               and not r.startswith(('invalid_spec:', 'missing_required:'))]
+    reasons += [f"invalid_spec:{b['key']}:{b['status']}" for b in invalid]
+    reasons += [f'missing_required:{key}' for key in missing_required(specifications, target)]
+    name = f'Painel Solar {entity} {model} {power} Wp'.replace('  ', ' ').strip()
+    v_norm = dict(norm)
+    v_norm.update({
+        'source_id': f"{norm['source_id']}:{power}wp", 'sku': f"{norm['sku']}-{power}W", 'name': name,
+        'seo': {**norm['seo'],
+                'seo_title': f'{entity} {model} {power} Wp | Avalia Solar'.replace('  ', ' ').strip()[:70],
+                'seo_description': (f'Ficha técnica do módulo fotovoltaico {entity} {model}: potência de {power} Wp, '
+                                    f'eficiência de {efficiency}%. Consulte especificações elétricas, mecânicas e '
+                                    f'térmicas no Avalia Solar.')[:160]},
+    })
+    item = build_item(v_norm, raw_row=raw, source_digests=digests, specifications=specifications,
+                      excluded=excluded, brand_id=brand_id, category_id=category_id)
+    item['source']['family_source_id'] = norm['source_id']
+    item['source']['variant_evidence'] = {
+        'pdf_sha256': record.get('pdf_sha256'), 'method': record.get('method'),
+        'power_line': record.get('power_line'), 'efficiency_line': record.get('efficiency_line')}
+    text = canonical_text(item)
+    reasons = sorted(set(reasons))
+    entry = {'source_id': item['source']['source_id'], 'sku': v_norm['sku'],
+             'state': 'blocked' if reasons else 'eligible', 'reasons': reasons, 'item_sha256': sha256_text(text)}
+    return entry, text, reasons
+
+
 def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path,
                snapshot_dir: Path | None = None, seed_contract: Path | None = None,
                pdfs_dir: Path | None = None, decisions: Path | None = None, full_source: Path | None = None,
-               target_environment: str = 'local') -> dict[str, Any]:
+               target_environment: str = 'local', variant_evidence: Path | None = None) -> dict[str, Any]:
     """Gera o plano imutável (não autorizado) e os 15 artefatos. Falha se a saída já existir."""
     started = time.monotonic()
     if output.exists():
@@ -293,6 +384,8 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
     full_rows = read_full_source(full_source) if full_source is not None else None
     full_digest = sha256_file(full_source) if full_source is not None else None
     full_extra = sorted(set(full_rows) - {r['ID'].strip() for r in raw_rows}, key=_source_sort_key) if full_rows else []
+    evidence = load_variant_evidence(variant_evidence)
+    variant_counts: Counter[str] = Counter()
 
     output.mkdir(mode=0o700, parents=True)
     norms, items_text, entries, blocked_rows, mismatch_rows, conflict_rows = [], [], [], [], [], []
@@ -359,6 +452,30 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
         if reasons:
             blocked_rows.append({'source_id': sid, 'sku': norm['sku'], 'reported_entity': entity,
                                  'model': norm['model'], 'reasons': '; '.join(sorted(set(reasons)))})
+        if sid in evidence['records']:
+            rejection = check_variant_evidence(evidence['records'][sid], raw, source_specs, reasons, pdfs_dir)
+            variant_counts['families_rejected' if rejection else 'families_expanded'] += 1
+            extra = f'variant_evidence_rejected:{rejection}' if rejection else 'family_expanded_into_variants'
+            entries[-1]['reasons'] = sorted(set(reasons + [extra]))
+            entries[-1]['state'] = 'blocked'
+            blocked_rows[-1]['reasons'] = '; '.join(entries[-1]['reasons'])
+            reason_counts[extra.split(':')[0]] += 1
+            if rejection:
+                continue
+            for variant in evidence['records'][sid]['variants']:
+                v_entry, v_text, v_reasons = _variant_item(
+                    norm, raw, source_specs, reasons, variant, evidence['records'][sid], targets_by_key, target,
+                    digests, brand_id, decision['category_id'])
+                items_text.append(v_text)
+                entries.append(v_entry)
+                variant_counts['variants'] += 1
+                reason_counts.update(r.split(':')[0] for r in set(v_reasons))
+                if v_entry['state'] == 'eligible':
+                    entity_eligible[entity] += 1
+                else:
+                    blocked_rows.append({'source_id': v_entry['source_id'], 'sku': v_entry['sku'],
+                                         'reported_entity': entity, 'model': norm['model'],
+                                         'reasons': '; '.join(v_entry['reasons'])})
 
     states = Counter(e['state'] for e in entries)
     counts = {'total': len(entries), 'eligible': states['eligible'], 'blocked': states['blocked']}
@@ -368,6 +485,7 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
         'template_schema_digest': template_schema_digest(target), **digests,
         'decisions_sha256': decision['sha256'], 'decisions_scope': decision['scope'],
         'full_source_sha256': full_digest,
+        'variant_evidence_sha256': evidence['sha256'], 'variant_counts': dict(variant_counts),
         'target_environment': target_environment, 'import_authorized': False,
         'counts': counts, 'items': entries,
     }
@@ -444,6 +562,8 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
         known = set()
         for entry in entries:
             sid = entry['source_id']
+            if sid not in provenance_rows:  # variante (ADR-09): o PDF pertence à linha da família
+                continue
             known.add(f'{sid}.pdf')
             prov = provenance_rows[sid]
             record = (inspect_datasheet(pdfs_dir, sid) if pdfs_dir is not None
@@ -457,7 +577,8 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
             if pdfs_dir is not None else []
         for name in orphans:
             stream.write(canonical_text({'filename': name, 'status': 'orphan_no_source_id', 'approved': False}) + '\n')
-    rights = Counter((provenance_rows[e['source_id']].get('direitos_publicacao') or '').strip() or 'vazio' for e in entries)
+    rights = Counter((provenance_rows[e['source_id']].get('direitos_publicacao') or '').strip() or 'vazio'
+                     for e in entries if e['source_id'] in provenance_rows)
     quality = {
         'counts': counts, 'blocked_reasons_overlapping': dict(sorted(reason_counts.items())),
         'power_model_mismatches': len(mismatch_rows), 'identity_conflicts': len(conflict_rows),
