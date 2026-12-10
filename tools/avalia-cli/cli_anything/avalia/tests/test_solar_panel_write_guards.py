@@ -19,6 +19,9 @@ def test_escrita_legada_bloqueada_sem_chamar_backend(tmp_path, monkeypatch, oper
     args += ['--csv', str(dataset)] if operation == 'apply' else ['--checkpoint', str(checkpoint)]
     result = CliRunner().invoke(cli, args + ['--reason', 'teste de segurança', '--apply'])
     assert result.exit_code != 0
+    message = json.loads(result.output)['data']['message']
+    assert message == ('Escrita bloqueada: ingestão ainda não está validada' if operation == 'apply'
+                       else 'Rollback bloqueado: ledger ainda não está validado')
     assert not calls
 
 
