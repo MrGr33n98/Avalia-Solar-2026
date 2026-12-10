@@ -1,8 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { CompactPagination, getPaginationRange } from '@/components/products/CompactPagination';
 import { ProductsHeader } from '@/components/products/ProductsHeader';
+import type { Locale } from '@/lib/i18n/navigation';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { ProductQuickFilters } from '@/components/products/ProductQuickFilters';
 import { BANNER_PLACEMENTS, isHorizontalPlacement } from '@/lib/banners/placements';
+
+let mockLocale: Locale = 'pt-BR';
+jest.mock('@/components/i18n/LocaleProvider', () => ({ useLocale: () => ({ locale: mockLocale }) }));
+afterEach(() => { mockLocale = 'pt-BR'; });
 
 jest.mock('@/components/banners/BannerSlot', () => ({
   BannerSlot: () => null,
@@ -50,13 +56,13 @@ describe('Product Discovery V3 — ProductsHeader & QuickFilters (RC01)', () => 
 
   it('toggles technology quick-filter pills', () => {
     const onSelect = jest.fn();
-    render(<ProductQuickFilters activeQuery="TOPCon" onSelectTag={onSelect} />);
+    render(<ProductQuickFilters activeSpecs={{ cell_architectures: "topcon" }} onToggleSpecFilter={onSelect} />);
     const topcon = screen.getByRole('button', { name: 'TOPCon' });
     expect(topcon).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(topcon);
-    expect(onSelect).toHaveBeenCalledWith('');
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ specKey: 'cell_architectures', specValue: 'topcon' }));
     fireEvent.click(screen.getByRole('button', { name: 'HJT' }));
-    expect(onSelect).toHaveBeenCalledWith('HJT');
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ specKey: 'cell_architectures', specValue: 'hjt' }));
   });
 
   it('registers products_hero and products_category_top as horizontal banner placements', () => {
@@ -65,3 +71,19 @@ describe('Product Discovery V3 — ProductsHeader & QuickFilters (RC01)', () => 
   });
 });
 
+
+describe('Product Discovery V4 — static interface i18n', () => {
+  it.each(['pt-BR', 'en', 'es', 'pt-PT', 'zh-CN'] as const)('renders all hero and filter controls in %s without content-preview dependency', locale => {
+    mockLocale = locale;
+    const copy = discoveryCopy(locale);
+    const submit = jest.fn();
+    render(<><ProductsHeader searchQuery="  AIKO  " onSearchChange={jest.fn()} onSearchSubmit={submit} />
+      <ProductQuickFilters activeSpecs={{}} onToggleSpecFilter={jest.fn()} /></>);
+    expect(screen.getByRole('heading', { name: copy.title })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(copy.placeholder)).toHaveAttribute('aria-label', copy.searchLabel);
+    expect(screen.getByRole('button', { name: copy.clear })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: copy.technologyFilters })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: copy.search }));
+    expect(submit).toHaveBeenCalledWith('AIKO');
+  });
+});
