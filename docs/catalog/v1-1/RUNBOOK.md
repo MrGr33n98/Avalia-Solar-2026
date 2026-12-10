@@ -25,6 +25,13 @@ O comando gera 15 artefatos: `manifest.json`, `plan.json`, `plan_items.jsonl`, `
 
 Decisões (`--decisions`): JSON com `category.category_id` e `brands[]` (`reported_entity`, `brand_id`, `reviewer`, `evidence`). Sem decisão, a linha fica bloqueada. Correspondência textual nunca aprova marca.
 
+## 2b. Empacotar (R0)
+```bash
+avalia --json products solar-panels package --plan <dir do plano> --output documents/<novo-diretório> \
+  --category-id <id validado> --category-evidence "<evidência>"
+```
+Gera `ready/review/quarantine_items.csv`, `brand_inventory.csv`, a proposta de marcas, `batches/` (homologação de 20 e lotes de 100), os modelos de decisão e `SHA256SUMS`.
+
 ## 3. Aprovar (R2, aprovador)
 ```bash
 avalia --json products solar-panels approve --plan <dir> --actor-email <admin aprovador> --reason "<motivo>"
