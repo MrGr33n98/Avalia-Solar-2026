@@ -1,0 +1,151 @@
+"""Pipeline V1.1: contrato, reconciliação com a fonte completa, plano imutável e 15 artefatos."""
+
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+from cli_anything.avalia.modules import catalog_pipeline as pipeline
+from cli_anything.avalia.modules.catalog_contract import (
+    canonical_text, decimal_string, load_templates, map_specifications, template_schema_digest,
+)
+from cli_anything.avalia.modules.solar_panel_ingestion import EXPECTED_COLUMNS
+
+REPO = Path(__file__).resolve().parents[5]
+FIXTURES = REPO / 'AB0-1-back' / 'spec' / 'fixtures' / 'files' / 'catalog'
+SEED_CONTRACT = FIXTURES / 'solar_panel_seed_contract.json'
+
+
+def _row(sid, model, maker, power='450', eff='21.5', tech='Monocrystalline, TOPCon, N-type', weight='22.5 kg'):
+    row = {c: '' for c in EXPECTED_COLUMNS}
+    row.update({'ID': sid, 'Modelo': model, 'Fabricante': maker, 'Potencia_Wp': power, 'Eficiencia_Pct': eff,
+                'Tecnologia': tech, 'Spec_Weight': weight, 'Spec_Product Warranty': '12 years'})
+    return row
+
+
+@pytest.fixture
+def source(tmp_path):
+    rows = [
+        _row('3', 'ACME-450M', 'Acme Solar'),
+        _row('1', 'ACME-455M', 'Acme Solar', power='455', eff='21.8'),
+        _row('2', 'BETA 575-595W', 'Beta Energy', power='565', eff='22'),
+        _row('10', 'GAMA 700~720', 'Gama PV', power='710', eff='23.18'),
+    ]
+    dataset = tmp_path / 'dataset.csv'
+    with dataset.open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=EXPECTED_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    provenance = tmp_path / 'prov.csv'
+    with provenance.open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=['codigo_avalia_solar', 'id_externo_original', 'url_pdf_original',
+                                                    'direitos_publicacao', 'status_validacao'])
+        writer.writeheader()
+        for r in rows:
+            writer.writerow({'codigo_avalia_solar': f"AS-PV-X{r['ID']}", 'id_externo_original': r['ID'],
+                             'url_pdf_original': '', 'direitos_publicacao': 'pendente', 'status_validacao': 'pendente'})
+    full = tmp_path / 'full.csv'
+    full.write_text('ID,Potencia,Eficiencia\n3,450 Wp,21.5 %\n1,455 Wp,21.8 %\n2,565 Wp,22 %\n'
+                    '10,700 ~ 720 Wp,22.53 ~ 23.18 %\n', encoding='utf-8')
+    decisions = tmp_path / 'decisions.json'
+    decisions.write_text(json.dumps({
+        'scope': 'test', 'category': {'category_id': 78, 'reviewer': 'revisor', 'evidence': 'slug exato'},
+        'brands': [{'reported_entity': n, 'brand_id': i, 'reviewer': 'revisor', 'evidence': 'site oficial'}
+                   for i, n in enumerate(['Acme Solar', 'Beta Energy', 'Gama PV'], start=1)]}), encoding='utf-8')
+    pdfs = tmp_path / 'pdfs'
+    pdfs.mkdir()
+    (pdfs / '1.pdf').write_bytes(b'%PDF-1.4\n...\n%%EOF\n')
+    (pdfs / '99.pdf').write_bytes(b'%PDF-1.4\n%%EOF')
+    return {'dataset': dataset, 'provenance': provenance, 'full_source': full, 'decisions': decisions, 'pdfs_dir': pdfs,
+            'templates': SEED_CONTRACT, 'seed_contract': SEED_CONTRACT}
+
+
+def _plan(source, output, **overrides):
+    return pipeline.build_plan(output=output, **{**source, **overrides})
+
+
+def test_decimal_e_json_canonico_sem_float_binario():
+    assert [decimal_string(v) for v in (450.0, 22.5, '0.10', -0.29, 1e-05)] == ['450', '22.5', '0.1', '-0.29', '0.00001']
+    assert canonical_text({'b': 1, 'a': 'ç', 'c': [False, None]}) == '{"a":"ç","b":1,"c":[false,null]}'
+
+
+def test_digest_de_templates_igual_ao_do_rails():
+    expected = json.loads((FIXTURES / 'template_digest.json').read_text(encoding='utf-8'))
+    assert template_schema_digest(load_templates(SEED_CONTRACT)) == expected['seed_contract_digest']
+
+
+def test_mapper_registra_exclusoes_e_invalidos_sem_descartar():
+    templates = {t['key']: t for t in load_templates(SEED_CONTRACT)}
+    specs, excluded, invalid = map_specifications(
+        {'potencia_wp': 262.5, 'eficiencia_pct': 21.5, 'height_mm': 1722.0, 'bifacial': False}, templates)
+    assert specs == {'eficiencia_pct': '21.5'}
+    assert excluded == [{'key': 'bifacial', 'reason': 'no_target_template'},
+                        {'key': 'height_mm', 'reason': 'no_target_template'}]
+    assert invalid == [{'key': 'potencia_wp', 'status': 'type_conversion_required'}]
+
+
+def test_faixa_de_familia_nao_vira_potencia_nominal():
+    specs, reasons = pipeline.reconcile_with_full_source(
+        {'potencia_wp': 710.0, 'eficiencia_pct': 23.18}, {'Potencia': '700 ~ 720 Wp', 'Eficiencia': '22.53 ~ 23.18 %'})
+    assert 'potencia_wp' not in specs and 'eficiencia_pct' not in specs
+    assert specs['power_range_wp'] == {'min': '700', 'max': '720'}
+    assert specs['efficiency_range_pct'] == {'min': '22.53', 'max': '23.18'}
+    assert reasons == ['family_power_range', 'family_efficiency_range']
+    assert pipeline.reconcile_with_full_source({'potencia_wp': 450.0}, None)[1] == ['source_unverified_without_full_dataset']
+    assert pipeline.reconcile_with_full_source({'potencia_wp': 451.0}, {'Potencia': '450 Wp', 'Eficiencia': ''})[1] \
+        == ['power_source_mismatch']
+
+
+def test_plano_deterministico_com_15_artefatos(source, tmp_path):
+    first = _plan(source, tmp_path / 'a')
+    second = _plan(source, tmp_path / 'b')
+    assert first['plan_sha256'] == second['plan_sha256']
+    files = sorted(p.name for p in (tmp_path / 'a').iterdir())
+    assert len(files) == 15 and 'manifest.json' in files
+    plan = json.loads((tmp_path / 'a' / 'plan.json').read_text(encoding='utf-8'))['plan']
+    assert [e['source_id'] for e in plan['items']] == ['1', '2', '3', '10']
+    states = {e['source_id']: (e['state'], e['reasons']) for e in plan['items']}
+    assert states['1'] == ('eligible', []) and states['3'] == ('eligible', [])
+    assert 'power_model_mismatch_review' in states['2'][1]  # 575–595 W vs 565 W bloqueado (W2-03)
+    assert 'family_power_range' in states['10'][1]
+    assert plan['import_authorized'] is False and first['counts'] == {'total': 4, 'eligible': 2, 'blocked': 2}
+
+
+def test_artefatos_de_pareto_matriz_e_datasheets(source, tmp_path):
+    _plan(source, tmp_path / 'p')
+    out = tmp_path / 'p'
+    pareto = json.loads((out / 'entity_pareto.json').read_text(encoding='utf-8'))
+    assert pareto['total_entities'] == 3 and pareto['entities'][0]['reported_entity'] == 'Acme Solar'
+    matrix = {m['key']: m for m in json.loads((out / 'attribute_matrix.json').read_text(encoding='utf-8'))['attributes']}
+    assert matrix['potencia_wp']['status'] == 'mapped' and matrix['potencia_wp']['in_production_snapshot'] is False
+    assert matrix['power_range_wp']['normalized_rows'] == 1
+    inventory = [json.loads(line) for line in (out / 'datasheet_inventory.jsonl').read_text(encoding='utf-8').splitlines()]
+    by_id = {r.get('source_id') or r.get('filename'): r for r in inventory}
+    assert by_id['1']['status'] == 'rights_pending' and by_id['1']['approved'] is False
+    assert by_id['3']['status'] == 'missing' and by_id['99.pdf']['status'] == 'orphan_no_source_id'
+
+
+def test_sem_decisoes_nada_e_elegivel(source, tmp_path):
+    result = _plan(source, tmp_path / 'p', decisions=None)
+    assert result['counts']['eligible'] == 0
+
+
+def test_plano_adulterado_vira_stale(source, tmp_path):
+    _plan(source, tmp_path / 'p')
+    loaded = pipeline.load_plan(tmp_path / 'p')
+    assert set(loaded['payloads']) == {'1', '2', '3', '10'}
+    items = tmp_path / 'p' / 'plan_items.jsonl'
+    items.write_text(items.read_text(encoding='utf-8').replace('ACME-455M', 'ACME-999M'), encoding='utf-8')
+    with pytest.raises(ValueError, match='PLAN_STALE'):
+        pipeline.load_plan(tmp_path / 'p')
+
+
+def test_saida_existente_e_fonte_invalida_falham(source, tmp_path):
+    (tmp_path / 'p').mkdir()
+    with pytest.raises(FileExistsError):
+        _plan(source, tmp_path / 'p')
+    source['dataset'].write_text(source['dataset'].read_text(encoding='utf-8') +
+                                 source['dataset'].read_text(encoding='utf-8').splitlines()[1] + '\n', encoding='utf-8')
+    result = pipeline.validate_source(source['dataset'], source['provenance'])
+    assert not result['valid'] and result['errors'][0]['code'] == 'DUPLICATE_SOURCE_ID'
