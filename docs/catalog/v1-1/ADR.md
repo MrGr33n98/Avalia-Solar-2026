@@ -34,3 +34,18 @@ No `dataset_apenas_specs.csv`, a potência de 8.375 linhas é o ponto médio de 
 - Faixa: o valor vai para `power_range_wp` / `efficiency_range_pct` e a linha fica bloqueada (`family_power_range`) até a decisão editorial sobre variantes.
 - Valor único: conferido contra o dataset reduzido.
 - Sem o dataset completo, todas as linhas ficam bloqueadas.
+
+## ADR-09 — Arquitetura híbrida família/variantes (10/12/2026)
+Decisão de produto: preservar a família comercial e desdobrar variantes só quando o datasheet as comprova.
+- **Família:** a linha original continua no plano como registro de origem (`family_expanded_into_variants`, não vira produto). Mantém `source_id`, SKU, hash da linha e a faixa (`power_range_wp`, `efficiency_range_pct`).
+- **Variante:** item próprio com `source_id` `<id>:<W>wp`, SKU `<sku>-<W>W` e `source.family_source_id`. Leva `potencia_wp` = potência nominal listada no datasheet e `eficiencia_pct` = eficiência da mesma classe. A faixa da família vai como contexto. `source.variant_evidence` guarda o hash do PDF, o método e as linhas de evidência.
+- **Prova exigida** (`check_variant_evidence`), validada pelo pipeline contra a linha e o PDF atuais:
+  - linha de classes de potência com pelo menos 3 valores, passo constante (5/10/15/20/25 W) e os dois extremos da faixa da fonte;
+  - eficiência por classe dentro da faixa e monotônica;
+  - hash da linha e do PDF conferidos.
+  - Sem isso: `variant_evidence_rejected:<motivo>` e nenhuma variante.
+- **Nunca** se usa o ponto médio, nem se interpola eficiência ou qualquer outro atributo. As 874 famílias que comprovam as potências, mas não a eficiência por classe, seguem em revisão.
+- **Sem migration:** o contrato v1.1 já admite metadados em `source`, e a identidade `source_system + source_id` cobre a variante. Uma entidade "família" navegável (página/agrupamento) exigiria schema e fica para decisão posterior.
+- **Direitos:** o datasheet é usado só como evidência técnica interna. Associar ou publicar o PDF continua dependendo da aprovação de direitos.
+
+Resultado real: de 8.375 famílias, 1.144 foram expandidas em 5.635 variantes. No plano v2 `7e2aa623…`, 5.460 dessas variantes estão aptas e 175 em revisão (conflitos herdados).
