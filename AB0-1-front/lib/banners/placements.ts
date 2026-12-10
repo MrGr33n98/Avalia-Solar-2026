@@ -130,6 +130,15 @@ export const BANNER_PLACEMENT_DISPLAY_SPECS: Record<string, PlacementDisplaySpec
     ambientBackground: false,
     ignoreCreativeDimensions: true,
   },
+  products_hero: {
+    aspectRatioClass: 'aspect-[4/1] md:aspect-[6/1]',
+    defaultAspectRatio: '6/1',
+    mobileAspectRatio: '4/1',
+    desktopAspectRatio: '6/1',
+    fit: 'contain',
+    ambientBackground: false,
+    ignoreCreativeDimensions: true,
+  },
   home_hero: {
     aspectRatioClass: 'aspect-[39/23] md:aspect-[133/23]',
     defaultAspectRatio: '133/23',

@@ -5,7 +5,9 @@ import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { TECHNICAL_FAMILIES, enabledTechnicalFamily } from '@/lib/products/technical-discovery';
 import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
+import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
+import { resolveQuickProductCategories } from '@/lib/products/quick-product-categories';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
 import { encodeTechnicalFilters, decodeTechnicalFilters } from '@/lib/products/technical-filter-query';
@@ -26,7 +28,7 @@ import { Filter, Building2, ChevronRight, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { usePageTracking } from '@/hooks/usePageTracking';
 import { useDebounce } from '@/hooks/useDebounce';
 import Link from 'next/link';
@@ -45,7 +47,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
   const { locale } = useLocale();
   const labels = useCatalogUi();
-  const { t } = useCompareCopy();
+  const { t } = useCompareCopy(true);
+  const copy = discoveryCopy(locale);
+  const pathname = usePathname();
+  const routeLocale = localeFromPath(pathname);
+  const catalogPath = publicNavigationPath('/products', routeLocale);
   const catalogLocale = process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -153,17 +159,26 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   }, [loading, debouncedSearchQuery, total]);
 
   const maxPrice = Math.max(Math.ceil((priceRangeMeta.max || 0) / 100) * 100, 0);
-  const selectedCategoryName =
-    filters.category === 'all'
-      ? 'Todas as categorias'
-      : categoriesMeta.find((category) => String(category.id) === filters.category)?.name || 'Categoria selecionada';
+  const quickCategory = resolveQuickProductCategories(categoriesMeta).find(category => category.categoryId !== null && String(category.categoryId) === filters.category);
+  const quickCategoryLabels = {
+    paineis: labels.railPanels, inversores: labels.railInverters, baterias: labels.railBatteries,
+    estruturas: labels.railMountingFull, carregadores: labels.railChargersFull, cabos: labels.railCablesFull,
+    microinversores: labels.railMicroinverters, kits: labels.railKits,
+  };
+  const selectedCategoryName = filters.category === 'all' ? undefined :
+    quickCategory ? quickCategoryLabels[quickCategory.key] :
+    categoriesMeta.find(category => String(category.id) === filters.category)?.name || copy.selectedCategory;
 
   // Sync filters to URL for shareability / back-navigation
   useEffect(() => {
     // On browser back/forward, the URL is authoritative. Never rewrite a
     // just-arrived navigation with stale pagination state.
     if (unsupportedTechnicalLink || previousUrlKey.current !== searchParams.toString()) return;
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams.toString());
+    // Preserve unrelated navigation/attribution params, rewrite only owned filters.
+    for (const key of ['search', 'category_id', 'category', 'company_id', 'company', 'brand_id', 'sort',
+      'supplier_verified', 'supplier_min_rating', 'page', 'price_min', 'price_max', 'product_type']) params.delete(key);
+    for (const key of Array.from(params.keys())) if (key.startsWith('specs[')) params.delete(key);
     if (searchQuery) params.set('search', searchQuery);
     if (technicalFamily) {
       params.set('product_type', technicalFamily);
@@ -178,11 +193,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     if (currentPage > 1) params.set('page', String(currentPage));
     if (debouncedPriceRange[0] > 0) params.set('price_min', String(debouncedPriceRange[0]));
     if (debouncedPriceRange[1] > 0) params.set('price_max', String(debouncedPriceRange[1]));
-    const nextUrl = `/products${params.toString() ? `?${params.toString()}` : ''}`;
-    if (nextUrl !== `/products${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
+    const nextUrl = `${catalogPath}${params.toString() ? `?${params.toString()}` : ''}`;
+    if (nextUrl !== `${catalogPath}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
       startTransition(() => router.replace(nextUrl, { scroll: false }));
     }
-  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage, technicalFamily, technicalQuery, unsupportedTechnicalLink]);
+  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage, technicalFamily, technicalQuery, unsupportedTechnicalLink, catalogPath]);
 
   // React to history navigation without clobbering an in-progress local filter edit.
   const previousUrlKey = useRef(searchParams.toString());
@@ -311,10 +326,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     setCurrentPage(1);
   };
 
-  const formattedTotal = total.toLocaleString('pt-BR');
+  const formattedTotal = new Intl.NumberFormat(locale).format(total);
 
   if (unsupportedTechnicalLink) {
-    return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href="/products">{t('Explorar produtos')}</Link></section>;
+    return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href={catalogPath}>{t('Explorar produtos')}</Link></section>;
   }
 
   if (error) {
@@ -354,9 +369,9 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         totalCount={total}
         categoryId={filters.category !== 'all' ? Number(filters.category) : undefined}
       />
-      {catalogLocale ? (
-        <p lang={catalogLocale} className="mx-auto max-w-[1440px] px-3 py-1.5 text-xs leading-4 text-slate-600 sm:px-6">
-          {PREVIEW_MESSAGES[catalogLocale].partial}
+      {locale !== 'pt-BR' && products.length > 0 ? (
+        <p lang={locale} className="mx-auto max-w-[1440px] px-[12px] py-[4px] text-[11px] leading-[14px] text-slate-600 sm:px-6">
+          {copy.partialContent}
         </p>
       ) : null}
       {/* Categorias compactas em carrossel horizontal: mobile, PWA e desktop. */}
@@ -380,7 +395,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />
 
-      <ProductQuickFilters
+      {(technicalFamily === "solar.painel" || filters.category === "all" || quickCategory?.key === "paineis") && <ProductQuickFilters
         activeSpecs={filters.specs}
         onToggleSpecFilter={(quickFilter) => {
           const nextSpecs = toggleStructuredQuickFilter(filters.specs, quickFilter);
@@ -397,7 +412,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             source: 'technology_quick_structured',
           });
         }}
-      />
+      />}
 
       <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-4">
         <BannerSlot
@@ -578,7 +593,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     {labels.clear}
                   </Button>
                   <Button variant="outline" asChild className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
-                    <Link href="/companies">
+                    <Link href={publicNavigationPath("/companies", routeLocale)}>
                       <Building2 className="w-3.5 h-3.5" />
                       {labels.companies}
                     </Link>
@@ -592,7 +607,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 <div className="w-full border-t border-slate-100 mt-10 pt-8 text-left">
                   <h4 className="font-bold text-slate-800 text-sm mb-4">{labels.seeAlso}</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Link href="/blog" className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
+                    <Link href={publicNavigationPath("/blog", routeLocale)} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
                       <span className="truncate">{labels.guides}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>

@@ -6,6 +6,8 @@ import { analyticsApi } from '@/lib/api-analytics';
 import { track } from '@/lib/analytics/lazy';
 import { getSessionId } from '@/lib/analytics/session';
 import { getBannerAudienceKey } from '@/lib/banner-audience';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { cn } from '@/lib/utils';
 import { resolveBannerAspectRatio } from '@/lib/banners/aspect-ratio';
 import {
@@ -52,6 +54,7 @@ export interface BannerContainerProps {
   priority?: boolean;
   page?: string;
   showDisclosure?: boolean;
+  heroBackground?: boolean;
 }
 
 function BannerImage({
@@ -99,7 +102,10 @@ export function BannerContainer({
   priority = false,
   page,
   showDisclosure = false,
+  heroBackground = false,
 }: BannerContainerProps) {
+  const { locale } = useLocale();
+  const copy = discoveryCopy(locale);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const viewedBannerIdsRef = React.useRef<Set<string>>(new Set());
   const impressionIdsRef = React.useRef<Map<string, string>>(new Map());
@@ -107,6 +113,7 @@ export function BannerContainer({
   const activeIndexRef = React.useRef(0);
   const containerVisibleRef = React.useRef(false);
   const [failedMediaIds, setFailedMediaIds] = React.useState<Set<number | string>>(new Set());
+  const [readyHeroMedia, setReadyHeroMedia] = React.useState<string | null>(null);
 
   const createEventId = React.useCallback(() => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
@@ -133,19 +140,21 @@ export function BannerContainer({
 
   const handleMediaLoad = React.useCallback(
     (banner: BannerData) => {
+      if (heroBackground) setReadyHeroMedia(`${banner.id}:${banner.image_url}:${banner.image_mobile_url}`);
       track('banner_media_ready', {
         banner_id: Number(banner.id),
         banner_position: position || banner.position || 'unknown',
       });
     },
-    [position]
+    [position, heroBackground]
   );
 
   // Filtra banners não renderizáveis na camada pública
   const displayBanners = React.useMemo(() => {
     if (!Array.isArray(banners)) return [];
     return banners.filter((b) => {
-      if (failedMediaIds.has(b.id) && b.creative_mode !== 'photo_with_html') {
+      if (heroBackground && (b.creative_mode !== 'photo_with_html' || !b.image_url?.trim())) return false;
+      if (failedMediaIds.has(b.id) && (heroBackground || b.creative_mode !== 'photo_with_html')) {
         return false;
       }
       if (b.creative_mode === 'photo_with_html') {
@@ -153,7 +162,9 @@ export function BannerContainer({
       }
       return Boolean(b.image_url && b.image_url.trim().length > 0);
     });
-  }, [banners, failedMediaIds]);
+  }, [banners, failedMediaIds, heroBackground]);
+  const heroBanner = heroBackground ? displayBanners[0] : undefined;
+  const heroReady = Boolean(heroBanner && readyHeroMedia === `${heroBanner.id}:${heroBanner.image_url}:${heroBanner.image_mobile_url}`);
 
   const trackBannerView = React.useCallback(
     (banner: BannerData) => {
@@ -182,7 +193,7 @@ export function BannerContainer({
         metadata: {
           title: banner.title,
           position: position || banner.position,
-          link: banner.link_url || banner.link || null,
+          link: banner.cta_href || banner.link_url || banner.link || null,
           page,
           sponsored: Boolean(banner.sponsored),
           audience_key: getBannerAudienceKey(),
@@ -211,13 +222,13 @@ export function BannerContainer({
   );
 
   const trackBannerClick = React.useCallback(
-    (banner: BannerData) => {
+    (banner: BannerData, sharedClickId?: string) => {
       const bannerId = Number(banner.id);
       if (!Number.isFinite(bannerId)) return;
 
-      const destinationUrl = banner.link_url || banner.link || null;
+      const destinationUrl = banner.cta_href || banner.link_url || banner.link || null;
       const placement = position || banner.position || 'unknown';
-      const clickInstanceId = createEventId();
+      const clickInstanceId = sharedClickId || createEventId();
 
       void analyticsApi.trackBannerEvent({
         banner_id: bannerId,
@@ -259,7 +270,7 @@ export function BannerContainer({
 
   React.useEffect(() => {
     const node = containerRef.current;
-    if (!node || displayBanners.length === 0) return;
+    if (!node || displayBanners.length === 0 || (heroBackground && !heroReady)) return;
 
     if (typeof IntersectionObserver === 'undefined') {
       containerVisibleRef.current = true;
@@ -294,10 +305,47 @@ export function BannerContainer({
       observer.disconnect();
       if (viewTimer) clearTimeout(viewTimer);
     };
-  }, [displayBanners, trackActiveBannerView]);
+  }, [displayBanners, trackActiveBannerView, heroBackground, heroReady]);
 
   if (displayBanners.length === 0) {
     return null;
+  }
+
+  if (heroBanner && heroBanner.image_url) {
+    return (
+      <div ref={containerRef} data-testid="products-hero-campaign" className="absolute inset-0 pointer-events-none">
+        <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+          <BannerMedia key={`${heroBanner.id}:${heroBanner.image_url}:${heroBanner.image_mobile_url}`}
+            src={heroBanner.image_url} mobileSrc={heroBanner.image_mobile_url} alt=""
+            sizes="100vw" fit="cover" priority={priority}
+            className="absolute inset-0"
+            onMediaLoad={() => handleMediaLoad(heroBanner)}
+            onMediaError={() => handleMediaError(heroBanner)}
+          />
+          <div className="absolute inset-0 bg-[#0A1E3F]/80" />
+        </div>
+        {heroReady && (
+          <div className="absolute right-[12px] top-[10px] z-20 flex max-w-[128px] flex-col items-end gap-[2px] sm:right-6 sm:max-w-[176px]">
+            {heroBanner.cta_enabled !== false && (heroBanner.link_url || heroBanner.link || heroBanner.cta_href) ? (
+              <Link href={`/api/v1/banner_clicks/${heroBanner.id}`} target="_blank" prefetch={false}
+                rel="sponsored nofollow noopener noreferrer"
+                className="pointer-events-auto inline-flex min-h-[44px] flex-col items-end justify-center gap-[2px] rounded-md bg-black/30 px-2 text-[11px] font-semibold text-white underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                aria-label={`${copy.campaignAction}: ${heroBanner.title}`}
+                onClick={event => {
+                  const clickId = createEventId();
+                  const params = new URLSearchParams({ click_instance_id: clickId });
+                  if (heroBanner.delivery_id) params.set('delivery_id', heroBanner.delivery_id);
+                  event.currentTarget.setAttribute('href', `/api/v1/banner_clicks/${heroBanner.id}?${params}`);
+                  trackBannerClick(heroBanner, clickId);
+                }}>
+                {heroBanner.sponsored && <SponsoredBadge inline label={copy.sponsored} />}
+                {copy.campaignAction}
+              </Link>
+            ) : heroBanner.sponsored ? <SponsoredBadge inline label={copy.sponsored} /> : null}
+          </div>
+        )}
+      </div>
+    );
   }
 
   // Disclosure belongs to the media-aware renderer. On media failure the
@@ -305,11 +353,11 @@ export function BannerContainer({
   const withDisclosure = (creative: React.ReactNode) => {
     if (!showDisclosure) return creative;
     return (
-      <section aria-label="Publicidade" className={cn('space-y-2.5', className)}>
+      <section aria-label={copy.advertising} className={cn('space-y-2.5', className)}>
         <div className="flex items-center justify-between px-0.5 text-[10px] font-semibold tracking-wide">
-          <span className="uppercase text-[#475569]">Publicidade</span>
+          <span className="uppercase text-[#475569]">{copy.advertising}</span>
           <span className="text-[#64748b]">
-            {displayBanners.some((banner) => banner.sponsored) ? 'Patrocinado' : 'Institucional'}
+            {displayBanners.some((banner) => banner.sponsored) ? copy.sponsored : copy.institutional}
           </span>
         </div>
         {creative}
@@ -418,7 +466,7 @@ export function BannerContainer({
           onMediaError={() => handleMediaError(banner)}
           onMediaLoad={() => handleMediaLoad(banner)}
         />
-        {banner.sponsored && !isCompaniesTop && <SponsoredBadge />}
+        {banner.sponsored && !isCompaniesTop && !(position === 'products_hero' && showDisclosure) && <SponsoredBadge />}
       </>
     );
 
@@ -468,7 +516,7 @@ export function BannerContainer({
               className="block w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               aria-label={
                 banner.sponsored
-                  ? `Patrocinado: ${banner.alt_text?.trim() || banner.title || 'Abrir anúncio'}`
+                  ? `${copy.sponsored}: ${banner.alt_text?.trim() || banner.title || 'Abrir anúncio'}`
                   : banner.alt_text?.trim() || banner.title || 'Abrir anúncio'
               }
               onClick={() => trackBannerClick(banner)}
