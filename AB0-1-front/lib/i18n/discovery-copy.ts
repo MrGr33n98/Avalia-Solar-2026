@@ -109,7 +109,7 @@ export const DISCOVERY_COPY = {
   }
 } satisfies Record<Locale, Record<"eyebrow" | "title" | "description" | "placeholder" | "searchLabel" | "clear" | "search" | "availableOne" | "availableMany" | "selectedCategory" | "technologies" | "technologyFilters" | "bifacial" | "countUnknown" | "sponsored" | "advertising" | "institutional" | "campaignAction" | "partialContent", string>>;
 
-export function discoveryCopy(locale: Locale) { return DISCOVERY_COPY[locale]; }
+export function discoveryCopy(locale: Locale) { return DISCOVERY_COPY[locale] ?? DISCOVERY_COPY['pt-BR']; }
 
 export function discoveryCount(locale: Locale, count: number) {
   const copy = discoveryCopy(locale);
