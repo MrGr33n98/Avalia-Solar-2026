@@ -16,13 +16,13 @@
 | 2 | Tipos/unidades/precisão | concluída (`spec_validation.json`); achado: 8.375 potências são faixa de família |
 | 3 | Equivalência Python × Rails | concluída (valores + digest de templates) |
 | 4 | Integração dump/reconciliation/spec_validation/datasheets | concluída (`catalog_pipeline.build_plan`) |
-| 5 | 15 artefatos | concluída no código; falta execução final com PDFs |
-| 6 | 7 comandos CLI | em andamento |
-| 7 | Execução integral 11.902 | smoke OK (52 s sem PDFs) |
+| 5 | 15 artefatos | concluída — `documents/catalog-plan-v1-1-20261210-prod/` |
+| 6 | 7 comandos CLI | concluída (validate, preview, dry-run, apply, status, audit, rollback + approve/resume) |
+| 7 | Execução integral 11.902 | concluída — plano prod `09c1ad1b…` (52 s sem PDFs, 243 s com PDFs) |
 | 8 | Pareto 1.342 entidades | concluída (`entity_pareto.*`) |
-| 9 | Inventário de datasheets | pendente execução com `--pdfs-dir` |
-| 10 | Plano imutável não autorizado | pendente execução final |
+| 9 | Inventário de datasheets | concluída — 5.359 válidos, 13 rejeitados, 14 órfãos |
+| 10 | Plano imutável não autorizado | concluída — 0 elegíveis (sem decisões), `import_authorized=false` |
 | 11 | Ledger Rails + idempotência + resume + rollback | concluída, commit 8d94def58, RSpec 87/87 |
-| 12 | E2E + piloto local | pendente |
-| 13 | Docs, commits, PR, CI | pendente |
+| 12 | E2E + piloto local | concluída — `avalia_catalog_pilot`, ver RELATORIO.md §3 |
+| 13 | Docs, commits, PR, CI | docs ok (ADR/RUNBOOK/RELATORIO); PR/CI em andamento |
 | 14 | Piloto staging 20 produtos | bloqueado — exige aprovação humana dos gates |
