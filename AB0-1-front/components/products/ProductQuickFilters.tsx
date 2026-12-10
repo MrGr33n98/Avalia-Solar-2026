@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProductSpecFilterValue } from '@/hooks/useProducts';
@@ -97,6 +99,8 @@ export function ProductQuickFilters({
   activeSpecs,
   onToggleSpecFilter,
 }: ProductQuickFiltersProps) {
+  const { locale } = useLocale();
+  const copy = discoveryCopy(locale);
   return (
     <div
       data-testid="product-quick-filters"
@@ -105,12 +109,12 @@ export function ProductQuickFilters({
       <div className="mx-auto flex w-full max-w-[1440px] items-center gap-2 overflow-x-auto px-3 py-2 sm:px-6">
         <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           <Sparkles className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-          Tecnologias
+          {copy.technologies}
         </span>
         <div
           className="flex shrink-0 items-center gap-1.5"
           role="group"
-          aria-label="Filtros rápidos de tecnologia"
+          aria-label={copy.technologyFilters}
         >
           {SOLAR_TECH_QUICK_FILTERS.map((filter) => {
             const isActive = isQuickFilterActive(activeSpecs, filter);
@@ -127,7 +131,7 @@ export function ProductQuickFilters({
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-950'
                 )}
               >
-                {filter.label}
+                {filter.key === 'bifacial' ? copy.bifacial : filter.label}
               </button>
             );
           })}
