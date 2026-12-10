@@ -775,6 +775,8 @@ def register_solar_panel_ingestion_module(
     ) -> None:
         """[R2] Plan/Apply controlado para inserir produtos técnicos em draft via validações Rails (nunca publica automaticamente)."""
         def _run() -> dict[str, Any]:
+            if not dry_run:
+                raise click.ClickException("Escrita bloqueada: ingestão ainda não está validada")
             with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
                 rows = list(csv.DictReader(f))[offset : offset + limit]
             normalized = [normalize_panel_row(r) for r in rows]
@@ -850,6 +852,8 @@ puts JSON.generate({{ created_ids: created_ids, skipped_skus: skipped_skus, erro
     def rollback_cmd(ctx: Any, checkpoint: Path, reason: str, dry_run: bool) -> None:
         """[R2] Arquiva/remove com segurança apenas os rascunhos criados pelo checkpoint informado."""
         def _run() -> dict[str, Any]:
+            if not dry_run:
+                raise click.ClickException("Rollback bloqueado: ledger ainda não está validado")
             ckpt = json.loads(checkpoint.read_text(encoding="utf-8"))
             ids = [int(i) for i in ckpt.get("created_ids", [])]
             if dry_run or not ids:
