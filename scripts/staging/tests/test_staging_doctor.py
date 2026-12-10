@@ -8,6 +8,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import staging_doctor as doctor  # noqa: E402
 
+# Valores fictícios de baixa entropia (não são segredos).
+STAGING_FAKE = 's' * 24
+PRODUCTION_FAKE = 'p' * 24
+
 BASE = {
     'name': 'avalia-solar-staging',
     'services': {
@@ -17,7 +21,7 @@ BASE = {
             'DEPLOY_ENVIRONMENT': 'staging', 'DATABASE_URL': 'postgresql://u:p@db:5432/avalia_solar_staging',
             'REDIS_URL': 'redis://redis:6379/1', 'ACTIVE_STORAGE_SERVICE': 'local',
             'SAFE_EMAIL_DOMAINS': 'avaliasolar.test', 'STRIPE_SECRET_KEY': 'sk_test_x',
-            'JWT_SECRET_KEY': 'segredo-proprio-de-staging'},
+            'JWT_SECRET_KEY': STAGING_FAKE},
             'ports': [{'host_ip': '127.0.0.1', 'published': '3201', 'target': 3001}]},
         'worker': {'environment': {
             'DEPLOY_ENVIRONMENT': 'staging', 'DATABASE_URL': 'postgresql://u:p@db:5432/avalia_solar_staging',
@@ -36,7 +40,7 @@ def failed(report):
 
 
 def test_aprova_compose_isolado():
-    report = doctor.diagnose(copy.deepcopy(BASE), {'JWT_SECRET_KEY': 'segredo-de-producao-123'})
+    report = doctor.diagnose(copy.deepcopy(BASE), {'JWT_SECRET_KEY': PRODUCTION_FAKE})
     assert failed(report) == set()
     assert report['ok'] is True
 
@@ -60,7 +64,7 @@ def test_reprova_reuso_da_stack_de_producao():
 
 
 def test_detecta_segredo_de_producao_sem_imprimir_valor(tmp_path):
-    secret = 'segredo-proprio-de-staging'
+    secret = STAGING_FAKE
     report = doctor.diagnose(copy.deepcopy(BASE), {'SECRET_KEY_BASE': secret})
     assert 'no_production_secrets' in failed(report)
     assert secret not in json.dumps(report)
