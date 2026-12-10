@@ -165,7 +165,7 @@ module Mcp
         price: product.price&.to_f,
         image_url: product.image_url,
         company: product.company && { id: product.company.id, name: product.company.name, slug: product.company.slug },
-        url: "/products/#{product.id}"
+        url: ::Seo::ProductPath.path(product.id, product.name)
       }
     end
   end
