@@ -1,0 +1,682 @@
+{
+ "schema_version": "1.0",
+ "description": "Casos compartilhados: Python validate_value (status compatible) deve aceitar exatamente o que ProductSpecification#assign_typed_value + validações aceitam.",
+ "cases": [
+  {
+   "name": "inteiro nativo",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 450,
+   "accepted": true
+  },
+  {
+   "name": "inteiro texto",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "450",
+   "accepted": true
+  },
+  {
+   "name": "inteiro com .0",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 450.0,
+   "accepted": true
+  },
+  {
+   "name": "inteiro fracionário",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 450.5,
+   "accepted": false
+  },
+  {
+   "name": "inteiro texto fracionário",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "450.5",
+   "accepted": false
+  },
+  {
+   "name": "inteiro vazio opcional",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "",
+   "accepted": true
+  },
+  {
+   "name": "inteiro nulo opcional",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": null,
+   "accepted": true
+  },
+  {
+   "name": "vírgula decimal",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "1,5",
+   "accepted": false
+  },
+  {
+   "name": "booleano em inteiro",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": true,
+   "accepted": false
+  },
+  {
+   "name": "texto não numérico",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "abc",
+   "accepted": false
+  },
+  {
+   "name": "obrigatório nulo",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": true
+   },
+   "value": null,
+   "accepted": false
+  },
+  {
+   "name": "obrigatório vazio",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": true
+   },
+   "value": "",
+   "accepted": false
+  },
+  {
+   "name": "obrigatório espaços",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": true
+   },
+   "value": "  ",
+   "accepted": false
+  },
+  {
+   "name": "obrigatório zero",
+   "template": {
+    "value_type": "integer",
+    "unit": "Wp",
+    "enum_values": null,
+    "required": true
+   },
+   "value": 0,
+   "accepted": true
+  },
+  {
+   "name": "decimal texto",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "23.18",
+   "accepted": true
+  },
+  {
+   "name": "decimal nativo",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 23.18,
+   "accepted": true
+  },
+  {
+   "name": "sete casas",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "1.1234567",
+   "accepted": false
+  },
+  {
+   "name": "seis casas",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "1.123456",
+   "accepted": true
+  },
+  {
+   "name": "float notação científica pequena",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 1e-05,
+   "accepted": true
+  },
+  {
+   "name": "float acima do limite",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 1e+20,
+   "accepted": false
+  },
+  {
+   "name": "texto notação científica",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "1e5",
+   "accepted": false
+  },
+  {
+   "name": "negativo",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "-0.29",
+   "accepted": true
+  },
+  {
+   "name": "espaços ao redor",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": " 22.5 ",
+   "accepted": true
+  },
+  {
+   "name": "logo abaixo do limite",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "99999999999999.5",
+   "accepted": true
+  },
+  {
+   "name": "no limite",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "100000000000000",
+   "accepted": false
+  },
+  {
+   "name": "zero decimal",
+   "template": {
+    "value_type": "decimal",
+    "unit": "%",
+    "enum_values": null,
+    "required": false
+   },
+   "value": 0,
+   "accepted": true
+  },
+  {
+   "name": "true",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": true,
+   "accepted": true
+  },
+  {
+   "name": "false",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": false,
+   "accepted": true
+  },
+  {
+   "name": "texto true",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": "true",
+   "accepted": true
+  },
+  {
+   "name": "texto FALSE",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": " FALSE ",
+   "accepted": true
+  },
+  {
+   "name": "zero em booleano",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": 0,
+   "accepted": false
+  },
+  {
+   "name": "yes",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": "yes",
+   "accepted": false
+  },
+  {
+   "name": "nulo booleano",
+   "template": {
+    "value_type": "boolean",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": null,
+   "accepted": true
+  },
+  {
+   "name": "enum válido",
+   "template": {
+    "value_type": "enum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": "topcon",
+   "accepted": true
+  },
+  {
+   "name": "enum fora",
+   "template": {
+    "value_type": "enum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": "unknown",
+   "accepted": false
+  },
+  {
+   "name": "enum vazio opcional",
+   "template": {
+    "value_type": "enum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": "",
+   "accepted": true
+  },
+  {
+   "name": "enum numérico",
+   "template": {
+    "value_type": "enum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": 1,
+   "accepted": false
+  },
+  {
+   "name": "enum obrigatório vazio",
+   "template": {
+    "value_type": "enum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": true
+   },
+   "value": "",
+   "accepted": false
+  },
+  {
+   "name": "multienum válido",
+   "template": {
+    "value_type": "multienum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": [
+    "topcon",
+    "hjt"
+   ],
+   "accepted": true
+  },
+  {
+   "name": "multienum duplicado",
+   "template": {
+    "value_type": "multienum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": [
+    "topcon",
+    "topcon"
+   ],
+   "accepted": false
+  },
+  {
+   "name": "multienum vazio",
+   "template": {
+    "value_type": "multienum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": [],
+   "accepted": false
+  },
+  {
+   "name": "multienum escalar",
+   "template": {
+    "value_type": "multienum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": "topcon",
+   "accepted": false
+  },
+  {
+   "name": "multienum fora",
+   "template": {
+    "value_type": "multienum",
+    "unit": null,
+    "enum_values": [
+     "topcon",
+     "hjt"
+    ],
+    "required": false
+   },
+   "value": [
+    "x"
+   ],
+   "accepted": false
+  },
+  {
+   "name": "range válido",
+   "template": {
+    "value_type": "range",
+    "unit": "°C",
+    "enum_values": null,
+    "required": false
+   },
+   "value": {
+    "min": "-40",
+    "max": "85"
+   },
+   "accepted": true
+  },
+  {
+   "name": "range invertido",
+   "template": {
+    "value_type": "range",
+    "unit": "°C",
+    "enum_values": null,
+    "required": false
+   },
+   "value": {
+    "min": 500,
+    "max": 400
+   },
+   "accepted": false
+  },
+  {
+   "name": "range incompleto",
+   "template": {
+    "value_type": "range",
+    "unit": "°C",
+    "enum_values": null,
+    "required": false
+   },
+   "value": {
+    "min": 1
+   },
+   "accepted": false
+  },
+  {
+   "name": "range com nulo",
+   "template": {
+    "value_type": "range",
+    "unit": "°C",
+    "enum_values": null,
+    "required": false
+   },
+   "value": {
+    "min": null,
+    "max": 2
+   },
+   "accepted": false
+  },
+  {
+   "name": "range texto",
+   "template": {
+    "value_type": "range",
+    "unit": "°C",
+    "enum_values": null,
+    "required": false
+   },
+   "value": "400-500",
+   "accepted": false
+  },
+  {
+   "name": "range chave extra",
+   "template": {
+    "value_type": "range",
+    "unit": "°C",
+    "enum_values": null,
+    "required": false
+   },
+   "value": {
+    "min": 1,
+    "max": 2,
+    "step": 1
+   },
+   "accepted": false
+  },
+  {
+   "name": "texto unicode",
+   "template": {
+    "value_type": "string",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": "módulo",
+   "accepted": true
+  },
+  {
+   "name": "texto 256 bytes",
+   "template": {
+    "value_type": "string",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "accepted": false
+  },
+  {
+   "name": "texto 255 bytes",
+   "template": {
+    "value_type": "string",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "accepted": true
+  },
+  {
+   "name": "número em texto",
+   "template": {
+    "value_type": "string",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": 5,
+   "accepted": false
+  },
+  {
+   "name": "texto vazio",
+   "template": {
+    "value_type": "string",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": "",
+   "accepted": true
+  },
+  {
+   "name": "json objeto",
+   "template": {
+    "value_type": "json",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": {
+    "a": false
+   },
+   "accepted": true
+  },
+  {
+   "name": "json marcos garantia",
+   "template": {
+    "value_type": "json",
+    "unit": null,
+    "enum_values": null,
+    "required": false
+   },
+   "value": [
+    {
+     "years": 12,
+     "min_output_pct": 90.0
+    }
+   ],
+   "accepted": true
+  }
+ ]
+}
