@@ -642,228 +642,185 @@ def _render_human(data: dict[str, Any], skin: Any) -> None:
     click.echo(json.dumps(data, indent=2, ensure_ascii=False))
 
 
+COMMERCIAL_POLICY = {"status": "draft", "price": None, "price_mode": "hidden", "featured": False}
+
+
 def register_solar_panel_ingestion_module(
     *,
     root_products_group: click.Group,
     pass_ctx: Callable[..., Any],
     execute_command: Callable[..., None],
 ) -> None:
-    """Registers `avalia catalog solar-panels ...` commands (W2)."""
+    """Registra `avalia products solar-panels ...`; escrita somente via Gateway Rails e plano aprovado."""
+    from cli_anything.avalia.modules import catalog_pipeline as pipeline
+    from cli_anything.avalia.modules.catalog_gateway import call_gateway
+    from cli_anything.avalia.utils.avalia_backend import AvaliaValidationError, validate_reason
 
     @root_products_group.group("solar-panels")
     def solar_panels_group() -> None:
-        """Ingestão técnica de painéis solares (W1-W16): validate, preview, dry-run, apply, status, rollback, audit."""
+        """Ingestão técnica de painéis solares V1.1: validate, preview, dry-run, approve, apply, resume, status, audit, rollback."""
 
     @solar_panels_group.command("validate")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--pdfs-dir", type=click.Path(path_type=Path), default=None)
-    @click.option("--provenance-csv", type=click.Path(path_type=Path), default=None)
+    @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--provenance-csv", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None)
     @pass_ctx
-    def validate_cmd(ctx: Any, csv_path: Path, pdfs_dir: Optional[Path], provenance_csv: Optional[Path]) -> None:
-        """[R0] Valida estrutura, colunas, unicidade de IDs e regras técnicas do dataset CSV."""
+    def validate_cmd(ctx: Any, csv_path: Path, provenance_csv: Optional[Path]) -> None:
+        """[R0] Valida o CSV inteiro: colunas, IDs únicos e correspondência com a proveniência."""
         def _run() -> dict[str, Any]:
-            res = run_solar_panel_dry_run(csv_path, pdfs_dir=pdfs_dir, provenance_csv=provenance_csv)
-            return {
-                "status": "ok" if not res["dataset"]["missing_expected_columns"] else "error",
-                "dataset": res["dataset"],
-                "eligibility": res["eligibility"],
-                "visual_engine_distribution": res["visual_engine_distribution"],
-                "datasheets": res["datasheets"],
-            }
+            result = pipeline.validate_source(csv_path, provenance_csv)
+            if not result["valid"]:
+                raise AvaliaValidationError("Fonte inválida: " + json.dumps(result["errors"], ensure_ascii=False))
+            return {"status": "valid", **result}
         execute_command(ctx, "products solar-panels validate", "R0", _run, _render_human)
 
     @solar_panels_group.command("preview")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--pdfs-dir", type=click.Path(path_type=Path), default=None)
-    @click.option("--limit", type=int, default=5, show_default=True)
+    @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--limit", type=int, default=5, show_default=True, help="Entre 1 e 50.")
     @pass_ctx
-    def preview_cmd(ctx: Any, csv_path: Path, pdfs_dir: Optional[Path], limit: int) -> None:
-        """[R0] Exibe prévia normalizada dos primeiros N registros com template visual e SEO."""
+    def preview_cmd(ctx: Any, csv_path: Path, limit: int) -> None:
+        """[R0] Amostra determinística (menores IDs) com a mesma normalização do plano."""
         def _run() -> dict[str, Any]:
-            res = run_solar_panel_dry_run(csv_path, pdfs_dir=pdfs_dir)
-            return {
-                "total_rows": res["dataset"]["total_rows"],
-                "commercial_policy": res["commercial_policy"],
-                "preview": res["sample_payloads"][: max(1, min(limit, 50))],
-            }
+            try:
+                rows = pipeline.preview(csv_path, limit)
+            except ValueError as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+            return {"limit": limit, "commercial_policy": COMMERCIAL_POLICY, "preview": rows}
         execute_command(ctx, "products solar-panels preview", "R0", _run, _render_human)
 
     @solar_panels_group.command("dry-run")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--pdfs-dir", type=click.Path(path_type=Path), default=None)
-    @click.option("--provenance-csv", type=click.Path(path_type=Path), default=None)
-    @click.option("--report-dir", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1"))
-    @click.option("--reconcile-db/--no-reconcile-db", default=False, help="Consulta read-only em brands/companies do ambiente ativo.")
+    @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--provenance-csv", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--full-source", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="Dataset completo com Potencia/Eficiencia brutas; sem ele todas as linhas ficam bloqueadas.")
+    @click.option("--templates", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="spec_templates.jsonl do snapshot do ambiente-alvo ou contrato de seeds (JSON).")
+    @click.option("--snapshot-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--seed-contract", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None)
+    @click.option("--pdfs-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--decisions", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="Decisões curadas de marca/categoria (revisor + evidência). Sem elas nada é elegível.")
+    @click.option("--target-environment", default="local", show_default=True)
+    @click.option("--report-dir", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git) para o plano e os 15 artefatos.")
     @pass_ctx
-    def dry_run_cmd(
-        ctx: Any,
-        csv_path: Path,
-        pdfs_dir: Optional[Path],
-        provenance_csv: Optional[Path],
-        report_dir: Path,
-        reconcile_db: bool,
-    ) -> None:
-        """[R0] Executa dry-run completo dos 11.902 painéis e gera relatórios auditáveis (sem escrita no banco)."""
+    def dry_run_cmd(ctx: Any, csv_path: Path, provenance_csv: Path, full_source: Optional[Path], templates: Path,
+                    snapshot_dir: Optional[Path], seed_contract: Optional[Path], pdfs_dir: Optional[Path],
+                    decisions: Optional[Path], target_environment: str, report_dir: Path) -> None:
+        """[R0] Gera o plano imutável (não autorizado) e os 15 artefatos, sem escrita no banco."""
         def _run() -> dict[str, Any]:
-            brands: list[dict[str, Any]] = []
-            companies: list[dict[str, Any]] = []
-            if reconcile_db:
-                sql = (
-                    "SELECT json_build_object("
-                    "'brands', COALESCE((SELECT json_agg(json_build_object('id', id, 'name', name, 'slug', slug)) FROM brands), '[]'::json),"
-                    "'companies', COALESCE((SELECT json_agg(json_build_object('id', id, 'name', name, 'slug', slug, 'status', status)) FROM companies), '[]'::json)"
-                    ");"
-                )
-                parsed = ctx.backend.run_sql_json(sql) or {}
-                if isinstance(parsed, dict):
-                    brands = parsed.get("brands") or []
-                    companies = parsed.get("companies") or []
-            res = run_solar_panel_dry_run(
-                csv_path,
-                pdfs_dir=pdfs_dir,
-                provenance_csv=provenance_csv,
-                existing_brands=brands,
-                existing_companies=companies,
-                report_dir=report_dir,
-            )
-            res["report_dir"] = str(report_dir)
-            res.pop("sample_payloads", None)
-            return res
+            try:
+                result = pipeline.build_plan(dataset=csv_path, provenance=provenance_csv, templates=templates,
+                                             output=report_dir, snapshot_dir=snapshot_dir, seed_contract=seed_contract,
+                                             pdfs_dir=pdfs_dir, decisions=decisions, full_source=full_source,
+                                             target_environment=target_environment)
+            except (ValueError, FileExistsError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+            return {"status": "planned", "import_authorized": False, **result}
         execute_command(ctx, "products solar-panels dry-run", "R0", _run, _render_human)
 
-    @solar_panels_group.command("status")
-    @click.option("--checkpoint", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1/checkpoint.json"))
+    def _load_plan_or_fail(plan_dir: Path) -> dict[str, Any]:
+        try:
+            return pipeline.load_plan(plan_dir)
+        except (ValueError, OSError, KeyError) as exc:
+            raise AvaliaValidationError(str(exc)) from exc
+
+    def _gateway(ctx: Any, request: dict[str, Any]) -> dict[str, Any]:
+        result = call_gateway(ctx.env, request)
+        if not result.get("ok"):
+            error = (result.get("errors") or [{}])[0]
+            raise AvaliaValidationError(f"{error.get('code')}: {error.get('message')}")
+        return result
+
+    @solar_panels_group.command("approve")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--actor-email", required=True, help="AdminUser que aprova (explícito; nunca automático).")
+    @click.option("--reason", required=True)
     @pass_ctx
-    def status_cmd(ctx: Any, checkpoint: Path) -> None:
-        """[R0] Exibe estado do checkpoint de ingestão em massa."""
+    def approve_cmd(ctx: Any, plan_dir: Path, actor_email: str, reason: str) -> None:
+        """[R2] Registra no ledger a aprovação do digest do plano para o ambiente atual."""
         def _run() -> dict[str, Any]:
-            if not checkpoint.is_file():
-                return {"status": "not_started", "checkpoint": str(checkpoint)}
-            return json.loads(checkpoint.read_text(encoding="utf-8"))
+            plan = _load_plan_or_fail(plan_dir)
+            return _gateway(ctx, {"action": "approve", "actor_email": actor_email, "reason": validate_reason(reason),
+                                  "plan_text": plan["plan_text"], "plan_sha256": plan["plan_sha256"]})
+        execute_command(ctx, "products solar-panels approve", "R2", _run, _render_human)
+
+    def _apply(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str,
+               limit: int, dry_run: bool) -> dict[str, Any]:
+        if not 1 <= limit <= 100:
+            raise AvaliaValidationError("--limit deve estar entre 1 e 100")
+        plan = _load_plan_or_fail(plan_dir)
+        eligible = [e["source_id"] for e in plan["header"]["items"] if e["state"] == "eligible"]
+        if dry_run:
+            return {"mode": "dry_run", "plan_sha256": plan["plan_sha256"], "eligible": len(eligible),
+                    "batches": [eligible[i:i + limit] for i in range(0, min(len(eligible), limit * 5), limit)],
+                    "commercial_policy": COMMERCIAL_POLICY}
+        if not run_id or not actor_email:
+            raise AvaliaValidationError("--apply exige --run-id de execução aprovada e --actor-email")
+        reason = validate_reason(reason)
+        status = _gateway(ctx, {"action": "status", "run_id": run_id})
+        if status.get("plan_sha256") != plan["plan_sha256"]:
+            raise AvaliaValidationError("PLAN_STALE: plano local difere do aprovado na execução")
+        selected = status.get("processable_source_ids", [])[:limit]
+        payloads = {sid: plan["payloads"][sid] for sid in selected}
+        result = _gateway(ctx, {"action": "apply", "run_id": run_id, "actor_email": actor_email, "reason": reason,
+                                "limit": limit, "payloads": payloads})
+        return {"mode": "apply", **result}
+
+    for command_name, help_text in (("apply", "[R2] Aplica um lote do plano aprovado via serviço Rails (default dry-run)."),
+                                    ("resume", "[R2] Retoma itens pendentes/transitórios da execução (default dry-run).")):
+        @solar_panels_group.command(command_name, help=help_text)
+        @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+        @click.option("--run-id", default=None)
+        @click.option("--actor-email", default=None, help="AdminUser que aplica (diferente de quem aprovou).")
+        @click.option("--reason", required=True)
+        @click.option("--limit", type=int, default=20, show_default=True, help="Entre 1 e 100.")
+        @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
+        @pass_ctx
+        def _cmd(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str, limit: int,
+                 dry_run: bool, _name: str = command_name) -> None:
+            execute_command(ctx, f"products solar-panels {_name}", "R2",
+                            lambda: _apply(ctx, plan_dir, run_id, actor_email, reason, limit, dry_run),
+                            _render_human, dry_run=dry_run)
+
+    @solar_panels_group.command("status")
+    @click.option("--run-id", default=None)
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @pass_ctx
+    def status_cmd(ctx: Any, run_id: Optional[str], plan_dir: Optional[Path]) -> None:
+        """[R0] Estado real do ledger (--run-id) ou contagens do plano local (--plan)."""
+        def _run() -> dict[str, Any]:
+            if run_id:
+                return _gateway(ctx, {"action": "status", "run_id": run_id})
+            if plan_dir:
+                plan = _load_plan_or_fail(plan_dir)
+                return {"source": "plan", "plan_sha256": plan["plan_sha256"], "counts": plan["header"]["counts"]}
+            raise AvaliaValidationError("Informe --run-id ou --plan")
         execute_command(ctx, "products solar-panels status", "R0", _run, _render_human)
 
     @solar_panels_group.command("audit")
-    @click.option("--report-dir", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1"))
+    @click.option("--run-id", default=None)
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
     @pass_ctx
-    def audit_cmd(ctx: Any, report_dir: Path) -> None:
-        """[R0] Lê o último relatório de dry-run e trilha de auditoria."""
+    def audit_cmd(ctx: Any, run_id: Optional[str], plan_dir: Optional[Path]) -> None:
+        """[R0] Eventos e itens do ledger (--run-id) ou relatório de qualidade do plano (--plan)."""
         def _run() -> dict[str, Any]:
-            summary_path = report_dir / "dry_run_summary.json"
-            if not summary_path.is_file():
-                return {"status": "no_report_found", "report_dir": str(report_dir)}
-            data = json.loads(summary_path.read_text(encoding="utf-8"))
-            data.pop("sample_payloads", None)
-            return data
+            if run_id:
+                return _gateway(ctx, {"action": "audit", "run_id": run_id})
+            if plan_dir:
+                _load_plan_or_fail(plan_dir)
+                return json.loads((plan_dir / "quality_report.json").read_text(encoding="utf-8"))
+            raise AvaliaValidationError("Informe --run-id ou --plan")
         execute_command(ctx, "products solar-panels audit", "R0", _run, _render_human)
 
-    @solar_panels_group.command("apply")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--reason", required=True, help="Motivo auditado da operação (obrigatório em Plan/Apply).")
-    @click.option("--limit", type=int, default=20, show_default=True, help="Limite de registros por lote piloto.")
-    @click.option("--offset", type=int, default=0, show_default=True)
-    @click.option("--checkpoint", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1/checkpoint.json"))
-    @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
-    @pass_ctx
-    def apply_cmd(
-        ctx: Any,
-        csv_path: Path,
-        reason: str,
-        limit: int,
-        offset: int,
-        checkpoint: Path,
-        dry_run: bool,
-    ) -> None:
-        """[R2] Plan/Apply controlado para inserir produtos técnicos em draft via validações Rails (nunca publica automaticamente)."""
-        def _run() -> dict[str, Any]:
-            if not dry_run:
-                raise click.ClickException("Escrita bloqueada: ingestão ainda não está validada")
-            with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
-                rows = list(csv.DictReader(f))[offset : offset + limit]
-            normalized = [normalize_panel_row(r) for r in rows]
-            eligible = [n for n in normalized if n["eligible_for_draft_import"]]
-            plan = {
-                "mode": "dry_run" if dry_run else "apply",
-                "reason": reason,
-                "offset": offset,
-                "limit": limit,
-                "eligible_in_slice": len(eligible),
-                "quarantined_in_slice": len(normalized) - len(eligible),
-                "commercial_policy": {"status": "draft", "price": None, "price_mode": "hidden", "featured": False},
-            }
-            if dry_run:
-                return plan
-
-            # Write via Rails ActiveRecord models (respects validations, Pundit/policies & callbacks)
-            payload_json = json.dumps(eligible, ensure_ascii=False)
-            ruby_script = f"""
-require 'json'
-rows = JSON.parse({json.dumps(payload_json)})
-panel_cat = Category.find_by(seo_url: 'paineis-solares') || Category.find_by('LOWER(name) LIKE ?', '%pain%')
-created_ids = []
-skipped_skus = []
-errors = []
-
-rows.each do |item|
-  if Product.exists?(sku: item['sku'])
-    skipped_skus << item['sku']
-    next
-  end
-  product = Product.new(
-    name: item['name'],
-    sku: item['sku'],
-    status: 'draft',
-    price: nil,
-    price_mode: 'hidden',
-    featured: false,
-    seo_title: item.dig('seo', 'seo_title'),
-    seo_description: item.dig('seo', 'seo_description')
-  )
-  product.categories << panel_cat if panel_cat
-  if product.save
-    created_ids << product.id
-  else
-    errors << {{ sku: item['sku'], errors: product.errors.full_messages }}
-  end
-end
-puts JSON.generate({{ created_ids: created_ids, skipped_skus: skipped_skus, errors: errors }})
-"""
-            output = ctx.backend.rails_runner(ruby_script)
-            result = json.loads(output.strip().splitlines()[-1])
-            checkpoint.parent.mkdir(parents=True, exist_ok=True)
-            ckpt_data = {
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-                "reason": reason,
-                "offset": offset,
-                "limit": limit,
-                "created_ids": result.get("created_ids", []),
-                "skipped_skus": result.get("skipped_skus", []),
-                "errors": result.get("errors", []),
-            }
-            checkpoint.write_text(json.dumps(ckpt_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            return {**plan, "result": result, "checkpoint": str(checkpoint)}
-
-        execute_command(ctx, "products solar-panels apply", "R2", _run, _render_human, dry_run=dry_run)
-
     @solar_panels_group.command("rollback")
-    @click.option("--checkpoint", type=click.Path(exists=True, path_type=Path), required=True)
+    @click.option("--run-id", required=True)
+    @click.option("--actor-email", required=True)
     @click.option("--reason", required=True)
     @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
     @pass_ctx
-    def rollback_cmd(ctx: Any, checkpoint: Path, reason: str, dry_run: bool) -> None:
-        """[R2] Arquiva/remove com segurança apenas os rascunhos criados pelo checkpoint informado."""
+    def rollback_cmd(ctx: Any, run_id: str, actor_email: str, reason: str, dry_run: bool) -> None:
+        """[R2] Plano (default) ou arquivamento seguro dos drafts próprios e inalterados da execução."""
         def _run() -> dict[str, Any]:
-            if not dry_run:
-                raise click.ClickException("Rollback bloqueado: ledger ainda não está validado")
-            ckpt = json.loads(checkpoint.read_text(encoding="utf-8"))
-            ids = [int(i) for i in ckpt.get("created_ids", [])]
-            if dry_run or not ids:
-                return {"mode": "dry_run", "reason": reason, "target_draft_ids": ids, "count": len(ids)}
-            ruby_script = f"""
-require 'json'
-ids = {json.dumps(ids)}
-archived = Product.where(id: ids, status: 'draft').update_all(status: 'archived')
-puts JSON.generate({{ archived_count: archived, ids: ids }})
-"""
-            output = ctx.backend.rails_runner(ruby_script)
-            return {"mode": "apply", "reason": reason, "result": json.loads(output.strip().splitlines()[-1])}
+            return _gateway(ctx, {"action": "rollback", "run_id": run_id, "actor_email": actor_email,
+                                  "reason": validate_reason(reason), "apply": not dry_run})
         execute_command(ctx, "products solar-panels rollback", "R2", _run, _render_human, dry_run=dry_run)

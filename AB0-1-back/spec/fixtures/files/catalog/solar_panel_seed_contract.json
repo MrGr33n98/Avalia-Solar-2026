@@ -1,0 +1,233 @@
+{
+  "schema_version": "1.0",
+  "product_type": "solar.painel",
+  "sources": {
+    "enterprise_seed": "SpecTemplates::EnterpriseSeedService::TEMPLATE_SETS['solar.painel']",
+    "structured_seed": "SpecTemplates::SolarPanelStructuredSeed::DEFINITIONS"
+  },
+  "enterprise_seed": [
+    {
+      "key": "potencia_wp",
+      "label": "Potência Nominal",
+      "value_type": "integer",
+      "unit": "Wp",
+      "enum_values": null,
+      "required": true
+    },
+    {
+      "key": "eficiencia_pct",
+      "label": "Eficiência",
+      "value_type": "decimal",
+      "unit": "%",
+      "enum_values": null,
+      "required": true
+    },
+    {
+      "key": "tipo_celula",
+      "label": "Tipo de Célula",
+      "value_type": "enum",
+      "unit": null,
+      "enum_values": [
+        "mono",
+        "poli",
+        "bifacial",
+        "topcon",
+        "hjt"
+      ],
+      "required": false
+    },
+    {
+      "key": "tensao_vmp",
+      "label": "Tensão Vmp",
+      "value_type": "decimal",
+      "unit": "V",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "corrente_imp",
+      "label": "Corrente Imp",
+      "value_type": "decimal",
+      "unit": "A",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "temp_coef_pct",
+      "label": "Coeficiente de Temperatura",
+      "value_type": "decimal",
+      "unit": "%/°C",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "dimensoes_mm",
+      "label": "Dimensões",
+      "value_type": "string",
+      "unit": null,
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "peso_kg",
+      "label": "Peso",
+      "value_type": "decimal",
+      "unit": "kg",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "garantia_produto_anos",
+      "label": "Garantia do Produto",
+      "value_type": "integer",
+      "unit": "anos",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "garantia_performance_anos",
+      "label": "Garantia de Performance",
+      "value_type": "integer",
+      "unit": "anos",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "certificacoes",
+      "label": "Certificações",
+      "value_type": "string",
+      "unit": null,
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "ip_rating",
+      "label": "Proteção IP",
+      "value_type": "string",
+      "unit": null,
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "price",
+      "label": "Preço Médio",
+      "value_type": "decimal",
+      "unit": "BRL",
+      "enum_values": null,
+      "required": false
+    }
+  ],
+  "structured_seed": [
+    {
+      "key": "power_range_wp",
+      "label": "Faixa de potência",
+      "value_type": "range",
+      "unit": "Wp",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "efficiency_range_pct",
+      "label": "Faixa de eficiência",
+      "value_type": "range",
+      "unit": "%",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "cell_architectures",
+      "label": "Arquitetura de células",
+      "value_type": "multienum",
+      "unit": null,
+      "enum_values": [
+        "topcon",
+        "hjt",
+        "perc",
+        "back_contact"
+      ],
+      "required": false
+    },
+    {
+      "key": "substrate_type",
+      "label": "Substrato",
+      "value_type": "enum",
+      "unit": null,
+      "enum_values": [
+        "n_type",
+        "p_type"
+      ],
+      "required": false
+    },
+    {
+      "key": "form_factors",
+      "label": "Formato construtivo",
+      "value_type": "multienum",
+      "unit": null,
+      "enum_values": [
+        "flexible",
+        "bipv"
+      ],
+      "required": false
+    },
+    {
+      "key": "cell_material",
+      "label": "Tipo de célula",
+      "value_type": "enum",
+      "unit": null,
+      "enum_values": [
+        "monocrystalline",
+        "polycrystalline",
+        "thin_film"
+      ],
+      "required": false
+    },
+    {
+      "key": "operating_temperature_c",
+      "label": "Temperatura operacional",
+      "value_type": "range",
+      "unit": "°C",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "power_tolerance_pct",
+      "label": "Tolerância de potência",
+      "value_type": "range",
+      "unit": "%",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "power_warranty_milestones",
+      "label": "Garantia de potência",
+      "value_type": "json",
+      "unit": null,
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "pmax_temp_coefficient_pct",
+      "label": "Coeficiente térmico Pmax",
+      "value_type": "decimal",
+      "unit": "%/°C",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "voc_temp_coefficient_pct",
+      "label": "Coeficiente térmico Voc",
+      "value_type": "decimal",
+      "unit": "%/°C",
+      "enum_values": null,
+      "required": false
+    },
+    {
+      "key": "isc_temp_coefficient_pct",
+      "label": "Coeficiente térmico Isc",
+      "value_type": "decimal",
+      "unit": "%/°C",
+      "enum_values": null,
+      "required": false
+    }
+  ]
+}
