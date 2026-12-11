@@ -104,10 +104,11 @@ export function useProducts(params?: UseProductsParams, initialData?: InitialPro
   const hydratedKeyRef = useRef<string | null>(initialData ? paramsKey : null);
 
   useEffect(() => {
-    if (hydratedKeyRef.current === paramsKey && !params?.product_type && !params?.technicalQuery) {
+    if (hydratedKeyRef.current === paramsKey && filtersMetaFetched.current && !params?.product_type && !params?.technicalQuery) {
       hydratedKeyRef.current = null;
       return;
     }
+    hydratedKeyRef.current = null;
     let cancelled = false;
     const controller = new AbortController();
 
