@@ -11,6 +11,7 @@ module SolarPanelIngestion
 
     def initialize(request)
       @request = request.to_h.deep_stringify_keys
+      @mfa = @request.delete('mfa') # nunca registrado nem devolvido
       @correlation_id = @request['correlation_id'].presence || SecureRandom.uuid
     end
 
@@ -31,12 +32,14 @@ module SolarPanelIngestion
     private
 
     def approve
+      Governance.verify_mfa!(actor, @mfa)
       result = ApproveRun.call(actor: actor, plan_text: @request['plan_text'], plan_sha256: @request['plan_sha256'],
                                reason: @request['reason'], correlation_id: @correlation_id)
       { run_id: result[:run].id, already_approved: result[:already_approved], counts: result[:run].item_counts }
     end
 
     def apply
+      Governance.verify_mfa!(actor, @mfa)
       result = ApplyBatch.call(actor: actor, run: run, payloads: @request['payloads'] || {},
                                limit: @request['limit'], reason: @request['reason'], correlation_id: @correlation_id)
       { run_id: result[:run].id, batch_sequence: result[:batch].sequence, processed: result[:processed],
@@ -52,6 +55,7 @@ module SolarPanelIngestion
     end
 
     def rollback
+      Governance.verify_mfa!(actor, @mfa) if @request['apply'] == true
       result = RollbackRun.call(actor: actor, run: run, apply: @request['apply'] == true,
                                 reason: @request['reason'], correlation_id: @correlation_id)
       return rollback_plan(result) unless result.key?(:rolled_back)

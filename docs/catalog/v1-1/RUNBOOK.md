@@ -71,6 +71,12 @@ avalia --json products solar-panels audit  --run-id <uuid>
 - **Lotes:** 20 no piloto, no máximo 100. A execução tem um único worker (advisory lock; uma segunda execução recebe `RUN_LOCKED`).
 - **Queda no meio do lote:** o item em curso sofre rollback; os itens já commitados continuam `created`. O `resume` marca o lote órfão como `interrupted` e continua do primeiro item pendente.
 
+### MFA e kill switch (ADR-0013)
+Em staging e produção, `approve`, `apply`/`resume --apply` e `rollback --apply` exigem `--otp <6 dígitos>`
+do próprio AdminUser. A senha vem de `AVALIA_ADMIN_PASSWORD` ou de um prompt oculto.
+`CATALOG_INGESTION_KILL_SWITCH=true` suspende aprovação e aplicação. Rollback, status e auditoria
+continuam disponíveis.
+
 ## 5. Rollback (R0 → R2)
 ```bash
 avalia --json products solar-panels rollback --run-id <uuid> --actor-email <operador> --reason "<motivo>"          # plano

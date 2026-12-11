@@ -34,6 +34,8 @@ module SolarPanelIngestion
 
     def authorize!
       raise Pundit::NotAuthorizedError unless SolarPanelIngestionPolicy.new(@actor, @run).apply?
+
+      Governance.ensure_not_killed!
       raise Error.new('SEGREGATION_REQUIRED', 'Quem aprova não pode aplicar') if @actor.id == @run.approved_by_id
       raise Error.new('REASON_REQUIRED', 'Motivo obrigatório') if @reason.length < 5
       raise Error.new('INVALID_LIMIT', "Limite deve estar entre 1 e #{MAX_LIMIT}") unless @limit.between?(1, MAX_LIMIT)
