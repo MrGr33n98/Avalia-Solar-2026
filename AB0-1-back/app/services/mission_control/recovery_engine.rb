@@ -104,6 +104,10 @@ module MissionControl
     def self.retry_dead_letter!(dead_letter:, actor:)
       raise Denied unless actor&.admin?
       raise Conflict unless dead_letter.eligible_for_retry?
+      if dead_letter.source_type == 'bulk_item'
+        BulkEngine.ensure_executable!(batch: MissionControlBulkItem.find(dead_letter.source_id).mission_control_bulk_batch,
+                                      actor: actor)
+      end
 
       dead_letter.update!(
         status: 'retrying',
@@ -113,7 +117,7 @@ module MissionControl
 
       if dead_letter.source_type == 'bulk_item'
         item = MissionControlBulkItem.find(dead_letter.source_id)
-        admin = AdminUser.find_by(id: ENV['MISSION_CONTROL_OPERATOR_ADMIN_ID']) || AdminUser.first
+        admin = BulkGovernance.operator_admin!
         item.update!(status: 'pending', error_code: nil, error_message: nil)
         BulkEngine.process_item!(batch: item.mission_control_bulk_batch, item: item, admin: admin)
         BulkEngine.reconcile!(item.mission_control_bulk_batch)

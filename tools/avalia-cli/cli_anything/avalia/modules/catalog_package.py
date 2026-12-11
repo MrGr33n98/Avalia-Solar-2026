@@ -29,7 +29,9 @@ PROGRESSIVE_BATCH_SIZE = 100
 
 
 def disposition(entry: dict[str, Any]) -> str:
-    """eligible | ready_pending_decision | review | quarantine."""
+    """eligible | ready_pending_decision | review | quarantine | family_preserved."""
+    if 'family_expanded_into_variants' in entry['reasons']:
+        return 'family_preserved'
     raw = [r for r in entry['reasons'] if RANGE_EXPLAINS_MISSING.get(r) not in entry['reasons']]
     reasons = [r.split(':')[0] for r in raw]
     if entry['state'] == 'eligible':
@@ -121,6 +123,7 @@ def build_package(plan_dir: Path, output: Path, *, category_id: int | None = Non
     _write_csv(output / 'ready_items.csv', fields, sorted(ready, key=lambda r: r['position']))
     _write_csv(output / 'review_items.csv', fields, rows['review'])
     _write_csv(output / 'quarantine_items.csv', fields, rows['quarantine'])
+    _write_csv(output / 'family_records.csv', fields, rows['family_preserved'])
 
     brand_rows = []
     for entity, row in sorted(pareto.items(), key=lambda kv: int(kv[1]['rank'])):
@@ -181,7 +184,9 @@ def build_package(plan_dir: Path, output: Path, *, category_id: int | None = Non
     summary = {
         'plan_sha256': plan['plan_sha256'], 'plan_dir': plan_dir.name, 'import_authorized': False,
         'total': len(plan['header']['items']),
-        'counts': {k: len(rows[k]) for k in ('eligible', 'ready_pending_decision', 'review', 'quarantine')},
+        'counts': {k: len(rows[k]) for k in ('eligible', 'ready_pending_decision', 'review', 'quarantine',
+                                             'family_preserved')},
+        'variant_counts': plan['header'].get('variant_counts', {}),
         'entities': len(pareto), 'entities_with_ready': len(proposals) + sum(
             1 for r in brand_rows if r['ready'] > 0 and r['decision_status'] == 'decided'),
         'staging_batch_01': {'size': len(staging), 'entities': staging_entities},

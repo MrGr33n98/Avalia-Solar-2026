@@ -700,19 +700,23 @@ def register_solar_panel_ingestion_module(
     @click.option("--decisions", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
                   help="Decisões curadas de marca/categoria (revisor + evidência). Sem elas nada é elegível.")
     @click.option("--target-environment", default="local", show_default=True)
+    @click.option("--variant-evidence", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="JSONL de variantes comprovadas por datasheet (ADR-09); famílias sem evidência seguem bloqueadas.")
     @click.option("--report-dir", type=click.Path(path_type=Path), required=True,
                   help="Diretório novo (fora do Git) para o plano e os 15 artefatos.")
     @pass_ctx
     def dry_run_cmd(ctx: Any, csv_path: Path, provenance_csv: Path, full_source: Optional[Path], templates: Path,
                     snapshot_dir: Optional[Path], seed_contract: Optional[Path], pdfs_dir: Optional[Path],
-                    decisions: Optional[Path], target_environment: str, report_dir: Path) -> None:
+                    decisions: Optional[Path], target_environment: str, variant_evidence: Optional[Path],
+                    report_dir: Path) -> None:
         """[R0] Gera o plano imutável (não autorizado) e os 15 artefatos, sem escrita no banco."""
         def _run() -> dict[str, Any]:
             try:
                 result = pipeline.build_plan(dataset=csv_path, provenance=provenance_csv, templates=templates,
                                              output=report_dir, snapshot_dir=snapshot_dir, seed_contract=seed_contract,
                                              pdfs_dir=pdfs_dir, decisions=decisions, full_source=full_source,
-                                             target_environment=target_environment)
+                                             target_environment=target_environment,
+                                             variant_evidence=variant_evidence)
             except (ValueError, FileExistsError) as exc:
                 raise AvaliaValidationError(str(exc)) from exc
             return {"status": "planned", "import_authorized": False, **result}
@@ -737,6 +741,35 @@ def register_solar_panel_ingestion_module(
             except (ValueError, FileExistsError, KeyError) as exc:
                 raise AvaliaValidationError(str(exc)) from exc
         execute_command(ctx, "products solar-panels package", "R0", _run, _render_human)
+
+    @solar_panels_group.command("brand-curation")
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--previous-curation", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="brand_curation.csv das ondas anteriores.")
+    @click.option("--existing-brands", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="brands.jsonl do snapshot do banco.")
+    @click.option("--provenance", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--distributor-manufacturers", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+                  default=None, help="Lista pública de fabricantes (corroboração de nome).")
+    @click.option("--wave", type=click.IntRange(1), default=5, show_default=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def brand_curation_cmd(ctx: Any, package_dir: Path, previous_curation: Path, existing_brands: Path,
+                           provenance: Path, distributor_manufacturers: Optional[Path], wave: int,
+                           output: Path) -> None:
+        """[R0] Gera a onda incremental de curadoria de marcas (payload brand.create + revisão)."""
+        from cli_anything.avalia.modules import catalog_brand_curation
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_brand_curation.build_wave(
+                    package_dir=package_dir, previous_curation=previous_curation, existing_brands=existing_brands,
+                    provenance=provenance, output=output, wave=wave,
+                    distributor_manufacturers=distributor_manufacturers)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels brand-curation", "R0", _run, _render_human)
 
     @solar_panels_group.command("recovery-report")
     @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)

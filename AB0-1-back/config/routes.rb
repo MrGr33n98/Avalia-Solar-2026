@@ -904,6 +904,7 @@ Rails.application.routes.draw do
             post :resume
             post :cancel
             post :retry_failed
+            post :rollback
           end
         end
 

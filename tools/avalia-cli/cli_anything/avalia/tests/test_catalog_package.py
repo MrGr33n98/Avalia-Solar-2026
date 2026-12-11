@@ -31,7 +31,8 @@ def test_pacote_sem_decisoes_gera_lote_de_homologacao_e_checksums(source, tmp_pa
     summary = catalog_package.build_package(plan_dir, tmp_path / 'pkg', category_id=78, category_evidence='slug exato')
     pkg = tmp_path / 'pkg'
     assert summary['import_authorized'] is False
-    assert summary['counts'] == {'eligible': 0, 'ready_pending_decision': 2, 'review': 2, 'quarantine': 0}
+    assert summary['counts'] == {'eligible': 0, 'ready_pending_decision': 2, 'review': 2, 'quarantine': 0,
+                                 'family_preserved': 0}
     assert [r['source_id'] for r in _csv(pkg / 'ready_items.csv')] == ['1', '3']
     staging = _csv(pkg / 'batches' / 'staging_batch_01.csv')
     assert [r['source_id'] for r in staging] == ['1', '3'] and summary['staging_batch_01']['entities'] == ['Acme Solar']

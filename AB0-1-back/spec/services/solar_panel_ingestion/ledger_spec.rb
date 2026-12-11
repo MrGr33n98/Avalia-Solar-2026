@@ -104,6 +104,22 @@ RSpec.describe 'SolarPanelIngestion ledger' do
       expect(run.reload.status).to eq('completed')
     end
 
+    it 'cria variantes comprovadas com identidade própria e família rastreável (ADR-09)' do
+      family = { 'family_source_id' => '10', 'variant_evidence' => { 'pdf_sha256' => 'b' * 64, 'method' => 'v1' } }
+      overrides = %w[700 705].to_h do |power|
+        source = { 'system' => 'catalog_dataset', 'source_id' => "10:#{power}wp", **family }
+        specs = { 'potencia_wp' => power, 'eficiencia_pct' => '22.5' }
+        ["10:#{power}wp", { 'source' => source, 'specifications' => specs }]
+      end
+      plan = build_plan(overrides.keys, overrides: overrides)
+      run = approve(plan)
+      apply(run, plan)
+      products = CatalogSourceIdentity.where(source_id: %w[10:700wp 10:705wp]).map(&:product)
+      expect(products.map(&:sku)).to contain_exactly('AS-PV-T10:700wp', 'AS-PV-T10:705wp')
+      expect(products.flat_map { |p| p.product_specifications.map(&:value) }).to include(700, 705)
+      expect(run.reload.status).to eq('completed')
+    end
+
     it 'exige segregação entre quem aprova e quem aplica' do
       plan = build_plan(%w[1])
       run = approve(plan)
