@@ -1160,6 +1160,7 @@ export const productsApiSafe = {
           meta: { total: response.length, page: 1, per_page: response.length, total_pages: 1 },
         };
       }
+      if (params?.signal) throw new Error('Invalid catalog response');
       return { data: [], meta: { total: 0, page: 1, per_page: 12, total_pages: 0 } };
     } catch (error) {
       if (isAbortError(error) || params?.signal || params?.product_type || params?.technicalQuery) throw error;

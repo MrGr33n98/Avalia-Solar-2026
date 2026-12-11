@@ -15,7 +15,9 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import re
+import sys
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -634,6 +636,8 @@ def _render_human(data: dict[str, Any], skin: Any) -> None:
 
 
 COMMERCIAL_POLICY = {"status": "draft", "price": None, "price_mode": "hidden", "featured": False}
+OTP_HELP = ("Código TOTP de 6 dígitos do próprio AdminUser (obrigatório em staging/produção). "
+            "Senha via AVALIA_ADMIN_PASSWORD ou prompt oculto.")
 
 
 def register_solar_panel_ingestion_module(
@@ -814,6 +818,26 @@ def register_solar_panel_ingestion_module(
         except (ValueError, OSError, KeyError) as exc:
             raise AvaliaValidationError(str(exc)) from exc
 
+    def _mfa(otp: Optional[str]) -> Optional[dict[str, str]]:
+        """ADR-0013: senha + TOTP do próprio AdminUser para approve/apply/rollback --apply.
+
+        A senha vem de AVALIA_ADMIN_PASSWORD ou de prompt oculto (TTY); nunca de argumento, log ou saída.
+        """
+        if otp is None:
+            return None
+        if not re.fullmatch(r"[0-9]{6}", otp):
+            raise AvaliaValidationError("OTP inválido: informe os 6 dígitos do aplicativo autenticador")
+        password = os.environ.get("AVALIA_ADMIN_PASSWORD")
+        if not password and sys.stdin.isatty():
+            password = click.prompt("Senha do AdminUser", hide_input=True)
+        if not password:
+            raise AvaliaValidationError("Senha ausente: defina AVALIA_ADMIN_PASSWORD ou rode em terminal interativo")
+        return {"password": password, "otp": otp}
+
+    def _with_mfa(request: dict[str, Any], otp: Optional[str]) -> dict[str, Any]:
+        mfa = _mfa(otp)
+        return {**request, "mfa": mfa} if mfa else request
+
     def _gateway(ctx: Any, request: dict[str, Any]) -> dict[str, Any]:
         result = call_gateway(ctx.env, request)
         if not result.get("ok"):
@@ -825,17 +849,19 @@ def register_solar_panel_ingestion_module(
     @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
     @click.option("--actor-email", required=True, help="AdminUser que aprova (explícito; nunca automático).")
     @click.option("--reason", required=True)
+    @click.option("--otp", default=None, help=OTP_HELP)
     @pass_ctx
-    def approve_cmd(ctx: Any, plan_dir: Path, actor_email: str, reason: str) -> None:
+    def approve_cmd(ctx: Any, plan_dir: Path, actor_email: str, reason: str, otp: Optional[str]) -> None:
         """[R2] Registra no ledger a aprovação do digest do plano para o ambiente atual."""
         def _run() -> dict[str, Any]:
             plan = _load_plan_or_fail(plan_dir)
-            return _gateway(ctx, {"action": "approve", "actor_email": actor_email, "reason": validate_reason(reason),
-                                  "plan_text": plan["plan_text"], "plan_sha256": plan["plan_sha256"]})
+            request = _with_mfa({"action": "approve", "actor_email": actor_email, "reason": validate_reason(reason),
+                                 "plan_text": plan["plan_text"], "plan_sha256": plan["plan_sha256"]}, otp)
+            return _gateway(ctx, request)
         execute_command(ctx, "products solar-panels approve", "R2", _run, _render_human)
 
     def _apply(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str,
-               limit: int, dry_run: bool) -> dict[str, Any]:
+               limit: int, dry_run: bool, otp: Optional[str] = None) -> dict[str, Any]:
         if not 1 <= limit <= 100:
             raise AvaliaValidationError("--limit deve estar entre 1 e 100")
         plan = _load_plan_or_fail(plan_dir)
@@ -847,13 +873,15 @@ def register_solar_panel_ingestion_module(
         if not run_id or not actor_email:
             raise AvaliaValidationError("--apply exige --run-id de execução aprovada e --actor-email")
         reason = validate_reason(reason)
+        mfa = _mfa(otp)
         status = _gateway(ctx, {"action": "status", "run_id": run_id})
         if status.get("plan_sha256") != plan["plan_sha256"]:
             raise AvaliaValidationError("PLAN_STALE: plano local difere do aprovado na execução")
         selected = status.get("processable_source_ids", [])[:limit]
         payloads = {sid: plan["payloads"][sid] for sid in selected}
-        result = _gateway(ctx, {"action": "apply", "run_id": run_id, "actor_email": actor_email, "reason": reason,
-                                "limit": limit, "payloads": payloads})
+        request = {"action": "apply", "run_id": run_id, "actor_email": actor_email, "reason": reason,
+                   "limit": limit, "payloads": payloads}
+        result = _gateway(ctx, {**request, "mfa": mfa} if mfa else request)
         return {"mode": "apply", **result}
 
     for command_name, help_text in (("apply", "[R2] Aplica um lote do plano aprovado via serviço Rails (default dry-run)."),
@@ -865,11 +893,12 @@ def register_solar_panel_ingestion_module(
         @click.option("--reason", required=True)
         @click.option("--limit", type=int, default=20, show_default=True, help="Entre 1 e 100.")
         @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
+        @click.option("--otp", default=None, help=OTP_HELP)
         @pass_ctx
         def _cmd(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str, limit: int,
-                 dry_run: bool, _name: str = command_name) -> None:
+                 dry_run: bool, otp: Optional[str], _name: str = command_name) -> None:
             execute_command(ctx, f"products solar-panels {_name}", "R2",
-                            lambda: _apply(ctx, plan_dir, run_id, actor_email, reason, limit, dry_run),
+                            lambda: _apply(ctx, plan_dir, run_id, actor_email, reason, limit, dry_run, otp),
                             _render_human, dry_run=dry_run)
 
     @solar_panels_group.command("status")
@@ -907,12 +936,14 @@ def register_solar_panel_ingestion_module(
     @click.option("--actor-email", required=True)
     @click.option("--reason", required=True)
     @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
+    @click.option("--otp", default=None, help=OTP_HELP)
     @pass_ctx
-    def rollback_cmd(ctx: Any, run_id: str, actor_email: str, reason: str, dry_run: bool) -> None:
+    def rollback_cmd(ctx: Any, run_id: str, actor_email: str, reason: str, dry_run: bool, otp: Optional[str]) -> None:
         """[R2] Plano (default) ou arquivamento seguro dos drafts próprios e inalterados da execução."""
         def _run() -> dict[str, Any]:
-            return _gateway(ctx, {"action": "rollback", "run_id": run_id, "actor_email": actor_email,
-                                  "reason": validate_reason(reason), "apply": not dry_run})
+            request = {"action": "rollback", "run_id": run_id, "actor_email": actor_email,
+                       "reason": validate_reason(reason), "apply": not dry_run}
+            return _gateway(ctx, request if dry_run else _with_mfa(request, otp))
         execute_command(ctx, "products solar-panels rollback", "R2", _run, _render_human, dry_run=dry_run)
 
     @solar_panels_group.command("recovery-report")

@@ -451,7 +451,8 @@ export function ProductsFilters({
         </div>
         <Separator />
       </>}
-      {/* Faixa de Preço */}
+      {/* Faixa de Preço: never invent a price range without catalog data. */}
+      {(maxPrice > 0 || filters.priceRange.some(value => value > 0)) && <>
       <details open className="group space-y-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
           {labels.priceRange}<ChevronDown className="h-4 w-4 text-slate-400 group-open:rotate-180" />
@@ -471,8 +472,8 @@ export function ProductsFilters({
           <span>{formatCurrencyCompact(selectedPriceMax)}</span>
         </div>
       </details>
-
       <Separator />
+      </>}
 
       {/* Avaliação Mínima */}
       <div className="space-y-2">
