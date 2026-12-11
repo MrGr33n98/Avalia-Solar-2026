@@ -998,6 +998,6 @@ def register_solar_panel_ingestion_module(
                 return catalog_recovery.build_recovery_report(
                     plan_dir=plan_dir, package_dir=package_dir, extraction_report=extraction_report,
                     pdfs_dir=pdfs_dir, output=output)
-            except (ValueError, FileExistsError, KeyError) as exc:
+            except (ValueError, FileExistsError, KeyError, catalog_recovery.PdfExtractionError) as exc:
                 raise AvaliaValidationError(str(exc)) from exc
         execute_command(ctx, "products solar-panels recovery-report", "R0", _run, _render_human)
