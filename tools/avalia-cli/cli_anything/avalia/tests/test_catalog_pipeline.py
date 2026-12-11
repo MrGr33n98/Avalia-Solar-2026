@@ -149,3 +149,31 @@ def test_saida_existente_e_fonte_invalida_falham(source, tmp_path):
                                  source['dataset'].read_text(encoding='utf-8').splitlines()[1] + '\n', encoding='utf-8')
     result = pipeline.validate_source(source['dataset'], source['provenance'])
     assert not result['valid'] and result['errors'][0]['code'] == 'DUPLICATE_SOURCE_ID'
+
+
+def test_duplicidade_semantica_de_identidade_bloqueia_todos_sem_escolher(source, tmp_path):
+    # Mesma marca + modelo + potência com outro source_id (fonte repetida) — o ledger não pegaria por SKU.
+    with source['dataset'].open('a', encoding='utf-8', newline='') as stream:
+        csv.DictWriter(stream, fieldnames=EXPECTED_COLUMNS).writerow(_row('4', 'ACME-450M', 'Acme Solar'))
+    with source['provenance'].open('a', encoding='utf-8', newline='') as stream:
+        stream.write('AS-PV-X4,4,,pendente,pendente\n')
+    with source['full_source'].open('a', encoding='utf-8') as stream:
+        stream.write('4,450 Wp,21.5 %\n')
+    result = _plan(source, tmp_path / 'p')
+    out = tmp_path / 'p'
+    plan = json.loads((out / 'plan.json').read_text(encoding='utf-8'))['plan']
+    states = {e['source_id']: (e['state'], e['reasons']) for e in plan['items']}
+    for sid in ('3', '4'):
+        assert states[sid][0] == 'blocked' and pipeline.SEMANTIC_DUPLICATE in states[sid][1]
+    assert states['1'] == ('eligible', [])
+    assert result['counts'] == {'total': 5, 'eligible': 1, 'blocked': 4}
+    conflicts = [r for r in csv.DictReader((out / 'identity_conflicts.csv').open(encoding='utf-8'))
+                 if r['reason'].startswith(pipeline.SEMANTIC_DUPLICATE)]
+    assert sorted(r['source_id'] for r in conflicts) == ['3', '4']
+    assert conflicts[0]['reason'] == f'{pipeline.SEMANTIC_DUPLICATE}:acme-solar|acme-450m|450 Wp'
+    blocked = {r['source_id']: r['reasons'] for r in csv.DictReader((out / 'blocked_items.csv').open(encoding='utf-8'))}
+    assert pipeline.SEMANTIC_DUPLICATE in blocked['3'] and pipeline.SEMANTIC_DUPLICATE in blocked['4']
+    pareto = {e['reported_entity']: e for e in json.loads((out / 'entity_pareto.json').read_text())['entities']}
+    assert pareto['Acme Solar']['eligible_rows'] == 1
+    # determinístico
+    assert _plan(source, tmp_path / 'q')['plan_sha256'] == result['plan_sha256']
