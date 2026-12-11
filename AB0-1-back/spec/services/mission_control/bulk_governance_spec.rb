@@ -15,7 +15,8 @@ RSpec.describe MissionControl::BulkEngine, 'governança de produção' do
     %w[MISSION_CONTROL_TASKS_ENABLED MISSION_CONTROL_AGENTS_ENABLED MISSION_CONTROL_REVIEWS_ENABLED
        MISSION_CONTROL_PLANS_ENABLED MISSION_CONTROL_LOCAL_APPLY_ENABLED MISSION_CONTROL_OPERATOR_USER_ID
        MISSION_CONTROL_OPERATOR_ADMIN_ID MISSION_CONTROL_LOCAL_OTP_SECRET MISSION_CONTROL_KILL_SWITCH
-       MISSION_CONTROL_APPROVAL_TTL_MINUTES] + MissionControl::BulkGovernance::STAGE_FLAGS.values
+       MISSION_CONTROL_APPROVAL_TTL_MINUTES MISSION_CONTROL_APPROVER_USER_IDS] +
+      MissionControl::BulkGovernance::STAGE_FLAGS.values
   end
 
   around do |example|
@@ -92,12 +93,18 @@ RSpec.describe MissionControl::BulkEngine, 'governança de produção' do
     expect(batch.reload.status).to eq('approved')
   end
 
-  it 'exige MFA em produção mesmo para R2 e falha fechado sem provedor de MFA produtivo' do
+  it 'exige MFA em produção mesmo para R2 e falha fechado para aprovador sem 2FA cadastrado' do
     batch = preview
     allow(Rails.env).to receive(:production?).and_return(true)
     ENV['MISSION_CONTROL_LOCAL_APPLY_ENABLED'] = nil
+    approver = FactoryBot.create(:user, role: 'admin')
+    ENV['MISSION_CONTROL_APPROVER_USER_IDS'] = approver.id.to_s
     expect(MissionControl::BulkGovernance.mfa_required?('R2')).to be(true)
-    expect(blocked_code { approve(batch) }).to eq('MFA_FAILED')
+    code = blocked_code do
+      described_class.approve!(batch: batch, actor: approver, expected_digest: batch.batch_digest, reason: 'Piloto',
+                               password: password, otp: otp_now)
+    end
+    expect(code).to eq('MFA_NOT_ENROLLED')
     expect(batch.reload.status).to eq('previewed')
   end
 
