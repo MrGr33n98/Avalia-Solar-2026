@@ -9,6 +9,15 @@ avalia --json products solar-panels validate --csv documents/dataset_apenas_spec
 avalia --json products solar-panels preview --csv documents/dataset_apenas_specs.csv --limit 20
 ```
 
+## 1b. Snapshot do catálogo do ambiente-alvo (R0, ADR-0014)
+```bash
+avalia --json [--env prod] products solar-panels snapshot-export --output documents/<snapshot-novo> \
+  --page-size 500 [--confirm-prod-read-only]
+avalia --json products solar-panels snapshot-verify --dir documents/<snapshot-novo>
+```
+Use o snapshot no `dry-run --snapshot-dir` somente se o manifesto tiver `complete: true`. Se uma entidade
+sair `consistent: false`, houve escrita durante a leitura: repita a exportação.
+
 ## 2. Gerar o plano imutável (R0)
 ```bash
 avalia --json products solar-panels dry-run \

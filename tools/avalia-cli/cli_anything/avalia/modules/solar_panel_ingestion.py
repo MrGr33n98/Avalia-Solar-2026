@@ -946,6 +946,40 @@ def register_solar_panel_ingestion_module(
             return _gateway(ctx, request if dry_run else _with_mfa(request, otp))
         execute_command(ctx, "products solar-panels rollback", "R2", _run, _render_human, dry_run=dry_run)
 
+    @solar_panels_group.command("snapshot-export")
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @click.option("--page-size", type=int, default=500, show_default=True, help="Entre 1 e 1000.")
+    @click.option("--confirm-prod-read-only", is_flag=True, default=False,
+                  help="Obrigatório em --env prod: leitura autorizada, só transações READ ONLY.")
+    @pass_ctx
+    def snapshot_export_cmd(ctx: Any, output: Path, page_size: int, confirm_prod_read_only: bool) -> None:
+        """[R0] Snapshot integral e verificável do catálogo (paginação, contagem na origem, consistência)."""
+        from cli_anything.avalia.modules import catalog_snapshot
+
+        def _run() -> dict[str, Any]:
+            if ctx.env == "prod" and not confirm_prod_read_only:
+                raise AvaliaValidationError("Leitura de produção exige --confirm-prod-read-only (acesso autorizado)")
+            try:
+                return catalog_snapshot.export_snapshot(catalog_snapshot.PostgresSource(ctx.backend), output,
+                                                        page_size=page_size)
+            except (ValueError, FileExistsError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels snapshot-export", "R0", _run, _render_human)
+
+    @solar_panels_group.command("snapshot-verify")
+    @click.option("--dir", "directory", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @pass_ctx
+    def snapshot_verify_cmd(ctx: Any, directory: Path) -> None:
+        """[R0] Revalida sha256, contagens e chaves do snapshot contra o manifesto (offline)."""
+        from cli_anything.avalia.modules import catalog_snapshot
+
+        def _run() -> dict[str, Any]:
+            report = catalog_snapshot.verify_snapshot(directory)
+            if not report["valid"]:
+                raise AvaliaValidationError("; ".join(report["errors"]))
+            return report
+        execute_command(ctx, "products solar-panels snapshot-verify", "R0", _run, _render_human)
+
     @solar_panels_group.command("recovery-report")
     @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
     @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
