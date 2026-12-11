@@ -340,8 +340,8 @@ export function BannerContainer({
                   trackBannerClick(heroBanner, clickId);
                 }}>
                 {heroBanner.sponsored && <SponsoredBadge inline label={copy.sponsored} />}
-                <span className="hidden line-clamp-2 break-words text-lg leading-tight lg:block">{heroBanner.headline?.trim() || heroBanner.title}</span>
-                <span className="hidden line-clamp-2 break-words text-xs font-normal text-slate-200 lg:block">{heroBanner.subtitle}</span>
+                <span className="hidden break-words text-lg leading-tight lg:line-clamp-2">{heroBanner.headline?.trim() || heroBanner.title}</span>
+                <span className="hidden break-words text-xs font-normal text-slate-200 lg:line-clamp-2">{heroBanner.subtitle}</span>
                 <span className="flex max-w-full items-center gap-1"><span className="truncate">{heroBanner.cta_label?.trim() || copy.campaignAction}</span> <span aria-hidden="true">↗</span></span>
               </Link>
             ) : heroBanner.sponsored ? <SponsoredBadge inline label={copy.sponsored} /> : null}
