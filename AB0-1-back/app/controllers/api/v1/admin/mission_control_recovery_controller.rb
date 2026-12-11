@@ -42,6 +42,8 @@ module Api
           render json: { data: plan.safe_summary, execution_enabled: false }
         rescue ::MissionControl::RecoveryEngine::Conflict
           render json: { error: { code: 'ROLLBACK_CONFLICT' } }, status: :conflict
+        rescue ::MissionControl::BulkGovernance::Blocked => e
+          render json: { error: { code: e.code } }, status: :forbidden
         end
 
         def rollback_apply
@@ -55,6 +57,8 @@ module Api
           render json: { data: plan.safe_summary, execution_enabled: false }
         rescue ::MissionControl::RecoveryEngine::Denied
           head :forbidden
+        rescue ::MissionControl::BulkGovernance::Blocked => e
+          render json: { error: { code: e.code } }, status: :forbidden
         rescue ::MissionControl::RecoveryEngine::Conflict
           render json: { error: { code: 'ROLLBACK_CONFLICT' } }, status: :conflict
         end

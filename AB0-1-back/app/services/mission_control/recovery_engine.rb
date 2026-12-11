@@ -55,30 +55,45 @@ module MissionControl
       )
     end
 
+    # Aprovação: kill switch e segregação do Bulk Engine (ADR-0012); a aprovação tem validade (approved_at).
     def self.approve_rollback!(plan:, actor:, expected_digest:, reason:)
       raise Denied unless actor&.admin?
+
+      BulkGovernance.kill_switch!
+      BulkGovernance.approver_user!(actor, plan)
       raise Conflict unless plan.status == 'pending' && plan.digest == expected_digest
       raise Invalid unless reason.is_a?(String) && reason.strip.present? && reason.length <= 500
 
-      plan.update!(status: 'approved', approved_by: actor, reason: reason.strip)
+      plan.update!(status: 'approved', approved_by: actor, approved_at: Time.current, reason: reason.strip)
       AuditLogger.log!(action: 'recovery.rollback_approve', actor: actor, resource: plan, risk_tier: 'R4',
                        details: { digest: expected_digest, stale: plan.stale_record_detected })
       plan
     end
 
+    # Aplicação: só onde ApplyChangePlan existe (dev/test); contrato do Bulk Engine — kill switch, operador
+    # declarado ≠ aprovador, aprovação válida e não revogada, MFA R4 (OperatorMfa em produção) e lock do plano.
     def self.apply_rollback!(plan:, actor:, expected_digest:, password:, otp:, acknowledge_stale: false)
       raise Denied unless actor&.admin? && ApplyChangePlan.enabled?
+
+      BulkGovernance.kill_switch!
       raise Conflict if plan.status == 'blocked_irreversible'
       raise Conflict unless plan.status == 'approved' && plan.digest == expected_digest
       raise Conflict if plan.stale_record_detected && !acknowledge_stale
 
-      admin = AdminUser.find_by(id: ENV['MISSION_CONTROL_OPERATOR_ADMIN_ID'])
-      raise Denied unless admin && LocalOperatorMfa.consume!(admin: admin, password: password.to_s, otp: otp.to_s)
+      BulkGovernance.executor_user!(actor, plan)
+      raise BulkGovernance::Blocked, 'APPROVAL_EXPIRED' if BulkGovernance.approval_expired?(plan)
+
+      BulkGovernance.approval_still_valid!(plan)
+      admin = BulkGovernance.verify_mfa!(risk_tier: 'R4', password: password, otp: otp, actor: actor)
+      raise Denied unless admin
 
       snapshot = plan.mission_control_snapshot
       model_class = Adapters::Catalog::MODEL_MAP.fetch(snapshot.record_type) { raise Invalid }.call
 
       ActiveRecord::Base.transaction do
+        plan.lock!
+        raise Conflict unless plan.status == 'approved' && plan.digest == expected_digest
+
         record = model_class.lock.find(snapshot.record_id)
         restore_attrs = plan.compensation_changes.to_h { |c| [c.fetch('field'), c.fetch('restore_to')] }
         record.update!(restore_attrs)

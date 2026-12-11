@@ -101,6 +101,15 @@ RSpec.describe MissionControl::BulkEngine, 'segregação e MFA produtivo' do
         .to eq('SEGREGATION_APPROVER_CANNOT_EXECUTE')
     end
 
+    it 'revogação do aprovador depois da aprovação bloqueia a execução (APPROVAL_REVOKED)' do
+      batch = preview
+      approve(batch)
+      approver.update!(role: 'user')
+      expect(blocked_code { described_class.execute!(batch: batch, actor: operator) }).to eq('APPROVAL_REVOKED')
+      expect(batch.reload.status).to eq('approved')
+      expect(Brand.where(name: 'Marca-Seg-A')).to be_empty
+    end
+
     it 'falha fechado sem aprovadores declarados' do
       ENV['MISSION_CONTROL_APPROVER_USER_IDS'] = nil
       expect(blocked_code { approve(preview) }).to eq('APPROVERS_NOT_CONFIGURED')
