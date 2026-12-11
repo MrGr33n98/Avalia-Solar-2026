@@ -9,7 +9,11 @@ module MissionControl
     CODE = /\A[0-9]{6}\z/
 
     def self.verify!(actor:, password:, otp:)
-      admin = linked_admin(actor)
+      verify_admin!(admin: linked_admin(actor), password: password, otp: otp)
+    end
+
+    # Para quem já age como AdminUser (ledger de ingestão, ADR-0013).
+    def self.verify_admin!(admin:, password:, otp:)
       enrolled = admin&.otp_required_for_login? && admin.otp_secret.present?
       raise BulkGovernance::Blocked, 'MFA_NOT_ENROLLED' unless enrolled
       raise BulkGovernance::Blocked, 'MFA_FAILED' unless consume(admin, password.to_s, otp.to_s)

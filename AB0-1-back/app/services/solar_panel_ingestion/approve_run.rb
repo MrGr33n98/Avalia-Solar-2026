@@ -16,6 +16,8 @@ module SolarPanelIngestion
 
     def call
       raise Pundit::NotAuthorizedError unless SolarPanelIngestionPolicy.new(@actor, CatalogIngestionRun).approve?
+
+      Governance.ensure_not_killed!
       raise Error.new('REASON_REQUIRED', 'Motivo obrigatório') if @reason.length < 5
 
       plan = verified_plan

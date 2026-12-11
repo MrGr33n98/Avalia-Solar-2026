@@ -100,3 +100,38 @@ def test_erros_do_gateway_e_rollback_default_dry_run(gateway):
     result, data = _invoke('rollback', '--run-id', 'r1', '--actor-email', 'x@y.z', '--reason', 'teste de rollback')
     assert result.exit_code == 2 and data['data']['message'].startswith('NOT_AUTHORIZED')
     assert calls[0]['apply'] is False
+
+
+def test_mfa_vai_no_corpo_do_gateway_e_nunca_na_saida(source, tmp_path, gateway, monkeypatch):  # noqa: F811
+    calls, responses = gateway
+    built = _plan(source, tmp_path / 'plan')
+    responses['status'] = {'ok': True, 'plan_sha256': built['plan_sha256'], 'processable_source_ids': ['1']}
+    responses['apply'] = {'ok': True, 'status': 'partial', 'processed': {'created': 1}}
+    monkeypatch.setenv('AVALIA_ADMIN_PASSWORD', 'senha-local-de-teste')
+    result, data = _invoke('apply', '--plan', str(tmp_path / 'plan'), '--run-id', 'r1', '--actor-email', 'op@x.y',
+                           '--reason', 'lote piloto local', '--otp', '123456', '--apply')
+    assert result.exit_code == 0, result.output
+    assert calls[1]['mfa'] == {'password': 'senha-local-de-teste', 'otp': '123456'}
+    assert 'mfa' not in calls[0]  # status é leitura
+    assert 'senha-local-de-teste' not in result.output and '123456' not in result.output
+    responses['approve'] = {'ok': True, 'run_id': 'r2'}
+    _invoke('approve', '--plan', str(tmp_path / 'plan'), '--actor-email', 'ap@x.y', '--reason', 'aprovação local',
+            '--otp', '654321')
+    assert calls[-1]['action'] == 'approve' and calls[-1]['mfa']['otp'] == '654321'
+    responses['rollback'] = {'ok': True, 'mode': 'apply'}
+    _invoke('rollback', '--run-id', 'r1', '--actor-email', 'op@x.y', '--reason', 'teste de rollback', '--apply',
+            '--otp', '111111')
+    assert calls[-1]['mfa']['otp'] == '111111'
+
+
+def test_otp_invalido_ou_sem_senha_falha_antes_do_gateway(source, tmp_path, gateway, monkeypatch):  # noqa: F811
+    calls, _ = gateway
+    _plan(source, tmp_path / 'plan')
+    monkeypatch.delenv('AVALIA_ADMIN_PASSWORD', raising=False)
+    result, data = _invoke('approve', '--plan', str(tmp_path / 'plan'), '--actor-email', 'ap@x.y',
+                           '--reason', 'aprovação local', '--otp', '12ab56')
+    assert result.exit_code == 2 and 'OTP' in data['data']['message']
+    result, data = _invoke('approve', '--plan', str(tmp_path / 'plan'), '--actor-email', 'ap@x.y',
+                           '--reason', 'aprovação local', '--otp', '123456')
+    assert result.exit_code == 2 and 'AVALIA_ADMIN_PASSWORD' in data['data']['message']
+    assert calls == []
