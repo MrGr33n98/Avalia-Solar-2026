@@ -777,6 +777,37 @@ def register_solar_panel_ingestion_module(
                 raise AvaliaValidationError(str(exc)) from exc
         execute_command(ctx, "products solar-panels seo-preview", "R0", _run, _render_human)
 
+    @solar_panels_group.command("release-package")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @click.option("--seo-preview", "seo_preview_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--recovery", "recovery_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--brand-curation", "brand_curation_dirs", multiple=True,
+                  type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--variant-evidence", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @click.option("--pilot-plan", "pilot_package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--pilot-evidence", multiple=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @click.option("--doc", "docs", multiple=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @pass_ctx
+    def release_package_cmd(ctx: Any, plan_dir: Path, package_dir: Path, output: Path, seo_preview_dir: Optional[Path],
+                            recovery_dir: Optional[Path], brand_curation_dirs: tuple[Path, ...],
+                            variant_evidence: Optional[Path], pilot_package_dir: Optional[Path],
+                            pilot_evidence: tuple[Path, ...], docs: tuple[Path, ...]) -> None:
+        """[R0] Monta o pacote de release definitivo (somente leitura dos insumos; nada é importado)."""
+        from cli_anything.avalia.modules import catalog_release
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_release.build_release(
+                    plan_dir=plan_dir, package_dir=package_dir, output=output, seo_preview_dir=seo_preview_dir,
+                    recovery_dir=recovery_dir, brand_curation_dirs=list(brand_curation_dirs),
+                    variant_evidence=variant_evidence, pilot_package_dir=pilot_package_dir,
+                    pilot_evidence=list(pilot_evidence), docs=list(docs))
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels release-package", "R0", _run, _render_human)
+
     def _load_plan_or_fail(plan_dir: Path) -> dict[str, Any]:
         try:
             return pipeline.load_plan(plan_dir)
