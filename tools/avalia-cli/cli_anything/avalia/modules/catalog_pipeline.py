@@ -355,6 +355,49 @@ def _variant_item(norm, raw, source_specs, family_reasons, variant, record, targ
     return entry, text, reasons
 
 
+SEMANTIC_DUPLICATE = 'semantic_identity_duplicate'
+
+
+def _flag_semantic_identity_duplicates(entries: list[dict[str, Any]], items_text: list[str],
+                                       blocked_rows: list[dict[str, Any]], conflict_rows: list[dict[str, Any]],
+                                       reason_counts: Counter[str], entity_eligible: Counter[str]) -> None:
+    """Bloqueia itens com a mesma marca + modelo + potência em source_ids diferentes.
+
+    O ledger deduplica por source_id/SKU; uma linha repetida na fonte com outro ID passaria como produto novo.
+    Nenhum dos itens é escolhido: todos vão para revisão. Famílias expandidas em variantes não são importadas e
+    ficam fora da comparação. O conteúdo dos itens (item_sha256) não muda; só estado e motivos.
+    """
+    groups: dict[str, list[int]] = defaultdict(list)
+    for index, (entry, text) in enumerate(zip(entries, items_text)):
+        if 'family_expanded_into_variants' in entry['reasons']:
+            continue
+        item = json.loads(text)
+        identity = item.get('identity') or {}
+        power = (item.get('specifications') or {}).get('potencia_wp')
+        groups[catalog_seo.identity_key(identity.get('reported_entity', ''), identity.get('model', ''), power)].append(index)
+    for key, indexes in sorted(groups.items()):
+        if len(indexes) < 2:
+            continue
+        for index in indexes:
+            entry = entries[index]
+            identity = json.loads(items_text[index]).get('identity') or {}
+            conflict_rows.append({'source_id': entry['source_id'], 'reported_entity': identity.get('reported_entity', ''),
+                                  'model': identity.get('model', ''), 'reason': f'{SEMANTIC_DUPLICATE}:{key}'})
+            reason_counts[SEMANTIC_DUPLICATE] += 1
+            was_eligible = entry['state'] == 'eligible'
+            entry['reasons'] = sorted(set(entry['reasons'] + [SEMANTIC_DUPLICATE]))
+            entry['state'] = 'blocked'
+            if was_eligible:
+                entity_eligible[identity.get('reported_entity', '')] -= 1
+            row = next((r for r in blocked_rows if r['source_id'] == entry['source_id']), None)
+            if row is not None:
+                row['reasons'] = '; '.join(entry['reasons'])
+            elif was_eligible:
+                blocked_rows.append({'source_id': entry['source_id'], 'sku': entry['sku'],
+                                     'reported_entity': identity.get('reported_entity', ''),
+                                     'model': identity.get('model', ''), 'reasons': '; '.join(entry['reasons'])})
+
+
 def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path,
                snapshot_dir: Path | None = None, seed_contract: Path | None = None,
                pdfs_dir: Path | None = None, decisions: Path | None = None, full_source: Path | None = None,
@@ -476,6 +519,7 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
                                          'reported_entity': entity, 'model': norm['model'],
                                          'reasons': '; '.join(v_entry['reasons'])})
 
+    _flag_semantic_identity_duplicates(entries, items_text, blocked_rows, conflict_rows, reason_counts, entity_eligible)
     states = Counter(e['state'] for e in entries)
     counts = {'total': len(entries), 'eligible': states['eligible'], 'blocked': states['blocked']}
     header = {
