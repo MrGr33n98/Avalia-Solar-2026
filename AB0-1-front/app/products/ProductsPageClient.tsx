@@ -75,6 +75,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   const unsupportedTechnicalLink = Boolean((requestedFamily || hasRequestedSpecs) && !enabledTechnicalFamily(requestedFamily, allFamiliesEnabled, technicalPilotEnabled));
   // Filter States — initialised from URL for shareability / back-navigation
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
+  const [searchSubmitted, setSearchSubmitted] = useState(() => Boolean(searchParams.get('search')?.trim()));
   const [filters, setFilters] = useState({
     category: searchParams.get('category_id') || searchParams.get('category') || 'all',
     company: searchParams.get('company_id') || searchParams.get('company') || 'all',
@@ -211,6 +212,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     const normalizedPage = Number.isSafeInteger(pageFromUrl) && pageFromUrl > 0 ? pageFromUrl : 1;
     setCurrentPage((current) => current === normalizedPage ? current : normalizedPage);
     const nextSearch = searchParams.get('search') || '';
+    if (!nextSearch.trim()) setSearchSubmitted(false);
     setSearchQuery((current) => current === nextSearch ? current : nextSearch);
     // URL is authoritative on history/back navigation. Do not reset
     // client-only spec/rating selectors that were never encoded in URL.
@@ -323,10 +325,16 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       onlyVerified: false,
     });
     setSearchQuery('');
+    setSearchSubmitted(false);
     setCurrentPage(1);
   };
 
   const formattedTotal = new Intl.NumberFormat(locale).format(total);
+  const hasCatalogFilters = filters.category !== 'all' || filters.company !== 'all' || filters.brand !== 'all' || filters.onlyVerified || filters.minRating !== 'all' || filters.priceRange.some(value => value > 0) || hasActiveSpecFilters || Boolean(technicalFamily);
+  const compactHero = hasCatalogFilters || currentPage > 1 || (searchSubmitted && Boolean(searchQuery.trim()));
+  const showDiscovery = !compactHero && !searchQuery.trim() && !loading;
+  const showFilters = loading || total > 0 || hasCatalogFilters || categoriesMeta.length > 0 || brandsMeta.length > 0 || companiesMeta.length > 0;
+  const showQuickTechnologies = (technicalPilotEnabled || allFamiliesEnabled) && (technicalFamily === 'solar.painel' || filters.category === 'all' || quickCategory?.key === 'paineis');
 
   if (unsupportedTechnicalLink) {
     return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href={catalogPath}>{t('Explorar produtos')}</Link></section>;
@@ -354,10 +362,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       <ProductsHeader
         searchQuery={searchQuery}
         onSearchChange={(value) => {
+          if (!value.trim()) setSearchSubmitted(false);
           setSearchQuery(value);
           setCurrentPage(1);
         }}
         onSearchSubmit={(value) => {
+          setSearchSubmitted(Boolean(value.trim()));
           setSearchQuery(value);
           setCurrentPage(1);
           track('product_search_submitted', {
@@ -367,6 +377,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
         activeCategoryName={selectedCategoryName}
         totalCount={total}
+        compact={compactHero}
         categoryId={filters.category !== 'all' ? Number(filters.category) : undefined}
       />
       {locale !== 'pt-BR' && products.length > 0 ? (
@@ -395,7 +406,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />
 
-      {(technicalFamily === "solar.painel" || filters.category === "all" || quickCategory?.key === "paineis") && <ProductQuickFilters
+      {showQuickTechnologies && <ProductQuickFilters
         activeSpecs={filters.specs}
         onToggleSpecFilter={(quickFilter) => {
           const nextSpecs = toggleStructuredQuickFilter(filters.specs, quickFilter);
@@ -414,6 +425,16 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />}
 
+      {showDiscovery && brandsMeta.some(brand => brand.products_count > 0) && (
+        <section aria-label={labels.brand} className="border-b border-slate-200/70 bg-white">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
+            <h2 className="mr-2 text-sm font-semibold text-slate-800">{labels.brand}</h2>
+            {brandsMeta.filter(brand => brand.products_count > 0).slice().sort((a, b) => b.products_count - a.products_count || a.id - b.id).slice(0, 8).map(brand => (
+              <button key={brand.id} type="button" onClick={() => handleFilterChange('brand', String(brand.id))} className="min-h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600">{brand.name} <span className="ml-1 text-xs tabular-nums text-slate-500">{new Intl.NumberFormat(locale).format(brand.products_count)}</span></button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-4">
         <BannerSlot
           placement="products_category_top"
@@ -438,7 +459,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             </span>
           </div>
 
-          <div className="contents sm:flex sm:items-center sm:gap-2">
+          {(loading || total > 0) && <div className="contents sm:flex sm:items-center sm:gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
               <Select value={filters.sort} onValueChange={(val) => handleFilterChange('sort', val)}>
@@ -456,12 +477,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
             {/* Alternador de layout compacto, com alvos acessíveis e sem overflow no PWA. */}
             <ProductViewToggle viewMode={viewMode} onViewModeChange={setViewMode} />
-          </div>
+          </div>}
         </div>
 
         <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
-          <div className="lg:hidden">
+          {showFilters && <div className="lg:hidden">
             <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
               <SheetTrigger asChild>
                 <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 !min-h-11 rounded-lg border-slate-200 bg-white text-xs font-semibold shadow-none">
@@ -497,10 +518,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 </footer>
               </SheetContent>
             </Sheet>
-          </div>
+          </div>}
 
           {/* Desktop Sidebar Filters (264px canonical width) */}
-          <aside className="hidden w-[264px] flex-shrink-0 lg:block">
+          {showFilters && <aside className="hidden w-[248px] flex-shrink-0 lg:block">
             <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-none">
               <ProductsFilters 
                 filters={filters}
@@ -518,7 +539,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 companiesCount={0}
               />
             </div>
-          </aside>
+          </aside>}
 
           {/* Product Grid / Main content */}
           <main className="min-w-0 flex-1">
@@ -578,40 +599,38 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
               </div>
             ) : (
               /* Enhanced Empty State */
-              <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-white rounded-2xl border border-slate-200 shadow-sm max-w-3xl mx-auto">
-                <div className="bg-blue-50 p-4 rounded-full mb-4 text-blue-500 shadow-inner">
-                  <Filter className="w-10 h-10" />
+              <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-8 text-center sm:px-6 sm:py-10">
+                <div className="mb-3 rounded-full bg-blue-50 p-3 text-blue-600">
+                  <Filter className="h-6 w-6" />
                 </div>
-                <h3 className="text-xl font-black text-slate-900">{labels.emptyTitle}</h3>
+                <h3 className="text-lg font-semibold text-slate-900">{!hasCatalogFilters && !searchQuery.trim() ? copy.catalogEmptyTitle : copy.noMatchesTitle}</h3>
                 <p className="text-slate-500 max-w-md mt-2 text-sm">
-                  {labels.emptyBody}
+                  {!hasCatalogFilters && !searchQuery.trim() ? copy.catalogEmptyBody : labels.emptyBody}
                 </p>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-xl mt-6">
-                  <Button variant="outline" onClick={clearFilters} className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
+                <div className="grid grid-cols-1 sm:grid-flow-col sm:auto-cols-fr gap-2 w-full max-w-xl mt-5">
+                  {(hasCatalogFilters || searchQuery.trim()) && <Button variant="outline" onClick={clearFilters} className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
                     <RefreshCw className="w-3.5 h-3.5" />
                     {labels.clear}
-                  </Button>
+                  </Button>}
                   <Button variant="outline" asChild className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
                     <Link href={publicNavigationPath("/companies", routeLocale)}>
                       <Building2 className="w-3.5 h-3.5" />
                       {labels.companies}
                     </Link>
                   </Button>
-                  <Button className="h-12 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold gap-2 shadow-sm shadow-blue-100">
-                    {labels.recommend}
-                  </Button>
+                  <Button asChild className="h-12 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold gap-2"><Link href={publicNavigationPath("/blog", routeLocale)}>{labels.guides}</Link></Button>
                 </div>
 
                 {/* Related links block in empty state */}
-                <div className="w-full border-t border-slate-100 mt-10 pt-8 text-left">
+                <div className="w-full max-w-2xl border-t border-slate-100 mt-5 pt-4 text-left">
                   <h4 className="font-bold text-slate-800 text-sm mb-4">{labels.seeAlso}</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Link href={publicNavigationPath("/blog", routeLocale)} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
                       <span className="truncate">{labels.guides}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>
-                    <Link href="/companies" className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
+                    <Link href={publicNavigationPath("/companies", routeLocale)} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
                       <span className="truncate">{labels.qualified}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>

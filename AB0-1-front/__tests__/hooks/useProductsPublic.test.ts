@@ -182,6 +182,16 @@ describe('useProducts (public hook)', () => {
     expect(mockProductsApiSafe.getFilters).toHaveBeenCalledTimes(1);
   });
 
+  it('recovers missing facets after SSR without treating them as unavailable', async () => {
+    const initial = { ...mockPaginatedResponse([mockProduct()]), filters: null };
+    mockProductsApiSafe.getAllPaginated.mockResolvedValue(mockPaginatedResponse([mockProduct()]));
+    mockProductsApiSafe.getFilters.mockResolvedValue({ categories: [{ id: 2, name: 'Painéis Solares', products_count: 1 }] });
+    const { result } = renderHook(() => useProducts(undefined, initial));
+    await waitFor(() => expect(result.current.categoriesMeta).toHaveLength(1));
+    expect(mockProductsApiSafe.getFilters).toHaveBeenCalledTimes(1);
+    expect(result.current.total).toBe(1);
+  });
+
   it('exposes catalog filter metadata from the API', async () => {
     mockProductsApiSafe.getAllPaginated.mockResolvedValue(mockPaginatedResponse([]));
     mockProductsApiSafe.getFilters.mockResolvedValue({

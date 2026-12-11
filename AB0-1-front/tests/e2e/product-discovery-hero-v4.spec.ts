@@ -28,7 +28,7 @@ test.describe('Product Discovery Hero V4', () => {
     }));
   });
 
-  for (const width of [320, 375, 390, 430, 768, 1280]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     test(`background and search remain separate at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/products', { waitUntil: 'domcontentloaded' });
@@ -45,7 +45,12 @@ test.describe('Product Discovery Hero V4', () => {
       const formRect = (await form.boundingBox())!;
       const linkRect = (await action.boundingBox())!;
       expect(Math.abs(bounds.height - media.height)).toBeLessThanOrEqual(1);
-      expect(linkRect.y + linkRect.height).toBeLessThanOrEqual(formRect.y);
+      // Mobile campaign below the search; desktop uses a separate right-side safe zone.
+      const separated = linkRect.x >= formRect.x + formRect.width - 1 ||
+        linkRect.y >= formRect.y + formRect.height - 1 ||
+        linkRect.y + linkRect.height <= formRect.y + 1;
+      expect(separated).toBe(true);
+      await expect(action).toBeEnabled();
       expect(await hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await search.fill('AIKO');
       await search.press('Enter');
@@ -53,6 +58,13 @@ test.describe('Product Discovery Hero V4', () => {
       await expect(hero.getByRole('searchbox')).toHaveValue('AIKO');
     });
   }
+
+  test('filtered view keeps search without a full hero campaign', async ({ page }) => {
+    await page.goto('/products?category_id=17');
+    const hero = page.getByTestId('products-discovery-hero');
+    await expect(hero.getByRole('searchbox')).toBeVisible();
+    await expect(hero.getByTestId('products-hero-campaign')).toHaveCount(0);
+  });
 
   test('localized listing preserves prefix and category across search', async ({ page }) => {
     test.skip(process.env.I18N_PUBLIC_ROUTES_PREVIEW_ENABLED !== 'true', 'Requires enabled international preview routes');
