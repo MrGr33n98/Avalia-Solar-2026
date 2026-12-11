@@ -75,6 +75,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   const unsupportedTechnicalLink = Boolean((requestedFamily || hasRequestedSpecs) && !enabledTechnicalFamily(requestedFamily, allFamiliesEnabled, technicalPilotEnabled));
   // Filter States — initialised from URL for shareability / back-navigation
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
+  const [searchSubmitted, setSearchSubmitted] = useState(() => Boolean(searchParams.get('search')?.trim()));
   const [filters, setFilters] = useState({
     category: searchParams.get('category_id') || searchParams.get('category') || 'all',
     company: searchParams.get('company_id') || searchParams.get('company') || 'all',
@@ -211,6 +212,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     const normalizedPage = Number.isSafeInteger(pageFromUrl) && pageFromUrl > 0 ? pageFromUrl : 1;
     setCurrentPage((current) => current === normalizedPage ? current : normalizedPage);
     const nextSearch = searchParams.get('search') || '';
+    if (!nextSearch.trim()) setSearchSubmitted(false);
     setSearchQuery((current) => current === nextSearch ? current : nextSearch);
     // URL is authoritative on history/back navigation. Do not reset
     // client-only spec/rating selectors that were never encoded in URL.
@@ -323,12 +325,13 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       onlyVerified: false,
     });
     setSearchQuery('');
+    setSearchSubmitted(false);
     setCurrentPage(1);
   };
 
   const formattedTotal = new Intl.NumberFormat(locale).format(total);
   const hasCatalogFilters = filters.category !== 'all' || filters.company !== 'all' || filters.brand !== 'all' || filters.onlyVerified || filters.minRating !== 'all' || filters.priceRange.some(value => value > 0) || hasActiveSpecFilters || Boolean(technicalFamily);
-  const compactHero = hasCatalogFilters || currentPage > 1;
+  const compactHero = hasCatalogFilters || currentPage > 1 || (searchSubmitted && Boolean(searchQuery.trim()));
   const showDiscovery = !compactHero && !searchQuery.trim() && !loading;
   const showFilters = loading || total > 0 || hasCatalogFilters || categoriesMeta.length > 0 || brandsMeta.length > 0 || companiesMeta.length > 0;
   const showQuickTechnologies = (technicalPilotEnabled || allFamiliesEnabled) && (technicalFamily === 'solar.painel' || filters.category === 'all' || quickCategory?.key === 'paineis');
@@ -359,10 +362,12 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
       <ProductsHeader
         searchQuery={searchQuery}
         onSearchChange={(value) => {
+          if (!value.trim()) setSearchSubmitted(false);
           setSearchQuery(value);
           setCurrentPage(1);
         }}
         onSearchSubmit={(value) => {
+          setSearchSubmitted(Boolean(value.trim()));
           setSearchQuery(value);
           setCurrentPage(1);
           track('product_search_submitted', {
