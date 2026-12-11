@@ -11,6 +11,7 @@ import csv
 import json
 import re
 import time
+import unicodedata
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -356,6 +357,114 @@ def _variant_item(norm, raw, source_specs, family_reasons, variant, record, targ
 
 
 SEMANTIC_DUPLICATE = 'semantic_identity_duplicate'
+EXISTING_SKU = 'existing_product_sku'
+EXISTING_MODEL = 'existing_product_model_review'
+
+
+def _block_item(index: int, code: str, detail: str, entries, items_text, blocked_rows, conflict_rows,
+                reason_counts, entity_eligible) -> None:
+    """Bloqueia um item já planejado sem alterar o conteúdo (item_sha256); só estado e motivos."""
+    entry = entries[index]
+    identity = json.loads(items_text[index]).get('identity') or {}
+    conflict_rows.append({'source_id': entry['source_id'], 'reported_entity': identity.get('reported_entity', ''),
+                          'model': identity.get('model', ''), 'reason': f'{code}:{detail}'})
+    reason_counts[code] += 1
+    was_eligible = entry['state'] == 'eligible'
+    entry['reasons'] = sorted(set(entry['reasons'] + [code]))
+    entry['state'] = 'blocked'
+    if was_eligible:
+        entity_eligible[identity.get('reported_entity', '')] -= 1
+    row = next((r for r in blocked_rows if r['source_id'] == entry['source_id']), None)
+    if row is not None:
+        row['reasons'] = '; '.join(entry['reasons'])
+    elif was_eligible:
+        blocked_rows.append({'source_id': entry['source_id'], 'sku': entry['sku'],
+                             'reported_entity': identity.get('reported_entity', ''),
+                             'model': identity.get('model', ''), 'reasons': '; '.join(entry['reasons'])})
+
+
+def _compact(text: str) -> str:
+    return re.sub(r'[^0-9a-z]', '', unicodedata.normalize('NFKD', str(text or '')).casefold())
+
+
+def existing_catalog_status(snapshot_dir: Path | None) -> tuple[str, list[dict[str, Any]] | None]:
+    """'unavailable' sem products.jsonl; 'complete' só se o manifesto do snapshot comprovar (complete=true)."""
+    path = snapshot_dir / 'products.jsonl' if snapshot_dir is not None else None
+    if path is None or not path.is_file():
+        return 'unavailable', None
+    manifest_path = snapshot_dir / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else {}
+    complete = ((manifest.get('entities') or {}).get('products') or {}).get('complete') is True
+    return ('complete' if complete else 'incomplete'), _read_jsonl(path)
+
+
+def _flag_existing_catalog_matches(products: list[dict[str, Any]], entries, items_text, blocked_rows,
+                                   conflict_rows, reason_counts, entity_eligible) -> dict[str, int]:
+    """Bloqueia para revisão itens que coincidem com produtos já existentes no catálogo (snapshot).
+
+    SKU igual (sem diferenciar caixa) → EXISTING_SKU. Modelo compacto (≥ 5 caracteres alfanuméricos) contido no
+    nome ou igual ao SKU de um produto existente → EXISTING_MODEL. Nada é fundido nem escolhido: falha fechado
+    para revisão humana; falso positivo custa uma revisão, falso negativo custaria um produto duplicado.
+    """
+    by_sku: dict[str, int] = {}
+    compact_products = []
+    for product in sorted(products, key=lambda p: int(p['id'])):
+        by_sku.setdefault(str(product.get('sku') or '').strip().casefold(), int(product['id']))
+        compact_products.append((int(product['id']), _compact(product.get('name')), _compact(product.get('sku'))))
+    by_sku.pop('', None)
+    matches = {'sku_matches': 0, 'model_review_matches': 0}
+    for index, (entry, text) in enumerate(zip(entries, items_text)):
+        if 'family_expanded_into_variants' in entry['reasons']:
+            continue
+        identity = json.loads(text).get('identity') or {}
+        sku_hit = by_sku.get(str(identity.get('sku') or entry['sku']).strip().casefold())
+        if sku_hit is not None:
+            _block_item(index, EXISTING_SKU, str(sku_hit), entries, items_text, blocked_rows, conflict_rows,
+                        reason_counts, entity_eligible)
+            matches['sku_matches'] += 1
+            continue
+        model = _compact(identity.get('model'))
+        if len(model) < 5:
+            continue
+        hit = next((pid for pid, name, sku in compact_products if model in name or model == sku), None)
+        if hit is not None:
+            _block_item(index, EXISTING_MODEL, str(hit), entries, items_text, blocked_rows, conflict_rows,
+                        reason_counts, entity_eligible)
+            matches['model_review_matches'] += 1
+    return matches
+
+
+def _input_record(path: Path | None) -> dict[str, Any] | None:
+    if path is None:
+        return None
+    return {'filename': path.name, 'sha256': sha256_file(path), 'bytes': path.stat().st_size}
+
+
+def plan_inputs(*, dataset, provenance, templates, snapshot_dir=None, seed_contract=None, pdfs_dir=None,
+                decisions=None, full_source=None, target_environment='local', variant_evidence=None) -> dict[str, Any]:
+    """Digests de todos os insumos do plano, sem caminhos locais (reprodutível em outro checkout)."""
+    snapshot = None
+    if snapshot_dir is not None:
+        snapshot = {'files': {p.name: sha256_file(p) for p in sorted(snapshot_dir.iterdir())
+                              if p.is_file() and p.suffix in ('.jsonl', '.json')}}
+    pdfs = None
+    if pdfs_dir is not None:
+        pdfs = {'files': sum(1 for p in pdfs_dir.iterdir() if p.suffix == '.pdf'),
+                'inventory_artifact': 'datasheet_inventory.jsonl'}
+    return {
+        'dataset': _input_record(dataset), 'provenance': _input_record(provenance),
+        'templates': _input_record(templates), 'seed_contract': _input_record(seed_contract),
+        'decisions': _input_record(decisions), 'full_source': _input_record(full_source),
+        'variant_evidence': _input_record(variant_evidence), 'snapshot': snapshot, 'pdfs': pdfs,
+        'target_environment': target_environment, 'normalizer_version': normalizer_version(),
+    }
+
+
+def verify_plan_inputs(directory: Path, **paths: Any) -> list[str]:
+    """Recalcula os digests dos insumos e devolve os nomes divergentes (lista vazia = mesmos insumos)."""
+    recorded = json.loads((directory / 'manifest.json').read_text(encoding='utf-8')).get('inputs') or {}
+    current = plan_inputs(**paths)
+    return sorted(name for name in set(recorded) | set(current) if recorded.get(name) != current.get(name))
 
 
 def _flag_semantic_identity_duplicates(entries: list[dict[str, Any]], items_text: list[str],
@@ -379,23 +488,8 @@ def _flag_semantic_identity_duplicates(entries: list[dict[str, Any]], items_text
         if len(indexes) < 2:
             continue
         for index in indexes:
-            entry = entries[index]
-            identity = json.loads(items_text[index]).get('identity') or {}
-            conflict_rows.append({'source_id': entry['source_id'], 'reported_entity': identity.get('reported_entity', ''),
-                                  'model': identity.get('model', ''), 'reason': f'{SEMANTIC_DUPLICATE}:{key}'})
-            reason_counts[SEMANTIC_DUPLICATE] += 1
-            was_eligible = entry['state'] == 'eligible'
-            entry['reasons'] = sorted(set(entry['reasons'] + [SEMANTIC_DUPLICATE]))
-            entry['state'] = 'blocked'
-            if was_eligible:
-                entity_eligible[identity.get('reported_entity', '')] -= 1
-            row = next((r for r in blocked_rows if r['source_id'] == entry['source_id']), None)
-            if row is not None:
-                row['reasons'] = '; '.join(entry['reasons'])
-            elif was_eligible:
-                blocked_rows.append({'source_id': entry['source_id'], 'sku': entry['sku'],
-                                     'reported_entity': identity.get('reported_entity', ''),
-                                     'model': identity.get('model', ''), 'reasons': '; '.join(entry['reasons'])})
+            _block_item(index, SEMANTIC_DUPLICATE, key, entries, items_text, blocked_rows, conflict_rows,
+                        reason_counts, entity_eligible)
 
 
 def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path,
@@ -520,6 +614,13 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
                                          'reasons': '; '.join(v_entry['reasons'])})
 
     _flag_semantic_identity_duplicates(entries, items_text, blocked_rows, conflict_rows, reason_counts, entity_eligible)
+    catalog_status, existing_products = existing_catalog_status(snapshot_dir)
+    existing_check = {'status': catalog_status,
+                      'products_in_snapshot': None if existing_products is None else len(existing_products),
+                      'sku_matches': 0, 'model_review_matches': 0}
+    if existing_products:
+        existing_check.update(_flag_existing_catalog_matches(existing_products, entries, items_text, blocked_rows,
+                                                             conflict_rows, reason_counts, entity_eligible))
     states = Counter(e['state'] for e in entries)
     counts = {'total': len(entries), 'eligible': states['eligible'], 'blocked': states['blocked']}
     header = {
@@ -627,16 +728,23 @@ def build_plan(*, dataset: Path, provenance: Path, templates: Path, output: Path
         'power_model_mismatches': len(mismatch_rows), 'identity_conflicts': len(conflict_rows),
         'entities': len(entity_counts), 'datasheets': dict(sorted(datasheet_counts.items())),
         'orphan_pdfs': len(orphans), 'full_source_ids_not_in_dataset': len(full_extra), 'provenance_rights': dict(sorted(rights.items())),
-        'plan_sha256': plan_sha, 'duration_seconds': round(time.monotonic() - started, 2),
-        'import_authorized': False,
+        'plan_sha256': plan_sha,
+        'import_authorized': False, 'existing_catalog_check': existing_check,
     }
     _write_json(output / 'quality_report.json', quality)
     manifest = {
         'schema_version': SCHEMA_VERSION, 'plan_sha256': plan_sha, 'import_authorized': False,
         'files': {name: sha256_file(output / name) for name in ARTIFACTS}, 'counts': counts,
+        'existing_catalog_check': existing_check,
+        'inputs': plan_inputs(dataset=dataset, provenance=provenance, templates=templates, snapshot_dir=snapshot_dir,
+                              seed_contract=seed_contract, pdfs_dir=pdfs_dir, decisions=decisions,
+                              full_source=full_source, target_environment=target_environment,
+                              variant_evidence=variant_evidence),
     }
     _write_json(output / 'manifest.json', manifest)
-    return {'output': str(output), 'plan_sha256': plan_sha, 'counts': counts, 'quality': quality}
+    # A duração fica fora dos artefatos: o plano é reprodutível byte a byte a partir dos mesmos insumos.
+    return {'output': str(output), 'plan_sha256': plan_sha, 'counts': counts, 'quality': quality,
+            'duration_seconds': round(time.monotonic() - started, 2)}
 
 
 def load_plan(directory: Path) -> dict[str, Any]:

@@ -177,3 +177,66 @@ def test_duplicidade_semantica_de_identidade_bloqueia_todos_sem_escolher(source,
     assert pareto['Acme Solar']['eligible_rows'] == 1
     # determinístico
     assert _plan(source, tmp_path / 'q')['plan_sha256'] == result['plan_sha256']
+
+
+def _snapshot(tmp_path, products, complete='não comprovado'):
+    snap = tmp_path / 'snap'
+    snap.mkdir()
+    (snap / 'products.jsonl').write_text(''.join(json.dumps(p) + '\n' for p in products), encoding='utf-8')
+    (snap / 'brands.jsonl').write_text('', encoding='utf-8')
+    (snap / 'manifest.json').write_text(json.dumps({'entities': {'products': {'complete': complete,
+                                                                              'count': len(products)}}}),
+                                        encoding='utf-8')
+    return snap
+
+
+def test_manifesto_registra_todos_os_insumos_sem_caminho_local(source, tmp_path):
+    snap = _snapshot(tmp_path, [])
+    _plan(source, tmp_path / 'p', snapshot_dir=snap, target_environment='staging')
+    manifest = json.loads((tmp_path / 'p' / 'manifest.json').read_text(encoding='utf-8'))
+    inputs = manifest['inputs']
+    for name in ('dataset', 'provenance', 'full_source', 'templates', 'seed_contract', 'decisions'):
+        assert inputs[name]['sha256'] == pipeline.sha256_file(source[name])
+        assert inputs[name]['filename'] == source[name].name and str(tmp_path) not in json.dumps(inputs[name])
+    assert inputs['variant_evidence'] is None
+    assert inputs['snapshot']['files']['products.jsonl'] == pipeline.sha256_file(snap / 'products.jsonl')
+    assert inputs['snapshot']['files']['manifest.json'] == pipeline.sha256_file(snap / 'manifest.json')
+    assert inputs['pdfs'] == {'files': 2, 'inventory_artifact': 'datasheet_inventory.jsonl'}
+    assert inputs['target_environment'] == 'staging' and inputs['normalizer_version'] == pipeline.normalizer_version()
+    # reprodutível: mesmos insumos → manifesto idêntico, byte a byte
+    _plan(source, tmp_path / 'q', snapshot_dir=snap, target_environment='staging')
+    assert (tmp_path / 'p' / 'manifest.json').read_bytes() == (tmp_path / 'q' / 'manifest.json').read_bytes()
+    assert pipeline.verify_plan_inputs(tmp_path / 'p', snapshot_dir=snap, target_environment='staging', **source) == []
+    source['decisions'].write_text(source['decisions'].read_text(encoding='utf-8') + ' ', encoding='utf-8')
+    assert pipeline.verify_plan_inputs(tmp_path / 'p', snapshot_dir=snap, target_environment='staging', **source) == ['decisions']
+
+
+def test_produto_existente_por_sku_ou_modelo_bloqueia_para_revisao(source, tmp_path):
+    snap = _snapshot(tmp_path, [
+        {'id': 41, 'name': 'Painel Acme ACME-455M bifacial', 'sku': 'ZZZ-1', 'status': 'active', 'brand_id': None},
+        {'id': 42, 'name': 'Outro produto', 'sku': 'as-pv-x3', 'status': 'draft', 'brand_id': None},
+        {'id': 43, 'name': 'Inversor GW5000-MS', 'sku': 'GW5000-MS', 'status': 'active', 'brand_id': None},
+    ])
+    result = _plan(source, tmp_path / 'p', snapshot_dir=snap)
+    out = tmp_path / 'p'
+    plan = json.loads((out / 'plan.json').read_text(encoding='utf-8'))['plan']
+    states = {e['source_id']: (e['state'], e['reasons']) for e in plan['items']}
+    assert states['1'][0] == 'blocked' and pipeline.EXISTING_MODEL in states['1'][1]
+    assert states['3'][0] == 'blocked' and pipeline.EXISTING_SKU in states['3'][1]
+    assert result['counts']['eligible'] == 0
+    conflicts = {r['source_id']: r['reason'] for r in csv.DictReader((out / 'identity_conflicts.csv').open())
+                 if r['reason'].startswith('existing_product')}
+    assert conflicts == {'1': f'{pipeline.EXISTING_MODEL}:41', '3': f'{pipeline.EXISTING_SKU}:42'}
+    check = json.loads((out / 'manifest.json').read_text(encoding='utf-8'))['existing_catalog_check']
+    assert check == {'status': 'incomplete', 'products_in_snapshot': 3, 'sku_matches': 1, 'model_review_matches': 1}
+    quality = json.loads((out / 'quality_report.json').read_text(encoding='utf-8'))
+    assert quality['existing_catalog_check'] == check
+
+
+def test_sem_snapshot_de_produtos_a_verificacao_fica_indisponivel(source, tmp_path):
+    _plan(source, tmp_path / 'p')
+    check = json.loads((tmp_path / 'p' / 'manifest.json').read_text(encoding='utf-8'))['existing_catalog_check']
+    assert check['status'] == 'unavailable' and check['products_in_snapshot'] is None
+    snap = _snapshot(tmp_path, [], complete=True)
+    _plan(source, tmp_path / 'q', snapshot_dir=snap)
+    assert json.loads((tmp_path / 'q' / 'manifest.json').read_text())['existing_catalog_check']['status'] == 'complete'

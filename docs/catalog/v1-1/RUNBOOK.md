@@ -25,6 +25,28 @@ O comando gera 15 artefatos: `manifest.json`, `plan.json`, `plan_items.jsonl`, `
 
 Decisões (`--decisions`): JSON com `category.category_id` e `brands[]` (`reported_entity`, `brand_id`, `reviewer`, `evidence`). Sem decisão, a linha fica bloqueada. Correspondência textual nunca aprova marca.
 
+**Insumos e reprodutibilidade.** O `manifest.json` registra em `inputs` o nome do arquivo, o sha256 e o tamanho
+de cada insumo: dataset, proveniência, fonte completa, templates, contrato de seeds, decisões e evidência de
+variantes. Registra também o sha256 de cada arquivo do snapshot, a quantidade de PDFs, o
+`target_environment` e o `normalizer_version`. Caminhos locais não entram, então o manifesto vale em
+qualquer checkout. Os 15 artefatos são reprodutíveis byte a byte com os mesmos insumos, porque a duração da
+execução fica só na saída do comando. Para conferir se os insumos atuais ainda são os do plano, use
+`catalog_pipeline.verify_plan_inputs(plano, **insumos)`, que devolve os nomes divergentes.
+
+**Produtos já existentes.** Com `products.jsonl` no snapshot, a verificação bloqueia para revisão, sem fundir
+nem escolher:
+- SKU igual: `existing_product_sku:<id>`;
+- modelo compacto (pelo menos 5 caracteres) contido no nome ou igual ao SKU de um produto existente:
+  `existing_product_model_review:<id>`.
+
+O resultado fica em `existing_catalog_check`, no manifesto e no `quality_report.json`, com um destes status:
+- `complete`: só quando o manifesto do snapshot comprova `complete: true`;
+- `incomplete`: o snapshot existe, mas não comprova que está completo;
+- `unavailable`: não há `products.jsonl`.
+
+Antes de aplicar em um ambiente compartilhado, exija `complete`. No ledger, o
+`SKU_EXISTS_WITHOUT_IDENTITY` continua sendo a última barreira.
+
 ## 2b. Empacotar (R0)
 ```bash
 avalia --json products solar-panels package --plan <dir do plano> --output documents/<novo-diretório> \
