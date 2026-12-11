@@ -24,6 +24,8 @@ from typing import Any, Callable, Optional
 
 import click
 
+from cli_anything.avalia.modules import catalog_seo
+
 # Expected 16 columns from dataset_apenas_specs.csv
 EXPECTED_COLUMNS = [
     "ID",
@@ -359,19 +361,8 @@ def normalize_panel_row(
         h1 = f"{display_name} {power_str}".strip()
     else:
         h1 = display_name
-    seo_title = f"{fabricante} {modelo} {power_str} | Avalia Solar".replace("  ", " ").strip()
-    spec_summary_parts = []
-    if power_str:
-        spec_summary_parts.append(f"potência de {power_str}")
-    if eficiencia_pct:
-        spec_summary_parts.append(f"eficiência de {eficiencia_pct}%")
-    if tecnologia:
-        spec_summary_parts.append(f"tecnologia {tecnologia}")
-    spec_summary = ", ".join(spec_summary_parts) if spec_summary_parts else "especificações técnicas em curadoria"
-    seo_description = (
-        f"Ficha técnica do módulo fotovoltaico {fabricante} {modelo}: {spec_summary}. "
-        f"Consulte especificações elétricas, mecânicas e térmicas no Avalia Solar."
-    )[:160]
+    seo_title = catalog_seo.build_seo_title(fabricante, modelo, potencia_wp)
+    seo_description = catalog_seo.build_seo_description(fabricante, modelo, potencia_wp, eficiencia_pct, tecnologia)
     canonical_slug = slugify_pt(f"painel-solar-{fabricante}-{modelo}-{int(potencia_wp)}w" if potencia_wp else f"painel-solar-{fabricante}-{modelo}")
 
     # Commercial policy (W5): strictly draft, no price, hidden price_mode, not featured
@@ -392,7 +383,7 @@ def normalize_panel_row(
         "datasheet": pdf_info,
         "seo": {
             "h1": h1,
-            "seo_title": seo_title[:70],
+            "seo_title": seo_title,
             "seo_description": seo_description,
             "slug": canonical_slug,
         },
@@ -770,6 +761,21 @@ def register_solar_panel_ingestion_module(
             except (ValueError, FileExistsError, KeyError) as exc:
                 raise AvaliaValidationError(str(exc)) from exc
         execute_command(ctx, "products solar-panels brand-curation", "R0", _run, _render_human)
+
+    @solar_panels_group.command("seo-preview")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--ready-items", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="ready_items.csv do pacote de ingestão.")
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def seo_preview_cmd(ctx: Any, plan_dir: Path, ready_items: Path, output: Path) -> None:
+        """[R0] Prévia de URLs canônicas, títulos/descrições SEO e colisões dos itens aptos."""
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_seo.build_url_preview(plan_dir=plan_dir, ready_items=ready_items, output=output)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels seo-preview", "R0", _run, _render_human)
 
     def _load_plan_or_fail(plan_dir: Path) -> dict[str, Any]:
         try:
