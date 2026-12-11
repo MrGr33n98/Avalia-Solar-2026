@@ -80,3 +80,13 @@ def test_cli_sai_com_1_quando_falha(tmp_path):
                             capture_output=True, text=True)
     assert result.returncode == 1
     assert 'worker_deploy_marker' in result.stdout
+
+
+def test_reprova_chave_de_criptografia_do_mfa_reutilizada_da_producao():
+    # ADR-0012: a seed TOTP dos admins é cifrada com ACTIVE_RECORD_ENCRYPTION_*; staging exige chaves próprias.
+    cfg = copy.deepcopy(BASE)
+    key = 'ar-encryption-producao-0001'
+    cfg['services']['backend']['environment']['ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT'] = key
+    report = doctor.diagnose(cfg, {'ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT': key})
+    assert 'no_production_secrets' in failed(report)
+    assert key not in json.dumps(report)
