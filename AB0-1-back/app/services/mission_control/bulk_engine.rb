@@ -110,14 +110,14 @@ module MissionControl
       raise Denied unless actor&.admin?
 
       BulkGovernance.ensure_stage!(:approve)
-      BulkGovernance.operator_user!(actor)
+      BulkGovernance.approver_user!(actor, batch)
       raise Conflict unless batch.batch_digest == expected_digest
       raise Conflict unless batch.status == 'previewed' ||
                             (REAPPROVABLE_STATUSES.include?(batch.status) && BulkGovernance.approval_expired?(batch))
       raise InvalidBatch unless reason.is_a?(String) && reason.strip.present? && reason.length <= 500
 
       risk_tier = TypedAdapters.spec(batch.operation)[:risk_tier]
-      BulkGovernance.verify_mfa!(risk_tier: risk_tier, password: password, otp: otp)
+      BulkGovernance.verify_mfa!(risk_tier: risk_tier, password: password, otp: otp, actor: actor)
 
       batch.with_lock do
         status = batch.status == 'previewed' ? 'approved' : batch.status
@@ -133,7 +133,7 @@ module MissionControl
       raise Denied unless actor&.admin?
 
       BulkGovernance.ensure_stage!(:execute)
-      BulkGovernance.operator_user!(actor)
+      BulkGovernance.executor_user!(actor, batch)
       raise BulkGovernance::Blocked, 'APPROVAL_EXPIRED' if BulkGovernance.approval_expired?(batch)
     end
 
@@ -361,14 +361,14 @@ module MissionControl
       raise Denied unless actor&.admin?
 
       BulkGovernance.ensure_stage!(:rollback)
-      BulkGovernance.operator_user!(actor)
+      BulkGovernance.executor_user!(actor, batch)
       raise Conflict unless batch.batch_digest == expected_digest && ROLLBACK_SOURCE_STATUSES.include?(batch.status)
       raise InvalidBatch unless reason.is_a?(String) && reason.strip.present? && reason.length <= 500
 
       spec = TypedAdapters.spec(batch.operation)
       raise Conflict if spec[:reversibility] == 'irreversible_external'
 
-      BulkGovernance.verify_mfa!(risk_tier: 'R3', password: password, otp: otp)
+      BulkGovernance.verify_mfa!(risk_tier: 'R3', password: password, otp: otp, actor: actor)
       model = Adapters::Catalog::MODEL_MAP.fetch(spec[:model_name]).call
       outcome = Hash.new(0)
       items = batch.mission_control_bulk_items.where(status: 'succeeded').order(row_number: :desc).to_a
