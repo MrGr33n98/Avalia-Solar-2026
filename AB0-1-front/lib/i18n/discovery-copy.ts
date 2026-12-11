@@ -21,6 +21,9 @@ export const DISCOVERY_COPY = {
     "advertising": "Publicidade",
     "institutional": "Institucional",
     "campaignAction": "Ver campanha",
+    "catalogEmptyTitle": "O catálogo ainda não possui equipamentos disponíveis",
+    "catalogEmptyBody": "Explore empresas e guias técnicos enquanto novos equipamentos são disponibilizados.",
+    "noMatchesTitle": "Nenhum produto corresponde à busca",
     "partialContent": "Alguns conteúdos podem estar no idioma original."
   },
   "en": {
@@ -42,6 +45,9 @@ export const DISCOVERY_COPY = {
     "advertising": "Advertising",
     "institutional": "Institutional",
     "campaignAction": "View campaign",
+    "catalogEmptyTitle": "No equipment is currently available in the catalog",
+    "catalogEmptyBody": "Explore companies and technical guides while new equipment becomes available.",
+    "noMatchesTitle": "No products match your search",
     "partialContent": "Some content may be in its original language."
   },
   "es": {
@@ -63,6 +69,9 @@ export const DISCOVERY_COPY = {
     "advertising": "Publicidad",
     "institutional": "Institucional",
     "campaignAction": "Ver campaña",
+    "catalogEmptyTitle": "El catálogo aún no tiene equipos disponibles",
+    "catalogEmptyBody": "Explora empresas y guías técnicas mientras se incorporan nuevos equipos.",
+    "noMatchesTitle": "Ningún producto coincide con la búsqueda",
     "partialContent": "Algunos contenidos pueden estar en el idioma original."
   },
   "pt-PT": {
@@ -84,6 +93,9 @@ export const DISCOVERY_COPY = {
     "advertising": "Publicidade",
     "institutional": "Institucional",
     "campaignAction": "Ver campanha",
+    "catalogEmptyTitle": "O catálogo ainda não tem equipamentos disponíveis",
+    "catalogEmptyBody": "Explore empresas e guias técnicos enquanto são disponibilizados novos equipamentos.",
+    "noMatchesTitle": "Nenhum produto corresponde à pesquisa",
     "partialContent": "Alguns conteúdos podem estar no idioma original."
   },
   "zh-CN": {
@@ -105,9 +117,12 @@ export const DISCOVERY_COPY = {
     "advertising": "广告",
     "institutional": "品牌宣传",
     "campaignAction": "查看推广",
+    "catalogEmptyTitle": "目录暂时没有可用设备",
+    "catalogEmptyBody": "在新设备上线期间，您可以探索企业和技术指南。",
+    "noMatchesTitle": "没有符合搜索条件的产品",
     "partialContent": "部分内容可能保留原文。"
   }
-} satisfies Record<Locale, Record<"eyebrow" | "title" | "description" | "placeholder" | "searchLabel" | "clear" | "search" | "availableOne" | "availableMany" | "selectedCategory" | "technologies" | "technologyFilters" | "bifacial" | "countUnknown" | "sponsored" | "advertising" | "institutional" | "campaignAction" | "partialContent", string>>;
+} satisfies Record<Locale, Record<"eyebrow" | "title" | "description" | "placeholder" | "searchLabel" | "clear" | "search" | "availableOne" | "availableMany" | "selectedCategory" | "technologies" | "technologyFilters" | "bifacial" | "countUnknown" | "sponsored" | "advertising" | "institutional" | "campaignAction" | "catalogEmptyTitle" | "catalogEmptyBody" | "noMatchesTitle" | "partialContent", string>>;
 
 export function discoveryCopy(locale: Locale) { return DISCOVERY_COPY[locale] ?? DISCOVERY_COPY['pt-BR']; }
 
