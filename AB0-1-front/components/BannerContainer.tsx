@@ -269,6 +269,7 @@ export function BannerContainer({
   }, [displayBanners, trackBannerView]);
 
   React.useEffect(() => {
+    containerVisibleRef.current = false;
     const node = containerRef.current;
     if (!node || displayBanners.length === 0 || (heroBackground && !heroReady)) return;
 
@@ -314,22 +315,22 @@ export function BannerContainer({
   if (heroBanner && heroBanner.image_url) {
     return (
       <div ref={containerRef} data-testid="products-hero-campaign" className="absolute inset-0 pointer-events-none">
-        <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className={cn("absolute inset-0 overflow-hidden transition-opacity motion-reduce:transition-none", heroReady ? "opacity-100" : "opacity-0")} aria-hidden="true">
           <BannerMedia key={`${heroBanner.id}:${heroBanner.image_url}:${heroBanner.image_mobile_url}`}
             src={heroBanner.image_url} mobileSrc={heroBanner.image_mobile_url} alt=""
-            sizes="100vw" fit="cover" priority={priority}
+            sizes="100vw" fit="cover" position="right center" quality={80} priority={priority}
             className="absolute inset-0"
             onMediaLoad={() => handleMediaLoad(heroBanner)}
             onMediaError={() => handleMediaError(heroBanner)}
           />
-          <div className="absolute inset-0 bg-[#0A1E3F]/80" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#081a32]/95 via-[#081a32]/85 to-[#081a32]/55 lg:bg-gradient-to-r lg:from-[#081a32] lg:via-[#081a32]/90 lg:to-[#081a32]/10" />
         </div>
         {heroReady && (
-          <div className="absolute right-[12px] top-[10px] z-20 flex max-w-[128px] flex-col items-end gap-[2px] sm:right-6 sm:max-w-[176px]">
+          <div className="absolute inset-x-4 bottom-3 z-20 mx-auto flex max-w-[1392px] justify-end sm:inset-x-6 lg:bottom-7">
             {heroBanner.cta_enabled !== false && (heroBanner.link_url || heroBanner.link || heroBanner.cta_href) ? (
               <Link href={`/api/v1/banner_clicks/${heroBanner.id}`} target="_blank" prefetch={false}
                 rel="sponsored nofollow noopener noreferrer"
-                className="pointer-events-auto inline-flex min-h-[44px] flex-col items-end justify-center gap-[2px] rounded-md bg-black/30 px-2 text-[11px] font-semibold text-white underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                className="pointer-events-auto flex min-h-[44px] max-w-full flex-col items-end justify-center gap-1 rounded-lg bg-[#081a32]/90 px-3 py-2 text-xs font-semibold text-white underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:max-w-[38%] lg:items-start lg:px-4"
                 aria-label={`${copy.campaignAction}: ${heroBanner.title}`}
                 onClick={event => {
                   const clickId = createEventId();
@@ -339,7 +340,9 @@ export function BannerContainer({
                   trackBannerClick(heroBanner, clickId);
                 }}>
                 {heroBanner.sponsored && <SponsoredBadge inline label={copy.sponsored} />}
-                {copy.campaignAction}
+                <span className="hidden break-words text-lg leading-tight lg:block">{heroBanner.headline?.trim() || heroBanner.title}</span>
+                <span className="hidden break-words text-xs font-normal text-slate-200 lg:block">{heroBanner.subtitle}</span>
+                <span className="inline-flex items-center gap-1">{heroBanner.cta_label?.trim() || copy.campaignAction} <span aria-hidden="true">↗</span></span>
               </Link>
             ) : heroBanner.sponsored ? <SponsoredBadge inline label={copy.sponsored} /> : null}
           </div>
