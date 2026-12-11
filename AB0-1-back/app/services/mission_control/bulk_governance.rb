@@ -9,7 +9,9 @@ module MissionControl
   #   MISSION_CONTROL_APPROVER_USER_IDS, disjuntos do operador; criador ≠ aprovador ≠ executor;
   # - MFA é obrigatório em produção para qualquer tier mutável (TOTP do próprio admin, OperatorMfa) e,
   #   fora dela, para R3/R4 (LocalOperatorMfa, só dev/test);
-  # - a aprovação expira (MISSION_CONTROL_APPROVAL_TTL_MINUTES, padrão 60, máximo 1440).
+  # - a aprovação expira (MISSION_CONTROL_APPROVAL_TTL_MINUTES, padrão 60, máximo 1440) e é revogada se o
+  #   aprovador deixar de ser admin ou aprovador declarado antes da execução.
+  # O RecoveryEngine (rollback por compensação) usa o mesmo contrato.
   module BulkGovernance
     class Blocked < StandardError
       attr_reader :code
@@ -104,6 +106,19 @@ module MissionControl
       actor
     end
 
+    # Revogação: com segregação, quem aprovou precisa continuar admin e aprovador declarado até a execução.
+    def approval_still_valid!(batch)
+      return unless segregation_required?
+
+      approver = User.find_by(id: batch.approved_by_id)
+      valid = approver&.admin? && approver_ids.include?(approver.id.to_s)
+      raise Blocked, 'APPROVAL_REVOKED' unless valid
+    end
+
+    def kill_switch!
+      raise Blocked, 'KILL_SWITCH_ACTIVE' if kill_switch?
+    end
+
     # Operador declarado; nunca o primeiro admin do banco.
     def operator_user!(actor)
       expected = ENV['MISSION_CONTROL_OPERATOR_USER_ID'].to_s
@@ -126,6 +141,8 @@ module MissionControl
 
       admin = operator_admin!
       raise Blocked, 'MFA_FAILED' unless LocalOperatorMfa.consume!(admin: admin, password: password.to_s, otp: otp.to_s)
+
+      admin
     end
   end
 end

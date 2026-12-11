@@ -135,6 +135,8 @@ module MissionControl
       BulkGovernance.ensure_stage!(:execute)
       BulkGovernance.executor_user!(actor, batch)
       raise BulkGovernance::Blocked, 'APPROVAL_EXPIRED' if BulkGovernance.approval_expired?(batch)
+
+      BulkGovernance.approval_still_valid!(batch)
     end
 
     def self.execute!(batch:, actor:, async: false)

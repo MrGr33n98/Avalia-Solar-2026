@@ -59,3 +59,20 @@ serviço externo e cobre o MVP. WebAuthn ou passkeys ficam como evolução futur
   `MFA_NOT_ENROLLED`, recusando por padrão.
 - O ledger de ingestão de produtos já tinha segregação própria (`SEGREGATION_REQUIRED`: quem aprova o run não
   aplica) e não muda.
+
+## Adendo 1 (11/12/2026): RecoveryEngine e revogação
+
+- O rollback por compensação (`RecoveryEngine.approve_rollback!` e `apply_rollback!`) passa a seguir o
+  mesmo contrato do Bulk Engine:
+  - kill switch;
+  - aprovador declarado, diferente de quem criou o plano;
+  - operador declarado, diferente de quem aprovou;
+  - aprovação com validade (`approved_at`, migration reversível) e TTL `MISSION_CONTROL_APPROVAL_TTL_MINUTES`;
+  - MFA R4 por `BulkGovernance.verify_mfa!`, que usa o `OperatorMfa` em produção e grava o AdminUser que confirmou;
+  - `lock` do plano com nova checagem de status dentro da transação, contra aplicação concorrente.
+- O `apply_rollback!` continua restrito aos ambientes em que existe `ApplyChangePlan` (dev/test). O
+  contrato foi unificado, mas a superfície de produção não foi ampliada.
+- **Revogação** (Bulk Engine e RecoveryEngine): com segregação, a aprovação deixa de valer
+  (`APPROVAL_REVOKED`) se o aprovador perder o papel de admin ou sair de `MISSION_CONTROL_APPROVER_USER_IDS`
+  antes da execução. O worker reaplica a regra.
+- O controller de recovery devolve os códigos de bloqueio da governança com status 403.
