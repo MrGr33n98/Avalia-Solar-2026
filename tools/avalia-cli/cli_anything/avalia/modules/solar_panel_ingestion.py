@@ -877,3 +877,25 @@ def register_solar_panel_ingestion_module(
             return _gateway(ctx, {"action": "rollback", "run_id": run_id, "actor_email": actor_email,
                                   "reason": validate_reason(reason), "apply": not dry_run})
         execute_command(ctx, "products solar-panels rollback", "R2", _run, _render_human, dry_run=dry_run)
+
+    @solar_panels_group.command("recovery-report")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--extraction-report", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="Relatório da extração de variantes (JSONL).")
+    @click.option("--pdfs-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def recovery_report_cmd(ctx: Any, plan_dir: Path, package_dir: Path, extraction_report: Path,
+                            pdfs_dir: Optional[Path], output: Path) -> None:
+        """[R0] Classifica conflitos, lacunas de eficiência e quarentena por evidência disponível."""
+        from cli_anything.avalia.modules import catalog_recovery
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_recovery.build_recovery_report(
+                    plan_dir=plan_dir, package_dir=package_dir, extraction_report=extraction_report,
+                    pdfs_dir=pdfs_dir, output=output)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels recovery-report", "R0", _run, _render_human)
