@@ -2,7 +2,7 @@
 
 import { FormEvent } from 'react';
 import { Search, X } from 'lucide-react';
-import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
+import { cn } from '@/lib/utils';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { discoveryCopy, discoveryCount } from '@/lib/i18n/discovery-copy';
 import { BannerSlot } from '@/components/banners/BannerSlot';
@@ -14,6 +14,7 @@ interface ProductsHeaderProps {
   activeCategoryName?: string;
   totalCount?: number;
   categoryId?: number;
+  compact?: boolean;
 }
 
 /**
@@ -28,6 +29,7 @@ export function ProductsHeader({
   activeCategoryName,
   totalCount,
   categoryId,
+  compact = false,
 }: ProductsHeaderProps) {
   const { locale } = useLocale();
   const copy = discoveryCopy(locale);
@@ -43,15 +45,19 @@ export function ProductsHeader({
     <section
       data-testid="products-discovery-hero"
       lang={locale}
-      className="relative isolate w-full overflow-hidden bg-gradient-to-br from-[#0A1E3F] via-[#0F2952] to-[#0A1E3F] text-white"
+      className={cn("relative isolate w-full overflow-hidden bg-gradient-to-br from-[#0A1E3F] via-[#12355a] to-[#0A1E3F] text-white", compact ? "min-h-[144px]" : "min-h-[248px] lg:min-h-[300px]")}
     >
-      <div className="absolute inset-0 pointer-events-none">
+      {!compact && <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+        <div className="absolute inset-0 opacity-50" style={{ background: "radial-gradient(ellipse at 85% 45%, #416e91 0%, transparent 58%)" }} />
+        <div className="absolute -right-12 top-0 h-full w-[45%] opacity-20 [background-image:linear-gradient(90deg,#94b7ce_1px,transparent_1px),linear-gradient(#94b7ce_1px,transparent_1px)] [background-size:40px_40px] [mask-image:linear-gradient(to_right,transparent,black)]" />
+      </div>}
+      {!compact && <div className="absolute inset-0 pointer-events-none">
         <BannerSlot placement="products_hero" page="products" categoryId={categoryId}
           limit={1} priority lazy={false} showLoadingSkeleton={false} creativeSurface="background" />
-      </div>
-      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-[10px] px-[12px] py-[14px] sm:gap-4 sm:px-6 sm:py-6 pointer-events-none">
-        <div className="flex flex-col gap-1.5 sm:max-w-3xl">
-          <div className="flex min-h-[46px] flex-wrap items-center gap-1 pr-[132px] sm:pr-[180px]">
+      </div>}
+      <div className={cn("pointer-events-none relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-center gap-3 px-4 sm:px-6", compact ? "py-4" : "min-h-[248px] pb-[76px] pt-5 lg:min-h-[300px] lg:py-8")}>
+        <div className={cn("flex min-w-0 flex-col gap-2", !compact && "lg:max-w-[56%]")}>
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-300">
               {copy.eyebrow}
             </span>
@@ -61,7 +67,7 @@ export function ProductsHeader({
               </span>
             )}
           </div>
-          <h1 className={MARKETPLACE_UI.pageTitle + ' tracking-tight text-white'}>{title}</h1>
+          <h1 className={cn('font-semibold leading-tight tracking-tight text-white', compact ? 'text-xl sm:text-2xl' : 'text-[26px] lg:text-[36px]')}>{title}</h1>
           <p className="text-[13px] leading-[18px] text-slate-300 sm:text-[14px] sm:leading-[20px]">
             {copy.description}
           </p>
@@ -71,7 +77,7 @@ export function ProductsHeader({
           <form
             role="search"
             onSubmit={handleSubmit}
-            className="pointer-events-auto flex w-full max-w-[820px] items-center gap-1 rounded-[8px] bg-white p-[3px]"
+            className={cn("pointer-events-auto flex w-full min-w-0 items-center gap-1 rounded-lg bg-white p-[3px] shadow-sm", compact ? "max-w-[680px]" : "max-w-[680px] lg:w-[56%]")}
           >
             <div className="relative flex min-w-0 flex-1 items-center">
               <Search
@@ -108,8 +114,8 @@ export function ProductsHeader({
 
       </div>
     </section>
-    <BannerSlot placement="products_hero" page="products" categoryId={categoryId}
-      limit={1} showDisclosure showLoadingSkeleton={false} lazy={false} creativeSurface="legacy" />
+    {!compact && <BannerSlot placement="products_hero" page="products" categoryId={categoryId}
+      limit={1} showDisclosure showLoadingSkeleton={false} lazy={false} creativeSurface="legacy" />}
     </>
   );
 }
