@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_11_130000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_11_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_trgm"
@@ -3444,6 +3444,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_11_130000) do
     t.datetime "applied_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "approved_at"
     t.index ["admin_user_id"], name: "index_mission_control_compensation_plans_on_admin_user_id"
     t.index ["approved_by_id"], name: "index_mission_control_compensation_plans_on_approved_by_id"
     t.index ["created_by_id"], name: "index_mission_control_compensation_plans_on_created_by_id"
