@@ -69,12 +69,15 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
     described_class.call(request)
   end
 
-  def approve(mfa: mfa_for(approver))
-    call('approve', actor: approver, mfa: mfa, plan_text: plan[:text], plan_sha256: plan[:sha])
+  def approve(mfa: mfa_for(approver), wave_authorization: nil)
+    call('approve', actor: approver, mfa: mfa, plan_text: plan[:text], plan_sha256: plan[:sha],
+                    wave_authorization: wave_authorization)
   end
 
-  def apply(run_id, mfa: mfa_for(operator))
-    call('apply', actor: operator, mfa: mfa, run_id: run_id, payloads: plan[:payloads], limit: 10)
+  def apply(run_id, mfa: mfa_for(operator), token: nil, payloads: plan[:payloads], actor: operator)
+    request = { run_id: run_id, payloads: payloads, limit: 10 }
+    request[:wave_authorization_token] = token if token
+    call('apply', actor: actor, mfa: mfa, **request)
   end
 
   def code_of(result)
@@ -112,6 +115,72 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
       run_id = approve[:run_id]
       expect(code_of(apply(run_id, mfa: nil))).to eq('MFA_REQUIRED')
       expect(Product.where(sku: %w[AS-PV-Gg1 AS-PV-Gg2])).to be_empty
+    end
+
+    it 'autoriza uma onda de itens exatos com MFA inicial do operador e não exige novo TOTP nos lotes seguintes' do
+      token = "cgw_#{SecureRandom.hex(32)}"
+      approval = approve(wave_authorization: { token: token, operator_email: operator.email,
+                                               source_ids: ['g1'] })
+      run_id = approval[:run_id]
+      authorization = CatalogIngestionWaveAuthorization.find(approval.dig(:wave_authorization, :id))
+
+      expect(approval.to_json).not_to include(token)
+      expect(authorization.token_digest).to eq(CatalogIngestionWaveAuthorization.digest(token))
+      expect(authorization.source_ids).to eq(['g1'])
+      expect(authorization.expires_at).to be_within(1.second).of(30.minutes.from_now)
+
+      first_batch = apply(run_id, token: token, payloads: { 'g1' => plan[:payloads]['g1'] })
+      expect(first_batch[:ok]).to be(true)
+      expect(first_batch.dig(:wave_authorization, :claimed)).to be(true)
+      wave_status = call('status', actor: operator, run_id: run_id, wave_authorization_token: token)
+      expect(wave_status.dig(:wave_authorization, :claimed)).to be(true)
+      expect(CatalogIngestionItem.where(run_id: run_id).order(:position).pluck(:status)).to eq(%w[created pending])
+      expect(authorization.reload.use_count).to eq(1)
+
+      expect(code_of(apply(run_id, mfa: nil, token: token,
+                                   payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('WAVE_SCOPE_EXHAUSTED')
+      expect(Product.where(sku: 'AS-PV-Gg1').count).to eq(1)
+      expect(CatalogIngestionEvent.where(run_id: run_id).pluck(:action))
+        .to include('authorize_wave', 'wave_authorization_claimed', 'wave_authorization_used')
+    end
+
+    it 'rejeita primeira aplicação da onda sem autenticação MFA do operador' do
+      token = "cgw_#{SecureRandom.hex(32)}"
+      approval = approve(wave_authorization: { token: token, operator_email: operator.email,
+                                               source_ids: ['g1'] })
+      expect(code_of(apply(approval[:run_id], mfa: nil, token: token,
+                                              payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('MFA_REQUIRED')
+      authorization = CatalogIngestionWaveAuthorization.find(approval.dig(:wave_authorization, :id))
+      expect(authorization.reload.claimed_at).to be_nil
+      expect(Product.where(sku: 'AS-PV-Gg1')).to be_empty
+    end
+
+    it 'rejeita operador divergente, escopo alterado, expiração e revogação' do
+      token = "cgw_#{SecureRandom.hex(32)}"
+      approval = approve(wave_authorization: { token: token, operator_email: operator.email,
+                                               source_ids: ['g1'] })
+      run_id = approval[:run_id]
+      authorization = CatalogIngestionWaveAuthorization.find(approval.dig(:wave_authorization, :id))
+      stranger = create(:admin_user, otp_secret: AdminUser.generate_otp_secret, otp_required_for_login: true)
+      expect(code_of(apply(run_id, actor: stranger, mfa: nil, token: token,
+                                   payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('WAVE_AUTHORIZATION_REJECTED')
+      expect(code_of(apply(run_id, mfa: nil, token: token, payloads: plan[:payloads])))
+        .to eq('WAVE_AUTHORIZATION_REJECTED')
+
+      authorization.update!(expires_at: 1.second.ago)
+      expect(code_of(apply(run_id, mfa: nil, token: token,
+                                   payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('WAVE_AUTHORIZATION_REJECTED')
+
+      authorization.update!(expires_at: 30.minutes.from_now, revoked_at: nil, revoked_by: nil)
+      revoked = nil
+      travel 35.seconds do
+        revoked = call('revoke_wave', actor: approver, mfa: mfa_for(approver),
+                                      authorization_id: authorization.id, reason: 'revogar onda')
+      end
+      expect(revoked[:ok]).to be(true)
+      expect(code_of(apply(run_id, mfa: nil, token: token,
+                                   payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('WAVE_AUTHORIZATION_REJECTED')
+      expect(authorization.reload.revoked_by_id).to eq(approver.id)
     end
 
     it 'falha fechado para AdminUser sem 2FA cadastrado' do

@@ -2,8 +2,17 @@ module SolarPanelIngestion
   # Adaptador da CLI (ADR-02): recebe uma requisição JSON (via STDIN do runner), identifica o ator
   # por e-mail explícito e delega aos serviços de domínio. Nunca interpola dados em Ruby/SQL.
   class Gateway
-    ACTIONS = %w[approve apply status audit rollback].freeze
+    ACTIONS = %w[approve apply status audit rollback revoke_wave].freeze
     RESULT_MARKER = 'CATALOG_INGESTION_RESULT '.freeze
+    CLI_ADVISORY_LOCK_KEY = 734_118_205_882_019
+
+    def self.acquire_cli_slot
+      ActiveRecord::Base.connection.select_value("SELECT pg_try_advisory_lock(#{CLI_ADVISORY_LOCK_KEY})")
+    end
+
+    def self.release_cli_slot
+      ActiveRecord::Base.connection.select_value("SELECT pg_advisory_unlock(#{CLI_ADVISORY_LOCK_KEY})")
+    end
 
     def self.call(request)
       new(request).call
@@ -34,20 +43,69 @@ module SolarPanelIngestion
     def approve
       Governance.verify_mfa!(actor, @mfa)
       result = ApproveRun.call(actor: actor, plan_text: @request['plan_text'], plan_sha256: @request['plan_sha256'],
-                               reason: @request['reason'], correlation_id: @correlation_id)
-      { run_id: result[:run].id, already_approved: result[:already_approved], counts: result[:run].item_counts }
+                               reason: @request['reason'], correlation_id: @correlation_id,
+                               wave_authorization: @request['wave_authorization'])
+      response = { run_id: result[:run].id, already_approved: result[:already_approved],
+                   counts: result[:run].item_counts }
+      return response unless result[:wave_authorization]
+
+      authorization = result[:wave_authorization]
+      response.merge(wave_authorization: { id: authorization.id, operator_id: authorization.operator_id,
+                                           source_count: authorization.source_ids.length,
+                                           allowed_actions: authorization.allowed_actions,
+                                           expires_at: authorization.expires_at.iso8601 })
     end
 
     def apply
-      Governance.verify_mfa!(actor, @mfa)
-      result = ApplyBatch.call(actor: actor, run: run, payloads: @request['payloads'] || {},
-                               limit: @request['limit'], reason: @request['reason'], correlation_id: @correlation_id)
-      { run_id: result[:run].id, batch_sequence: result[:batch].sequence, processed: result[:processed],
-        **LedgerReport.status(result[:run].reload).slice(:status, :counts, :processable_source_ids) }
+      authorization = wave_authorization_for_apply
+      verify_apply_mfa!(authorization)
+      result = apply_authorized_batch(authorization)
+      apply_response(result, authorization)
+    end
+
+    def wave_authorization_for_apply
+      token = @request['wave_authorization_token']
+      return if token.blank?
+
+      CatalogIngestionWaveAuthorization.authenticate!(
+        token: token, actor: actor, run: run, action: 'apply', source_ids: (@request['payloads'] || {}).keys
+      )
+    end
+
+    def verify_apply_mfa!(authorization)
+      needs_mfa = authorization.nil? || !authorization.claimed? || @mfa.present?
+      Governance.verify_mfa!(actor, @mfa) if needs_mfa
+      raise Error.new('WAVE_OPERATOR_MFA_REQUIRED', 'A primeira aplicação exige --otp ask') if
+        authorization && !authorization.claimed? && @mfa.blank?
+    end
+
+    def apply_authorized_batch(authorization)
+      ApplyBatch.call(actor: actor, run: run, payloads: @request['payloads'] || {},
+                      limit: @request['limit'], reason: @request['reason'], correlation_id: @correlation_id,
+                      wave_authorization_token: @request['wave_authorization_token'],
+                      operator_mfa_verified: authorization.nil? || !authorization.claimed? || @mfa.present?)
+    end
+
+    def apply_response(result, authorization)
+      response = { run_id: result[:run].id, batch_sequence: result[:batch].sequence, processed: result[:processed],
+                   **LedgerReport.status(result[:run].reload).slice(:status, :counts, :processable_source_ids) }
+      return response unless authorization
+
+      response[:wave_authorization] = { claimed: authorization.reload.claimed?, use_count: authorization.use_count,
+                                        expires_at: authorization.expires_at.iso8601 }
+      response
     end
 
     def status
-      LedgerReport.status(run)
+      result = LedgerReport.status(run)
+      token = @request['wave_authorization_token']
+      return result if token.blank?
+
+      authorization = CatalogIngestionWaveAuthorization.authenticate!(
+        token: token, actor: actor, run: run, action: 'apply', source_ids: []
+      )
+      result.merge(wave_authorization: { claimed: authorization.claimed?, use_count: authorization.use_count,
+                                         expires_at: authorization.expires_at.iso8601 })
     end
 
     def audit
@@ -62,6 +120,14 @@ module SolarPanelIngestion
 
       { run_id: run.id, mode: 'apply', rolled_back: result[:rolled_back], blocked: result[:blocked],
         status: result[:run].status, counts: result[:run].item_counts }
+    end
+
+    def revoke_wave
+      Governance.verify_mfa!(actor, @mfa)
+      authorization = CatalogIngestionWaveAuthorization.find(@request.fetch('authorization_id'))
+      result = RevokeWave.call(actor: actor, authorization: authorization, reason: @request['reason'],
+                               correlation_id: @correlation_id)
+      { authorization_id: result.id, revoked_at: result.revoked_at&.iso8601 }
     end
 
     def rollback_plan(result)

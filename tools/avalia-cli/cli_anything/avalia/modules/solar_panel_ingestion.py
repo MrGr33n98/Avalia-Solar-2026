@@ -17,6 +17,8 @@ import hashlib
 import json
 import os
 import re
+import secrets
+import stat
 import sys
 import unicodedata
 from collections import Counter, defaultdict
@@ -819,6 +821,65 @@ def register_solar_panel_ingestion_module(
         except (ValueError, OSError, KeyError) as exc:
             raise AvaliaValidationError(str(exc)) from exc
 
+    def _read_wave_file(path: Path) -> dict[str, Any]:
+        path = path.expanduser()
+        try:
+            info = path.stat(follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
+                raise AvaliaValidationError("Arquivo de autorização deve ser regular e ter permissão 0600")
+            if hasattr(os, "getuid") and info.st_uid != os.getuid():
+                raise AvaliaValidationError("Arquivo de autorização pertence a outro usuário")
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise AvaliaValidationError("Arquivo de autorização de onda inválido ou inacessível") from exc
+        if not re.fullmatch(r"cgw_[0-9a-f]{64}", str(data.get("token", ""))):
+            raise AvaliaValidationError("Arquivo de autorização de onda inválido")
+        if not isinstance(data.get("source_ids"), list) or not data["source_ids"]:
+            raise AvaliaValidationError("Arquivo de autorização sem escopo de itens")
+        return data
+
+    def _write_wave_file(path: Path, data: dict[str, Any], *, create: bool = False) -> None:
+        path = path.expanduser()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if stat.S_IMODE(path.parent.stat().st_mode) & 0o077:
+            raise AvaliaValidationError("Diretório do arquivo de autorização deve ter permissão máxima 0700")
+        content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        if create:
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                existing = _read_wave_file(path)
+                if any(existing.get(key) != data.get(key) for key in ("plan_sha256", "operator_email", "source_ids")):
+                    raise AvaliaValidationError("Arquivo de autorização existente pertence a outro escopo")
+                return
+            with os.fdopen(fd, "wb") as file:
+                file.write(content)
+                file.flush()
+                os.fsync(file.fileno())
+            return
+
+        temporary = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+
+    def _prepare_wave_file(path: Path, plan_sha256: str, operator_email: str,
+                           source_ids: list[str]) -> dict[str, Any]:
+        path = path.expanduser()
+        if path.exists():
+            existing = _read_wave_file(path)
+            expected = {"plan_sha256": plan_sha256, "operator_email": operator_email, "source_ids": source_ids}
+            if any(existing.get(key) != value for key, value in expected.items()):
+                raise AvaliaValidationError("Arquivo de autorização existente pertence a outro escopo")
+            return existing
+        data = {"token": f"cgw_{secrets.token_hex(32)}", "plan_sha256": plan_sha256,
+                "operator_email": operator_email, "source_ids": source_ids, "allowed_actions": ["apply", "resume"]}
+        _write_wave_file(path, data, create=True)
+        return data
+
     def _mfa(otp: Optional[str]) -> Optional[dict[str, str]]:
         """ADR-0013: senha + TOTP do próprio AdminUser para approve/apply/rollback --apply.
 
@@ -855,20 +916,50 @@ def register_solar_panel_ingestion_module(
     @solar_panels_group.command("approve")
     @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
     @click.option("--actor-email", required=True, help="AdminUser que aprova (explícito; nunca automático).")
+    @click.option("--operator-email", default=None, help="AdminUser distinto que aplicará a onda autorizada.")
+    @click.option("--wave-limit", type=click.IntRange(1, 100), default=None,
+                  help="Autoriza exatamente os primeiros N itens elegíveis (1–100).")
+    @click.option("--authorization-file", type=click.Path(path_type=Path), default=None,
+                  help="Arquivo local 0600 para guardar o token da onda sem imprimi-lo.")
     @click.option("--reason", required=True)
     @click.option("--otp", default=None, help=OTP_HELP)
     @pass_ctx
-    def approve_cmd(ctx: Any, plan_dir: Path, actor_email: str, reason: str, otp: Optional[str]) -> None:
+    def approve_cmd(ctx: Any, plan_dir: Path, actor_email: str, operator_email: Optional[str], wave_limit: Optional[int],
+                    authorization_file: Optional[Path], reason: str, otp: Optional[str]) -> None:
         """[R2] Registra no ledger a aprovação do digest do plano para o ambiente atual."""
         def _run() -> dict[str, Any]:
             plan = _load_plan_or_fail(plan_dir)
+            wave = None
+            wave_file = None
+            if any(value is not None for value in (operator_email, wave_limit, authorization_file)):
+                if not operator_email or not wave_limit or not authorization_file:
+                    raise AvaliaValidationError("Autorização por onda exige --operator-email, --wave-limit e --authorization-file")
+                source_ids = [entry["source_id"] for entry in plan["header"]["items"]
+                              if entry["state"] == "eligible"][:wave_limit]
+                if len(source_ids) != wave_limit:
+                    raise AvaliaValidationError("O plano não contém itens elegíveis suficientes para a onda")
+                wave_file = authorization_file.expanduser()
+                secret = _prepare_wave_file(wave_file, plan["plan_sha256"], operator_email.strip().lower(), source_ids)
+                wave = {"token": secret["token"], "operator_email": operator_email.strip().lower(),
+                        "source_ids": source_ids}
             request = _with_mfa({"action": "approve", "actor_email": actor_email, "reason": validate_reason(reason),
-                                 "plan_text": plan["plan_text"], "plan_sha256": plan["plan_sha256"]}, otp)
-            return _gateway(ctx, request)
+                                 "plan_text": plan["plan_text"], "plan_sha256": plan["plan_sha256"],
+                                 "wave_authorization": wave}, otp)
+            result = _gateway(ctx, request)
+            if wave_file:
+                authorization = result.get("wave_authorization")
+                if not authorization:
+                    raise AvaliaValidationError("Servidor não confirmou a autorização de onda")
+                secret.update({"run_id": result["run_id"], "authorization_id": authorization["id"],
+                               "expires_at": authorization["expires_at"], "claimed_at": None})
+                _write_wave_file(wave_file, secret)
+                result["authorization_file"] = str(wave_file)
+            return result
         execute_command(ctx, "products solar-panels approve", "R2", _run, _render_human)
 
     def _apply(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str,
-               limit: int, dry_run: bool, otp: Optional[str] = None) -> dict[str, Any]:
+               limit: int, dry_run: bool, otp: Optional[str] = None,
+               authorization_file: Optional[Path] = None) -> dict[str, Any]:
         if not 1 <= limit <= 100:
             raise AvaliaValidationError("--limit deve estar entre 1 e 100")
         plan = _load_plan_or_fail(plan_dir)
@@ -877,23 +968,52 @@ def register_solar_panel_ingestion_module(
             return {"mode": "dry_run", "plan_sha256": plan["plan_sha256"], "eligible": len(eligible),
                     "batches": [eligible[i:i + limit] for i in range(0, min(len(eligible), limit * 5), limit)],
                     "commercial_policy": COMMERCIAL_POLICY}
+        if authorization_file:
+            wave_file = authorization_file.expanduser()
+            wave = _read_wave_file(wave_file)
+            if wave.get("plan_sha256") != plan["plan_sha256"]:
+                raise AvaliaValidationError("PLAN_STALE: arquivo de autorização pertence a outro digest")
+            if not actor_email or actor_email.strip().lower() != wave.get("operator_email"):
+                raise AvaliaValidationError("Ator não corresponde ao operador autorizado")
+            run_id = run_id or wave.get("run_id")
+            if not wave.get("run_id") or run_id != wave.get("run_id"):
+                raise AvaliaValidationError("Arquivo não contém a execução aprovada")
         if not run_id or not actor_email:
             raise AvaliaValidationError("--apply exige --run-id de execução aprovada e --actor-email")
         reason = validate_reason(reason)
-        mfa = _mfa(otp)
-        status = _gateway(ctx, {"action": "status", "run_id": run_id})
+        status_request = {"action": "status", "run_id": run_id}
+        if authorization_file:
+            status_request.update(actor_email=actor_email, wave_authorization_token=wave["token"])
+        status = _gateway(ctx, status_request)
         if status.get("plan_sha256") != plan["plan_sha256"]:
             raise AvaliaValidationError("PLAN_STALE: plano local difere do aprovado na execução")
+        wave_claimed = status.get("wave_authorization", {}).get("claimed", False)
+        mfa = _mfa(otp) if not authorization_file or not wave_claimed else None
+        if authorization_file and not wave_claimed and mfa is None:
+            raise AvaliaValidationError("A primeira aplicação exige autenticação MFA do operador com --otp ask")
+        if authorization_file and wave_claimed and otp is not None:
+            raise AvaliaValidationError("A onda já foi autenticada; remova --otp para os próximos lotes")
         guard = None
         if ctx.env == "prod":
             if plan["plan_sha256"] != production_plan_sha256():
                 raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
             guard = check_production_resources()
-        selected = status.get("processable_source_ids", [])[:limit]
+        selected = status.get("processable_source_ids", [])
+        if authorization_file:
+            authorized = set(wave["source_ids"])
+            selected = [source_id for source_id in selected if source_id in authorized]
+        selected = selected[:limit]
+        if authorization_file and not selected:
+            raise AvaliaValidationError("WAVE_SCOPE_EXHAUSTED: não há itens pendentes na onda autorizada")
         payloads = {sid: plan["payloads"][sid] for sid in selected}
         request = {"action": "apply", "run_id": run_id, "actor_email": actor_email, "reason": reason,
-                   "limit": limit, "payloads": payloads}
+                   "limit": limit, "payloads": payloads, "plan_sha256": plan["plan_sha256"]}
+        if authorization_file:
+            request["wave_authorization_token"] = wave["token"]
         result = _gateway(ctx, {**request, "mfa": mfa} if mfa else request)
+        if authorization_file and result.get("wave_authorization", {}).get("claimed"):
+            wave["claimed_at"] = datetime.now(timezone.utc).isoformat()
+            _write_wave_file(wave_file, wave)
         return {"mode": "apply", **result, **({"resource_guard": guard} if guard else {})}
 
     for command_name, help_text in (("apply", "[R2] Aplica um lote do plano aprovado via serviço Rails (default dry-run)."),
@@ -906,12 +1026,35 @@ def register_solar_panel_ingestion_module(
         @click.option("--limit", type=int, default=20, show_default=True, help="Entre 1 e 100.")
         @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
         @click.option("--otp", default=None, help=OTP_HELP)
+        @click.option("--authorization-file", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None)
         @pass_ctx
         def _cmd(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str, limit: int,
-                 dry_run: bool, otp: Optional[str], _name: str = command_name) -> None:
+                 dry_run: bool, otp: Optional[str], authorization_file: Optional[Path],
+                 _name: str = command_name) -> None:
             execute_command(ctx, f"products solar-panels {_name}", "R2",
-                            lambda: _apply(ctx, plan_dir, run_id, actor_email, reason, limit, dry_run, otp),
+                            lambda: _apply(ctx, plan_dir, run_id, actor_email, reason, limit, dry_run, otp,
+                                           authorization_file),
                             _render_human, dry_run=dry_run)
+
+    @solar_panels_group.command("revoke-wave")
+    @click.option("--authorization-file", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--actor-email", required=True, help="Aprovador original da onda.")
+    @click.option("--reason", required=True)
+    @click.option("--otp", default=None, help=OTP_HELP)
+    @pass_ctx
+    def revoke_wave_cmd(ctx: Any, authorization_file: Path, actor_email: str, reason: str,
+                        otp: Optional[str]) -> None:
+        """[R2] Revoga a autorização no servidor; a revogação exige MFA do aprovador."""
+        def _run() -> dict[str, Any]:
+            wave_file = authorization_file.expanduser()
+            wave = _read_wave_file(wave_file)
+            request = _with_mfa({"action": "revoke_wave", "authorization_id": wave.get("authorization_id"),
+                                 "actor_email": actor_email, "reason": validate_reason(reason)}, otp)
+            result = _gateway(ctx, request)
+            wave["revoked_at"] = result.get("revoked_at")
+            _write_wave_file(wave_file, wave)
+            return result
+        execute_command(ctx, "products solar-panels revoke-wave", "R2", _run, _render_human)
 
     @solar_panels_group.command("status")
     @click.option("--run-id", default=None)

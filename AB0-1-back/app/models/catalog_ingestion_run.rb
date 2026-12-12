@@ -11,6 +11,8 @@ class CatalogIngestionRun < ApplicationRecord
                                             inverse_of: :run, dependent: :restrict_with_exception
   has_many :events, -> { order(:created_at, :id) }, class_name: 'CatalogIngestionEvent', foreign_key: :run_id,
                                                     inverse_of: :run, dependent: :restrict_with_exception
+  has_many :wave_authorizations, class_name: 'CatalogIngestionWaveAuthorization', foreign_key: :run_id,
+                                inverse_of: :run, dependent: :restrict_with_exception
 
   validates :status, inclusion: { in: STATUSES }
   validates :plan_sha256, :dataset_sha256, :template_schema_digest, format: { with: /\A[0-9a-f]{64}\z/ }

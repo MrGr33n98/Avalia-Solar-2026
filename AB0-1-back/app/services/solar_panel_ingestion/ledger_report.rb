@@ -7,6 +7,7 @@ module SolarPanelIngestion
       { run_id: run.id, status: run.status, plan_sha256: run.plan_sha256, environment_key: run.environment_key,
         approved_at: run.approved_at&.iso8601, counts: run.item_counts,
         batches: run.batches.map { |b| batch_summary(b) },
+        wave_authorizations: run.wave_authorizations.map { |authorization| authorization_summary(authorization) },
         processable_source_ids: run.items.processable.pluck(:source_id) }
     end
 
@@ -29,6 +30,14 @@ module SolarPanelIngestion
       { sequence: batch.sequence, status: batch.status, requested_limit: batch.requested_limit,
         actor_id: batch.actor_id, started_at: batch.started_at&.iso8601, finished_at: batch.finished_at&.iso8601,
         items: batch.items.group(:status).count }
+    end
+
+    def authorization_summary(authorization)
+      { id: authorization.id, approver_id: authorization.approver_id, operator_id: authorization.operator_id,
+        source_count: authorization.source_ids.length, allowed_actions: authorization.allowed_actions,
+        expires_at: authorization.expires_at.iso8601, claimed_at: authorization.claimed_at&.iso8601,
+        revoked_at: authorization.revoked_at&.iso8601, last_used_at: authorization.last_used_at&.iso8601,
+        use_count: authorization.use_count, active: authorization.active? }
     end
   end
 end

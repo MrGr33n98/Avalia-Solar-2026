@@ -12,10 +12,12 @@ from cli_anything.avalia.utils.avalia_backend import AvaliaBackendError, AvaliaV
 
 ECHO_GATEWAY = (
     "import json,sys\n"
-    "sys.stderr.write('boot log\\n'); sys.stderr.write('CATALOG_GATEWAY_READY\\n'); sys.stderr.flush()\n"
-    "req = json.loads(sys.stdin.read())\n"
-    "print('CATALOG_INGESTION_RESULT ' + json.dumps({'ok': True, 'otp_seen': req['mfa']['otp'],"
-    " 'pw_seen': bool(req['mfa']['password'])}))\n"
+    "sys.stderr.write('boot log\\n'); sys.stderr.write('CATALOG_GATEWAY_MFA_READY_V2\\n'); sys.stderr.flush()\n"
+    "protocol = sys.stdin.readline(); req = json.loads(sys.stdin.readline())\n"
+    "req['mfa'] = json.loads(sys.stdin.readline())\n"
+    "print('CATALOG_INGESTION_RESULT ' + json.dumps({'ok': protocol == 'CATALOG_MFA_V2\\n',"
+    " 'otp_seen': req['mfa']['otp'], 'pw_seen': bool(req['mfa']['password']),"
+    " 'plan_seen_before_otp': 'plan_text' in req}))\n"
 )
 NO_READY_GATEWAY = "import sys\nsys.stderr.write('falhou no boot\\n')\nsys.exit(3)\n"
 
@@ -25,7 +27,8 @@ def _cmd(source: str) -> list[str]:
 
 
 def _payload(otp: str = gw.ASK_OTP) -> dict:
-    return {"action": "approve", "mfa": {"password": "segredo", "otp": otp}}
+    return {"action": "approve", "plan_text": '{"items": []}',
+            "mfa": {"password": "segredo", "otp": otp}}
 
 
 def test_otp_pedido_somente_apos_prontidao_e_injetado_no_payload():
@@ -39,8 +42,8 @@ def test_otp_pedido_somente_apos_prontidao_e_injetado_no_payload():
     assert code == 0
     assert calls == ["pedido"]
     result = json.loads(out.strip().split("CATALOG_INGESTION_RESULT ", 1)[1])
-    assert result == {"ok": True, "otp_seen": "123456", "pw_seen": True}
-    assert "CATALOG_GATEWAY_READY" not in err
+    assert result == {"ok": True, "otp_seen": "123456", "pw_seen": True, "plan_seen_before_otp": True}
+    assert gw.MFA_READY_MARKER not in err
     assert "boot log" in err
 
 
