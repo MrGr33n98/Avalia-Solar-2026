@@ -648,7 +648,8 @@ def register_solar_panel_ingestion_module(
 ) -> None:
     """Registra `avalia products solar-panels ...`; escrita somente via Gateway Rails e plano aprovado."""
     from cli_anything.avalia.modules import catalog_pipeline as pipeline
-    from cli_anything.avalia.modules.catalog_gateway import call_gateway
+    from cli_anything.avalia.modules.catalog_gateway import (call_gateway, check_production_resources,
+                                                             production_plan_sha256)
     from cli_anything.avalia.utils.avalia_backend import AvaliaValidationError, validate_reason
 
     @root_products_group.group("solar-panels")
@@ -877,12 +878,17 @@ def register_solar_panel_ingestion_module(
         status = _gateway(ctx, {"action": "status", "run_id": run_id})
         if status.get("plan_sha256") != plan["plan_sha256"]:
             raise AvaliaValidationError("PLAN_STALE: plano local difere do aprovado na execução")
+        guard = None
+        if ctx.env == "prod":
+            if plan["plan_sha256"] != production_plan_sha256():
+                raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
+            guard = check_production_resources()
         selected = status.get("processable_source_ids", [])[:limit]
         payloads = {sid: plan["payloads"][sid] for sid in selected}
         request = {"action": "apply", "run_id": run_id, "actor_email": actor_email, "reason": reason,
                    "limit": limit, "payloads": payloads}
         result = _gateway(ctx, {**request, "mfa": mfa} if mfa else request)
-        return {"mode": "apply", **result}
+        return {"mode": "apply", **result, **({"resource_guard": guard} if guard else {})}
 
     for command_name, help_text in (("apply", "[R2] Aplica um lote do plano aprovado via serviço Rails (default dry-run)."),
                                     ("resume", "[R2] Retoma itens pendentes/transitórios da execução (default dry-run).")):
