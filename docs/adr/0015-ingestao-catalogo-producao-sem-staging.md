@@ -74,29 +74,34 @@ para reaproveitar a VM. Reaproveitar a VM é inviável sem risco de OOM na produ
 
 ## Autorização temporária por onda
 
-Para evitar uma nova entrada de TOTP a cada lote, a aprovação administrativa autenticada pode emitir uma
-autorização temporária para uma onda exata. Essa autorização não substitui nem enfraquece MFA: aprovação,
-revogação e a primeira aplicação pelo operador continuam exigindo MFA válido, com identidade individual.
+Para evitar qualquer entrada de senha ou TOTP na CLI/cron, a interface `/admin/catalog_ingestion_authorizations`
+emite e prepara uma autorização temporária para uma onda exata. MFA permanece obrigatório nas duas etapas
+administrativas e é validado com a identidade de cada pessoa.
 
 - O aprovador e o operador são `AdminUser` distintos. O operador precisa ter TOTP cadastrado.
-- O servidor armazena somente o SHA-256 do token aleatório. O token bruto é entregue uma vez à CLI e guardado
-  localmente em arquivo regular `0600`, dentro de diretório `0700`; nunca aparece no Ledger, saída ou log.
+- O aprovador autentica no Admin com senha + TOTP e envia o plano; o servidor recalcula o digest e emite o
+  token aleatório. O token bruto é baixado uma única vez como arquivo JSON, com `Cache-Control: no-store`,
+  para instalação controlada no executor. O servidor armazena somente SHA-256 do token; o arquivo da CLI
+  permanece regular `0600`, em diretório `0700`. O token nunca aparece no Ledger, logs ou saída CLI.
 - A concessão vincula ambiente, execução, digest SHA-256 do plano, operador, ações (`apply`/`resume`) e lista
   exata de 1 a 100 IDs de origem. A concessão expira em 30 minutos, não pode sobrepor outra concessão ativa
   para os mesmos itens e pode ser revogada pelo aprovador com MFA.
-- A primeira aplicação autentica o operador por MFA e registra o claim. Os lotes seguintes e retomadas usam
-  o token sem solicitar TOTP novamente. Reuso por outro operador, plano, ambiente, ação, escopo ou depois da
-  expiração/revogação falha fechado. Uma interrupção da conexão após o claim não exige outro TOTP.
+- O operador distinto localiza a autorização atribuída a si no Admin, confirma o aceite com sua própria
+  senha + TOTP e registra o claim no Ledger antes de qualquer chamada CLI. A CLI e o cron só aceitam ondas
+  já autenticadas; nunca solicitam nem transportam senha/TOTP. Reuso por outro operador, plano, ambiente,
+  ação, escopo ou depois da expiração/revogação falha fechado. Interrupções e retomadas não exigem outro MFA.
 - A autorização é consumida e auditada por lote. O kill switch, limites de recurso, fail-fast, transações por
   item, idempotência e segregação existentes continuam ativos. Revogação bloqueia novos lotes; a transação
   do item já iniciada termina ou falha atomicamente antes do próximo item.
-- Aplicação sem concessão continua sujeita ao contrato MFA atual. Login administrativo e demais operações
-  sensíveis não são alterados. A concessão não aprova marcas, não retira itens de quarentena e não publica
+- Em produção, `approve` pela CLI é recusado e `apply`/`resume` exigem o arquivo de onda já emitido e aceito.
+  Operações sem onda permanecem submetidas ao MFA original fora desse fluxo. Login administrativo e demais
+  operações sensíveis não são alterados. A concessão não aprova marcas, não retira itens de quarentena e não publica
   produtos: ingestão permanece em draft; publicação exige o fluxo separado de moderação.
 
 ### Alternativas consideradas
 
-1. Repetir MFA em cada lote: rejeitada por fricção e janela de TOTP incompatível com o boot do gateway.
+1. Solicitar MFA pelo terminal ou repetir a autenticação a cada lote: rejeitada por causar timeouts e
+   Broken pipe no gateway e por não funcionar com cron.
 2. Token de longa duração ou autorização sem vínculo de operador/digest: rejeitada por ampliar o impacto de
    roubo/replay e permitir uso fora da onda revisada.
 3. Desativar MFA ou editar o Ledger/banco para registrar aprovação: rejeitada; quebraria identidade, auditoria
@@ -104,13 +109,13 @@ revogação e a primeira aplicação pelo operador continuam exigindo MFA válid
 
 ### Threat model e controles
 
-O risco principal é roubo, replay ou uso fora de escopo do token. Mitigações: segredo aleatório de alta
-entropia, persistência somente do digest no servidor, arquivo local com permissões estritas, comparação
-constante, operador e aprovador distintos, escopo exato por IDs, digest/plano/ambiente/ações vinculados,
-expiração curta, revogação, claim único auditado, advisory lock para um gateway simultâneo, kill switch e
-fail-fast. A autorização não protege uma estação local já comprometida; revogue a onda e remova o arquivo
-local nesse caso. Eventos de concessão, claim, uso e revogação são registrados no Ledger sem conter token,
-senha ou TOTP.
+O risco principal é roubo, replay ou uso fora de escopo do token. Mitigações: MFA do aprovador na emissão e
+MFA do operador no aceite, segredo aleatório de alta entropia, persistência somente do digest no servidor,
+download sem cache, arquivo local com permissões estritas, comparação constante, operador e aprovador
+distintos, escopo exato por IDs, digest/plano/ambiente/ações vinculados, expiração curta, revogação, claim
+único auditado, advisory lock para um gateway simultâneo, kill switch e fail-fast. A autorização não protege
+uma estação local já comprometida; revogue a onda e remova o arquivo local nesse caso. Eventos de concessão,
+claim, uso e revogação são registrados no Ledger sem conter token, senha ou TOTP.
 
 ### Consequências e gates
 

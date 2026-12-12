@@ -64,12 +64,50 @@ def test_producao_falha_fechado_sem_chamar_transporte(source, tmp_path, gateway)
     assert gateway[0] == []
 
 
+def test_producao_nao_inicia_aprovacao_interativa(prod):
+    result, data = _invoke('approve', '--plan', str(prod['plan']), '--actor-email', 'ap@x.y',
+                           '--reason', 'aprovação produtiva', '--otp', 'ask', env='prod')
+    assert result.exit_code == 2 and 'ADMIN_PREAUTH_REQUIRED' in data['data']['message']
+    assert prod['calls'] == []
+
+
+def test_producao_sem_arquivo_de_onda_nao_pede_credenciais(prod):
+    result, data = _invoke('apply', '--plan', str(prod['plan']), '--run-id', 'r1', '--actor-email', 'op@x.y',
+                           '--reason', 'onda produtiva', '--apply', '--otp', 'ask', env='prod')
+    assert result.exit_code == 2 and 'WAVE_AUTHORIZATION_REQUIRED' in data['data']['message']
+    assert prod['calls'] == []
+
+
+def test_onda_nao_aceita_mfa_da_cli_ou_execucao_antes_do_aceite(prod):
+    prod['responses']['status']['wave_authorization'] = {'claimed': False}
+    result, data = _prod_apply(prod)
+    assert result.exit_code == 2 and 'WAVE_OPERATOR_PREAUTH_REQUIRED' in data['data']['message']
+    assert [call['action'] for call in prod['calls']] == ['status']
+    assert 'mfa' not in prod['calls'][0]
+
+
+def test_onda_aceita_nao_envia_otp_da_cli(prod):
+    result, data = _invoke('apply', '--plan', str(prod['plan']), '--run-id', 'r1', '--actor-email', 'op@x.y',
+                           '--reason', 'onda produtiva', '--limit', '1', '--authorization-file',
+                           str(prod['authorization_file']), '--otp', 'ask', '--apply', env='prod')
+    assert result.exit_code == 2 and 'não aceita senha ou OTP' in data['data']['message']
+    assert [call['action'] for call in prod['calls']] == ['status']
+    assert all('mfa' not in call for call in prod['calls'])
+
+
 PROD_COMMAND = ['ssh', 'vm', 'docker run --rm -i --memory=384m imagem bundle exec rails runner gateway.rb']
 
 
 @pytest.fixture
 def prod(monkeypatch, source, tmp_path, gateway):  # noqa: F811
     built = _plan(source, tmp_path / 'plan')
+    authorization_file = tmp_path / 'wave.json'
+    authorization_file.write_text(json.dumps({
+        'token': 'cgw_' + ('0' * 64), 'run_id': 'r1', 'authorization_id': 'auth-1',
+        'plan_sha256': built['plan_sha256'], 'operator_email': 'op@x.y', 'source_ids': ['1'],
+        'allowed_actions': ['apply', 'resume'], 'expires_at': '2099-01-01T00:00:00Z', 'claimed_at': 'accepted',
+    }), encoding='utf-8')
+    authorization_file.chmod(0o600)
     monkeypatch.setenv(catalog_gateway.COMMAND_ENV, json.dumps(PROD_COMMAND))
     monkeypatch.setenv(catalog_gateway.PRODUCTION_PLAN_ENV, built['plan_sha256'])
     monkeypatch.setenv(catalog_gateway.RESOURCE_PROBE_ENV, json.dumps(['ssh', 'vm', 'cat /proc/meminfo']))
@@ -83,13 +121,16 @@ def prod(monkeypatch, source, tmp_path, gateway):  # noqa: F811
 
     monkeypatch.setattr(catalog_gateway, '_subprocess_transport', transport)
     monkeypatch.setattr(catalog_gateway, '_http_status', lambda url: 200)
-    gateway[1]['status'] = {'ok': True, 'plan_sha256': built['plan_sha256'], 'processable_source_ids': ['1']}
-    return {'plan': tmp_path / 'plan', 'built': built, 'meminfo': meminfo, 'calls': gateway[0]}
+    gateway[1]['status'] = {'ok': True, 'plan_sha256': built['plan_sha256'], 'processable_source_ids': ['1'],
+                            'wave_authorization': {'claimed': True}}
+    return {'plan': tmp_path / 'plan', 'built': built, 'meminfo': meminfo, 'calls': gateway[0],
+            'authorization_file': authorization_file, 'responses': gateway[1]}
 
 
 def _prod_apply(prod):
     return _invoke('apply', '--plan', str(prod['plan']), '--run-id', 'r1', '--actor-email', 'op@x.y',
-                   '--reason', 'onda produtiva', '--limit', '1', '--apply', env='prod')
+                   '--reason', 'onda produtiva', '--limit', '1', '--authorization-file',
+                   str(prod['authorization_file']), '--apply', env='prod')
 
 
 def test_producao_aplica_com_digest_autorizado_e_registra_a_guarda(prod):
@@ -103,7 +144,7 @@ def test_producao_recusa_plano_diferente_do_digest_autorizado(prod, monkeypatch)
     monkeypatch.setenv(catalog_gateway.PRODUCTION_PLAN_ENV, 'a' * 64)
     result, data = _prod_apply(prod)
     assert result.exit_code == 2 and 'PRODUCTION_PLAN_NOT_AUTHORIZED' in data['data']['message']
-    assert [c['action'] for c in prod['calls']] == ['status']
+    assert prod['calls'] == []
 
 
 @pytest.mark.parametrize('command', [

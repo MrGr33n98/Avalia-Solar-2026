@@ -22,6 +22,10 @@ Rails.application.routes.draw do
   )
 
   namespace :admin do
+    resources :catalog_ingestion_authorizations, only: %i[index create] do
+      post :claim, on: :collection
+    end
+
     resource :two_factor, only: %i[show manage], controller: 'two_factor' do
       post :enable
       post :disable

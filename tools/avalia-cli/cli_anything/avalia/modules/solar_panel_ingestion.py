@@ -929,6 +929,13 @@ def register_solar_panel_ingestion_module(
         """[R2] Registra no ledger a aprovação do digest do plano para o ambiente atual."""
         def _run() -> dict[str, Any]:
             plan = _load_plan_or_fail(plan_dir)
+            if ctx.env == "prod":
+                if plan["plan_sha256"] != production_plan_sha256():
+                    raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
+                raise AvaliaValidationError(
+                    "ADMIN_PREAUTH_REQUIRED: aprove e autentique a onda em /admin/catalog_ingestion_authorizations; "
+                    "a CLI de produção não coleta senha ou TOTP."
+                )
             wave = None
             wave_file = None
             if any(value is not None for value in (operator_email, wave_limit, authorization_file)):
@@ -968,6 +975,12 @@ def register_solar_panel_ingestion_module(
             return {"mode": "dry_run", "plan_sha256": plan["plan_sha256"], "eligible": len(eligible),
                     "batches": [eligible[i:i + limit] for i in range(0, min(len(eligible), limit * 5), limit)],
                     "commercial_policy": COMMERCIAL_POLICY}
+        if ctx.env == "prod" and plan["plan_sha256"] != production_plan_sha256():
+            raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
+        if ctx.env == "prod" and not authorization_file:
+            raise AvaliaValidationError(
+                "WAVE_AUTHORIZATION_REQUIRED: aplique em produção somente com arquivo de onda emitido e aceito no Admin."
+            )
         if authorization_file:
             wave_file = authorization_file.expanduser()
             wave = _read_wave_file(wave_file)
@@ -988,11 +1001,13 @@ def register_solar_panel_ingestion_module(
         if status.get("plan_sha256") != plan["plan_sha256"]:
             raise AvaliaValidationError("PLAN_STALE: plano local difere do aprovado na execução")
         wave_claimed = status.get("wave_authorization", {}).get("claimed", False)
-        mfa = _mfa(otp) if not authorization_file or not wave_claimed else None
-        if authorization_file and not wave_claimed and mfa is None:
-            raise AvaliaValidationError("A primeira aplicação exige autenticação MFA do operador com --otp ask")
-        if authorization_file and wave_claimed and otp is not None:
-            raise AvaliaValidationError("A onda já foi autenticada; remova --otp para os próximos lotes")
+        if authorization_file and not wave_claimed:
+            raise AvaliaValidationError(
+                "WAVE_OPERATOR_PREAUTH_REQUIRED: o operador deve aceitar a onda no Admin antes da CLI."
+            )
+        if authorization_file and otp is not None:
+            raise AvaliaValidationError("A onda pré-autenticada não aceita senha ou OTP na CLI; remova --otp")
+        mfa = None if authorization_file else _mfa(otp)
         guard = None
         if ctx.env == "prod":
             if plan["plan_sha256"] != production_plan_sha256():

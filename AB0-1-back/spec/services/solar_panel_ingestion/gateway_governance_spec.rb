@@ -80,6 +80,11 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
     call('apply', actor: actor, mfa: mfa, **request)
   end
 
+  def claim_wave(authorization, mfa: mfa_for(operator))
+    SolarPanelIngestion::ClaimWave.call(actor: operator, authorization: authorization,
+                                        reason: 'aceite da onda', mfa: mfa)
+  end
+
   def code_of(result)
     result[:ok] ? nil : result[:errors].first[:code]
   end
@@ -117,7 +122,25 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
       expect(Product.where(sku: %w[AS-PV-Gg1 AS-PV-Gg2])).to be_empty
     end
 
-    it 'autoriza uma onda de itens exatos com MFA inicial do operador e não exige novo TOTP nos lotes seguintes' do
+    it 'emite token somente após MFA do aprovador e persiste apenas seu digest' do
+      result = SolarPanelIngestion::IssueWave.call(
+        actor: approver, plan_text: plan[:text], plan_sha256: plan[:sha], operator_email: operator.email,
+        source_ids: ['g1'], reason: 'autorizar onda', mfa: mfa_for(approver)
+      )
+      authorization = result.fetch(:authorization)
+
+      expect(result.fetch(:token)).to match(CatalogIngestionWaveAuthorization::TOKEN_PATTERN)
+      expect(authorization.token_digest).to eq(CatalogIngestionWaveAuthorization.digest(result.fetch(:token)))
+      expect(CatalogIngestionEvent.where(action: 'authorize_wave').last.metadata).not_to include('token')
+      expect do
+        SolarPanelIngestion::IssueWave.call(
+          actor: approver, plan_text: plan[:text], plan_sha256: plan[:sha], operator_email: operator.email,
+          source_ids: ['g1'], reason: 'autorizar onda', mfa: nil
+        )
+      end.to raise_error(SolarPanelIngestion::Error) { |error| expect(error.code).to eq('MFA_REQUIRED') }
+    end
+
+    it 'exige aceite MFA no Admin antes de permitir CLI/cron sem senha ou TOTP' do
       token = "cgw_#{SecureRandom.hex(32)}"
       approval = approve(wave_authorization: { token: token, operator_email: operator.email,
                                                source_ids: ['g1'] })
@@ -128,6 +151,7 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
       expect(authorization.token_digest).to eq(CatalogIngestionWaveAuthorization.digest(token))
       expect(authorization.source_ids).to eq(['g1'])
       expect(authorization.expires_at).to be_within(1.second).of(30.minutes.from_now)
+      claim_wave(authorization)
 
       first_batch = apply(run_id, token: token, payloads: { 'g1' => plan[:payloads]['g1'] })
       expect(first_batch[:ok]).to be(true)
@@ -144,15 +168,21 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
         .to include('authorize_wave', 'wave_authorization_claimed', 'wave_authorization_used')
     end
 
-    it 'rejeita primeira aplicação da onda sem autenticação MFA do operador' do
+    it 'não permite que MFA enviada pela CLI substitua o aceite autenticado no Admin' do
       token = "cgw_#{SecureRandom.hex(32)}"
       approval = approve(wave_authorization: { token: token, operator_email: operator.email,
                                                source_ids: ['g1'] })
-      expect(code_of(apply(approval[:run_id], mfa: nil, token: token,
-                                              payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('MFA_REQUIRED')
+      expect(code_of(apply(approval[:run_id], mfa: mfa_for(operator), token: token,
+                                              payloads: { 'g1' => plan[:payloads]['g1'] })))
+        .to eq('WAVE_OPERATOR_PREAUTH_REQUIRED')
       authorization = CatalogIngestionWaveAuthorization.find(approval.dig(:wave_authorization, :id))
       expect(authorization.reload.claimed_at).to be_nil
       expect(Product.where(sku: 'AS-PV-Gg1')).to be_empty
+
+      expect do
+        claim_wave(authorization, mfa: nil)
+      end.to raise_error(SolarPanelIngestion::Error) { |error| expect(error.code).to eq('MFA_REQUIRED') }
+      expect(claim_wave(authorization).claimed_at).to be_present
     end
 
     it 'rejeita operador divergente, escopo alterado, expiração e revogação' do
@@ -161,6 +191,7 @@ RSpec.describe SolarPanelIngestion::Gateway, 'governança' do
                                                source_ids: ['g1'] })
       run_id = approval[:run_id]
       authorization = CatalogIngestionWaveAuthorization.find(approval.dig(:wave_authorization, :id))
+      claim_wave(authorization)
       stranger = create(:admin_user, otp_secret: AdminUser.generate_otp_secret, otp_required_for_login: true)
       expect(code_of(apply(run_id, actor: stranger, mfa: nil, token: token,
                                    payloads: { 'g1' => plan[:payloads]['g1'] }))).to eq('WAVE_AUTHORIZATION_REJECTED')

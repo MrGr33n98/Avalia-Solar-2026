@@ -24,6 +24,7 @@ module SolarPanelIngestion
       raise Error.new('REASON_REQUIRED', 'Motivo obrigatório') if @reason.length < 5
 
       plan = verified_plan
+      Environment.ensure_writable!(@plan_sha256)
       existing = CatalogIngestionRun.find_by(plan_sha256: @plan_sha256, environment_key: Environment.key)
       return approved_result(existing, already_approved: true) if existing
 

@@ -59,7 +59,7 @@ module SolarPanelIngestion
     def apply
       authorization = wave_authorization_for_apply
       verify_apply_mfa!(authorization)
-      result = apply_authorized_batch(authorization)
+      result = apply_authorized_batch
       apply_response(result, authorization)
     end
 
@@ -73,17 +73,20 @@ module SolarPanelIngestion
     end
 
     def verify_apply_mfa!(authorization)
-      needs_mfa = authorization.nil? || !authorization.claimed? || @mfa.present?
-      Governance.verify_mfa!(actor, @mfa) if needs_mfa
-      raise Error.new('WAVE_OPERATOR_MFA_REQUIRED', 'A primeira aplicação exige --otp ask') if
-        authorization && !authorization.claimed? && @mfa.blank?
+      if authorization
+        raise Error.new('WAVE_OPERATOR_PREAUTH_REQUIRED', 'Operador deve aceitar a onda no Admin antes da CLI') unless
+          authorization.claimed?
+
+        return
+      end
+
+      Governance.verify_mfa!(actor, @mfa)
     end
 
-    def apply_authorized_batch(authorization)
+    def apply_authorized_batch
       ApplyBatch.call(actor: actor, run: run, payloads: @request['payloads'] || {},
                       limit: @request['limit'], reason: @request['reason'], correlation_id: @correlation_id,
-                      wave_authorization_token: @request['wave_authorization_token'],
-                      operator_mfa_verified: authorization.nil? || !authorization.claimed? || @mfa.present?)
+                      wave_authorization_token: @request['wave_authorization_token'])
     end
 
     def apply_response(result, authorization)

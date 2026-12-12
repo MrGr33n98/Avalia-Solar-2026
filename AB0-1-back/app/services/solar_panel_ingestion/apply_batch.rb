@@ -10,8 +10,7 @@ module SolarPanelIngestion
     end
 
     # rubocop:disable Metrics/ParameterLists -- contrato explícito do lote auditado (ator, plano, limite, motivo)
-    def initialize(actor:, run:, payloads:, limit:, reason:, correlation_id:, wave_authorization_token: nil,
-                   operator_mfa_verified: false)
+    def initialize(actor:, run:, payloads:, limit:, reason:, correlation_id:, wave_authorization_token: nil)
       @actor = actor
       @run = run
       @payloads = payloads.to_h.transform_keys(&:to_s)
@@ -19,7 +18,6 @@ module SolarPanelIngestion
       @reason = reason.to_s.strip
       @correlation_id = correlation_id
       @wave_authorization_token = wave_authorization_token
-      @operator_mfa_verified = operator_mfa_verified
     end
     # rubocop:enable Metrics/ParameterLists
 
@@ -67,20 +65,12 @@ module SolarPanelIngestion
       authorization.with_lock do
         authorization.authorize!(token: @wave_authorization_token, actor: @actor, run: @run,
                                  action: 'apply', source_ids: @payloads.keys)
-        claim_wave!(authorization) unless authorization.claimed?
+        raise Error.new('WAVE_OPERATOR_PREAUTH_REQUIRED', 'Operador deve aceitar a onda no Admin antes da CLI') unless
+          authorization.claimed?
+
         record_wave_use(authorization)
         authorization
       end
-    end
-
-    def claim_wave!(authorization)
-      raise Error.new('WAVE_OPERATOR_MFA_REQUIRED', 'Operador deve autenticar a primeira aplicação') unless
-        @operator_mfa_verified
-
-      authorization.update!(claimed_at: Time.current)
-      LedgerEvent.record!(run: @run, action: 'wave_authorization_claimed', actor: @actor,
-                          reason: @reason, correlation_id: @correlation_id,
-                          metadata: { authorization_id: authorization.id })
     end
 
     def record_wave_use(authorization)
