@@ -295,6 +295,30 @@ def collect_gsc_metrics(site_url: str | None = None) -> dict[str, Any]:
         }
 
 
+def public_product_count(base_url: str) -> int | None:
+    """Total de produtos indexáveis segundo o feed público do sitemap; None se não for possível confirmar."""
+    result = request_with_retry(f"{base_url.rstrip('/')}/api/v1/sitemaps/products?page=1&per_page=1")
+    if result.get("status") != 200:
+        return None
+    try:
+        count = json.loads(result.get("body") or "")["meta"]["count"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return count if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else None
+
+
+def products_sitemap_check(sitemap_urls: list[str], public_count: int | None) -> dict[str, Any]:
+    # Seção ausente só é aceitável quando a API confirma catálogo público vazio (ex.: produtos ainda em draft).
+    # Contagem desconhecida falha fechado.
+    listed = any("/sitemaps/products" in u for u in sitemap_urls)
+    return check(
+        "sitemap_products_present",
+        listed or public_count == 0,
+        sitemap_urls=sitemap_urls,
+        public_product_count=public_count,
+    )
+
+
 def run(base_url: str, output_dir: Path) -> dict[str, Any]:
     base_url = base_url.rstrip("/")
     apex_url = base_url.replace("https://www.", "https://", 1)
@@ -372,13 +396,7 @@ def run(base_url: str, output_dir: Path) -> dict[str, Any]:
                 duration_ms=index.get("duration_ms"),
             )
         )
-        report["checks"].append(
-            check(
-                "sitemap_products_present",
-                any("/sitemaps/products" in u for u in sitemap_urls),
-                sitemap_urls=sitemap_urls,
-            )
-        )
+        report["checks"].append(products_sitemap_check(sitemap_urls, public_product_count(base_url)))
         report["checks"].append(
             check(
                 "sitemap_index_distinct_lastmods",
