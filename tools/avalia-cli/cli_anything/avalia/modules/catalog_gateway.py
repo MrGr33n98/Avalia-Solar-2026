@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import subprocess
+import threading
 import urllib.request
 import uuid
 from typing import Any, Callable, Optional
@@ -41,6 +43,62 @@ Transport = Callable[[list[str], str], tuple[int, str, str]]
 def _subprocess_transport(command: list[str], stdin: str) -> tuple[int, str, str]:
     proc = subprocess.run(command, input=stdin, text=True, capture_output=True, timeout=900, check=False)
     return proc.returncode, proc.stdout or '', proc.stderr or ''
+
+
+# O Gateway imprime este marcador no STDERR depois do boot do Rails e antes de ler o STDIN. Com
+# `--otp ask`, a CLI só pede o código TOTP nesse momento: o boot efêmero leva ~40 s e, sem isso, o
+# código vence (drift de 30 s do devise-two-factor) antes de ser verificado.
+READY_MARKER = 'CATALOG_GATEWAY_READY'
+ASK_OTP = 'ask'
+READY_TIMEOUT_S = 300
+OtpProvider = Callable[[], str]
+DeferredTransport = Callable[[list[str], dict[str, Any], OtpProvider], tuple[int, str, str]]
+
+
+def _drain(stream: Any, sink: list[str], ready: Optional['queue.Queue[bool]'] = None) -> None:
+    for line in iter(stream.readline, ''):
+        if ready is not None and line.strip() == READY_MARKER:
+            ready.put(True)
+            continue
+        sink.append(line)
+    if ready is not None:
+        ready.put(False)
+
+
+def _abort(proc: subprocess.Popen) -> None:
+    proc.kill()
+    proc.wait()
+
+
+def _deferred_otp_transport(command: list[str], payload: dict[str, Any],
+                            otp_provider: OtpProvider) -> tuple[int, str, str]:
+    """Inicia o Gateway, espera o marcador de prontidão e só então pede o OTP e envia a requisição."""
+    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True)
+    out: list[str] = []
+    err: list[str] = []
+    ready: 'queue.Queue[bool]' = queue.Queue()
+    threads = [threading.Thread(target=_drain, args=(proc.stdout, out), daemon=True),
+               threading.Thread(target=_drain, args=(proc.stderr, err, ready), daemon=True)]
+    for thread in threads:
+        thread.start()
+    try:
+        is_ready = ready.get(timeout=READY_TIMEOUT_S)
+    except queue.Empty:
+        is_ready = False
+    if not is_ready:
+        _abort(proc)
+        raise AvaliaBackendError('GATEWAY_NOT_READY: o Gateway não sinalizou prontidão; nenhum OTP foi enviado.')
+    otp = otp_provider().strip()
+    if not re.fullmatch(r'[0-9]{6}', otp):
+        _abort(proc)
+        raise AvaliaValidationError('OTP inválido: informe os 6 dígitos do aplicativo autenticador')
+    proc.stdin.write(json.dumps({**payload, 'mfa': {**payload['mfa'], 'otp': otp}}, ensure_ascii=False))
+    proc.stdin.close()
+    code = proc.wait(timeout=900)
+    for thread in threads:
+        thread.join(timeout=5)
+    return code, ''.join(out), ''.join(err)
 
 
 def production_plan_sha256() -> str:
@@ -115,13 +173,20 @@ def check_production_resources(*, transport: Optional[Transport] = None,
     return metrics
 
 
-def call_gateway(env: str, request: dict[str, Any], *, transport: Optional[Transport] = None) -> dict[str, Any]:
+def call_gateway(env: str, request: dict[str, Any], *, transport: Optional[Transport] = None,
+                 otp_provider: Optional[OtpProvider] = None,
+                 deferred_transport: Optional[DeferredTransport] = None) -> dict[str, Any]:
     """Envia a requisição e devolve o resultado do Gateway (`ok`, `errors[]`, ...)."""
     command = resolve_command(env)
     if env == 'prod' and request.get('plan_sha256') not in (None, production_plan_sha256()):
         raise AvaliaValidationError('PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.')
     payload = {**request, 'correlation_id': request.get('correlation_id') or str(uuid.uuid4())}
-    code, stdout, stderr = (transport or _subprocess_transport)(command, json.dumps(payload, ensure_ascii=False))
+    if (payload.get('mfa') or {}).get('otp') == ASK_OTP:
+        if otp_provider is None:
+            raise AvaliaValidationError('--otp ask exige terminal interativo')
+        code, stdout, stderr = (deferred_transport or _deferred_otp_transport)(command, payload, otp_provider)
+    else:
+        code, stdout, stderr = (transport or _subprocess_transport)(command, json.dumps(payload, ensure_ascii=False))
     for line in reversed(stdout.splitlines()):
         if line.startswith(RESULT_MARKER):
             return json.loads(line[len(RESULT_MARKER):])
