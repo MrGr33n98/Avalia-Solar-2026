@@ -60,8 +60,91 @@ def test_producao_falha_fechado_sem_chamar_transporte(source, tmp_path, gateway)
     _plan(source, tmp_path / 'plan')
     result, data = _invoke('apply', '--plan', str(tmp_path / 'plan'), '--run-id', 'r1', '--actor-email', 'op@x.y',
                            '--reason', 'tentativa produtiva', '--apply', env='prod')
-    assert result.exit_code == 2 and 'W7' in data['data']['message']
+    assert result.exit_code == 2 and 'PRODUCTION_PLAN_NOT_AUTHORIZED' in data['data']['message']
     assert gateway[0] == []
+
+
+PROD_COMMAND = ['ssh', 'vm', 'docker run --rm -i --memory=384m imagem bundle exec rails runner gateway.rb']
+
+
+@pytest.fixture
+def prod(monkeypatch, source, tmp_path, gateway):  # noqa: F811
+    built = _plan(source, tmp_path / 'plan')
+    monkeypatch.setenv(catalog_gateway.COMMAND_ENV, json.dumps(PROD_COMMAND))
+    monkeypatch.setenv(catalog_gateway.PRODUCTION_PLAN_ENV, built['plan_sha256'])
+    monkeypatch.setenv(catalog_gateway.RESOURCE_PROBE_ENV, json.dumps(['ssh', 'vm', 'cat /proc/meminfo']))
+    meminfo = {'text': 'MemAvailable:     900000 kB\nSwapFree:        400000 kB\n'}
+    real = catalog_gateway._subprocess_transport
+
+    def transport(command, stdin):
+        if command[-1] == 'cat /proc/meminfo':
+            return 0, meminfo['text'], ''
+        return real(command, stdin)
+
+    monkeypatch.setattr(catalog_gateway, '_subprocess_transport', transport)
+    monkeypatch.setattr(catalog_gateway, '_http_status', lambda url: 200)
+    gateway[1]['status'] = {'ok': True, 'plan_sha256': built['plan_sha256'], 'processable_source_ids': ['1']}
+    return {'plan': tmp_path / 'plan', 'built': built, 'meminfo': meminfo, 'calls': gateway[0]}
+
+
+def _prod_apply(prod):
+    return _invoke('apply', '--plan', str(prod['plan']), '--run-id', 'r1', '--actor-email', 'op@x.y',
+                   '--reason', 'onda produtiva', '--limit', '1', '--apply', env='prod')
+
+
+def test_producao_aplica_com_digest_autorizado_e_registra_a_guarda(prod):
+    result, data = _prod_apply(prod)
+    assert result.exit_code == 0, result.output
+    assert [c['action'] for c in prod['calls']] == ['status', 'apply']
+    assert data['data']['resource_guard'] == {'mem_available_mb': 879, 'swap_free_mb': 391, 'liveness_status': 200}
+
+
+def test_producao_recusa_plano_diferente_do_digest_autorizado(prod, monkeypatch):
+    monkeypatch.setenv(catalog_gateway.PRODUCTION_PLAN_ENV, 'a' * 64)
+    result, data = _prod_apply(prod)
+    assert result.exit_code == 2 and 'PRODUCTION_PLAN_NOT_AUTHORIZED' in data['data']['message']
+    assert [c['action'] for c in prod['calls']] == ['status']
+
+
+@pytest.mark.parametrize('command', [
+    ['ssh', 'vm', 'docker exec -i ab0-backend bundle exec rails runner gateway.rb'],
+    ['ssh', 'vm', 'docker run -i --memory=384m imagem rails runner gateway.rb'],
+    ['ssh', 'vm', 'docker run --rm -i imagem rails runner gateway.rb'],
+    ['ssh', 'vm', 'docker run --rm -i --memory=1g imagem rails runner gateway.rb'],
+])
+def test_producao_recusa_transporte_inseguro(prod, monkeypatch, command):
+    monkeypatch.setenv(catalog_gateway.COMMAND_ENV, json.dumps(command))
+    result, data = _prod_apply(prod)
+    assert result.exit_code == 2 and 'UNSAFE_TRANSPORT' in data['data']['message']
+    assert prod['calls'] == []
+
+
+@pytest.mark.parametrize('meminfo,liveness', [
+    ('MemAvailable:     200000 kB\nSwapFree:        400000 kB\n', 200),
+    ('MemAvailable:     900000 kB\nSwapFree:        100000 kB\n', 200),
+    ('MemAvailable:     900000 kB\nSwapFree:        400000 kB\n', 503),
+    ('sem dados\n', 200),
+])
+def test_guarda_de_recursos_interrompe_antes_do_lote(prod, monkeypatch, meminfo, liveness):
+    prod['meminfo']['text'] = meminfo
+    monkeypatch.setattr(catalog_gateway, '_http_status', lambda url: liveness)
+    result, data = _prod_apply(prod)
+    assert result.exit_code == 2 and 'RESOURCE_GUARD' in data['data']['message']
+    assert [c['action'] for c in prod['calls']] == ['status']
+
+
+def test_guarda_sem_sonda_configurada_falha_fechado(prod, monkeypatch):
+    monkeypatch.delenv(catalog_gateway.RESOURCE_PROBE_ENV)
+    result, data = _prod_apply(prod)
+    assert result.exit_code == 2 and 'RESOURCE_GUARD' in data['data']['message']
+
+
+def test_aprovacao_em_producao_exige_o_digest_autorizado(prod, monkeypatch):
+    monkeypatch.setenv(catalog_gateway.PRODUCTION_PLAN_ENV, 'b' * 64)
+    result, data = _invoke('approve', '--plan', str(prod['plan']), '--actor-email', 'ap@x.y',
+                           '--reason', 'aprovação produtiva', env='prod')
+    assert result.exit_code == 2 and 'PRODUCTION_PLAN_NOT_AUTHORIZED' in data['data']['message']
+    assert prod['calls'] == []
 
 
 def test_apply_envia_somente_payloads_do_plano_aprovado(source, tmp_path, gateway):  # noqa: F811
