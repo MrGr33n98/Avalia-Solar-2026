@@ -636,8 +636,8 @@ def _render_human(data: dict[str, Any], skin: Any) -> None:
 
 
 COMMERCIAL_POLICY = {"status": "draft", "price": None, "price_mode": "hidden", "featured": False}
-OTP_HELP = ("Código TOTP de 6 dígitos do próprio AdminUser (obrigatório em staging/produção). "
-            "Senha via AVALIA_ADMIN_PASSWORD ou prompt oculto.")
+OTP_HELP = ("Código TOTP de 6 dígitos do próprio AdminUser (obrigatório em staging/produção), ou 'ask' para "
+            "a CLI pedir o código só quando o Gateway estiver pronto. Senha via AVALIA_ADMIN_PASSWORD ou prompt oculto.")
 
 
 def register_solar_panel_ingestion_module(
@@ -648,7 +648,7 @@ def register_solar_panel_ingestion_module(
 ) -> None:
     """Registra `avalia products solar-panels ...`; escrita somente via Gateway Rails e plano aprovado."""
     from cli_anything.avalia.modules import catalog_pipeline as pipeline
-    from cli_anything.avalia.modules.catalog_gateway import (call_gateway, check_production_resources,
+    from cli_anything.avalia.modules.catalog_gateway import (ASK_OTP, call_gateway, check_production_resources,
                                                              production_plan_sha256)
     from cli_anything.avalia.utils.avalia_backend import AvaliaValidationError, validate_reason
 
@@ -826,7 +826,9 @@ def register_solar_panel_ingestion_module(
         """
         if otp is None:
             return None
-        if not re.fullmatch(r"[0-9]{6}", otp):
+        if otp == ASK_OTP and not sys.stdin.isatty():
+            raise AvaliaValidationError("--otp ask exige terminal interativo")
+        if otp != ASK_OTP and not re.fullmatch(r"[0-9]{6}", otp):
             raise AvaliaValidationError("OTP inválido: informe os 6 dígitos do aplicativo autenticador")
         password = os.environ.get("AVALIA_ADMIN_PASSWORD")
         if not password and sys.stdin.isatty():
@@ -835,12 +837,16 @@ def register_solar_panel_ingestion_module(
             raise AvaliaValidationError("Senha ausente: defina AVALIA_ADMIN_PASSWORD ou rode em terminal interativo")
         return {"password": password, "otp": otp}
 
+    def _prompt_otp() -> str:
+        click.echo("Servidor pronto. Digite AGORA o código atual do app autenticador.", err=True)
+        return click.prompt("Código TOTP", err=True)
+
     def _with_mfa(request: dict[str, Any], otp: Optional[str]) -> dict[str, Any]:
         mfa = _mfa(otp)
         return {**request, "mfa": mfa} if mfa else request
 
     def _gateway(ctx: Any, request: dict[str, Any]) -> dict[str, Any]:
-        result = call_gateway(ctx.env, request)
+        result = call_gateway(ctx.env, request, otp_provider=_prompt_otp)
         if not result.get("ok"):
             error = (result.get("errors") or [{}])[0]
             raise AvaliaValidationError(f"{error.get('code')}: {error.get('message')}")
