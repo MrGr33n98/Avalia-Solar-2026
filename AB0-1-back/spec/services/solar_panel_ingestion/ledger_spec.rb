@@ -152,8 +152,24 @@ RSpec.describe 'SolarPanelIngestion ledger' do
                         })
       run = approve(plan)
       apply(run, plan)
+      expect(run.items.pluck(:status)).to eq(%w[failed pending])
+      expect(run.items.first.error_code).to eq('UNKNOWN_SPECIFICATION')
+      expect(run.batches.last.status).to eq('partial')
+      apply(run, plan)
       expect(run.items.pluck(:error_code)).to eq(%w[UNKNOWN_SPECIFICATION MISSING_REQUIRED_SPECIFICATION])
       expect(Product.where(sku: %w[AS-PV-T1 AS-PV-T2])).to be_empty
+    end
+
+    it 'interrompe o lote em conflito de identidade, preservando itens posteriores pendentes' do
+      Product.create!(name: 'Preexistente', sku: 'AS-PV-T2', status: 'active', price_mode: 'hidden')
+      plan = build_plan(%w[1 2 3])
+      run = approve(plan)
+      apply(run, plan)
+      expect(run.items.pluck(:status)).to eq(%w[created conflict pending])
+      expect(run.reload.status).to eq('partial')
+      expect(run.batches.last.status).to eq('partial')
+      expect(Product.exists?(sku: 'AS-PV-T3')).to be(false)
+      expect(CatalogSourceIdentity.where(source_id: '1').count).to eq(1)
     end
 
     it 'rejeita payload adulterado (digest do item)' do

@@ -25,7 +25,10 @@ module SolarPanelIngestion
       with_run_lock do
         batch = start_batch
         items = @run.items.processable.limit(@limit).to_a
-        items.each { |item| process(item, batch) }
+        items.each do |item|
+          process(item, batch)
+          break if %w[failed conflict].include?(item.reload.status)
+        end
         finish(batch)
       end
     end
@@ -147,9 +150,10 @@ module SolarPanelIngestion
 
     def finish(batch)
       processed = batch.items.group(:status).count
-      batch.update!(status: processed.key?('failed') ? 'partial' : 'completed', finished_at: Time.current)
+      batch.update!(status: processed.keys.intersect?(%w[failed conflict]) ? 'partial' : 'completed',
+                    finished_at: Time.current)
       remaining = @run.items.processable.exists?
-      transition_run(remaining || @run.items.exists?(status: 'failed') ? 'partial' : 'completed')
+      transition_run(remaining || @run.items.exists?(status: %w[failed conflict]) ? 'partial' : 'completed')
       @run.refresh_counters!
       { run: @run, batch: batch, processed: processed }
     end
