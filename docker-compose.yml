@@ -62,6 +62,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@ab0-postgres:5432/${POSTGRES_DB}
       GIT_SHA: ${GIT_SHA:-unknown}
       RAILS_LOG_TO_STDOUT: "true"
+      CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN: ${CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN:-}
       DOCKER: "true"
       APP_HOST: "https://api.avaliasolar.com.br"
       OAUTH_FULL_HOST: ${OAUTH_FULL_HOST:-https://auth.avaliasolar.com.br}
