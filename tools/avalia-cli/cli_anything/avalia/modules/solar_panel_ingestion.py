@@ -980,6 +980,27 @@ def register_solar_panel_ingestion_module(
             return report
         execute_command(ctx, "products solar-panels snapshot-verify", "R0", _run, _render_human)
 
+    @solar_panels_group.command("brand-review-queue")
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--brand-curation", "curation_dirs", multiple=True,
+                  type=click.Path(exists=True, file_okay=False, path_type=Path), help="Diretórios das ondas de curadoria.")
+    @click.option("--recovery", "recovery_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def brand_review_queue_cmd(ctx: Any, package_dir: Path, curation_dirs: tuple[Path, ...],
+                               recovery_dir: Optional[Path], output: Path) -> None:
+        """[R0] Fila de revisão humana das marcas com produtos aptos; não decide nem cadastra nada."""
+        from cli_anything.avalia.modules import catalog_brand_review
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_brand_review.build_brand_review_queue(
+                    package_dir=package_dir, curation_dirs=list(curation_dirs), recovery_dir=recovery_dir,
+                    output=output)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels brand-review-queue", "R0", _run, _render_human)
+
     @solar_panels_group.command("recovery-report")
     @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
     @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
