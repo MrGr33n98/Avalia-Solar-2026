@@ -18,8 +18,8 @@
         <h4>Gerênciar Códigos de Recuperação</h4>
         <p>Você tem <%= current_admin_user.otp_backup_codes.to_a.length %> códigos de recuperação restantes.</p>
         <div class="code-actions">
-          <%= link_to "Ver Códigos de Recuperação", admin_two_factor_backup_codes_path, class: "btn btn-primary" %>
-          <%= form_tag regenerate_admin_two_factor_backup_codes_path, method: :post do %>
+          <%= link_to "Ver Códigos de Recuperação", backup_codes_admin_two_factor_path, class: "btn btn-primary" %>
+          <%= form_tag regenerate_backup_codes_admin_two_factor_path, method: :post do %>
             <%= submit_tag "Gerar Novos Códigos", class: "btn btn-secondary", data: { confirm: "Isso irá invalidar todos os códigos antigos. Tem certeza?" } %>
           <% end %>
         </div>

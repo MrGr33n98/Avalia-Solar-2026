@@ -22,7 +22,7 @@ Rails.application.routes.draw do
   )
 
   namespace :admin do
-    resource :two_factor, only: %i[show manage] do
+    resource :two_factor, only: %i[show manage], controller: 'two_factor' do
       post :enable
       post :disable
       get :backup_codes

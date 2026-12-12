@@ -20,7 +20,7 @@
   
   <div class="actions">
     <%= link_to "Voltar para o Painel", admin_root_path, class: "btn btn-primary" %>
-    <%= form_tag regenerate_admin_two_factor_backup_codes_path, method: :post do %>
+    <%= form_tag regenerate_backup_codes_admin_two_factor_path, method: :post do %>
       <%= submit_tag "Gerar Novos Códigos", class: "btn btn-secondary", data: { confirm: "Isso irá invalidar todos os códigos antigos. Tem certeza?" } %>
     <% end %>
   </div>
