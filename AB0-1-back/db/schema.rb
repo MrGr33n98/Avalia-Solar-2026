@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_11_180000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_12_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_trgm"
@@ -784,6 +784,33 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_11_180000) do
     t.index ["approved_by_id"], name: "index_catalog_ingestion_runs_on_approved_by_id"
     t.index ["plan_sha256", "environment_key"], name: "idx_catalog_runs_plan_environment", unique: true
     t.check_constraint "status::text = ANY (ARRAY['approved'::character varying::text, 'applying'::character varying::text, 'partial'::character varying::text, 'completed'::character varying::text, 'failed'::character varying::text, 'rollback_pending'::character varying::text, 'rolled_back'::character varying::text, 'rollback_partial'::character varying::text])", name: "catalog_runs_status_allowed"
+  end
+
+  create_table "catalog_ingestion_wave_authorizations", force: :cascade do |t|
+    t.uuid "run_id", null: false
+    t.bigint "approver_id", null: false
+    t.bigint "operator_id", null: false
+    t.bigint "revoked_by_id"
+    t.string "environment_key", null: false
+    t.string "plan_sha256", limit: 64, null: false
+    t.string "token_digest", limit: 64, null: false
+    t.jsonb "source_ids", default: [], null: false
+    t.jsonb "allowed_actions", default: ["apply", "resume"], null: false
+    t.integer "use_count", default: 0, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "claimed_at"
+    t.datetime "revoked_at"
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approver_id"], name: "index_catalog_ingestion_wave_authorizations_on_approver_id"
+    t.index ["operator_id"], name: "index_catalog_ingestion_wave_authorizations_on_operator_id"
+    t.index ["revoked_by_id"], name: "index_catalog_ingestion_wave_authorizations_on_revoked_by_id"
+    t.index ["run_id", "expires_at"], name: "idx_catalog_wave_authorizations_run_expiry"
+    t.index ["run_id"], name: "index_catalog_ingestion_wave_authorizations_on_run_id"
+    t.index ["token_digest"], name: "idx_catalog_wave_authorizations_token", unique: true
+    t.check_constraint "jsonb_typeof(source_ids) = 'array'::text AND jsonb_array_length(source_ids) >= 1 AND jsonb_array_length(source_ids) <= 100", name: "catalog_wave_authorizations_source_count"
+    t.check_constraint "use_count >= 0", name: "catalog_wave_authorizations_use_count"
   end
 
   create_table "catalog_source_identities", force: :cascade do |t|
@@ -6962,6 +6989,10 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_11_180000) do
   add_foreign_key "catalog_ingestion_items", "catalog_ingestion_runs", column: "run_id"
   add_foreign_key "catalog_ingestion_items", "products"
   add_foreign_key "catalog_ingestion_runs", "admin_users", column: "approved_by_id"
+  add_foreign_key "catalog_ingestion_wave_authorizations", "admin_users", column: "approver_id"
+  add_foreign_key "catalog_ingestion_wave_authorizations", "admin_users", column: "operator_id"
+  add_foreign_key "catalog_ingestion_wave_authorizations", "admin_users", column: "revoked_by_id"
+  add_foreign_key "catalog_ingestion_wave_authorizations", "catalog_ingestion_runs", column: "run_id"
   add_foreign_key "catalog_source_identities", "catalog_ingestion_runs", column: "created_by_run_id"
   add_foreign_key "catalog_source_identities", "products"
   add_foreign_key "categories_companies", "categories"

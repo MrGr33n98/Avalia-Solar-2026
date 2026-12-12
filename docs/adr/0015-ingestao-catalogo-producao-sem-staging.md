@@ -1,6 +1,6 @@
 # ADR 0015: Ingestão do catálogo direto em produção, sem staging, em ondas progressivas
 
-- **Status:** proposto (decisão do responsável registrada; mudanças de política aguardam revisão)
+- **Status:** aceito para implementação (2026-12-12); ativação em produção depende de PR aprovado, deploy e gates operacionais
 - **Data:** 2026-12-12
 - **Escopo:** ingestão dos 7.732 produtos aptos do Catalog Engine V1.1 como drafts, pelo ledger
   `SolarPanelIngestion` (ADR-0013), na VM de produção existente
@@ -71,3 +71,51 @@ para reaproveitar a VM. Reaproveitar a VM é inviável sem risco de OOM na produ
   A restauração nunca foi ensaiada. Antes do piloto, é preciso um dump manual sob demanda.
 - **Marcas:** só a Restar Solar será decidida para o piloto. As demais 635 entidades seguem bloqueadas até
   a decisão humana, e nenhum produto delas entra.
+
+## Autorização temporária por onda
+
+Para evitar uma nova entrada de TOTP a cada lote, a aprovação administrativa autenticada pode emitir uma
+autorização temporária para uma onda exata. Essa autorização não substitui nem enfraquece MFA: aprovação,
+revogação e a primeira aplicação pelo operador continuam exigindo MFA válido, com identidade individual.
+
+- O aprovador e o operador são `AdminUser` distintos. O operador precisa ter TOTP cadastrado.
+- O servidor armazena somente o SHA-256 do token aleatório. O token bruto é entregue uma vez à CLI e guardado
+  localmente em arquivo regular `0600`, dentro de diretório `0700`; nunca aparece no Ledger, saída ou log.
+- A concessão vincula ambiente, execução, digest SHA-256 do plano, operador, ações (`apply`/`resume`) e lista
+  exata de 1 a 100 IDs de origem. A concessão expira em 30 minutos, não pode sobrepor outra concessão ativa
+  para os mesmos itens e pode ser revogada pelo aprovador com MFA.
+- A primeira aplicação autentica o operador por MFA e registra o claim. Os lotes seguintes e retomadas usam
+  o token sem solicitar TOTP novamente. Reuso por outro operador, plano, ambiente, ação, escopo ou depois da
+  expiração/revogação falha fechado. Uma interrupção da conexão após o claim não exige outro TOTP.
+- A autorização é consumida e auditada por lote. O kill switch, limites de recurso, fail-fast, transações por
+  item, idempotência e segregação existentes continuam ativos. Revogação bloqueia novos lotes; a transação
+  do item já iniciada termina ou falha atomicamente antes do próximo item.
+- Aplicação sem concessão continua sujeita ao contrato MFA atual. Login administrativo e demais operações
+  sensíveis não são alterados. A concessão não aprova marcas, não retira itens de quarentena e não publica
+  produtos: ingestão permanece em draft; publicação exige o fluxo separado de moderação.
+
+### Alternativas consideradas
+
+1. Repetir MFA em cada lote: rejeitada por fricção e janela de TOTP incompatível com o boot do gateway.
+2. Token de longa duração ou autorização sem vínculo de operador/digest: rejeitada por ampliar o impacto de
+   roubo/replay e permitir uso fora da onda revisada.
+3. Desativar MFA ou editar o Ledger/banco para registrar aprovação: rejeitada; quebraria identidade, auditoria
+   e segregação.
+
+### Threat model e controles
+
+O risco principal é roubo, replay ou uso fora de escopo do token. Mitigações: segredo aleatório de alta
+entropia, persistência somente do digest no servidor, arquivo local com permissões estritas, comparação
+constante, operador e aprovador distintos, escopo exato por IDs, digest/plano/ambiente/ações vinculados,
+expiração curta, revogação, claim único auditado, advisory lock para um gateway simultâneo, kill switch e
+fail-fast. A autorização não protege uma estação local já comprometida; revogue a onda e remova o arquivo
+local nesse caso. Eventos de concessão, claim, uso e revogação são registrados no Ledger sem conter token,
+senha ou TOTP.
+
+### Consequências e gates
+
+O contrato só fica ativo após testes RSpec/Pytest, migração pelo deploy homologado, CI obrigatório verde e
+revisão do PR. Antes do merge, o fluxo permanece indisponível em produção. A concessão de cada onda deve
+ser emitida por responsável autorizado e referenciar somente os itens já aprovados para ingestão. A
+concessão W0 deve conter exatamente os 20 IDs do piloto; digest de plano contendo outros itens não amplia
+esse escopo.

@@ -10,21 +10,30 @@ module SolarPanelIngestion
     end
 
     # rubocop:disable Metrics/ParameterLists -- contrato explícito do lote auditado (ator, plano, limite, motivo)
-    def initialize(actor:, run:, payloads:, limit:, reason:, correlation_id:)
+    def initialize(actor:, run:, payloads:, limit:, reason:, correlation_id:, wave_authorization_token: nil,
+                   operator_mfa_verified: false)
       @actor = actor
       @run = run
       @payloads = payloads.to_h.transform_keys(&:to_s)
       @limit = Integer(limit)
       @reason = reason.to_s.strip
       @correlation_id = correlation_id
+      @wave_authorization_token = wave_authorization_token
+      @operator_mfa_verified = operator_mfa_verified
     end
     # rubocop:enable Metrics/ParameterLists
 
     def call
       authorize!
       with_run_lock do
+        authorization = authorize_wave_batch
+        items_scope = @run.items.processable
+        items_scope = items_scope.where(source_id: authorization.source_ids) if authorization
+        items = items_scope.limit(@limit).to_a
+        raise Error.new('WAVE_SCOPE_EXHAUSTED', 'Não há itens pendentes nesta onda autorizada') if
+          authorization && items.empty?
+
         batch = start_batch
-        items = @run.items.processable.limit(@limit).to_a
         items.each do |item|
           process(item, batch)
           break if %w[failed conflict].include?(item.reload.status)
@@ -46,6 +55,40 @@ module SolarPanelIngestion
         @run.environment_key == Environment.key
 
       Environment.ensure_writable!(@run.plan_sha256)
+    end
+
+    def authorize_wave_batch
+      return if @wave_authorization_token.blank?
+
+      authorization = CatalogIngestionWaveAuthorization.authenticate!(
+        token: @wave_authorization_token, actor: @actor, run: @run, action: 'apply',
+        source_ids: @payloads.keys
+      )
+      authorization.with_lock do
+        authorization.authorize!(token: @wave_authorization_token, actor: @actor, run: @run,
+                                 action: 'apply', source_ids: @payloads.keys)
+        claim_wave!(authorization) unless authorization.claimed?
+        record_wave_use(authorization)
+        authorization
+      end
+    end
+
+    def claim_wave!(authorization)
+      raise Error.new('WAVE_OPERATOR_MFA_REQUIRED', 'Operador deve autenticar a primeira aplicação') unless
+        @operator_mfa_verified
+
+      authorization.update!(claimed_at: Time.current)
+      LedgerEvent.record!(run: @run, action: 'wave_authorization_claimed', actor: @actor,
+                          reason: @reason, correlation_id: @correlation_id,
+                          metadata: { authorization_id: authorization.id })
+    end
+
+    def record_wave_use(authorization)
+      authorization.update!(use_count: authorization.use_count + 1, last_used_at: Time.current)
+      LedgerEvent.record!(run: @run, action: 'wave_authorization_used', actor: @actor,
+                          reason: @reason, correlation_id: @correlation_id,
+                          metadata: { authorization_id: authorization.id,
+                                      source_count: @payloads.keys.length, use_count: authorization.use_count })
     end
 
     def with_run_lock

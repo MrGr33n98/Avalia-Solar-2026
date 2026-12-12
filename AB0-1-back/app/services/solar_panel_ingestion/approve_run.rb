@@ -6,13 +6,16 @@ module SolarPanelIngestion
       new(**args).call
     end
 
-    def initialize(actor:, plan_text:, plan_sha256:, reason:, correlation_id:)
+    # rubocop:disable Metrics/ParameterLists -- API explícita da aprovação e concessão auditada
+    def initialize(actor:, plan_text:, plan_sha256:, reason:, correlation_id:, wave_authorization: nil)
       @actor = actor
       @plan_text = plan_text.to_s
       @plan_sha256 = plan_sha256.to_s
       @reason = reason.to_s.strip
       @correlation_id = correlation_id
+      @wave_authorization = wave_authorization
     end
+    # rubocop:enable Metrics/ParameterLists
 
     def call
       raise Pundit::NotAuthorizedError unless SolarPanelIngestionPolicy.new(@actor, CatalogIngestionRun).approve?
@@ -22,9 +25,9 @@ module SolarPanelIngestion
 
       plan = verified_plan
       existing = CatalogIngestionRun.find_by(plan_sha256: @plan_sha256, environment_key: Environment.key)
-      return { run: existing, already_approved: true } if existing
+      return approved_result(existing, already_approved: true) if existing
 
-      { run: create_run(plan), already_approved: false }
+      approved_result(create_run(plan), already_approved: false)
     end
 
     private
@@ -66,6 +69,18 @@ module SolarPanelIngestion
                             correlation_id: @correlation_id, metadata: { eligible: run.items.count })
         run
       end
+    end
+
+    def approved_result(run, already_approved:)
+      authorization = issue_wave_authorization(run) if @wave_authorization.present?
+      { run: run, already_approved: already_approved, wave_authorization: authorization }
+    end
+
+    def issue_wave_authorization(run)
+      wave = @wave_authorization.to_h.stringify_keys
+      operator = AdminUser.find_by('LOWER(email) = ?', wave['operator_email'].to_s.strip.downcase)
+      AuthorizeWave.call(run: run, approver: @actor, operator: operator, token: wave['token'],
+                         source_ids: wave['source_ids'], reason: @reason, correlation_id: @correlation_id)
     end
 
     def run_attributes(plan)

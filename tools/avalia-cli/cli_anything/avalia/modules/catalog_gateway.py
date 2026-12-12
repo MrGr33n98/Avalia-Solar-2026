@@ -12,6 +12,7 @@ import json
 import os
 import queue
 import re
+import signal
 import subprocess
 import threading
 import urllib.request
@@ -45,19 +46,19 @@ def _subprocess_transport(command: list[str], stdin: str) -> tuple[int, str, str
     return proc.returncode, proc.stdout or '', proc.stderr or ''
 
 
-# O Gateway imprime este marcador no STDERR depois do boot do Rails e antes de ler o STDIN. Com
-# `--otp ask`, a CLI só pede o código TOTP nesse momento: o boot efêmero leva ~40 s e, sem isso, o
-# código vence (drift de 30 s do devise-two-factor) antes de ser verificado.
+# O protocolo v2 envia o plano antes de pedir TOTP, evitando que boot e transporte consumam a janela do código.
 READY_MARKER = 'CATALOG_GATEWAY_READY'
+MFA_READY_MARKER = 'CATALOG_GATEWAY_MFA_READY_V2'
 ASK_OTP = 'ask'
 READY_TIMEOUT_S = 300
 OtpProvider = Callable[[], str]
 DeferredTransport = Callable[[list[str], dict[str, Any], OtpProvider], tuple[int, str, str]]
 
 
-def _drain(stream: Any, sink: list[str], ready: Optional['queue.Queue[bool]'] = None) -> None:
+def _drain(stream: Any, sink: list[str], ready: Optional['queue.Queue[bool]'] = None,
+           marker: str = READY_MARKER) -> None:
     for line in iter(stream.readline, ''):
-        if ready is not None and line.strip() == READY_MARKER:
+        if ready is not None and line.strip() == marker:
             ready.put(True)
             continue
         sink.append(line)
@@ -66,36 +67,60 @@ def _drain(stream: Any, sink: list[str], ready: Optional['queue.Queue[bool]'] = 
 
 
 def _abort(proc: subprocess.Popen) -> None:
-    proc.kill()
-    proc.wait()
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=5)
+    except (ProcessLookupError, subprocess.TimeoutExpired):
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
 
 
 def _deferred_otp_transport(command: list[str], payload: dict[str, Any],
                             otp_provider: OtpProvider) -> tuple[int, str, str]:
-    """Inicia o Gateway, espera o marcador de prontidão e só então pede o OTP e envia a requisição."""
+    """Transfere o plano antes do TOTP e só pede o código após prontidão v2 do servidor."""
     proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True)
+                            text=True, start_new_session=True)
     out: list[str] = []
     err: list[str] = []
     ready: 'queue.Queue[bool]' = queue.Queue()
     threads = [threading.Thread(target=_drain, args=(proc.stdout, out), daemon=True),
-               threading.Thread(target=_drain, args=(proc.stderr, err, ready), daemon=True)]
+               threading.Thread(target=_drain, args=(proc.stderr, err, ready, MFA_READY_MARKER), daemon=True)]
     for thread in threads:
         thread.start()
+    request = {key: value for key, value in payload.items() if key != 'mfa'}
+    try:
+        proc.stdin.write('CATALOG_MFA_V2\n' + json.dumps(request, ensure_ascii=False) + '\n')
+        proc.stdin.flush()
+    except (BrokenPipeError, OSError):
+        _abort(proc)
+        raise AvaliaBackendError('GATEWAY_NOT_READY: falha ao enviar o plano; nenhum OTP foi solicitado.') from None
     try:
         is_ready = ready.get(timeout=READY_TIMEOUT_S)
     except queue.Empty:
         is_ready = False
     if not is_ready:
         _abort(proc)
-        raise AvaliaBackendError('GATEWAY_NOT_READY: o Gateway não sinalizou prontidão; nenhum OTP foi enviado.')
-    otp = otp_provider().strip()
+        raise AvaliaBackendError('GATEWAY_NOT_READY: o servidor v2 não confirmou o plano; nenhum OTP foi solicitado.')
+    try:
+        otp = otp_provider().strip()
+    except BaseException:
+        _abort(proc)
+        raise
     if not re.fullmatch(r'[0-9]{6}', otp):
         _abort(proc)
         raise AvaliaValidationError('OTP inválido: informe os 6 dígitos do aplicativo autenticador')
-    proc.stdin.write(json.dumps({**payload, 'mfa': {**payload['mfa'], 'otp': otp}}, ensure_ascii=False))
-    proc.stdin.close()
-    code = proc.wait(timeout=900)
+    try:
+        proc.stdin.write(json.dumps({**payload['mfa'], 'otp': otp}, ensure_ascii=False) + '\n')
+        proc.stdin.close()
+        code = proc.wait(timeout=900)
+    except BaseException:
+        _abort(proc)
+        raise
     for thread in threads:
         thread.join(timeout=5)
     return code, ''.join(out), ''.join(err)
