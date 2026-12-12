@@ -35,6 +35,8 @@ RSpec.describe 'Admin::CatalogIngestionAuthorizations', type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Autorizações de ingestão do catálogo', 'Código TOTP atual',
                                      'Nenhuma onda ativa aguarda aceite desta identidade.')
+    expect(response.body).to include('data-turbo="false"')
+    expect(Rails.application.config.filter_parameters).to include(:password, :otp, :token)
   end
 
   it 'emite arquivo de digest verificado e permite claim MFA do operador distinto' do
@@ -53,6 +55,8 @@ RSpec.describe 'Admin::CatalogIngestionAuthorizations', type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.headers['Cache-Control']).to include('no-store')
+    expect(response.headers['Content-Disposition']).to include('attachment; filename="catalog-wave-')
+    expect(response.headers['Content-Type']).to include('application/json')
     authorization_file = JSON.parse(response.body)
     authorization = CatalogIngestionWaveAuthorization.find(authorization_file.fetch('authorization_id'))
     expect(authorization.plan_sha256).to eq(plan_sha256)
@@ -70,6 +74,28 @@ RSpec.describe 'Admin::CatalogIngestionAuthorizations', type: :request do
     expect(authorization.reload.claimed_at).to be_present
     expect(CatalogIngestionEvent.where(run: authorization.run, action: 'wave_authorization_claimed'))
       .to exist
+  end
+
+  it 'mostra o bloqueio de digest no navegador sem emitir concessão' do
+    sign_in admin, scope: :admin_user
+    allow(Rails.env).to receive(:production?).and_return(true)
+    ENV.delete('CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN')
+
+    expect do
+      post '/admin/catalog_ingestion_authorizations', params: {
+        plan_file: Rack::Test::UploadedFile.new(
+          StringIO.new(JSON.generate(plan: plan_header, plan_sha256: plan_sha256)),
+          'application/json', original_filename: 'plan.json'
+        ),
+        operator_email: operator.email, source_ids: 'wave-1', reason: 'onda de teste',
+        password: 'Senha-forte-123!', otp: admin.current_otp
+      }
+    end.not_to change(CatalogIngestionWaveAuthorization, :count)
+
+    expect(response).to redirect_to('/admin/catalog_ingestion_authorizations')
+    follow_redirect!
+    expect(response.body).to include('Escrita em produção exige autorização explícita do plano')
+    expect(response.body).to include('role="alert"')
   end
 
   def plan_header
