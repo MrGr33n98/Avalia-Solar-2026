@@ -64,7 +64,25 @@ function normalizeApiBase(raw: string) {
   return /\/api\/v1$/i.test(trimmed) ? trimmed : `${trimmed}/api/v1`;
 }
 
+// Hosts que só existem em produção. Fora de produção (ex.: DEPLOY_ENVIRONMENT=staging) o proxy
+// nunca os usa, nem como fallback: falha fechado em vez de vazar requisições para a produção.
+const PRODUCTION_ONLY_HOSTS = new Set(['api.avaliasolar.com.br', 'ab0-backend']);
+
+function isNonProductionDeploy() {
+  const deploy = (process.env.DEPLOY_ENVIRONMENT || '').trim().toLowerCase();
+  return deploy !== '' && deploy !== 'production';
+}
+
+function isProductionOnlyBase(base: string) {
+  try {
+    return PRODUCTION_ONLY_HOSTS.has(new URL(base).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 function resolveProxyApiBases() {
+  const isolateFromProduction = isNonProductionDeploy();
   const candidates = [
     process.env.API_URL_INTERNAL,
     process.env.API_PROXY_TARGET,
@@ -87,6 +105,7 @@ function resolveProxyApiBases() {
     
     // Skip relative paths to avoid recursive proxy loops
     if (!normalized.startsWith('http')) return;
+    if (isolateFromProduction && isProductionOnlyBase(normalized)) return;
     
     seen.add(normalized);
     resolved.push(normalized);
