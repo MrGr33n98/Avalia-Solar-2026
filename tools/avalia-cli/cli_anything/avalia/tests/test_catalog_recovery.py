@@ -75,3 +75,26 @@ def test_nunca_sobrescreve(sources, tmp_path):
     rec.build_recovery_report(output=tmp_path / 'out', **sources)
     with pytest.raises(FileExistsError):
         rec.build_recovery_report(output=tmp_path / 'out', **sources)
+
+
+def test_falha_de_extracao_aborta_em_vez_de_classificar_no_text(tmp_path, monkeypatch):
+    # Timeout do pdftotext sob carga não é evidência de "sem texto": abortar (fail-closed).
+    import subprocess as sp
+    from cli_anything.avalia.modules import catalog_recovery as rec
+    (tmp_path / '1.pdf').write_bytes(b'%PDF-1.4')
+
+    def slow(*args, **kwargs):
+        raise sp.TimeoutExpired(cmd='pdftotext', timeout=kwargs.get('timeout'))
+
+    monkeypatch.setattr(rec.subprocess, 'run', slow)
+    with pytest.raises(rec.PdfExtractionError, match='1.pdf'):
+        rec.pdftotext_reader(tmp_path)('1')
+
+
+def test_pdf_ilegivel_continua_no_text(tmp_path, monkeypatch):
+    import subprocess as sp
+    from cli_anything.avalia.modules import catalog_recovery as rec
+    (tmp_path / '2.pdf').write_bytes(b'%PDF-1.4')
+    monkeypatch.setattr(rec.subprocess, 'run',
+                        lambda *a, **k: sp.CompletedProcess(a, 0, stdout=b'  ', stderr=b''))
+    assert rec.pdftotext_reader(tmp_path)('2') == ('no_text', '')

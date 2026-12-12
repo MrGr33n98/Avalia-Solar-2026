@@ -44,6 +44,13 @@ def _core(text: str) -> str:
     return re.sub(r'[^a-z0-9]', '', ascii_text)
 
 
+PDF_TIMEOUT_SECONDS = 300
+
+
+class PdfExtractionError(RuntimeError):
+    """Falha operacional ao extrair texto (timeout, binário ausente): não é evidência sobre o PDF."""
+
+
 def pdftotext_reader(pdfs_dir: Path | None) -> Callable[[str], tuple[str, str]]:
     """Retorna função source_id -> (pdf_status, texto normalizado). Cacheada por família."""
     cache: dict[str, tuple[str, str]] = {}
@@ -57,9 +64,10 @@ def pdftotext_reader(pdfs_dir: Path | None) -> Callable[[str], tuple[str, str]]:
         else:
             try:
                 out = subprocess.run(['pdftotext', '-q', '-layout', str(path), '-'], capture_output=True,
-                                     timeout=60, check=False).stdout.decode('utf-8', 'ignore')
-            except (OSError, subprocess.TimeoutExpired):
-                out = ''
+                                     timeout=PDF_TIMEOUT_SECONDS, check=False).stdout.decode('utf-8', 'ignore')
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                # Fail-closed: classificar como no_text tornaria o relatório dependente da carga da máquina.
+                raise PdfExtractionError(f'Falha ao extrair texto de {path.name}: {exc}') from exc
             text = re.sub(r'\s+', ' ', out)
             result = ('text', text) if len(text.strip()) >= 40 else ('no_text', '')
         cache[source_id] = result
