@@ -1,0 +1,73 @@
+# ADR 0015: Ingestão do catálogo direto em produção, sem staging, em ondas progressivas
+
+- **Status:** proposto (decisão do responsável registrada; mudanças de política aguardam revisão)
+- **Data:** 2026-12-12
+- **Escopo:** ingestão dos 7.732 produtos aptos do Catalog Engine V1.1 como drafts, pelo ledger
+  `SolarPanelIngestion` (ADR-0013), na VM de produção existente
+
+## Contexto
+
+O caminho homologado previa o piloto `staging_batch_01` em um staging isolado antes de produção. A
+medição de 2026-12-12 na VM de produção (somente leitura) mostrou:
+
+| Recurso | Valor |
+| --- | --- |
+| Memória | 3.915 MB no total, cerca de 545–572 MB disponíveis |
+| Swap | 1.583 MB de 2.047 MB em uso |
+| CPU | 2 vCPUs, load average em torno de 0,4 |
+| Disco | 60 GB livres de 116 GB |
+| Postgres | 13 de 100 conexões, banco com 469 MB |
+
+O staging do template precisa de cerca de 1,5 GB, e o `infra/staging/README.md` exige ≥ 2 GB livres
+para reaproveitar a VM. Reaproveitar a VM é inviável sem risco de OOM na produção.
+
+## Decisão (responsável pelo produto, 2026-12-12)
+
+1. **Não provisionar staging.** Sem contratação de VM, sem aumento do servidor e sem gasto adicional.
+2. **Ingerir direto em produção**, somente como draft, em ondas de 20 (piloto), 100, 500, 1.000, 2.000 e o
+   saldo, cada onda em lotes de até 100 produtos (`ApplyBatch::MAX_LIMIT`).
+3. Publicação separada da ingestão, com homologação própria.
+4. Restrições: nenhuma exclusão definitiva, nenhuma desativação de MFA, nenhum bypass de segurança,
+   nenhum item em quarentena, nenhuma publicação automática e nenhuma indisponibilidade planejada.
+
+## Gates que dependiam de staging e o que os substitui
+
+| Gate anterior | Substituto proposto | Evidência exigida |
+| --- | --- | --- |
+| Staging isolado | Piloto de 20 drafts em produção, invisíveis ao público | Contagem pública de produtos inalterada (`/api/v1/sitemaps/products` `meta.count`), drafts fora do sitemap, da busca e do MCP |
+| Rollback homologado | Rollback do piloto executado de verdade em produção, antes da onda de 100 | 20 arquivados pelo `RollbackRun`, auditoria e reaplicação idempotente (`already_applied`) |
+| Zero escrita produtiva não autorizada | Autorização por digest do plano nas duas pontas (abaixo) e MFA de duas pessoas | Ledger com `plan_sha256`, aprovador ≠ executor, recibos por lote |
+
+## Mudanças de política que precisam de revisão (não aplicadas)
+
+1. **Transporte da CLI em `prod`.** Hoje `catalog_gateway.resolve_command('prod')` sempre recusa. Proposta:
+   aceitar `prod` somente quando `AVALIA_CATALOG_PRODUCTION_PLAN_SHA256` é igual ao `plan_sha256` da
+   requisição. Do lado do Rails, `CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN` continua exigindo o mesmo
+   digest. Um digest diferente em qualquer das pontas falha fechado.
+2. **Execução.** O gateway roda em container efêmero (`docker run --rm -i --memory=384m`) com a imagem já
+   implantada, nunca com `rails runner` dentro do `ab0-backend`.
+3. **Guarda de recursos entre lotes.** Antes de cada lote, a CLI lê `MemAvailable` e o swap da VM. Ela
+   para a onda se a memória disponível ficar abaixo de 300 MB, se o swap livre ficar abaixo de 200 MB ou
+   se `/health/liveness` falhar. Retomar exige nova chamada de `resume` com MFA.
+
+## Pré-requisitos encontrados no preflight
+
+1. A ativação de TOTP do `/admin` estava quebrada (rota e 4 defeitos encadeados). A correção está no
+   PR #418.
+2. As chaves `ACTIVE_RECORD_ENCRYPTION_*` não existem em produção: não há variáveis no container e o
+   `credentials.yml.enc` foi removido do repositório. Sem elas, o `OperatorMfa` responde
+   `MFA_UNAVAILABLE`. Gerar as três chaves exige autorização, e elas precisam ser guardadas também fora
+   da VM. Se forem perdidas, os segredos TOTP precisam ser recadastrados.
+3. O login do `/admin` não exige OTP mesmo com `otp_required_for_login`. O gate da ingestão não depende
+   disso, mas a correção fica registrada como pendência de segurança.
+
+## Riscos residuais aceitos
+
+- **Sem ensaio prévio:** o primeiro uso real do ledger acontece em produção. Mitigação: piloto de 20
+  produtos, rollback real antes de crescer e ondas progressivas.
+- **Memória apertada:** a VM já usa swap. Um gateway efêmero adiciona até 384 MB. Mitigação: limite de
+  memória no container, guarda de recursos entre lotes e execução fora do horário de pico.
+- **Backup:** o dump diário (03:17 UTC, enviado ao Spaces) é a única recuperação além do rollback lógico.
+  A restauração nunca foi ensaiada. Antes do piloto, é preciso um dump manual sob demanda.
+- **Marcas:** só a Restar Solar será decidida para o piloto. As demais 635 entidades seguem bloqueadas até
+  a decisão humana, e nenhum produto delas entra.
