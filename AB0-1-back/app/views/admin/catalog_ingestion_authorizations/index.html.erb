@@ -1,0 +1,42 @@
+<main class="container" style="max-width: 900px; margin: 2rem auto;">
+  <h1>Autorizações de ingestão do catálogo</h1>
+  <p>A emissão e o aceite exigem MFA no navegador. A CLI recebe apenas o arquivo temporário da onda já autenticada. Após o download, guarde-o em diretório com modo 0700 e ajuste o arquivo para 0600.</p>
+
+  <section>
+    <h2>Emitir onda (aprovador)</h2>
+    <%= form_with url: admin_catalog_ingestion_authorizations_path, method: :post, multipart: true, local: true do |form| %>
+      <p><%= form.label :plan_file, 'Arquivo plan.json do plano aprovado' %><br><%= form.file_field :plan_file, required: true, accept: '.json' %></p>
+      <p><%= form.label :operator_email, 'E-mail do operador (distinto do aprovador)' %><br><%= form.email_field :operator_email, required: true %></p>
+      <p><%= form.label :source_ids, 'IDs exatos da onda (um por linha; máximo 100)' %><br><%= form.text_area :source_ids, required: true, rows: 8 %></p>
+      <p><%= form.label :reason, 'Motivo' %><br><%= form.text_field :reason, required: true, minlength: 5 %></p>
+      <p><%= form.label :password, 'Senha do AdminUser' %><br><%= form.password_field :password, required: true, autocomplete: 'current-password' %></p>
+      <p><%= form.label :otp, 'Código TOTP atual' %><br><%= form.text_field :otp, required: true, inputmode: 'numeric', pattern: '[0-9]{6}', autocomplete: 'one-time-code' %></p>
+      <%= form.submit 'Autorizar e baixar arquivo da onda' %>
+    <% end %>
+  </section>
+
+  <section>
+    <h2>Aceitar onda (operador)</h2>
+    <% if @claimable.any? %>
+      <p>O aceite vincula esta identidade ao token e permite a execução não interativa até a expiração ou revogação.</p>
+      <% @claimable.each do |authorization| %>
+        <article style="border: 1px solid #ddd; padding: 1rem; margin: 1rem 0;">
+          <p>Autorização <code><%= authorization.id %></code> · plano <code><%= authorization.plan_sha256 %></code></p>
+          <p><%= authorization.source_ids.length %> itens · expira <%= l(authorization.expires_at, format: :long) %></p>
+          <%= form_with url: claim_admin_catalog_ingestion_authorizations_path, method: :post, local: true do |form| %>
+            <%= form.hidden_field :authorization_id, value: authorization.id %>
+            <%= form.label :reason, 'Motivo do aceite' %>
+            <%= form.text_field :reason, required: true, minlength: 5 %>
+            <%= form.label :password, 'Senha do AdminUser' %>
+            <%= form.password_field :password, required: true, autocomplete: 'current-password' %>
+            <%= form.label :otp, 'Código TOTP atual' %>
+            <%= form.text_field :otp, required: true, inputmode: 'numeric', pattern: '[0-9]{6}', autocomplete: 'one-time-code' %>
+            <%= form.submit 'Autenticar como operador' %>
+          <% end %>
+        </article>
+      <% end %>
+    <% else %>
+      <p>Nenhuma onda ativa aguarda aceite desta identidade.</p>
+    <% end %>
+  </section>
+</main>
