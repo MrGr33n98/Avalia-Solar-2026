@@ -7,6 +7,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
             .preload(:company, :categories, brand: { logo_attachment: :blob }, company_products: :product_offers, images_attachments: :blob)
             .where(status: ::Product.statuses[:active])
 
+    scope = scope.preload(product_specifications: :spec_template) if include_specs
     scope = apply_catalog_filters(scope)
 
     if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
