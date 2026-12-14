@@ -146,6 +146,28 @@ RSpec.describe 'Api::V1::Products', type: :request do
     end
 
     context 'with brand_id filter' do
+      it 'unions multiple brands before pagination and intersects category' do
+        get '/api/v1/products', params: { brand_id: [brand_weg.id, brand_other.id, brand_weg.id].join(','), category_id: category_solar.id, per_page: 1 }
+
+        expect(response).to have_http_status(:ok)
+        json = JSON.parse(response.body)
+        expect(json['meta']).to include('total' => 2, 'total_pages' => 2)
+        expect(json['data'].first['brand_id']).to eq(brand_weg.id)
+      end
+
+      it 'returns no results for malformed brand selections' do
+        get '/api/v1/products', params: { brand_id: "#{brand_weg.id},invalid" }
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)['data']).to be_empty
+      end
+
+      it 'provides brand identity with counts' do
+        get '/api/v1/products/filters'
+        expect(response).to have_http_status(:ok)
+        brand = JSON.parse(response.body).fetch('brands').find { |item| item['id'] == brand_weg.id }
+        expect(brand).to include('products_count' => 2, 'logo_url' => nil, 'initials' => 'WE')
+      end
+
       it 'returns only products from that brand' do
         get '/api/v1/products', params: { brand_id: brand_weg.id }
 
