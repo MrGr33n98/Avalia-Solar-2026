@@ -95,6 +95,66 @@ class Api::V1::ProductsController < Api::V1::BaseController
     render json: { error: 'Erro ao carregar avaliacoes do produto' }, status: :internal_server_error
   end
 
+  # Independent read-only contextual brand facets; legacy filters remain global.
+  def brand_facets
+    response.headers['Cache-Control'] = 'no-store'
+    ids = parsed_brand_ids
+    page = params.fetch(:page, '1').to_s
+    size = params.fetch(:per_page, '30').to_s
+    brand_query = params.fetch(:brand_q, '').to_s.strip
+    allowed = %w[controller action format page per_page brand_q q category_id company_id brand_id supplier_verified supplier_min_rating price_min price_max featured locale product_type specs]
+    invalid = (params.keys - allowed).any? || !ids || !page.match?(/\A[1-9]\d{0,5}\z/) ||
+              !size.match?(/\A[1-9]\d{0,2}\z/) || size.to_i > 100 || brand_query.length > 160 ||
+              params[:q].to_s.length > 160 ||
+              %i[category_id company_id].any? { |key| params.key?(key) && !params[key].to_s.match?(/\A[1-9]\d{0,14}\z/) } ||
+              %i[price_min price_max].any? { |key| params.key?(key) && !params[key].to_s.match?(/\A\d{1,12}(\.\d{1,4})?\z/) } ||
+              (params.key?(:supplier_verified) && !%w[true false].include?(params[:supplier_verified].to_s)) ||
+              (params.key?(:supplier_min_rating) && !%w[2 3 4 5].include?(params[:supplier_min_rating].to_s)) ||
+              (params.key?(:featured) && !%w[true false].include?(params[:featured].to_s))
+    return render json: { error: { code: 'INVALID_BRAND_FACET_QUERY' } }, status: :unprocessable_entity if invalid
+    if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
+      return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
+    end
+
+    public_products = Product.where(status: Product.statuses[:active])
+    context = apply_catalog_filters(public_products, exclude_brand: true)
+    if technical_filters_enabled?
+      context = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
+    end
+    matching = Product.where(id: context.except(:order).reselect('products.id'))
+    counts = matching.where.not(brand_id: nil).group(:brand_id).count
+    options = Brand.where(id: counts.keys)
+    if brand_query.present?
+      term = "%#{ActiveRecord::Base.sanitize_sql_like(brand_query)}%"
+      options = options.where(<<~SQL.squish, term: term)
+        unaccent(lower(brands.name)) LIKE unaccent(lower(:term))
+        OR unaccent(lower(brands.slug)) LIKE unaccent(lower(:term))
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(brands.aliases, '[]'::jsonb)) AS a
+                   WHERE unaccent(lower(a)) LIKE unaccent(lower(:term)))
+      SQL
+    end
+    ordered_ids = options.pluck(:id, :name).sort_by { |id, name| [-counts.fetch(id, 0), name.downcase, id] }.map(&:first)
+    page_ids = ordered_ids.slice((page.to_i - 1) * size.to_i, size.to_i) || []
+    public_brand_ids = public_products.where(brand_id: ids).distinct.pluck(:brand_id)
+    records = Brand.where(id: (page_ids + public_brand_ids).uniq).preload(logo_attachment: :blob).index_by(&:id)
+    serialize = ->(id) do
+      brand = records[id]
+      next unless brand
+
+      { id: brand.id, name: brand.name, slug: brand.slug, initials: brand.initials,
+        logo_url: brand.logo_url, products_count: counts.fetch(id, 0) }
+    end
+    selected_context = ids.empty? ? matching : matching.where(brand_id: ids)
+    render json: {
+      data: page_ids.filter_map(&serialize),
+      selected: public_brand_ids.filter_map(&serialize),
+      meta: { page: page.to_i, per_page: size.to_i, total_brands: ordered_ids.length,
+              has_next_page: page.to_i * size.to_i < ordered_ids.length, context_total: selected_context.count }
+    }
+  rescue ProductSpecifications::FilterQuery::InvalidFilter => e
+    render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
+  end
+
   # GET /api/v1/products/filters
   def filters
     active_products = Product.where(status: Product.statuses[:active])
@@ -215,11 +275,20 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   private
 
+  def parsed_brand_ids
+    return [] if params[:brand_id].blank?
+
+    ids = params[:brand_id].to_s.split(',', -1)
+    return nil unless ids.length <= 50 && ids.all? { |id| id.match?(/\A[1-9]\d{0,14}\z/) }
+
+    ids.map(&:to_i).uniq
+  end
+
   def technical_filters_enabled?
     ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
   end
 
-  def apply_catalog_filters(scope)
+  def apply_catalog_filters(scope, exclude_brand: false)
     if params[:company_id].present?
       company_id = params[:company_id].to_i
       scope = scope.left_joins(:company_products)
@@ -227,12 +296,11 @@ class Api::V1::ProductsController < Api::V1::BaseController
                           company_id: company_id, cp_active: 'active')
                    .distinct
     end
-    if params[:brand_id].present?
-      raw = params[:brand_id].to_s
-      ids = raw.split(',', -1)
-      return scope.none unless ids.length <= 50 && ids.all? { |id| id.match?(/\A[1-9]\d{0,14}\z/) }
+    if !exclude_brand && params[:brand_id].present?
+      ids = parsed_brand_ids
+      return scope.none unless ids
 
-      scope = scope.where(brand_id: ids.map(&:to_i).uniq)
+      scope = scope.where(brand_id: ids)
     end
     if params[:supplier_verified] == 'true'
       scope = scope.where(company_id: Company.where(verified: true).select(:id))
