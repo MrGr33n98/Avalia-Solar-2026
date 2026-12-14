@@ -226,7 +226,13 @@ class Api::V1::ProductsController < Api::V1::BaseController
                           company_id: company_id, cp_active: 'active')
                    .distinct
     end
-    scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
+    if params[:brand_id].present?
+      raw = params[:brand_id].to_s
+      ids = raw.split(',', -1)
+      return scope.none unless ids.length <= 50 && ids.all? { |id| id.match?(/\A[1-9]\d{0,14}\z/) }
+
+      scope = scope.where(brand_id: ids.map(&:to_i).uniq)
+    end
     if params[:supplier_verified] == 'true'
       scope = scope.where(company_id: Company.where(verified: true).select(:id))
     end
@@ -331,11 +337,14 @@ class Api::V1::ProductsController < Api::V1::BaseController
       .select('brands.id, brands.name, brands.slug, COUNT(products.id) AS products_count')
       .group('brands.id, brands.name, brands.slug')
       .order('brands.name ASC')
+      .preload(logo_attachment: :blob)
       .map do |brand|
         {
           id: brand.id,
           name: brand.name,
           slug: brand.slug,
+          logo_url: brand.logo_url,
+          initials: brand.initials,
           products_count: brand.read_attribute(:products_count).to_i
         }
       end
