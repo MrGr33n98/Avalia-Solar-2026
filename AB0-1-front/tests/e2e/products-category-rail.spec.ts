@@ -33,6 +33,14 @@ test.describe('carrossel compacto de categorias de produtos', () => {
         ),
       });
     });
+    // The contextual route is registered last, so it takes precedence over the legacy filters matcher.
+    await page.route(/\/api\/v1\/products\/filters\/brands(?:\?|$)/, async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const query = (params.get('brand_q') || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const data = filtersResponse.brands.filter(brand => brand.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(query));
+      const selected = filtersResponse.brands.filter(brand => (params.get('brand_id') || '').split(',').includes(String(brand.id)));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, selected, meta: { page: 1, has_next_page: false, context_total: 0 } }) });
+    });
   });
 
   test('mobile: seis cards em uma faixa e seleção preserva sorting', async ({ page }) => {
