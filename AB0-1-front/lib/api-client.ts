@@ -1117,7 +1117,7 @@ export const productsApiSafe = {
   getAllPaginated: async (params?: {
     category_id?: number;
     company_id?: number;
-    brand_id?: number;
+    brand_id?: number | string;
     supplier_verified?: boolean;
     supplier_min_rating?: number;
     price_min?: number;
