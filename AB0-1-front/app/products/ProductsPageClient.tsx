@@ -118,10 +118,10 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
-    include_specs: !technicalFamily && hasActiveSpecFilters || undefined,
+    include_specs: true,
     product_type: technicalFamily || undefined,
     technicalQuery: technicalFamily ? technicalQuery : undefined,
-  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters, technicalFamily, technicalQuery]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, technicalFamily, technicalQuery]);
 
   const {
     products,
@@ -443,7 +443,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </select>
         </label>}
         {showFilters && <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
-          <div className="w-full min-[360px]:w-[calc(50%-4px)] sm:w-48">
+          <div className="w-full min-[360px]:w-[calc(50%_-_4px)] sm:w-48">
             <BrandSelector brands={brandsMeta} value={filters.brand} onChange={value => handleFilterChange('brand', value)} />
           </div>
           {brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
