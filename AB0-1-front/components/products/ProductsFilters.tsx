@@ -54,6 +54,7 @@ interface ProductsFiltersProps {
   onClearFilters: () => void
   hideHeading?: boolean
   showSort?: boolean
+  hideBrand?: boolean
   totalProducts?: number
   companiesCount?: number
 }
@@ -78,6 +79,7 @@ export function ProductsFilters({
   onClearFilters,
   hideHeading = false,
   showSort = true,
+  hideBrand = false,
   totalProducts: _totalProducts = 0,
   companiesCount: _companiesCount = 0
 }: ProductsFiltersProps) {
@@ -386,6 +388,7 @@ export function ProductsFilters({
 
       <Separator />
 
+      {!hideBrand && <>
       {/* Marca / Brand com busca */}
       <details open className="group space-y-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
@@ -442,6 +445,8 @@ export function ProductsFilters({
       </details>
 
       <Separator />
+
+      </>}
 
       {/* Supplier is distinct from the equipment brand. */}
       {companies.length > 0 && <>
