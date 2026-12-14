@@ -255,7 +255,8 @@ class Product < ApplicationRecord
   end
 
   def serialized_specs
-    product_specifications.includes(:spec_template).map do |spec|
+    records = product_specifications.loaded? ? product_specifications : product_specifications.includes(:spec_template)
+    records.map do |spec|
       tmpl = spec.spec_template
       {
         key: tmpl.key,
