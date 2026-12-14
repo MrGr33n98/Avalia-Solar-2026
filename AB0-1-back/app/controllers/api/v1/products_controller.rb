@@ -122,8 +122,9 @@ class Api::V1::ProductsController < Api::V1::BaseController
       context = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
     end
     matching = Product.where(id: context.except(:order).reselect('products.id'))
-    counts = matching.where.not(brand_id: nil).group(:brand_id).count
-    options = Brand.where(id: counts.keys)
+    count_query = matching.where.not(brand_id: nil).group(:brand_id)
+                          .select(:brand_id, 'COUNT(*) AS products_count')
+    options = Brand.joins("INNER JOIN (#{count_query.to_sql}) brand_counts ON brand_counts.brand_id = brands.id")
     if brand_query.present?
       term = "%#{ActiveRecord::Base.sanitize_sql_like(brand_query)}%"
       options = options.where(<<~SQL.squish, term: term)
@@ -133,23 +134,23 @@ class Api::V1::ProductsController < Api::V1::BaseController
                    WHERE unaccent(lower(a)) LIKE unaccent(lower(:term)))
       SQL
     end
-    ordered_ids = options.pluck(:id, :name).sort_by { |id, name| [-counts.fetch(id, 0), name.downcase, id] }.map(&:first)
-    page_ids = ordered_ids.slice((page.to_i - 1) * size.to_i, size.to_i) || []
-    public_brand_ids = public_products.where(brand_id: ids).distinct.pluck(:brand_id)
-    records = Brand.where(id: (page_ids + public_brand_ids).uniq).preload(logo_attachment: :blob).index_by(&:id)
-    serialize = ->(id) do
-      brand = records[id]
-      next unless brand
-
-      { id: brand.id, name: brand.name, slug: brand.slug, initials: brand.initials,
-        logo_url: brand.logo_url, products_count: counts.fetch(id, 0) }
-    end
+    total_brands = options.count
+    page_records = options.select('brands.*, brand_counts.products_count AS contextual_count')
+                          .order(Arel.sql('brand_counts.products_count DESC, LOWER(brands.name) ASC, brands.id ASC'))
+                          .offset((page.to_i - 1) * size.to_i).limit(size.to_i).preload(logo_attachment: :blob).to_a
     selected_context = ids.empty? ? matching : matching.where(brand_id: ids)
+    selected_counts = ids.empty? ? {} : selected_context.group(:brand_id).count
+    public_brand_ids = public_products.where(brand_id: ids).distinct.pluck(:brand_id)
+    selected_records = Brand.where(id: public_brand_ids).preload(logo_attachment: :blob)
+    serialize = ->(brand, count) do
+      { id: brand.id, name: brand.name, slug: brand.slug, initials: brand.initials,
+        logo_url: brand.logo_url, products_count: count.to_i }
+    end
     render json: {
-      data: page_ids.filter_map(&serialize),
-      selected: public_brand_ids.filter_map(&serialize),
-      meta: { page: page.to_i, per_page: size.to_i, total_brands: ordered_ids.length,
-              has_next_page: page.to_i * size.to_i < ordered_ids.length, context_total: selected_context.count }
+      data: page_records.map { |brand| serialize.call(brand, brand.read_attribute(:contextual_count)) },
+      selected: selected_records.map { |brand| serialize.call(brand, selected_counts.fetch(brand.id, 0)) },
+      meta: { page: page.to_i, per_page: size.to_i, total_brands: total_brands,
+              has_next_page: page.to_i * size.to_i < total_brands, context_total: selected_context.count }
     }
   rescue ProductSpecifications::FilterQuery::InvalidFilter => e
     render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
