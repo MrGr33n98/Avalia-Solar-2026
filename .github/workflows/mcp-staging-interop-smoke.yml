@@ -46,7 +46,7 @@ jobs:
           test -n "$MCP_SMOKE_PUBLIC_COMPANY_A_ID" || { echo "::error::Public staging company A missing."; exit 1; }
           test -n "$MCP_SMOKE_PUBLIC_COMPANY_B_ID" || { echo "::error::Public staging company B missing."; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.2.2'
       - name: Run staging-only external bearer and protocol smoke
@@ -73,7 +73,7 @@ jobs:
           test -n "$MCP_SMOKE_PRIVATE_COMPANY_ID" || { echo "::error::Authorized staging company missing."; exit 1; }
           test -n "$MCP_SMOKE_PRIVATE_FORBIDDEN_COMPANY_ID" || { echo "::error::Forbidden staging company missing."; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.2.2'
       - name: Validate private authorized and cross-tenant behavior
