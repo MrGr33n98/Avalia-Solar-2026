@@ -10,7 +10,7 @@ interface UseProductsParams {
   locale?: string;
   category_id?: number | null;
   company_id?: number | null;
-  brand_id?: number | null;
+  brand_id?: number | string | null;
   supplier_verified?: boolean;
   supplier_min_rating?: number;
   price_min?: number | null;
@@ -61,6 +61,8 @@ export interface ProductCompanyFilter {
 export interface ProductBrandFilter {
   id: number;
   name: string;
+  logo_url?: string | null;
+  initials?: string;
   slug?: string | null;
   products_count: number;
 }
