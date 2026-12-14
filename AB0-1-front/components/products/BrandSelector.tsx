@@ -96,9 +96,9 @@ export function BrandSelector({ brands, value, onChange, context }: {
           </label>;
         }) : <p role="status" className="p-3 text-sm text-slate-500">{labels.noBrands}</p>}
         {serverMode && !facets.loading && !facets.error && (page > 1 || facets.data?.meta.has_next_page) && <div className="flex items-center justify-between gap-2 py-2">
-          <Button type="button" variant="outline" aria-label={labels.railPrevious} disabled={page === 1} onClick={() => setPage(current => current - 1)}>‹</Button>
+          <Button type="button" variant="outline" aria-label={labels.brandPreviousPage} disabled={page === 1} onClick={() => setPage(current => current - 1)}>‹</Button>
           <span aria-live="polite" className="text-xs tabular-nums">{page}</span>
-          <Button type="button" variant="outline" aria-label={labels.railNext} disabled={!facets.data?.meta.has_next_page} onClick={() => setPage(current => current + 1)}>›</Button>
+          <Button type="button" variant="outline" aria-label={labels.brandNextPage} disabled={!facets.data?.meta.has_next_page} onClick={() => setPage(current => current + 1)}>›</Button>
         </div>}
       </div>
       <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
