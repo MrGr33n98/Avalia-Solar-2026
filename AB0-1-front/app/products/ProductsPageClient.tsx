@@ -513,6 +513,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     categories={categoriesMeta}
                     companies={companiesMeta}
                     brands={brandsMeta}
+                    hideBrand={brandFacetContext !== undefined}
                     maxPrice={maxPrice}
                     onClearFilters={clearFilters}
                     showSort={false}
@@ -540,6 +541,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 categories={categoriesMeta}
                 companies={companiesMeta}
                 brands={brandsMeta}
+                hideBrand={brandFacetContext !== undefined}
                 maxPrice={maxPrice}
                 onClearFilters={clearFilters}
                 showSort={false}
