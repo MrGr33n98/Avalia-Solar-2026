@@ -320,7 +320,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     }
     setCurrentPage(1); // Reset page on filter change
     
-    track('filter_applied', { filter_key: key, ...(technicalFamily ? { product_family: technicalFamily } : {}) });
+    track('filter_applied', { filter_key: key, ...(key === 'brand' ? { filter_value: String(value), brand_ids: brandIds(String(value)).map(Number), source: 'product_catalog' } : {}), ...(technicalFamily ? { product_family: technicalFamily } : {}) });
   };
 
   const clearFilters = () => {
@@ -452,23 +452,14 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             <option value="">{t('Todas as famílias')}</option>{TECHNICAL_FAMILIES.map(([key, label]) => <option value={key} key={key}>{t(label)}</option>)}
           </select>
         </label>}
-        {showFilters && <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
-          <div className="w-full min-[360px]:w-[calc(50%_-_4px)] sm:w-48">
-            <BrandSelector brands={brandsMeta} context={brandFacetContext} value={filters.brand} onChange={value => handleFilterChange('brand', value)} />
-          </div>
-          {brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-            {brandIds(filters.brand).map(id => <button type="button" key={id} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700">
-              {brandsMeta.find(brand => String(brand.id) === id)?.name || labels.brand} ×
-            </button>)}
-          </div>}
-        </div>}
-        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:flex sm:justify-between sm:gap-3">
-          <div className="col-span-2 min-w-0 text-left sm:mr-auto" role="status" aria-live="polite">
+        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-2">
+          <div className="order-last col-span-3 min-w-0 text-left sm:order-first sm:mr-auto" role="status" aria-live="polite">
             <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
               {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
             </span>
           </div>
 
+          {showFilters && <div className="min-w-0 sm:w-44"><BrandSelector brands={brandsMeta} context={brandFacetContext} value={filters.brand} onChange={value => handleFilterChange('brand', value)} /></div>}
           {(loading || total > 0) && <div className="contents sm:flex sm:items-center sm:gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
@@ -490,6 +481,13 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </div>}
         </div>
 
+        <div className="mb-2 flex min-w-0 flex-wrap gap-1 empty:hidden">
+{brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+            {brandIds(filters.brand).map(id => <button type="button" key={id} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700">
+              {brandsMeta.find(brand => String(brand.id) === id)?.name || labels.brand} ×
+            </button>)}
+          </div>}
+        </div>
         <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
           {showFilters && <div className="lg:hidden">
@@ -557,7 +555,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
               <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
                 "gap-2 sm:gap-3",
                 viewMode === 'grid'
-                  ? "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+                  ? "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
                   : "flex flex-col w-full"
               )}>
                 {Array.from({ length: 6 }).map((_, i) => (
