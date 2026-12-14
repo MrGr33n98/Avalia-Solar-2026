@@ -123,6 +123,16 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     technicalQuery: technicalFamily ? technicalQuery : undefined,
   }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, technicalFamily, technicalQuery]);
 
+  const brandFacetContext = useMemo(() => {
+    if (process.env.NEXT_PUBLIC_PRODUCT_BRAND_FACETS_V2 !== 'true') return undefined;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(hookParams)) {
+      if (value !== undefined && value !== null && !['page', 'per_page', 'sort', 'include_specs', 'technicalQuery'].includes(key)) params.set(key, String(value));
+    }
+    new URLSearchParams(hookParams.technicalQuery || '').forEach((value, key) => { if (key.startsWith('specs[')) params.append(key, value); });
+    return params.toString();
+  }, [hookParams]);
+
   const {
     products,
     filtersMeta,
@@ -444,7 +454,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         </label>}
         {showFilters && <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
           <div className="w-full min-[360px]:w-[calc(50%_-_4px)] sm:w-48">
-            <BrandSelector brands={brandsMeta} value={filters.brand} onChange={value => handleFilterChange('brand', value)} />
+            <BrandSelector brands={brandsMeta} context={brandFacetContext} value={filters.brand} onChange={value => handleFilterChange('brand', value)} />
           </div>
           {brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
             {brandIds(filters.brand).map(id => <button type="button" key={id} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700">
