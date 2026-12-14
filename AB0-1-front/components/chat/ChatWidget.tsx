@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { X, Minimize2, RotateCcw, Star, Search, FileText, ChevronRight } from 'lucide-react';
 import { useChatSession } from '@/hooks/useChatSession';
 import { useAppExperience } from '@/hooks/useAppExperience';
+import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { useComparison } from '@/hooks/useComparison';
 import { track } from '@/lib/analytics/lazy';
 import { OPEN_COMPARISON_DOCK_EVENT } from '@/lib/floating-widget-events';
@@ -44,6 +45,7 @@ export default function ChatWidget() {
   const router = useRouter();
   const { isPwa, isMobile } = useAppExperience();
   const { isBlocked } = useCommunicationSurface('mobivolt');
+  const { isKeyboardOpen } = useVirtualKeyboard();
   const {
     isOpen,
     setIsOpen,
@@ -1108,7 +1110,7 @@ export default function ChatWidget() {
         </div>
       )}
 
-      {!isOpen && !isBlocked && (
+      {!isOpen && !isBlocked && !isKeyboardOpen && (
         <button
           onClick={handleToggle}
           data-testid="floating-ai-launcher"
