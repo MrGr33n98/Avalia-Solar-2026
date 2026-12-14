@@ -13,6 +13,8 @@ import { Switch } from "@/components/ui/switch"
 import { X, Check, ChevronDown, ChevronUp, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { brandIds, brandValue } from "./BrandSelector"
+import { ProductBrandIdentity } from "./ProductVisualIdentity"
 import type {
   ProductBrandFilter,
   ProductCategoryFilter,
@@ -52,6 +54,7 @@ interface ProductsFiltersProps {
   onClearFilters: () => void
   hideHeading?: boolean
   showSort?: boolean
+  hideBrand?: boolean
   totalProducts?: number
   companiesCount?: number
 }
@@ -76,6 +79,7 @@ export function ProductsFilters({
   onClearFilters,
   hideHeading = false,
   showSort = true,
+  hideBrand = false,
   totalProducts: _totalProducts = 0,
   companiesCount: _companiesCount = 0
 }: ProductsFiltersProps) {
@@ -121,7 +125,7 @@ export function ProductsFilters({
 
   // Filtragem de marcas client-side com base no input de busca
   const filteredBrands = useMemo(() => {
-    return brands.filter(b => b.name.toLowerCase().includes(brandSearch.toLowerCase()))
+    return brands.filter(b => b.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(brandSearch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
   }, [brands, brandSearch])
 
   // Limite visual de marcas
@@ -298,7 +302,7 @@ export function ProductsFilters({
           )}
           {filters.brand !== 'all' && (
             <Badge variant="secondary" className="cursor-pointer gap-1 rounded-md bg-slate-100 pr-1 text-slate-700 hover:bg-slate-200" onClick={() => onFilterChange('brand', 'all')}>
-              {brandById.get(filters.brand)?.name || labels.brand} <X className="h-3 w-3" />
+              {brandIds(filters.brand).map(id => brandById.get(id)?.name || labels.brand).join(', ')} <X className="h-3 w-3" />
             </Badge>
           )}
           {(filters.priceRange[0] > 0 || filters.priceRange[1] > 0) && (
@@ -384,6 +388,7 @@ export function ProductsFilters({
 
       <Separator />
 
+      {!hideBrand && <>
       {/* Marca / Brand com busca */}
       <details open className="group space-y-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
@@ -406,7 +411,7 @@ export function ProductsFilters({
             <div className="max-h-60 space-y-0.5 overflow-y-auto pr-1">
               {visibleBrands.map((brand) => {
                 const value = String(brand.id)
-                const isChecked = filters.brand === value
+                const isChecked = brandIds(filters.brand).includes(value)
                 return (
                   <div key={brand.id} className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
@@ -414,10 +419,11 @@ export function ProductsFilters({
                         id={`${instanceId}-brand-${brand.id}`}
                         className="!min-h-0 !min-w-0 h-[18px] w-[18px]"
                         checked={isChecked}
-                        onCheckedChange={(checked) => onFilterChange('brand', checked ? value : 'all')}
+                        disabled={!isChecked && brandIds(filters.brand).length >= 50}
+                        onCheckedChange={(checked) => onFilterChange('brand', brandValue(checked ? [...brandIds(filters.brand), value] : brandIds(filters.brand).filter(id => id !== value)))}
                       />
                       <Label htmlFor={`${instanceId}-brand-${brand.id}`} className="flex min-h-11 flex-1 cursor-pointer items-center text-xs font-medium text-slate-700">
-                        {brand.name}
+                        <ProductBrandIdentity brand={brand} />
                       </Label>
                     </div>
                     <span className="text-xs font-semibold text-slate-400">({brand.products_count})</span>
@@ -439,6 +445,8 @@ export function ProductsFilters({
       </details>
 
       <Separator />
+
+      </>}
 
       {/* Supplier is distinct from the equipment brand. */}
       {companies.length > 0 && <>

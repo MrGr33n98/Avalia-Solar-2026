@@ -21,6 +21,7 @@ import {
   toggleStructuredQuickFilter,
 } from '@/components/products/ProductQuickFilters';
 import { CompactPagination } from '@/components/products/CompactPagination';
+import { BrandSelector, brandIds } from '@/components/products/BrandSelector';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { Button } from '@/components/ui/button';
@@ -109,7 +110,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     ...(catalogLocale ? { locale: catalogLocale } : {}),
     category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
-    brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
+    brand_id: filters.brand !== 'all' ? (filters.brand.includes(',') ? filters.brand : Number(filters.brand)) : undefined,
     supplier_verified: filters.onlyVerified || undefined,
     supplier_min_rating: filters.minRating !== 'all' ? Number(filters.minRating) : undefined,
     price_min: debouncedPriceRange[0] > 0 ? debouncedPriceRange[0] : undefined,
@@ -117,10 +118,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
-    include_specs: !technicalFamily && hasActiveSpecFilters || undefined,
+    include_specs: true,
     product_type: technicalFamily || undefined,
     technicalQuery: technicalFamily ? technicalQuery : undefined,
-  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters, technicalFamily, technicalQuery]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, technicalFamily, technicalQuery]);
+
+  const brandFacetContext = useMemo(() => {
+    if (process.env.NEXT_PUBLIC_PRODUCT_BRAND_FACETS_V2 !== 'true') return undefined;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(hookParams)) {
+      if (value !== undefined && value !== null && !['page', 'per_page', 'sort', 'include_specs', 'technicalQuery'].includes(key)) params.set(key, String(value));
+    }
+    new URLSearchParams(hookParams.technicalQuery || '').forEach((value, key) => { if (key.startsWith('specs[')) params.append(key, value); });
+    return params.toString();
+  }, [hookParams]);
 
   const {
     products,
@@ -309,7 +320,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     }
     setCurrentPage(1); // Reset page on filter change
     
-    track('filter_applied', { filter_key: key, ...(technicalFamily ? { product_family: technicalFamily } : {}) });
+    track('filter_applied', { filter_key: key, ...(key === 'brand' ? { filter_value: String(value), brand_ids: brandIds(String(value)).map(Number), source: 'product_catalog' } : {}), ...(technicalFamily ? { product_family: technicalFamily } : {}) });
   };
 
   const clearFilters = () => {
@@ -332,7 +343,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   const formattedTotal = new Intl.NumberFormat(locale).format(total);
   const hasCatalogFilters = filters.category !== 'all' || filters.company !== 'all' || filters.brand !== 'all' || filters.onlyVerified || filters.minRating !== 'all' || filters.priceRange.some(value => value > 0) || hasActiveSpecFilters || Boolean(technicalFamily);
   const compactHero = hasCatalogFilters || currentPage > 1 || (searchSubmitted && Boolean(searchQuery.trim()));
-  const showDiscovery = !compactHero && !searchQuery.trim() && !loading;
   const showFilters = loading || total > 0 || hasCatalogFilters || categoriesMeta.length > 0 || brandsMeta.length > 0 || companiesMeta.length > 0;
   const showQuickTechnologies = (technicalPilotEnabled || allFamiliesEnabled) && (technicalFamily === 'solar.painel' || filters.category === 'all' || quickCategory?.key === 'paineis');
 
@@ -425,16 +435,6 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         }}
       />}
 
-      {showDiscovery && brandsMeta.some(brand => brand.products_count > 0) && (
-        <section aria-label={labels.brand} className="border-b border-slate-200/70 bg-white">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
-            <h2 className="mr-2 text-sm font-semibold text-slate-800">{labels.brand}</h2>
-            {brandsMeta.filter(brand => brand.products_count > 0).slice().sort((a, b) => b.products_count - a.products_count || a.id - b.id).slice(0, 8).map(brand => (
-              <button key={brand.id} type="button" onClick={() => handleFilterChange('brand', String(brand.id))} className="min-h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600">{brand.name} <span className="ml-1 text-xs tabular-nums text-slate-500">{new Intl.NumberFormat(locale).format(brand.products_count)}</span></button>
-            ))}
-          </div>
-        </section>
-      )}
       <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-4">
         <BannerSlot
           placement="products_category_top"
@@ -452,13 +452,14 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
             <option value="">{t('Todas as famílias')}</option>{TECHNICAL_FAMILIES.map(([key, label]) => <option value={key} key={key}>{t(label)}</option>)}
           </select>
         </label>}
-        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-[390px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] sm:flex sm:justify-between sm:gap-3">
-          <div className="col-span-2 min-w-0 text-left min-[390px]:col-span-1 sm:mr-auto" role="status" aria-live="polite">
+        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-2">
+          <div className="order-last col-span-3 min-w-0 text-left sm:order-first sm:mr-auto" role="status" aria-live="polite">
             <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
               {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
             </span>
           </div>
 
+          {showFilters && <div className="min-w-0 sm:w-44"><BrandSelector brands={brandsMeta} context={brandFacetContext} value={filters.brand} onChange={value => handleFilterChange('brand', value)} /></div>}
           {(loading || total > 0) && <div className="contents sm:flex sm:items-center sm:gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
@@ -480,6 +481,13 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </div>}
         </div>
 
+        <div className="mb-2 flex min-w-0 flex-wrap gap-1 empty:hidden">
+{brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+            {brandIds(filters.brand).map(id => <button type="button" key={id} aria-label={`${labels.removeBrand}: ${brandsMeta.find(brand => String(brand.id) === id)?.name || id}`} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus-visible:ring-2 focus-visible:ring-blue-600">
+              {brandsMeta.find(brand => String(brand.id) === id)?.name || labels.brand} ×
+            </button>)}
+          </div>}
+        </div>
         <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
           {showFilters && <div className="lg:hidden">
@@ -487,7 +495,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
               <SheetTrigger asChild>
                 <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 !min-h-11 rounded-lg border-slate-200 bg-white text-xs font-semibold shadow-none">
                   <Filter className="w-4 h-4" />
-                  {labels.orderFilter}
+                  {labels.filters}
                 </Button>
               </SheetTrigger>
               <SheetContent side="bottom" className="flex h-[88dvh] max-h-[92dvh] w-full flex-col gap-0 overflow-hidden rounded-t-[20px] bg-white p-0" aria-describedby={undefined}>
@@ -505,6 +513,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     categories={categoriesMeta}
                     companies={companiesMeta}
                     brands={brandsMeta}
+                    hideBrand={brandFacetContext !== undefined}
                     maxPrice={maxPrice}
                     onClearFilters={clearFilters}
                     showSort={false}
@@ -532,6 +541,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 categories={categoriesMeta}
                 companies={companiesMeta}
                 brands={brandsMeta}
+                hideBrand={brandFacetContext !== undefined}
                 maxPrice={maxPrice}
                 onClearFilters={clearFilters}
                 showSort={false}
@@ -547,7 +557,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
               <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
                 "gap-2 sm:gap-3",
                 viewMode === 'grid'
-                  ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+                  ? "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
                   : "flex flex-col w-full"
               )}>
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -569,7 +579,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 <div data-testid="products-results-grid" data-view={viewMode} className={cn(
                   MARKETPLACE_UI.gridGap,
                   viewMode === 'grid'
-                    ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+                    ? "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (

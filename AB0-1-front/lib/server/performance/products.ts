@@ -27,7 +27,7 @@ export const getInitialProducts = cache(async (search: string): Promise<InitialP
   const query: Record<string, string | number | boolean> = {
     page: readPositiveInt(params.get('page')) || 1,
     per_page: 12,
-    include_specs: false,
+    include_specs: true,
   };
   const q = params.get('search')?.trim();
   if (q) query.q = q.slice(0, 160);
@@ -35,6 +35,12 @@ export const getInitialProducts = cache(async (search: string): Promise<InitialP
     const raw = key === 'category_id'
       ? (params.get('category_id') || params.get('category'))
       : params.get(key);
+    if (key === 'brand_id' && raw?.includes(',')) {
+      const ids = raw.split(',');
+      if (ids.length > 50 || !ids.every(id => /^[1-9]\d{0,14}$/.test(id))) return null;
+      query[key] = Array.from(new Set(ids)).join(',');
+      continue;
+    }
     const id = readPositiveInt(raw);
     // Never render unfiltered SSR cards for a deep link the public API cannot express.
     if (raw && !id) return null;

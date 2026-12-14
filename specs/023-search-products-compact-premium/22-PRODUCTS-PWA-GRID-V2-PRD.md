@@ -20,7 +20,7 @@
 | Tradução parcial | aviso longo | manter aviso real e reduzir padding; não alegar tradução integral | P1 |
 
 ## Requisitos mínimos e critérios de aceite
-- RM01: 2 colunas em 320, 375, 390 e 430 CSS px; 3 em md e 4 em xl; gap 8/12px; min-width:0 e sem overflow da página.
+- RM01 (revisão Product Discovery V2, PR #427/#428): 1 coluna abaixo de 360 CSS px, 2 em 360–639 CSS px, 3 em md e 4 em xl (até 5 em 2xl); gap 8/12px; min-width:0 e sem overflow da página. Alteração proposta para preservar controles e leitura em 320px, sujeita à homologação visual e de acessibilidade.
 - RM02: toolbar até 100px em todos os viewports testados; três controles numa linha a partir de 390px quando couber; quebra natural de textos localizados; filtro logo abaixo, sem separador/margem duplicados.
 - RM03: controles primários e favoritos com alvo de toque preferencial >=44px, navegação por teclado, aria-pressed e nomes acessíveis. Dots do carrossel preservados.
 - RM04: imagens object-contain e tamanhos responsivos; nome, preço e fornecedor visíveis; nenhum estoque ou avaliação inferido do mock; CTA existente e regras de plano preservados.
@@ -31,7 +31,7 @@
 - RM09: CI, build, typecheck, lint, Jest, Playwright, Safari/PWA e auditoria visual antes do merge.
 
 ## Contrato e arquitetura
-Não alterar GET /api/v1/products e /products/filters, estado de filtros/URL nem tracking existente. ProductCard ganha density opcional default|compact, com uso explícito pelo catálogo. ProductCategoryRail mantém eventos e categoria selecionada. Sem migrações, sem mudança de dependências. Reverter PR para rollback.
+Contrato original desta SPEC: não alterar GET /api/v1/products e /products/filters. A extensão Product Discovery V2 (#427/#428) mantém compatibilidade de brand_id individual e o significado global de /products/filters, acrescentando /products/filters/brands contextual e multisseleção; ver evidências e gates da extensão. ProductCard ganha density opcional default|compact, com uso explícito pelo catálogo. ProductCategoryRail mantém eventos e categoria selecionada. Sem migrações, sem mudança de dependências. Reverter PR para rollback.
 
 ## Tasklist
 - [x] Ler componentes reais e spec existente.

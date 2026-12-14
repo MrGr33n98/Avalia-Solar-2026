@@ -806,6 +806,7 @@ Rails.application.routes.draw do
 
       # Precisa vir antes de resources :products para não colidir com products/:id
       get 'products/navigation', to: 'product_navigation#show'
+      get 'products/filters/brands', to: 'products#brand_facets'
       resources :products, only: %i[index show] do
         member do
           get :reviews

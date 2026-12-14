@@ -146,6 +146,28 @@ RSpec.describe 'Api::V1::Products', type: :request do
     end
 
     context 'with brand_id filter' do
+      it 'unions multiple brands before pagination and intersects category' do
+        get '/api/v1/products', params: { brand_id: [brand_weg.id, brand_other.id, brand_weg.id].join(','), category_id: category_solar.id, per_page: 1 }
+
+        expect(response).to have_http_status(:ok)
+        json = JSON.parse(response.body)
+        expect(json['meta']).to include('total' => 2, 'total_pages' => 2)
+        expect(json['data'].first['brand_id']).to eq(brand_weg.id)
+      end
+
+      it 'returns no results for malformed brand selections' do
+        get '/api/v1/products', params: { brand_id: "#{brand_weg.id},invalid" }
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)['data']).to be_empty
+      end
+
+      it 'provides brand identity with counts' do
+        get '/api/v1/products/filters'
+        expect(response).to have_http_status(:ok)
+        brand = JSON.parse(response.body).fetch('brands').find { |item| item['id'] == brand_weg.id }
+        expect(brand).to include('products_count' => 2, 'logo_url' => nil, 'initials' => 'WE')
+      end
+
       it 'returns only products from that brand' do
         get '/api/v1/products', params: { brand_id: brand_weg.id }
 
@@ -287,6 +309,48 @@ RSpec.describe 'Api::V1::Products', type: :request do
         expect(names).to include('Painel Barato', 'Painel Médio')
         expect(names).not_to include('Inversor Premium')
       end
+    end
+  end
+
+  describe 'GET /api/v1/products/filters/brands' do
+    let(:endpoint) { '/api/v1/products/filters/brands' }
+
+    it 'excludes only the brand group from contextual counts and preserves zero-count selected brands' do
+      get endpoint, params: { category_id: category_solar.id, brand_id: brand_other.id }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json['data'].map { |item| [item['id'], item['products_count']] }).to eq([[brand_weg.id, 2]])
+      expect(json['selected']).to contain_exactly(include('id' => brand_other.id, 'products_count' => 0))
+      expect(json['meta']['context_total']).to eq(0)
+    end
+
+    it 'searches brand names and aliases without accents and paginates deterministically' do
+      brand_weg.update!(aliases: ['Ágil Energia'])
+      get endpoint, params: { brand_q: 'agil', per_page: 1 }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json['data'].map { |item| item['id'] }).to eq([brand_weg.id])
+      expect(json['meta']).to include('total_brands' => 1, 'has_next_page' => false, 'context_total' => 4)
+      get endpoint, params: { per_page: 1, page: 2 }
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)['data']).to have_attributes(length: 1)
+    end
+
+    it 'rejects unsupported filters and malformed brand IDs without broadening results' do
+      [{ brand_id: 'invalid' }, { per_page: 101 }, { country: 'BR' }, { category_id: 'bad' }].each do |invalid|
+        get endpoint, params: invalid
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    it 'does not expose a selected brand which has no public product' do
+      hidden = Brand.create!(name: 'Private Brand', slug: 'private-brand', status: 'active')
+      draft_product.update!(brand: hidden)
+      get endpoint, params: { brand_id: hidden.id }
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json['selected']).to be_empty
+      expect(json['data'].pluck('id')).not_to include(hidden.id)
     end
   end
 

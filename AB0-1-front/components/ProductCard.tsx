@@ -311,6 +311,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
         >
           {/* Brand Identity V2 Header (W7): horizontal logo left + favorite right, zero overlap */}
           <ProductBrandHeader
+            compact={compact}
             brand={product.brand}
             action={
               <FavoriteButton
@@ -459,7 +460,7 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             <ProductComparisonToggle product={product} />
             <Button
               asChild
-              className={cn("w-full border-slate-900 bg-white text-xs font-semibold text-slate-900 hover:bg-slate-900 hover:text-white", compact ? "min-h-11 h-auto whitespace-normal rounded-lg border px-1.5 py-1 text-center leading-4 transition-colors" : "h-10 rounded-xl border-2 font-extrabold transition-all shadow-sm")}
+              className={cn("w-full border-slate-900 text-xs font-semibold", compact ? "min-h-11 h-auto whitespace-normal rounded-lg border bg-slate-900 px-1.5 py-1 text-center leading-4 text-white shadow-none transition-colors hover:bg-slate-700" : "h-10 rounded-xl border-2 bg-white text-slate-900 font-extrabold transition-all shadow-sm hover:bg-slate-900 hover:text-white")}
             >
               <Link
                 href={friendlyUrl}
