@@ -1038,7 +1038,7 @@ export default function ChatWidget() {
           </div>
       )}
 
-      {!isOpen && canShowInvite && showInviteBubble && (
+      {!isOpen && !isBlocked && !isKeyboardOpen && canShowInvite && showInviteBubble && (
         <div className="pointer-events-auto w-[calc(100vw-32px)] sm:w-[360px] max-w-[360px] rounded-2xl border border-[#64748B] bg-[#172033] p-5 shadow-2xl shadow-slate-950/40 animate-in fade-in slide-in-from-bottom-3 duration-300 sm:mb-3 sm:block">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
