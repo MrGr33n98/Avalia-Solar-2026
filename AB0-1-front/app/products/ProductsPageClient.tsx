@@ -483,7 +483,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
         <div className="mb-2 flex min-w-0 flex-wrap gap-1 empty:hidden">
 {brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-            {brandIds(filters.brand).map(id => <button type="button" key={id} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700">
+            {brandIds(filters.brand).map(id => <button type="button" key={id} aria-label={`${labels.removeBrand}: ${brandsMeta.find(brand => String(brand.id) === id)?.name || id}`} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus-visible:ring-2 focus-visible:ring-blue-600">
               {brandsMeta.find(brand => String(brand.id) === id)?.name || labels.brand} ×
             </button>)}
           </div>}
