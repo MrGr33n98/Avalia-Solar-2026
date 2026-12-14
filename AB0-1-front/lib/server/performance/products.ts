@@ -27,7 +27,7 @@ export const getInitialProducts = cache(async (search: string): Promise<InitialP
   const query: Record<string, string | number | boolean> = {
     page: readPositiveInt(params.get('page')) || 1,
     per_page: 12,
-    include_specs: false,
+    include_specs: true,
   };
   const q = params.get('search')?.trim();
   if (q) query.q = q.slice(0, 160);
