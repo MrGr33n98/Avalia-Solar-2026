@@ -3,35 +3,31 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   def index
     include_specs = ActiveModel::Type::Boolean.new.cast(params[:include_specs])
-    scope = ::Product
-            .preload(:company, :categories, brand: { logo_attachment: :blob }, company_products: :product_offers, images_attachments: :blob)
-            .where(status: ::Product.statuses[:active])
-
-    scope = scope.preload(product_specifications: :spec_template) if include_specs
-    scope = apply_catalog_filters(scope)
+    filtered_scope = ::Product.where(status: ::Product.statuses[:active])
+    filtered_scope = apply_catalog_filters(filtered_scope)
 
     if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
       return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
     end
     if technical_filters_enabled?
-      scope = ProductSpecifications::FilterQuery.call(scope, family: params[:product_type], filters: params[:specs])
+      filtered_scope = ProductSpecifications::FilterQuery.call(filtered_scope, family: params[:product_type], filters: params[:specs])
     end
-
-    scope = case params[:sort]
-            when 'price_asc'   then scope.order(price: :asc)
-            when 'price_desc'  then scope.order(price: :desc)
-            when 'name_asc'    then scope.order(name: :asc)
-            when 'rating_desc' then scope.order(created_at: :desc)
-            else scope.order(featured: :desc, created_at: :desc)
-            end
 
     page = [params[:page].to_i, 1].max
     requested_per_page = params[:per_page].to_i
     per_page = requested_per_page.positive? ? [requested_per_page, 100].min : 12
 
-    total       = scope.except(:order).count
+    total       = filtered_scope.count
     total_pages = (total.to_f / per_page).ceil
-    paginated   = scope.limit(per_page).offset((page - 1) * per_page)
+
+    # Outer relation removes JOIN/DISTINCT constraints so PostgreSQL accepts logo-priority ORDER BY cleanly.
+    ordered_scope = ::Product
+                    .preload(:company, :categories, brand: { logo_attachment: :blob }, company_products: :product_offers, images_attachments: :blob)
+                    .where(id: filtered_scope.select(:id))
+    ordered_scope = ordered_scope.preload(product_specifications: :spec_template) if include_specs
+    ordered_scope = apply_catalog_sort(ordered_scope)
+
+    paginated = ordered_scope.limit(per_page).offset((page - 1) * per_page)
 
     prevent_localized_product_cache
     render json: {
@@ -287,6 +283,25 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   def technical_filters_enabled?
     ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
+  end
+
+  def apply_catalog_sort(scope)
+    case params[:sort]
+    when 'price_asc'   then scope.order(price: :asc)
+    when 'price_desc'  then scope.order(price: :desc)
+    when 'name_asc'    then scope.order(name: :asc)
+    when 'rating_desc' then scope.order(created_at: :desc)
+    else
+      scope.order(
+        Arel.sql(
+          'products.featured DESC, ' \
+          "CASE WHEN EXISTS (SELECT 1 FROM active_storage_attachments asa " \
+          "WHERE asa.record_type = 'Brand' AND asa.record_id = products.brand_id AND asa.name = 'logo') " \
+          'THEN 0 ELSE 1 END ASC, ' \
+          'products.created_at DESC, products.id DESC'
+        )
+      )
+    end
   end
 
   def apply_catalog_filters(scope, exclude_brand: false)
