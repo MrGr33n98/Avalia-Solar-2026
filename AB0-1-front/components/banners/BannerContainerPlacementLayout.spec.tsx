@@ -286,3 +286,55 @@ describe('products_hero — background creative safety', () => {
     expect(screen.queryByTestId('sponsored-badge')).not.toBeInTheDocument();
   });
 });
+
+
+describe('comparison modal banner — geometry and disclosure', () => {
+  const campaign: BannerData = {
+    id: 930, title: 'Campanha solar', image_url: '/solar.webp',
+    image_mobile_url: '/solar-mobile.webp', link_url: 'https://example.com',
+    position: 'compare_page_top', width: 1500, height: 200,
+    creative_mode: 'image_only', sponsored: true,
+  };
+
+  it('uses one complete creative, responsive artwork and disclosure outside the image', () => {
+    const { container } = render(<BannerContainer banners={[campaign, { ...campaign, id: 931 }]}
+      position="compare_page_top" presentation="comparison-modal" showDisclosure />);
+    const artwork = screen.getByTestId('comparison-modal-banner-artwork');
+    expect(artwork).toHaveClass('aspect-[4/1]', 'md:aspect-[6/1]', 'lg:aspect-[15/2]');
+    expect(screen.getAllByTestId('banner-image')).toHaveLength(1);
+    expect(screen.getByTestId('banner-image')).toHaveClass('object-contain');
+    expect(container.querySelector('picture source')).toHaveAttribute('srcset', '/solar-mobile.webp');
+    expect(screen.getAllByText('Patrocinado')).toHaveLength(1);
+    expect(artwork).not.toContainElement(screen.getByText('Patrocinado'));
+    expect(screen.queryByTestId('premium-carousel')).not.toBeInTheDocument();
+    expect(collectClassNames(container)).not.toContain('max-h-[88px]');
+    fireEvent.click(screen.getByRole('link', { name: /Patrocinado/ }));
+    expect(analyticsApi.trackBannerEvent).toHaveBeenCalledWith(expect.objectContaining({ banner_id: 930, event_type: 'click' }));
+  });
+
+  it('lets editorial content grow instead of forcing a fixed artwork ratio', () => {
+    render(<BannerContainer banners={[{ ...editorialBanner, cta_label: 'Comparar empresas' }]}
+      position="compare_page_top" presentation="comparison-modal" showDisclosure />);
+    expect(screen.getByText(editorialBanner.headline!)).toBeInTheDocument();
+    expect(screen.getByText(editorialBanner.subtitle!)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Comparar empresas' })).toBeInTheDocument();
+    expect(screen.getByTestId('comparison-modal-banner-artwork')).not.toHaveClass('aspect-[4/1]');
+    expect(screen.getByTestId('banner-image')).toHaveClass('object-contain');
+    expect(screen.getAllByText('Patrocinado')).toHaveLength(1);
+  });
+
+  it('collapses the single-image slot and disclosure on media failure', () => {
+    render(<BannerContainer banners={[campaign]} position="compare_page_top"
+      presentation="comparison-modal" showDisclosure />);
+    fireEvent.error(screen.getByTestId('banner-image'));
+    expect(screen.queryByTestId('comparison-modal-banner-frame')).not.toBeInTheDocument();
+    expect(screen.queryByText('Publicidade')).not.toBeInTheDocument();
+  });
+
+  it('keeps the original full comparison page rendering unchanged', () => {
+    render(<BannerContainer banners={[campaign]} position="compare_page_top" showDisclosure />);
+    expect(screen.queryByTestId('comparison-modal-banner-frame')).not.toBeInTheDocument();
+    expect(screen.getByTestId('premium-carousel')).toBeInTheDocument();
+    expect(screen.getByTestId('banner-image')).toHaveClass('object-cover');
+  });
+});

@@ -18,6 +18,7 @@ export interface HorizontalBannerCreativeProps {
   ambientBackground?: boolean;
   className?: string;
   compact?: boolean;
+  mediaFit?: 'contain' | 'cover';
 }
 
 export function HorizontalBannerCreative({
@@ -30,6 +31,7 @@ export function HorizontalBannerCreative({
   ambientBackground = false,
   className,
   compact = false,
+  mediaFit = 'cover',
 }: HorizontalBannerCreativeProps) {
   const headline = banner.headline?.trim() || banner.title?.trim() || '';
   const subtitle = banner.subtitle?.trim() || '';
@@ -60,7 +62,7 @@ export function HorizontalBannerCreative({
             src={banner.image_url}
             mobileSrc={banner.image_mobile_url}
             alt={banner.alt_text?.trim() || headline || 'Banner publicitário'}
-            fit="cover"
+            fit={mediaFit}
             priority={priority}
             sizes={sizes || '(max-width: 768px) 35vw, 400px'}
             ambientBackground={ambientBackground}

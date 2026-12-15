@@ -181,3 +181,23 @@ describe('products_hero format routing', () => {
     expect(screen.getAllByTestId('banner-container')).toHaveLength(1);
   });
 });
+
+
+describe('comparison modal category targeting', () => {
+  const campaign = { id: 930, title: 'Campaign', image_url: 'https://example.com/ad.webp',
+    position: 'compare_page_top', category_ids: [78] };
+
+  it.each([undefined, 99])('does not render a campaign explicitly targeting another category (%s)', categoryId => {
+    mockUseBannersQuery.mockReturnValue({ data: [campaign], isLoading: false, error: null } as ReturnType<typeof useBannersQuery>);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal"
+      categoryId={categoryId} lazy={false} limit={1} showDisclosure />);
+    expect(screen.queryByTestId('banner-container')).not.toBeInTheDocument();
+  });
+
+  it.each([campaign, { ...campaign, category_ids: [] }])('keeps eligible and generic campaigns', banner => {
+    mockUseBannersQuery.mockReturnValue({ data: [banner], isLoading: false, error: null } as ReturnType<typeof useBannersQuery>);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal"
+      categoryId={78} lazy={false} limit={1} showDisclosure />);
+    expect(screen.getByTestId('banner-container')).toBeInTheDocument();
+  });
+});

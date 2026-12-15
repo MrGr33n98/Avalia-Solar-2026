@@ -30,6 +30,8 @@ interface BannerSlotProps {
   showLoadingSkeleton?: boolean;
   /** Split one delivered campaign by creative format, never by paid status. */
   creativeSurface?: 'background' | 'legacy';
+  /** Visual contract only; campaign placement and delivery identity remain unchanged. */
+  presentation?: 'comparison-modal';
 }
 
 export function BannerSlot({
@@ -49,6 +51,7 @@ export function BannerSlot({
   blockCompetitors = false,
   showLoadingSkeleton = true,
   creativeSurface,
+  presentation,
 }: BannerSlotProps) {
   // Banners que estão comprovadamente no topo da tela carregam imediatamente (e.g. hero)
   const isTopPlacement =
@@ -139,6 +142,11 @@ export function BannerSlot({
   const renderableBanners = (banners || []).filter((b) => {
     // Defence in depth: only placements explicitly requested by this component.
     if (b.position && !allowedPositions.has(b.position)) return false;
+    if (presentation === 'comparison-modal') {
+      const targets = [b.category_id, ...(b.category_ids || [])].filter(id => id != null && id > 0);
+      // Unknown or mixed product categories may receive only untargeted campaigns.
+      if (targets.length > 0 && !targets.some(id => id === categoryId)) return false;
+    }
     const isEditorial =
       b.creative_mode === 'photo_with_html' &&
       Boolean(b.headline?.trim() || b.title?.trim() || b.image_url);
@@ -210,6 +218,7 @@ export function BannerSlot({
       className={className}
       showDisclosure={showDisclosure}
       heroBackground={creativeSurface === 'background'}
+      presentation={presentation}
     />
   );
 }
