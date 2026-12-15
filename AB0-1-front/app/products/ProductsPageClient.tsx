@@ -521,9 +521,9 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     companiesCount={0}
                   />
                 </div>
-                <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                  <Button variant="outline" className="min-h-[48px] flex-1" onClick={clearFilters}>{labels.clear}</Button>
-                  <SheetClose asChild><Button className="min-h-[48px] flex-1 bg-blue-600 text-white hover:bg-blue-700">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</Button></SheetClose>
+                <footer className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-stretch gap-2 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <Button variant="outline" className="min-h-[48px] min-w-0 whitespace-normal px-2 text-xs" onClick={clearFilters}>{labels.clear}</Button>
+                  <SheetClose asChild><Button className="min-h-[48px] min-w-0 whitespace-normal bg-blue-600 px-2 py-1 text-xs leading-tight text-white hover:bg-blue-700"><span className="block">{labels.applyFilters}<span className="block text-[11px] font-normal">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</span></span></Button></SheetClose>
                 </footer>
               </SheetContent>
             </Sheet>
