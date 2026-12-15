@@ -69,6 +69,7 @@ export const COMPARE_COPY: Record<string, readonly string[]> = {
   "Selecione pelo menos dois produtos.": ["Select at least two products.","Selecciona al menos dos productos.","Selecione pelo menos dois produtos.","请至少选择两件产品。"],
   "Não foi possível carregar a comparação.": ["Could not load the comparison.","No se pudo cargar la comparación.","Não foi possível carregar a comparação.","无法加载比较。"],
   "Carregando comparação...": ["Loading comparison...","Cargando comparación...","A carregar comparação...","正在加载比较…"],
+  "Mostrar critérios sem valores": ["Show criteria without values","Mostrar criterios sin valores","Mostrar critérios sem valores","显示无数值的指标"],
   "Todos os critérios": ["All criteria","Todos los criterios","Todos os critérios","所有指标"],
   "Diferenças validadas": ["Validated differences","Diferencias validadas","Diferenças validadas","已验证的差异"],
   "O que importa para você?": ["What matters to you?","¿Qué te importa más?","O que é importante para si?","您最关注什么？"],

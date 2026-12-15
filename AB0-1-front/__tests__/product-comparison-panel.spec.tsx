@@ -34,10 +34,10 @@ describe('ProductComparisonPanel', () => {
     render(<ProductComparisonPanel ids={[1, 2]} />);
     await waitFor(() => expect(productsApiSafe.compare).toHaveBeenCalledWith([1, 2]));
     const accordion = await screen.findByRole('button', { name: /Potência e eficiência/ });
-    expect(accordion).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(accordion);
+    expect(accordion).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('450')).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('Não informado')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Potência nominal/ }));
     expect(screen.getByText('Condições de medição não comprovadas')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Diferenças validadas' }));
     expect(screen.queryByText('450')).not.toBeInTheDocument();
@@ -92,5 +92,32 @@ describe('marketplace visual and empty-state contract', () => {
     expect(screen.queryByText('Critério')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Substituir Kit Solar 5kWp' })).toBeInTheDocument();
     expect(screen.getByTestId('comparison-footer')).toBeInTheDocument();
+  });
+});
+
+
+describe('technical discovery defaults', () => {
+  it('prioritizes reported values, hides empty criteria until requested and supports independent groups', async () => {
+    (productsApiSafe.compare as jest.Mock).mockResolvedValue({
+      products: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
+      comparisons: [], non_comparable: [],
+      presentation_rows: [
+        { key: 'certificacoes', label: 'Certificações', type: 'string', values: [{ product_id: 1, value: null }, { product_id: 2, value: null }] },
+        { key: 'peso_kg', label: 'Peso', type: 'decimal', values: [{ product_id: 1, value: '31.1' }, { product_id: 2, value: 0 }] },
+        { key: 'potencia_wp', label: 'Potência nominal', type: 'integer', values: [{ product_id: 1, value: '660.0' }, { product_id: 2, value: 650 }] },
+      ],
+    });
+    render(<ProductComparisonPanel ids={[1, 2]} />);
+    const power = await screen.findByRole('button', { name: /Potência e eficiência/ });
+    expect(power).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('660')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Outras especificações/ })).not.toBeInTheDocument();
+    const dimensions = screen.getByRole('button', { name: /Dimensões e construção/ });
+    fireEvent.click(dimensions);
+    expect(power).toHaveAttribute('aria-expanded', 'true');
+    expect(dimensions).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('31,1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar critérios sem valores' }));
+    expect(screen.getByRole('button', { name: /Outras especificações/ })).toBeInTheDocument();
   });
 });

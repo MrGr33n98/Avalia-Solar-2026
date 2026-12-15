@@ -54,10 +54,10 @@ export function ProductComparisonCard({
       }
     >
       {/* Top micro-toolbar: zero overlap with thumbnail */}
-      <div className="mb-1 flex items-center justify-between gap-1">
+      <div className="mb-1 flex min-w-0 flex-col items-start gap-0.5 lg:flex-row lg:items-center lg:justify-between">
         <span
           className={
-            'inline-flex max-w-[140px] truncate rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+            'inline-flex max-w-full shrink-0 break-words rounded-full px-2 py-0.5 text-[11px] font-medium ' +
             (coverage && coverage.reported > 0
               ? 'bg-emerald-50 text-emerald-700'
               : 'bg-slate-100 text-slate-600')
@@ -71,7 +71,7 @@ export function ProductComparisonCard({
             : t('Ficha técnica pendente')}
         </span>
 
-        <div className="-mr-1.5 flex shrink-0 items-center">
+        <div className="flex w-full flex-wrap items-center lg:w-auto">
           <FavoriteButton
             favoritableType="Product"
             favoritableId={product.id}
@@ -104,12 +104,12 @@ export function ProductComparisonCard({
       </div>
 
       {/* Horizontal compact identity (M04, M05, M06, M07) */}
-      <div className="flex min-w-0 items-start gap-2.5">
+      <div className="flex min-w-0 flex-col items-center gap-1 lg:flex-row lg:items-start lg:gap-2.5">
         <ProductThumbnail
           product={product}
-          className="h-[56px] w-[56px] shrink-0 sm:h-[68px] sm:w-[68px]"
+          className="h-[48px] w-[48px] shrink-0 sm:h-[56px] sm:w-[56px]"
         />
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 flex-1">
           <ProductBrandIdentity
             brand={product.brand}
             fallbackName={product.company?.name}
@@ -117,7 +117,7 @@ export function ProductComparisonCard({
           />
           <p
             title={product.name}
-            className="mt-0.5 line-clamp-2 break-words text-[13px] font-semibold leading-[18px] text-slate-950 sm:text-[14px] sm:leading-[20px]"
+            className="mt-0.5 line-clamp-3 break-words text-[12px] font-semibold leading-[18px] text-slate-950 sm:text-[14px] sm:leading-[20px]"
           >
             {product.name}
           </p>
@@ -131,11 +131,11 @@ export function ProductComparisonCard({
               <p className={MARKETPLACE_UI.price + ' text-slate-950'}>{formattedPrice}</p>
             )}
             <Link
-              className="inline-flex items-center gap-0.5 text-[12px] font-medium text-blue-700 hover:underline"
+              className="inline-flex min-h-[44px] items-center gap-0.5 text-[12px] font-medium text-blue-700 hover:underline"
               href={buildProductPath(product.id, product.name)}
             >
               <span>{t('Ver produto')}</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
             </Link>
           </div>
         </div>
