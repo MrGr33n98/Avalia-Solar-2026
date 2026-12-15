@@ -209,7 +209,8 @@ export default function ProductComparisonHost() {
                 page="product_comparison"
                 categoryId={categoryId}
                 limit={1}
-                className="mx-auto max-h-[88px] w-full max-w-[960px] overflow-hidden rounded-xl"
+                className="mx-auto w-full min-w-0 max-w-[960px]"
+                presentation="comparison-modal"
                 showDisclosure
                 showLoadingSkeleton={false}
                 lazy={false}

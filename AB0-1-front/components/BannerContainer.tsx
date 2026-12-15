@@ -55,6 +55,7 @@ export interface BannerContainerProps {
   page?: string;
   showDisclosure?: boolean;
   heroBackground?: boolean;
+  presentation?: 'comparison-modal';
 }
 
 function BannerImage({
@@ -103,9 +104,11 @@ export function BannerContainer({
   page,
   showDisclosure = false,
   heroBackground = false,
+  presentation,
 }: BannerContainerProps) {
   const { locale } = useLocale();
   const copy = discoveryCopy(locale);
+  const isComparisonModal = presentation === 'comparison-modal';
   const containerRef = React.useRef<HTMLDivElement>(null);
   const viewedBannerIdsRef = React.useRef<Set<string>>(new Set());
   const impressionIdsRef = React.useRef<Map<string, string>>(new Map());
@@ -152,7 +155,7 @@ export function BannerContainer({
   // Filtra banners não renderizáveis na camada pública
   const displayBanners = React.useMemo(() => {
     if (!Array.isArray(banners)) return [];
-    return banners.filter((b) => {
+    const eligible = banners.filter((b) => {
       if (heroBackground && (b.creative_mode !== 'photo_with_html' || !b.image_url?.trim())) return false;
       if (failedMediaIds.has(b.id) && (heroBackground || b.creative_mode !== 'photo_with_html')) {
         return false;
@@ -162,7 +165,8 @@ export function BannerContainer({
       }
       return Boolean(b.image_url && b.image_url.trim().length > 0);
     });
-  }, [banners, failedMediaIds, heroBackground]);
+    return isComparisonModal ? eligible.slice(0, 1) : eligible;
+  }, [banners, failedMediaIds, heroBackground, isComparisonModal]);
   const heroBanner = heroBackground ? displayBanners[0] : undefined;
   const heroReady = Boolean(heroBanner && readyHeroMedia === `${heroBanner.id}:${heroBanner.image_url}:${heroBanner.image_mobile_url}`);
 
@@ -356,7 +360,7 @@ export function BannerContainer({
   const withDisclosure = (creative: React.ReactNode) => {
     if (!showDisclosure) return creative;
     return (
-      <section aria-label={copy.advertising} className={cn('space-y-2.5', className)}>
+      <section aria-label={copy.advertising} className={cn('space-y-2.5', isComparisonModal && 'min-w-0', className)}>
         <div className="flex items-center justify-between px-0.5 text-[10px] font-semibold tracking-wide">
           <span className="uppercase text-[#475569]">{copy.advertising}</span>
           <span className="text-[#64748b]">
@@ -388,6 +392,7 @@ export function BannerContainer({
     ].includes(position) : false;
 
     const getSizes = (pos?: string) => {
+      if (isComparisonModal) return '(max-width: 639px) 100vw, (max-width: 1023px) 90vw, 960px';
       switch (pos) {
         // O anúncio da Brand Page é visível na PWA e ocupa até 300px.
         // sizes=0px faz o next/image baixar uma variante minúscula e ampliá-la (blur).
@@ -420,7 +425,7 @@ export function BannerContainer({
     const isSidebar = isSidebarPlacement(position);
 
     // Placements laterais (1:2) nunca usam fundo desfocado: evita faixa azul acima/abaixo da arte.
-    const ambientBackground = isSidebar ? false : displaySpec?.ambientBackground;
+    const ambientBackground = isSidebar || isComparisonModal ? false : displaySpec?.ambientBackground;
 
     // Caso de card lateral único: renderiza diretamente o BannerCreative sem controles redundantes de carrossel
     // Restrito a placements laterais: nunca aplicar o card de 300px em placements horizontais.
@@ -465,11 +470,11 @@ export function BannerContainer({
           priority={isPriority}
           sizes={getSizes(position)}
           ambientBackground={ambientBackground}
-          fit={displaySpec?.fit || (banner.sponsored ? 'cover' : 'contain')}
+          fit={isComparisonModal ? 'contain' : displaySpec?.fit || (banner.sponsored ? 'cover' : 'contain')}
           onMediaError={() => handleMediaError(banner)}
           onMediaLoad={() => handleMediaLoad(banner)}
         />
-        {banner.sponsored && !isCompaniesTop && !(position === 'products_hero' && showDisclosure) && <SponsoredBadge />}
+        {banner.sponsored && !isCompaniesTop && !(isComparisonModal && showDisclosure) && !(position === 'products_hero' && showDisclosure) && <SponsoredBadge />}
       </>
     );
 
@@ -480,7 +485,8 @@ export function BannerContainer({
       if (!isSidebar && isEditorialCreative && (banner.headline?.trim() || banner.subtitle?.trim())) {
         return (
           <HorizontalBannerCreative
-            compact={isCompaniesTop}
+            compact={isCompaniesTop || isComparisonModal}
+            mediaFit={isComparisonModal ? 'contain' : undefined}
             banner={banner}
             priority={isPriority}
             sizes={getSizes(position)}
@@ -532,6 +538,31 @@ export function BannerContainer({
         </div>
       );
     };
+
+    // The dialog is not a page-sized carousel. Its disclosure and artwork have independent
+    // geometry, and editorial copy can grow naturally without clipping.
+    if (isComparisonModal) {
+      const banner = displayBanners[0];
+      const editorial = banner.creative_mode === 'photo_with_html' &&
+        Boolean(banner.headline?.trim() || banner.subtitle?.trim());
+      return withDisclosure(
+        <div
+          ref={containerRef}
+          data-testid="comparison-modal-banner-frame"
+          className={cn('w-full min-w-0 rounded-lg bg-white sm:rounded-xl', !showDisclosure && className)}
+        >
+          <div
+            data-testid="comparison-modal-banner-artwork"
+            className={cn(
+              'relative w-full min-w-0 rounded-lg bg-slate-50 sm:rounded-xl',
+              editorial ? 'min-h-[74px]' : 'aspect-[4/1] overflow-hidden md:aspect-[6/1] lg:aspect-[15/2]'
+            )}
+          >
+            {renderBannerItem(banner, priority)}
+          </div>
+        </div>
+      );
+    }
 
     const items = displayBanners.map((banner, idx) => {
       const creative = renderBannerItem(banner, priority && idx === 0);
