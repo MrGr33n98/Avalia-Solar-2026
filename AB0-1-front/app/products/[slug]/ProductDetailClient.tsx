@@ -690,7 +690,7 @@ export default function ProductDetailClient({
                     </div>
                     <ProductComparisonToggle product={product} />
                     {authorizedSuppliers.length > 0 && <a href="#product-suppliers" className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">{t('Encontrar fornecedores')}</a>}
-                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => { const discoveryHref = technicalAttributeHref(spec, process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true', process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true'); return <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd>{discoveryHref && <Link className="inline-flex min-h-[44px] items-center text-xs text-blue-700 underline" href={discoveryHref}>{t('Explorar este atributo')}</Link>}</div>; })}</dl>}
+                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => { const discoveryHref = technicalAttributeHref(spec, process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true', process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true'); return <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale, spec.type)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd>{discoveryHref && <Link className="inline-flex min-h-[44px] items-center text-xs text-blue-700 underline" href={discoveryHref}>{t('Explorar este atributo')}</Link>}</div>; })}</dl>}
                     {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
@@ -935,19 +935,19 @@ export default function ProductDetailClient({
                         {labels.specifications}
                       </h3>
                       <dl
-                        className="grid gap-3 sm:grid-cols-2"
+                        className="grid grid-cols-2 gap-2 lg:grid-cols-3"
                         onMouseEnter={onSpecsEnter}
                         onMouseLeave={onSpecsLeave}
                       >
                         {product.specs.map((specification) => (
                           <div
                             key={specification.key}
-                            className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3"
+                            className="min-w-0 rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-2.5"
                           >
                             <dt className={hintClass}>{specification.label}</dt>
-                            <dd className="mt-2 text-[13px] font-medium text-[var(--color-text-primary)]">
-                              {formatProductSpecificationValue(specification.value, locale)}
-                              {specification.unit ? ` ${specification.unit}` : ''}
+                            <dd className="mt-1 break-words text-[16px] font-semibold tabular-nums text-[var(--color-text-primary)]">
+                              {formatProductSpecificationValue(specification.value, locale, specification.type)}
+                              {(specification.value_unit || specification.unit) ? ` ${specification.value_unit || specification.unit}` : ''}
                             </dd>
                           </div>
                         ))}
