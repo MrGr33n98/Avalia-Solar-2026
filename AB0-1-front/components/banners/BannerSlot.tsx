@@ -7,6 +7,25 @@ import { resolveBannerAspectRatio } from '@/lib/banners/aspect-ratio';
 import { getPlacementDisplaySpec } from '@/lib/banners/placements';
 import { normalizeBannerImageUrl } from '@/lib/banners/url';
 import { cn } from '@/lib/utils';
+import type { Banner } from '@/lib/api-banner-types';
+
+const COMPARISON_MODAL_CANDIDATE_LIMIT = 8;
+
+function positiveCategoryId(value: unknown): number | undefined {
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+function targetCategoryIds(banner: Banner): number[] {
+  return [banner.category_id, ...(Array.isArray(banner.category_ids) ? banner.category_ids : [])]
+    .map(positiveCategoryId).filter((id): id is number => id !== undefined);
+}
+
+function comparisonCampaignPriority(banner: Banner): number {
+  // Keep server rotation within each tier; paid relevant, paid global, then institutional.
+  return (banner.sponsored ? 0 : 2) + (targetCategoryIds(banner).length ? 0 : 1);
+}
 
 interface BannerSlotProps {
   placement: string;
@@ -61,6 +80,9 @@ export function BannerSlot({
     placement === 'home_top';
 
   const shouldLazyLoad = lazy ?? !isTopPlacement;
+  const isComparisonModal = presentation === 'comparison-modal';
+  const candidateLimit = isComparisonModal ? Math.max(limit, COMPARISON_MODAL_CANDIDATE_LIMIT) : limit;
+  const normalizedCategoryId = isComparisonModal ? positiveCategoryId(categoryId) : categoryId;
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [inView, setInView] = React.useState(!shouldLazyLoad);
@@ -98,8 +120,8 @@ export function BannerSlot({
     fallbackPositions,
     state,
     city,
-    limit,
-    category_id: categoryId,
+    limit: candidateLimit,
+    category_id: normalizedCategoryId,
     company_id: companyId,
     profile_company_id: companyId,
     block_competitors: blockCompetitors,
@@ -122,7 +144,7 @@ export function BannerSlot({
   // Renderiza um skeleton discreto e translúcido durante o carregamento (sem spinner agressivo)
   if (isLoading) {
     if (!showLoadingSkeleton) {
-      return fallback ? <>{fallback}</> : null;
+      return !isComparisonModal && fallback ? <>{fallback}</> : null;
     }
     return (
       <div ref={containerRef} className={cn('w-full py-2', className)}>
@@ -142,10 +164,10 @@ export function BannerSlot({
   const renderableBanners = (banners || []).filter((b) => {
     // Defence in depth: only placements explicitly requested by this component.
     if (b.position && !allowedPositions.has(b.position)) return false;
-    if (presentation === 'comparison-modal') {
-      const targets = [b.category_id, ...(b.category_ids || [])].filter(id => id != null && id > 0);
+    if (isComparisonModal) {
+      const targets = targetCategoryIds(b);
       // Unknown or mixed product categories may receive only untargeted campaigns.
-      if (targets.length > 0 && !targets.some(id => id === categoryId)) return false;
+      if (targets.length > 0 && !targets.some(id => id === normalizedCategoryId)) return false;
     }
     const isEditorial =
       b.creative_mode === 'photo_with_html' &&
@@ -162,14 +184,20 @@ export function BannerSlot({
     );
   }
 
-  // Slice to the actual limit
-  finalBanners = finalBanners.slice(0, limit);
+  // Filter and rank before selecting the visible modal campaign. Keep bounded alternatives
+  // for media failures; the renderer displays only one at a time.
+  if (isComparisonModal) {
+    finalBanners = [...finalBanners].sort((a, b) => comparisonCampaignPriority(a) - comparisonCampaignPriority(b));
+  } else {
+    finalBanners = finalBanners.slice(0, limit);
+  }
   if (creativeSurface) {
     finalBanners = finalBanners.filter(banner => {
       const background = banner.creative_mode === 'photo_with_html' && Boolean(normalizeBannerImageUrl(banner.image_url));
       return creativeSurface === 'background' ? background : !background;
     });
   }
+  if (isComparisonModal) finalBanners = finalBanners.slice(0, candidateLimit);
   // Se houver erros na API ou não houver banners elegíveis com arte renderizável
   if (error || finalBanners.length === 0) {
     return fallback ? <>{fallback}</> : null;
@@ -219,6 +247,7 @@ export function BannerSlot({
       showDisclosure={showDisclosure}
       heroBackground={creativeSurface === 'background'}
       presentation={presentation}
+      fallback={isComparisonModal ? fallback : undefined}
     />
   );
 }

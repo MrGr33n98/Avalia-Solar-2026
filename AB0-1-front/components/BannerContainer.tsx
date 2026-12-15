@@ -56,6 +56,7 @@ export interface BannerContainerProps {
   showDisclosure?: boolean;
   heroBackground?: boolean;
   presentation?: 'comparison-modal';
+  fallback?: React.ReactNode;
 }
 
 function BannerImage({
@@ -105,6 +106,7 @@ export function BannerContainer({
   showDisclosure = false,
   heroBackground = false,
   presentation,
+  fallback,
 }: BannerContainerProps) {
   const { locale } = useLocale();
   const copy = discoveryCopy(locale);
@@ -157,7 +159,7 @@ export function BannerContainer({
     if (!Array.isArray(banners)) return [];
     const eligible = banners.filter((b) => {
       if (heroBackground && (b.creative_mode !== 'photo_with_html' || !b.image_url?.trim())) return false;
-      if (failedMediaIds.has(b.id) && (heroBackground || b.creative_mode !== 'photo_with_html')) {
+      if (failedMediaIds.has(b.id) && (isComparisonModal || heroBackground || b.creative_mode !== 'photo_with_html')) {
         return false;
       }
       if (b.creative_mode === 'photo_with_html') {
@@ -313,7 +315,7 @@ export function BannerContainer({
   }, [displayBanners, trackActiveBannerView, heroBackground, heroReady]);
 
   if (displayBanners.length === 0) {
-    return null;
+    return isComparisonModal && fallback ? <>{fallback}</> : null;
   }
 
   if (heroBanner && heroBanner.image_url) {
@@ -482,7 +484,8 @@ export function BannerContainer({
       const isEditorialCreative = banner.creative_mode === 'photo_with_html';
 
       // Placement horizontal com conteúdo editorial cadastrado: card horizontal em 100% da largura.
-      if (!isSidebar && isEditorialCreative && (banner.headline?.trim() || banner.subtitle?.trim())) {
+      if (!isSidebar && isEditorialCreative && (banner.headline?.trim() || banner.subtitle?.trim() ||
+        (isComparisonModal && !banner.image_url && banner.title?.trim()))) {
         return (
           <HorizontalBannerCreative
             compact={isCompaniesTop || isComparisonModal}
@@ -544,10 +547,11 @@ export function BannerContainer({
     if (isComparisonModal) {
       const banner = displayBanners[0];
       const editorial = banner.creative_mode === 'photo_with_html' &&
-        Boolean(banner.headline?.trim() || banner.subtitle?.trim());
+        Boolean(banner.headline?.trim() || banner.subtitle?.trim() || (!banner.image_url && banner.title?.trim()));
       return withDisclosure(
         <div
           ref={containerRef}
+          key={banner.id}
           data-testid="comparison-modal-banner-frame"
           className={cn('w-full min-w-0 rounded-lg bg-white sm:rounded-xl', !showDisclosure && className)}
         >

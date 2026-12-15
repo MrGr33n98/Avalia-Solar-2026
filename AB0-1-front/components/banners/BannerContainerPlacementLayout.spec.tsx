@@ -338,3 +338,27 @@ describe('comparison modal banner — geometry and disclosure', () => {
     expect(screen.getByTestId('banner-image')).toHaveClass('object-cover');
   });
 });
+
+
+describe('comparison modal media fallback', () => {
+  const first: BannerData = { id: 960, title: 'First campaign', image_url: '/first.webp', position: 'compare_page_top', sponsored: true };
+  const second: BannerData = { ...first, id: 961, title: 'Second campaign', image_url: '/second.webp' };
+
+  it('advances to the next eligible artwork on failure and shows only one image', () => {
+    render(<BannerContainer banners={[first, second]} position="compare_page_top" presentation="comparison-modal" showDisclosure fallback={<p>House banner</p>} />);
+    expect(screen.getByTestId('banner-image')).toHaveAttribute('alt', 'First campaign');
+    fireEvent.error(screen.getByTestId('banner-image'));
+    expect(screen.getAllByTestId('banner-image')).toHaveLength(1);
+    expect(screen.getByTestId('banner-image')).toHaveAttribute('alt', 'Second campaign');
+    expect(screen.queryByText('House banner')).not.toBeInTheDocument();
+    fireEvent.error(screen.getByTestId('banner-image'));
+    expect(screen.getByText('House banner')).toBeInTheDocument();
+    expect(screen.queryByText('Patrocinado')).not.toBeInTheDocument();
+  });
+
+  it('renders a title-only editorial campaign without a blank image frame', () => {
+    render(<BannerContainer banners={[{ ...first, creative_mode: 'photo_with_html', image_url: null }]} position="compare_page_top" presentation="comparison-modal" showDisclosure />);
+    expect(screen.getByText('First campaign')).toBeInTheDocument();
+    expect(screen.queryByTestId('banner-image')).not.toBeInTheDocument();
+  });
+});
