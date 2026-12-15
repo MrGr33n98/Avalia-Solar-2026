@@ -63,7 +63,7 @@ export function ProductThumbnail({
 export function ProductBrandHeader({
   brand,
   action,
-  compact = false,
+  compact: _compact = false,
   className = '',
 }: {
   brand?: { name: string; logo_url?: string | null; initials?: string } | null;
@@ -86,9 +86,7 @@ export function ProductBrandHeader({
       )}
     >
       <div className="flex min-w-0 flex-1 items-center">
-        {compact ? (
-          <ProductBrandIdentity brand={brand} showFallback />
-        ) : src ? (
+        {src ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}

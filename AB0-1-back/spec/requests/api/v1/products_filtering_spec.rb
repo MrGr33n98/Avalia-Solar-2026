@@ -551,4 +551,24 @@ RSpec.describe 'Api::V1::Products', type: :request do
       expect(json['price_range']).to eq('min' => 100.0, 'max' => 5000.0)
     end
   end
+
+  describe 'default relevance brand logo prioritization' do
+    it 'orders products whose brand has an attached logo ahead of products without brand logo, even with category filter' do
+      png_bytes = Base64.decode64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+      brand_weg.logo.attach(
+        io: StringIO.new(png_bytes),
+        filename: 'weg.png',
+        content_type: 'image/png'
+      )
+      other_panel = create(:product, name: 'Painel Sem Logo', price: 1200.0, company: company, brand: brand_other, created_at: 1.minute.from_now)
+      other_panel.categories << category_solar
+
+      get '/api/v1/products', params: { category_id: category_solar.id }
+
+      expect(response).to have_http_status(:ok)
+      returned_brands = JSON.parse(response.body).fetch('data').map { |item| item.dig('brand', 'id') }
+      expect(returned_brands.first(2)).to all(eq(brand_weg.id))
+      expect(returned_brands.last).to eq(brand_other.id)
+    end
+  end
 end
