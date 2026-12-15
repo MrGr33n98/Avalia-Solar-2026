@@ -173,6 +173,7 @@ export function ProductComparisonPanel({
     setError(false);
     setOpenGroups(null);
     setShowMissing(false);
+    setDifferences(false);
     setShowSuppliers(false);
     setShareFeedback('');
     setDocumentUrl(null);
@@ -558,6 +559,7 @@ export function ProductComparisonPanel({
                                       });
                                   }}
                                 >
+                                  {row.reason && <AlertTriangle className="mr-1 inline h-3 w-3 text-amber-700" aria-hidden="true" />}
                                   {row.label}
                                   {row.unit && ' (' + row.unit + ')'}
                                 </button>
