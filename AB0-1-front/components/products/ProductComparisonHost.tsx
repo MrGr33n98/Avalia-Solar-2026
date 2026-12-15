@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
 import {
@@ -85,9 +86,10 @@ export default function ProductComparisonHost() {
   if (!state || !state.items.length) return null;
 
   const { items, setOpen, dismiss, restore, remove, clear, setSelected, replace, setDockMode } = state;
-  const categoryId = items.every(item => item.categoryId === items[0].categoryId)
-    ? items[0].categoryId
-    : undefined;
+  const categoryIds = items.map(item => Number(item.categoryId));
+  const firstCategoryId = categoryIds[0];
+  const categoryId = Number.isSafeInteger(firstCategoryId) && firstCategoryId > 0 &&
+    categoryIds.every(id => id === firstCategoryId) ? firstCategoryId : undefined;
   const heterogeneous =
     items.length >= 2 &&
     new Set(items.map(item => item.categoryId).filter(Boolean)).size > 1;
@@ -211,6 +213,18 @@ export default function ProductComparisonHost() {
                 limit={1}
                 className="mx-auto w-full min-w-0 max-w-[960px]"
                 presentation="comparison-modal"
+                fallback={
+                  <section data-testid="comparison-institutional-banner" className="mx-auto flex w-full min-w-0 max-w-[960px] flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 sm:px-4">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{t('Institucional')}</p>
+                      <p className="text-sm font-semibold text-slate-900">Avalia Solar</p>
+                    </div>
+                    <Link href={publicNavigationPath('/companies', locale)} onClick={() => setOpen(false)}
+                      className="inline-flex min-h-[44px] max-w-full items-center rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                      {t('Encontrar fornecedores')}
+                    </Link>
+                  </section>
+                }
                 showDisclosure
                 showLoadingSkeleton={false}
                 lazy={false}

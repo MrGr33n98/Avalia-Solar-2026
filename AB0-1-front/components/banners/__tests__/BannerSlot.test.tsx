@@ -201,3 +201,44 @@ describe('comparison modal category targeting', () => {
     expect(screen.getByTestId('banner-container')).toBeInTheDocument();
   });
 });
+
+
+describe('comparison modal candidate fallback', () => {
+  const generic = { id: 950, title: 'Global', alt_text: 'Generic campaign', image_url: 'https://example.com/global.webp', position: 'compare_page_top', sponsored: true };
+  const targeted = { ...generic, id: 951, alt_text: 'Relevant campaign', category_ids: [78] };
+  const wrong = { ...generic, id: 952, alt_text: 'Wrong campaign', category_ids: [99] };
+  const institutional = { ...generic, id: 953, sponsored: false, alt_text: 'Institutional campaign' };
+  const respond = (data: unknown[]) => mockUseBannersQuery.mockReturnValue({ data, isLoading: false, error: null } as ReturnType<typeof useBannersQuery>);
+
+  it('requests multiple candidates but prioritizes the matching sponsored campaign after filtering', () => {
+    respond([wrong, institutional, generic, targeted]);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal" categoryId={78} limit={1} lazy={false} />);
+    expect(mockUseBannersQuery).toHaveBeenCalledWith(expect.objectContaining({ limit: 8, category_id: 78 }));
+    expect(screen.getByTestId('banner-container')).toHaveTextContent('Relevant campaign');
+  });
+
+  it('accepts numeric strings in delivery metadata without relaxing category targeting', () => {
+    respond([{ ...targeted, category_ids: ['78'] }, generic]);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal" categoryId={78} limit={1} lazy={false} />);
+    expect(screen.getByTestId('banner-container')).toHaveTextContent('Relevant campaign');
+  });
+
+  it('uses an untargeted campaign if the first candidate is not eligible', () => {
+    respond([wrong, institutional, generic]);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal" limit={1} lazy={false} />);
+    expect(screen.getByTestId('banner-container')).toHaveTextContent('Generic campaign');
+  });
+
+  it('renders an explicitly provided house fallback without displaying a mismatched campaign', () => {
+    respond([wrong]);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal" categoryId={78} limit={1} lazy={false} fallback={<p>House banner</p>} />);
+    expect(screen.getByText('House banner')).toBeInTheDocument();
+    expect(screen.queryByTestId('banner-container')).not.toBeInTheDocument();
+  });
+
+  it('does not show the house fallback before eligible inventory resolves', () => {
+    mockUseBannersQuery.mockReturnValue({ data: undefined, isLoading: true, error: null } as ReturnType<typeof useBannersQuery>);
+    render(<BannerSlot placement="compare_page_top" presentation="comparison-modal" limit={1} lazy={false} showLoadingSkeleton={false} fallback={<p>House banner</p>} />);
+    expect(screen.queryByText('House banner')).not.toBeInTheDocument();
+  });
+});

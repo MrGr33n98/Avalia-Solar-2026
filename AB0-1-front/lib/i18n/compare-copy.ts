@@ -2,6 +2,7 @@ import type { Locale } from './navigation';
 
 const TARGETS: readonly Locale[] = ['en', 'es', 'pt-PT', 'zh-CN'];
 export const COMPARE_COPY: Record<string, readonly string[]> = {
+  "Institucional": ["Institutional","Institucional","Institucional","机构信息"],
   "Ampliar imagem": ["Enlarge image","Ampliar imagen","Ampliar imagem","放大图片"],
   "Explorar este atributo": ["Explore this attribute","Explorar este atributo","Explorar este atributo","探索此属性"],
   "Família técnica": ["Technical family","Familia técnica","Família técnica","技术类别"],
