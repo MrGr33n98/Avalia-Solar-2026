@@ -64,8 +64,8 @@ export function comparisonGrid(count: number, hasCriteria = true) {
       criterionWidth: 0,
     };
   }
-  const criterionWidth = count <= 2 ? 88 : 112;
-  const productWidth = count <= 2 ? 100 : 128;
+  const criterionWidth = count <= 2 ? 96 : 112;
+  const productWidth = count <= 2 ? 104 : 136;
   return {
     gridTemplateColumns: criterionWidth + 'px repeat(' + count + ', minmax(' + productWidth + 'px, 1fr))',
     minWidth: criterionWidth + count * productWidth,
