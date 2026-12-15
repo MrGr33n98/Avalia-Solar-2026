@@ -88,7 +88,7 @@ export function ProductsFilters({
   const categoryImages = useMemo(() => new Map(resolveQuickProductCategories(categories).map(item => [item.categoryId, item.imageSrc])), [categories])
   const priceCeiling = Math.max(maxPrice, filters.priceRange[0] + 100, filters.priceRange[1], 100)
   const selectedPriceMax = filters.priceRange[1] || priceCeiling
-  const [techOpen, setTechOpen] = useState(false)
+  const [techOpen, setTechOpen] = useState(true)
   const [brandSearch, setBrandSearch] = useState("")
   const [showAllBrands, setShowAllBrands] = useState(false)
 
@@ -388,6 +388,31 @@ export function ProductsFilters({
 
       <Separator />
 
+      <Separator />
+
+      <div className="space-y-2">
+        <button
+          type="button"
+          aria-expanded={techOpen}
+          onClick={() => setTechOpen(!techOpen)}
+          className="flex w-full items-center justify-between py-2 text-sm font-semibold text-slate-950 transition-colors hover:text-blue-700"
+        >
+          <span>{techOpen ? labels.hideTechnical : labels.showTechnical}</span>
+          {techOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {techOpen && (
+          <div className="space-y-3 border-t border-slate-100 pt-2 animate-in fade-in duration-200">
+            {specFiltersMeta.length === 0 ? (
+              <div className="py-2 text-xs text-slate-400">{labels.noTechnical}</div>
+            ) : (
+              specFiltersMeta.map(renderSpecFilter)
+            )}
+          </div>
+        )}
+      </div>
+      <Separator />
+
       {!hideBrand && <>
       {/* Marca / Brand com busca */}
       <details open className="group space-y-2">
@@ -532,29 +557,7 @@ export function ProductsFilters({
 
       </div>
 
-      <Separator />
 
-      <div className="space-y-2">
-        <button
-          type="button"
-          aria-expanded={techOpen}
-          onClick={() => setTechOpen(!techOpen)}
-          className="flex w-full items-center justify-between py-2 text-sm font-semibold text-slate-950 transition-colors hover:text-blue-700"
-        >
-          <span>{techOpen ? labels.hideTechnical : labels.showTechnical}</span>
-          {techOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-
-        {techOpen && (
-          <div className="space-y-5 border-t border-slate-100 pt-2 animate-in fade-in duration-200">
-            {specFiltersMeta.length === 0 ? (
-              <div className="py-2 text-xs text-slate-400">{labels.noTechnical}</div>
-            ) : (
-              specFiltersMeta.map(renderSpecFilter)
-            )}
-          </div>
-        )}
-      </div>
     </div>
   )
 }
