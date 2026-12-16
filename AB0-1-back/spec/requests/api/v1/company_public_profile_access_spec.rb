@@ -90,4 +90,29 @@ RSpec.describe 'Company public profile access contract', type: :request do
       expect(payload['faqs']).to eq([])
     end
   end
+
+  describe 'public visibility and digit-prefixed slug resolution' do
+    it 'returns 404 on show and show_by_slug for inactive companies when unauthenticated' do
+      inactive_company = create(:company, status: :inactive, slug: 'empresa-inativa-teste')
+
+      get "/api/v1/companies/#{inactive_company.id}"
+      expect(response).to have_http_status(:not_found)
+
+      get "/api/v1/companies/by_slug/#{inactive_company.slug}"
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'prioritizes exact slug lookup before numeric prefix fallback' do
+      numeric_company = create(:company, status: :active, name: 'Empresa Numerica', slug: 'empresa-numerica')
+      prefixed_slug = "#{numeric_company.id}m-solar-teste"
+      prefixed_company = create(:company, status: :active, name: '3M Solar Teste', slug: prefixed_slug)
+
+      get "/api/v1/companies/by_slug/#{prefixed_slug}"
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body).dig('company', 'id')).to eq(prefixed_company.id)
+
+      get "/api/v1/companies/#{numeric_company.id}m-inexistente"
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end

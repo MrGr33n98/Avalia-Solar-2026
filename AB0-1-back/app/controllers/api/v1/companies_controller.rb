@@ -133,7 +133,7 @@ module Api
 
       # GET /api/v1/companies/:id
       def show
-        return render json: { error: 'Company not found' }, status: :not_found unless @company
+        return render json: { error: 'Company not found' }, status: :not_found unless publicly_accessible_company?(@company)
 
         render json: { company: cached_company_detail_payload(@company) }, status: :ok
       end
@@ -141,7 +141,7 @@ module Api
       # GET /api/v1/companies/by_slug/:slug
       def show_by_slug
         company = find_company_by_id_or_slug(params[:slug])
-        return render json: { error: 'Company not found' }, status: :not_found unless company
+        return render json: { error: 'Company not found' }, status: :not_found unless publicly_accessible_company?(company)
 
         render json: { company: cached_company_detail_payload(company) }, status: :ok
       end
@@ -1265,30 +1265,41 @@ module Api
         company.status.to_s == 'active'
       end
 
+      def publicly_accessible_company?(company)
+        return false unless company
+        return true if company_active?(company)
+        return true if current_user&.admin?
+
+        return false unless current_user&.company_user?
+
+        current_user.company_id == company.id || current_user.active_membership_for?(company.id)
+      end
+
       def find_company_by_id_or_slug(raw_id)
-        return nil if raw_id.blank?
+        normalized_raw = raw_id.to_s.strip
+        return nil if normalized_raw.blank?
 
-        Rails.logger.info "[CompaniesController] Searching for company with raw_id: #{raw_id}"
+        Rails.logger.info "[CompaniesController] Searching for company with raw_id: #{normalized_raw}"
 
-        candidate_id = raw_id.to_s[/\A\d+/]
+        company = find_company_by_slug(normalized_raw)
+        return company if company
+
+        candidate_id = normalized_raw[/\A\d+\z/] || normalized_raw[/\A(\d+)-/, 1]
         if candidate_id.present?
           company = ::Company.includes(:badges).find_by(id: candidate_id)
           Rails.logger.info "[CompaniesController] Found by ID (#{candidate_id}): #{company&.name}" if company
         end
 
-        if company.nil? && ::Company.column_names.include?('slug')
-          company = ::Company.includes(:badges).find_by(slug: raw_id)
-          Rails.logger.info "[CompaniesController] Found by slug (#{raw_id}): #{company&.name}" if company
-        end
+        Rails.logger.warn "[CompaniesController] Company NOT FOUND for: #{normalized_raw}" if company.nil?
+        company
+      end
 
-        if company.nil?
-          # Try lowercase just in case
-          company = ::Company.includes(:badges).find_by(slug: raw_id.to_s.downcase)
-          Rails.logger.info "[CompaniesController] Found by lowercase slug: #{company&.name}" if company
-        end
+      def find_company_by_slug(raw_slug)
+        return nil unless ::Company.column_names.include?('slug')
 
-        Rails.logger.warn "[CompaniesController] Company NOT FOUND for: #{raw_id}" if company.nil?
-
+        company = ::Company.includes(:badges).find_by(slug: raw_slug)
+        company ||= ::Company.includes(:badges).find_by(slug: raw_slug.downcase) if raw_slug.downcase != raw_slug
+        Rails.logger.info "[CompaniesController] Found by slug (#{raw_slug}): #{company.name}" if company
         company
       end
 
