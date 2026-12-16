@@ -182,7 +182,8 @@ jobs:
       rspec-scope: ${{ steps.rspec-scope.outputs.scope }}
     services:
       postgres:
-        image: postgres:14
+        # Docker Official Image via ECR Public; avoid Docker Hub authentication failures.
+        image: public.ecr.aws/docker/library/postgres:14
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -195,7 +196,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-
@@ -287,7 +288,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:14
+        # Docker Official Image via ECR Public; avoid Docker Hub authentication failures.
+        image: public.ecr.aws/docker/library/postgres:14
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -300,7 +302,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-
@@ -484,7 +486,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:14
+        # Docker Official Image via ECR Public; avoid Docker Hub authentication failures.
+        image: public.ecr.aws/docker/library/postgres:14
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -497,7 +500,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-
