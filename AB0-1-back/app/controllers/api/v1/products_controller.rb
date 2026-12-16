@@ -22,7 +22,13 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
     # Outer relation removes JOIN/DISTINCT constraints so PostgreSQL accepts logo-priority ORDER BY cleanly.
     ordered_scope = ::Product
-                    .preload(:company, :categories, brand: { logo_attachment: :blob }, company_products: :product_offers, images_attachments: :blob)
+                    .preload(
+                      { company: { logo_attachment: :blob } },
+                      :categories,
+                      { brand: { logo_attachment: :blob } },
+                      { company_products: [:product_offers, { company: { logo_attachment: :blob } }] },
+                      { images_attachments: :blob }
+                    )
                     .where(id: filtered_scope.select(:id))
     ordered_scope = ordered_scope.preload(product_specifications: :spec_template) if include_specs
     ordered_scope = apply_catalog_sort(ordered_scope)
@@ -163,6 +169,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
       context = apply_catalog_filters(active_products)
       selected = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
       facets = ProductSpecifications::FacetQuery.call(context, family: params[:product_type], filters: params[:specs])
+      min_price, max_price = selected.pick(Arel.sql('MIN(products.price), MAX(products.price)'))
       response.headers['Cache-Control'] = 'no-store'
       return render json: {
         technical_filters_enabled: true,
@@ -170,48 +177,17 @@ class Api::V1::ProductsController < Api::V1::BaseController
         categories: product_categories_payload(active_products),
         companies: product_companies_payload(active_products),
         brands: product_brands_payload(active_products),
-        price_range: { min: selected.minimum(:price), max: selected.maximum(:price) },
+        price_range: { min: min_price, max: max_price },
         total: selected.distinct.count(:id)
       }
     end
-    payload = templates.map do |tmpl|
-      specs_scope = ProductSpecification
-                    .joins(:product)
-                    .where(spec_template_id: tmpl.id, products: { status: Product.statuses[:active] })
-      values =
-        case tmpl.value_type
-        when 'enum', 'string'
-          specs_scope.where.not(value_string: [nil, '']).distinct.limit(50).pluck(:value_string)
-        when 'boolean'
-          [true, false].select { |v| specs_scope.where(value_boolean: v).exists? }
-        when 'decimal', 'integer'
-          { min: specs_scope.minimum(:value_number), max: specs_scope.maximum(:value_number) }
-        when 'range', 'json'
-          nil
-        end
 
-      {
-        key: tmpl.key,
-        label: tmpl.label,
-        type: tmpl.value_type,
-        unit: tmpl.unit,
-        product_type: tmpl.product_type,
-        seo_weight: tmpl.seo_weight,
-        options: values
-      }
+    cache_key = unfiltered_filters_cache_key(active_products)
+    cached_body = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+      build_unfiltered_filters_payload(active_products, templates)
     end
-
-    render json: {
-      technical_filters_enabled: technical_filters_enabled?,
-      filters: payload,
-      categories: product_categories_payload(active_products),
-      companies: product_companies_payload(active_products),
-      brands: product_brands_payload(active_products),
-      price_range: {
-        min: active_products.minimum(:price)&.to_f || 0,
-        max: active_products.maximum(:price)&.to_f || 0
-      }
-    }
+    expires_in 2.minutes, public: true
+    render json: cached_body
   rescue ProductSpecifications::FilterQuery::InvalidFilter => e
     render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
   rescue StandardError => e
@@ -347,7 +323,92 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   def set_product
-    @product = Product.active_status.find(params[:id])
+    @product = Product.active_status
+                      .preload(
+                        { company: { logo_attachment: :blob } },
+                        :categories,
+                        { brand: { logo_attachment: :blob } },
+                        { company_products: [:product_offers, { company: { logo_attachment: :blob } }] },
+                        { images_attachments: :blob },
+                        { product_specifications: :spec_template }
+                      )
+                      .find(params[:id])
+  end
+
+  def unfiltered_filters_cache_key(active_products)
+    prod_max = active_products.maximum(:updated_at)&.to_i || 0
+    prod_cnt = active_products.count
+    tmpl_max = SpecTemplate.filterable.maximum(:updated_at)&.to_i || 0
+    "products_filters_v2:t=#{technical_filters_enabled?}:pm=#{prod_max}:pc=#{prod_cnt}:tm=#{tmpl_max}"
+  end
+
+  def build_unfiltered_filters_payload(active_products, templates)
+    template_list = templates.to_a
+    options_map = batched_unfiltered_spec_options(template_list)
+    payload = template_list.map do |tmpl|
+      {
+        key: tmpl.key, label: tmpl.label, type: tmpl.value_type, unit: tmpl.unit,
+        product_type: tmpl.product_type, seo_weight: tmpl.seo_weight,
+        options: options_map[tmpl.id]
+      }
+    end
+    min_price, max_price = active_products.pick(Arel.sql('MIN(products.price), MAX(products.price)'))
+    {
+      technical_filters_enabled: technical_filters_enabled?,
+      filters: payload,
+      categories: product_categories_payload(active_products),
+      companies: product_companies_payload(active_products),
+      brands: product_brands_payload(active_products),
+      price_range: { min: min_price&.to_f || 0, max: max_price&.to_f || 0 }
+    }
+  end
+
+  def batched_unfiltered_spec_options(templates)
+    active_status = Product.statuses[:active]
+    base_specs = ProductSpecification.joins(:product).where(products: { status: active_status })
+
+    string_map = batched_string_spec_options(base_specs, templates.select { |t| %w[enum string].include?(t.value_type) }.map(&:id))
+    bool_map = batched_boolean_spec_options(base_specs, templates.select { |t| t.value_type == 'boolean' }.map(&:id))
+    num_map = batched_numeric_spec_options(base_specs, templates.select(&:numeric?).map(&:id))
+
+    templates.each_with_object({}) do |tmpl, acc|
+      acc[tmpl.id] = case tmpl.value_type
+                     when 'enum', 'string' then string_map.fetch(tmpl.id, [])
+                     when 'boolean' then bool_map.fetch(tmpl.id, [])
+                     when 'decimal', 'integer' then num_map.fetch(tmpl.id, { min: nil, max: nil })
+                     end
+    end
+  end
+
+  def batched_string_spec_options(base_specs, template_ids)
+    return {} if template_ids.empty?
+
+    rows = base_specs.where(spec_template_id: template_ids).where.not(value_string: [nil, ''])
+                     .distinct.pluck(:spec_template_id, :value_string)
+    rows.each_with_object({}) do |(tid, val), acc|
+      list = (acc[tid] ||= [])
+      list << val if list.length < 50
+    end
+  end
+
+  def batched_boolean_spec_options(base_specs, template_ids)
+    return {} if template_ids.empty?
+
+    rows = base_specs.where(spec_template_id: template_ids).where.not(value_boolean: nil)
+                     .distinct.pluck(:spec_template_id, :value_boolean)
+    rows.each_with_object({}) do |(tid, val), acc|
+      (acc[tid] ||= []) << val
+    end.transform_values { |vals| [true, false].select { |v| vals.include?(v) } }
+  end
+
+  def batched_numeric_spec_options(base_specs, template_ids)
+    return {} if template_ids.empty?
+
+    base_specs.where(spec_template_id: template_ids).group(:spec_template_id)
+              .pluck(:spec_template_id, Arel.sql('MIN(value_number)'), Arel.sql('MAX(value_number)'))
+              .each_with_object({}) do |(tid, min_v, max_v), acc|
+                acc[tid] = { min: min_v, max: max_v }
+              end
   end
 
   def product_params
@@ -399,6 +460,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
       .select('companies.id, companies.name, companies.slug, companies.city, companies.state, companies.verified, companies.rating_avg, companies.reviews_count, companies.rating_count, COUNT(products.id) AS products_count')
       .group('companies.id, companies.name, companies.slug, companies.city, companies.state, companies.verified, companies.rating_avg, companies.reviews_count, companies.rating_count')
       .order('companies.name ASC')
+      .preload(logo_attachment: :blob)
       .map do |company|
         {
           id: company.id,

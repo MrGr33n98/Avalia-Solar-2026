@@ -104,6 +104,8 @@ module Mcp
           error(id, -32_001, 'Tool not yet available.')
         rescue ::Mcp::Public::InputValidator::Invalid
           error(id, -32_602, 'Invalid public tool arguments.', :bad_request)
+        rescue ::Mcp::Public::ProductService::NotFound
+          error(id, -32_602, 'Public product not found.', :not_found)
         rescue ::Mcp::Public::DirectoryService::NotFound
           error(id, -32_602, 'Public company not found.', :not_found)
         rescue ::Mcp::Public::OutputValidator::Invalid

@@ -20,6 +20,17 @@ module Mcp
         get_reputation_intelligence
         smart_company_match
         analyze_solar_quote
+        search_products
+        get_product_details
+        compare_products
+        get_product_facets
+      ].freeze
+
+      PRODUCT_TOOLS = %w[
+        search_products
+        get_product_details
+        compare_products
+        get_product_facets
       ].freeze
 
       SDK_V2_TOOLS = %w[
@@ -45,6 +56,8 @@ module Mcp
             StorefrontAdapter.call(arguments)
           when *SDK_V2_TOOLS
             SdkV2Service.new.call(name: name, arguments: arguments)
+          when *PRODUCT_TOOLS
+            ProductService.new.call(name: name, arguments: arguments, principal: principal)
           else
             DirectoryService.new(principal: principal).call(name: name, arguments: arguments)
           end

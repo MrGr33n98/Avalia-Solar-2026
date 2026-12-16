@@ -10,12 +10,19 @@ module Mcp
     SERVICES_FLAG = 'MCP_PUBLIC_COMPANY_SERVICES_ENABLED'
     STOREFRONT_FLAG = 'MCP_PUBLIC_STOREFRONT_ENABLED'
     SDK_V2_FLAG = 'MCP_PUBLIC_SDK_V2_ENABLED'
+    PRODUCTS_FLAG = 'MCP_PUBLIC_PRODUCTS_ENABLED'
     PUBLIC_NAMES = %w[
       list_integrators
       show_integrator_profile
       list_solar_categories
       get_integrator_reputation
       compare_integrators
+    ].freeze
+    PRODUCT_PUBLIC_NAMES = %w[
+      search_products
+      get_product_details
+      compare_products
+      get_product_facets
     ].freeze
     # Superfícies v2 (spec-032) com dados públicos: atrás de flag, desligada por padrão,
     # como a vitrine. Ativar só após canary em staging.
@@ -65,6 +72,7 @@ module Mcp
       def find(name)
         return nil if name.to_s == 'get_company_services' && !services_enabled?
         return nil if name.to_s == 'show_storefront_profile' && !storefront_enabled?
+        return nil if PRODUCT_PUBLIC_NAMES.include?(name.to_s) && !products_enabled?
         return nil if TENANT_SCOPED_NAMES.include?(name.to_s)
         return nil if SDK_V2_PUBLIC_NAMES.include?(name.to_s) && !sdk_v2_enabled?
 
@@ -92,8 +100,13 @@ module Mcp
         PUBLIC_NAMES.dup.tap do |names|
           names << 'get_company_services' if services_enabled?
           names << 'show_storefront_profile' if storefront_enabled?
+          names.concat(PRODUCT_PUBLIC_NAMES) if products_enabled?
           names.concat(SDK_V2_PUBLIC_NAMES) if sdk_v2_enabled?
         end
+      end
+
+      def products_enabled?
+        ENV[PRODUCTS_FLAG] == 'true'
       end
 
       def sdk_v2_enabled?
@@ -511,6 +524,101 @@ module Mcp
         output: envelope(
           { 'widget' => { 'type' => 'string' }, 'meta' => { 'type' => 'object' }, 'props' => { 'type' => 'object' } },
           %w[widget meta props]
+        )
+      ),
+      'search_products' => tool(
+        'search_products',
+        title: 'Pesquisar produtos solares e EV',
+        description: 'Busca produtos ativos por texto, família técnica, categoria ou especificações. Dados source_reported são declarados pela fonte.',
+        source: 'Mcp::Public::ProductService',
+        input: schema(
+          properties: {
+            'query' => STRING_FILTER,
+            'product_type' => STRING_FILTER,
+            'category_id' => PUBLIC_ID,
+            'brand_slug' => STRING_FILTER,
+            'specs' => { 'type' => 'object' },
+            'sort' => { 'type' => 'string', 'enum' => %w[relevance name_asc newest] },
+            'limit' => PAGE_LIMIT,
+            'cursor' => CURSOR
+          },
+          conditions: {
+            'anyOf' => %w[query product_type category_id brand_slug].map { |field| { 'required' => [field] } }
+          }
+        ),
+        output: envelope(
+          {
+            'products' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'total_count' => { 'type' => 'integer', 'minimum' => 0 },
+            'next_cursor' => { 'type' => %w[string null] },
+            'applied_filters' => { 'type' => 'object' }
+          },
+          %w[products total_count applied_filters]
+        )
+      ),
+      'get_product_details' => tool(
+        'get_product_details',
+        title: 'Consultar ficha técnica de produto',
+        description: 'Consulta ficha técnica de produto ativo, separando marca, fabricante, fornecedor declarado e oferta comercial.',
+        source: 'Mcp::Public::ProductService',
+        input: schema(
+          properties: { 'product_id' => PUBLIC_ID, 'slug' => STRING_FILTER },
+          conditions: { 'oneOf' => [{ 'required' => ['product_id'] }, { 'required' => ['slug'] }] }
+        ),
+        output: envelope({ 'product' => { 'type' => 'object' } }, ['product'])
+      ),
+      'compare_products' => tool(
+        'compare_products',
+        title: 'Comparar produtos tecnicamente',
+        description: 'Compara 2 a 4 produtos ativos separando linhas conclusivas (verified) e descritivas (source_reported), sem vencedor.',
+        source: 'ProductComparisonService',
+        input: schema(
+          properties: {
+            'product_ids' => {
+              'type' => 'array', 'minItems' => 2, 'maxItems' => 4, 'uniqueItems' => true,
+              'items' => PUBLIC_ID
+            },
+            'include_descriptive' => { 'type' => 'boolean' }
+          },
+          required: ['product_ids']
+        ),
+        output: envelope(
+          {
+            'comparison_mode' => { 'type' => 'string', 'enum' => %w[homogeneous heterogeneous unresolved] },
+            'conclusive_comparison_allowed' => { 'type' => 'boolean' },
+            'descriptive_display_allowed' => { 'type' => 'boolean' },
+            'ranking_disabled_reason' => { 'type' => 'string' },
+            'products' => { 'type' => 'array', 'minItems' => 2, 'maxItems' => 4, 'items' => { 'type' => 'object' } },
+            'conclusive_rows' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'descriptive_rows' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'non_comparable' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'technical_coverage' => { 'type' => 'object' }
+          },
+          %w[comparison_mode conclusive_comparison_allowed descriptive_display_allowed ranking_disabled_reason products conclusive_rows descriptive_rows non_comparable technical_coverage]
+        )
+      ),
+      'get_product_facets' => tool(
+        'get_product_facets',
+        title: 'Consultar facetas técnicas de produtos',
+        description: 'Lista famílias técnicas, faixas numéricas, opções categóricas, marcas e categorias disponíveis no catálogo ativo.',
+        source: 'ProductSpecifications::FacetQuery',
+        input: schema(
+          properties: {
+            'product_type' => STRING_FILTER,
+            'specs' => { 'type' => 'object' },
+            'category_id' => PUBLIC_ID,
+            'brand_slug' => STRING_FILTER
+          }
+        ),
+        output: envelope(
+          {
+            'product_type' => { 'type' => %w[string null] },
+            'families' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'facets' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'categories' => { 'type' => 'array', 'items' => { 'type' => 'object' } },
+            'brands' => { 'type' => 'array', 'items' => { 'type' => 'object' } }
+          },
+          %w[families facets categories brands]
         )
       )
     }.freeze

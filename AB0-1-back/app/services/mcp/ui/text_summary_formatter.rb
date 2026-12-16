@@ -11,7 +11,11 @@ module Mcp
         'list_solar_categories' => :format_categories,
         'get_integrator_reputation' => :format_reputation,
         'compare_integrators' => :format_comparison,
-        'get_company_services' => :format_services
+        'get_company_services' => :format_services,
+        'search_products' => :format_product_search,
+        'get_product_details' => :format_product_details,
+        'compare_products' => :format_product_comparison,
+        'get_product_facets' => :format_product_facets
       }.freeze
 
       class << self
@@ -80,6 +84,42 @@ module Mcp
         def format_comparison(data)
           names = Array(data['companies']).map { |c| c['name'] }
           "Comparação informativa (sem vencedor absoluto) entre: #{names.join(', ')}."
+        end
+
+        def format_product_search(data)
+          items = Array(data['products'])
+          return 'Nenhum produto ativo encontrado para os filtros informados.' if items.empty?
+
+          lines = items.first(5).map do |item|
+            ident = item['identity'] || {}
+            brand = ident.dig('brand', 'name') || 'Marca não informada'
+            "- #{ident['name']} (#{brand} · SKU #{ident['sku']})"
+          end
+          "Produtos ativos encontrados (#{data['total_count']}):\n#{lines.join("\n")}\n" \
+            'Dados marcados como source_reported são declarados; vínculos não comprovam oferta ou estoque.'
+        end
+
+        def format_product_details(data)
+          product = data['product'] || {}
+          ident = product['identity'] || {}
+          brand = ident.dig('brand', 'name') || 'Marca não informada'
+          specs_count = Array(product['specifications']).size
+          suppliers_count = Array(product['declared_suppliers']).size
+          "#{ident['name']} (#{brand} · SKU #{ident['sku']}). " \
+            "#{specs_count} especificações técnicas e #{suppliers_count} vínculos cadastrais declarados. " \
+            "Ficha pública: #{ident['detail_url']}"
+        end
+
+        def format_product_comparison(data)
+          names = Array(data['products']).map { |p| p['name'] }
+          mode = data['conclusive_comparison_allowed'] ? 'conclusiva + descritiva' : 'estritamente descritiva'
+          "Comparação técnica (#{mode}, sem vencedor) entre: #{names.join(', ')}."
+        end
+
+        def format_product_facets(data)
+          families = Array(data['families']).map { |f| f['product_type'] }
+          facets_count = Array(data['facets']).size
+          "Famílias disponíveis: #{families.join(', ')}. Facetas técnicas retornadas: #{facets_count}."
         end
       end
     end
