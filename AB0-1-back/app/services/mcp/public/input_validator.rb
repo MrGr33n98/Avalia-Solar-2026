@@ -40,6 +40,14 @@ module Mcp
             with_locale(optional_search(args), args)
           when 'analyze_solar_quote'
             with_locale(quote_input(args), args)
+          when 'search_products'
+            with_locale(product_search(args), args)
+          when 'get_product_details'
+            with_locale(product_reference(args), args)
+          when 'compare_products'
+            with_locale(product_comparison(args), args)
+          when 'get_product_facets'
+            with_locale(product_facets(args), args)
           else
             raise Invalid, 'Unknown public tool.'
           end
@@ -207,6 +215,91 @@ module Mcp
             result['raw_notes'] = notes
           end
           result
+        end
+
+        def product_search(args)
+          required_any = %w[query product_type category_id brand_slug]
+          raise Invalid, 'At least one product search filter is required.' unless (required_any & args.keys).any?
+
+          result = optional_product_filters(args)
+          if result.key?('specs') && !result.key?('product_type')
+            raise Invalid, 'product_type is required when filtering by specs.'
+          end
+
+          result['limit'] = limit!(args)
+          result['cursor'] = cursor!(args) if args.key?('cursor')
+          result['sort'] = args.fetch('sort', 'relevance')
+          raise Invalid, 'Unsupported product sort.' unless %w[relevance name_asc newest].include?(result['sort'])
+
+          result
+        end
+
+        def product_reference(args)
+          keys = %w[product_id slug].select { |key| args.key?(key) }
+          raise Invalid, 'Exactly one product identifier is required.' unless keys.size == 1
+
+          if args.key?('product_id')
+            { 'product_id' => positive_id!(args['product_id'], 'product_id') }
+          else
+            slug = string!(args['slug'], 'slug')
+            raise Invalid, 'Invalid product slug.' unless slug.match?(/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/)
+
+            { 'slug' => slug }
+          end
+        end
+
+        def product_comparison(args)
+          ids = args['product_ids']
+          unless ids.is_a?(Array) && ids.length.between?(2, 4) && ids.all? { |v| v.is_a?(Integer) && v.positive? }
+            raise Invalid, 'Exactly 2 to 4 positive product IDs are required.'
+          end
+          raise Invalid, 'Duplicate product IDs.' unless ids.uniq.length == ids.length
+
+          if args.key?('include_descriptive') && ![true, false].include?(args['include_descriptive'])
+            raise Invalid, 'include_descriptive must be a boolean.'
+          end
+
+          { 'product_ids' => ids, 'include_descriptive' => args.fetch('include_descriptive', true) }
+        end
+
+        def product_facets(args)
+          result = optional_product_filters(args.except('query'))
+          if result.key?('specs') && !result.key?('product_type')
+            raise Invalid, 'product_type is required when filtering specs.'
+          end
+
+          result
+        end
+
+        def optional_product_filters(args)
+          result = {}
+          result['query'] = string!(args['query'], 'query') if args.key?('query')
+          result['category_id'] = positive_id!(args['category_id'], 'category_id') if args.key?('category_id')
+          if args.key?('brand_slug')
+            slug = string!(args['brand_slug'], 'brand_slug')
+            raise Invalid, 'Invalid brand_slug.' unless slug.match?(/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/)
+
+            result['brand_slug'] = slug
+          end
+          if args.key?('product_type')
+            family = string!(args['product_type'], 'product_type', max: 100)
+            raise Invalid, 'Invalid product_type.' unless family.match?(/\A[a-z0-9]+(?:[._-][a-z0-9]+)*\z/)
+
+            result['product_type'] = family
+          end
+          result['specs'] = normalized_specs_hash(args['specs']) if args.key?('specs')
+          result
+        end
+
+        def normalized_specs_hash(raw)
+          raise Invalid, 'specs must be a JSON object.' unless raw.is_a?(Hash) && raw.size.between?(1, 20)
+
+          raw.each_with_object({}) do |(key, expr), acc|
+            raise Invalid, 'Invalid spec key.' unless key.is_a?(String) && key.match?(/\A[a-z0-9_]{1,64}\z/)
+            raise Invalid, 'Invalid spec expression.' unless expr.is_a?(Hash) && expr.any?
+
+            acc[key] = expr.stringify_keys
+          end
         end
       end
     end
