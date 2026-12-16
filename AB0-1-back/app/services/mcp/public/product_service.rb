@@ -92,7 +92,11 @@ module Mcp
 
       def get_product_details(args)
         scope = preload_product_relations(active_scope)
-        product = args.key?('product_id') ? scope.find_by(id: args['product_id']) : scope.find_by(slug: args['slug'])
+        product = if args.key?('product_id')
+                    scope.find_by(id: args['product_id'])
+                  else
+                    find_product_by_slug(scope, args['slug'])
+                  end
         raise NotFound, 'Product not found.' unless product
 
         variants = find_sibling_variants(product)
@@ -101,6 +105,17 @@ module Mcp
           data: { product: ProductSerializer.detail(product, variants: variants) },
           limitations: detail_limitations(product)
         )
+      end
+
+      def find_product_by_slug(scope, raw_slug)
+        slug = raw_slug.to_s.strip
+        candidate_id = slug[/\A(\d+)(?:-|\z)/, 1]&.to_i
+        return nil unless candidate_id&.positive?
+
+        product = scope.find_by(id: candidate_id)
+        return nil unless product && Seo::ProductPath.slug(product.id, product.name) == slug
+
+        product
       end
 
       def find_sibling_variants(product)

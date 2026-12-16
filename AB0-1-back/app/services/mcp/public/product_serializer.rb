@@ -55,7 +55,7 @@ module Mcp
           id: product.id,
           name: clean_text(product.name, 160) || "Produto #{product.id}",
           sku: product.sku.to_s.first(100),
-          slug: product.slug,
+          slug: Seo::ProductPath.slug(product.id, product.name),
           detail_url: detail_url(product),
           image_url: MediaUrl.allowed(product.image_url),
           product_family: {
@@ -194,7 +194,7 @@ module Mcp
           id: variant.id,
           sku: variant.sku.to_s.first(100),
           name: clean_text(variant.name, 160) || "Variante #{variant.id}",
-          slug: variant.slug,
+          slug: Seo::ProductPath.slug(variant.id, variant.name),
           detail_url: detail_url(variant),
           relation_kind: 'sibling_model',
           distinguishing_specs: serialize_specs(variant).first(4)
@@ -238,7 +238,7 @@ module Mcp
       end
 
       def detail_url(product)
-        "#{ORIGIN}/products/#{product.slug.presence || product.id}"
+        "#{ORIGIN}#{Seo::ProductPath.path(product.id, product.name)}"
       end
 
       def clean_text(value, limit)

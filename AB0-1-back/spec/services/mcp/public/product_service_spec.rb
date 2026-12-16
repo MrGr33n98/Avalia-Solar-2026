@@ -122,6 +122,20 @@ RSpec.describe Mcp::Public::ProductService do
         )
       end.to raise_error(Mcp::Public::ProductService::NotFound)
     end
+
+    it 'resolves active product details by canonical Seo::ProductPath slug' do
+      canonical_slug = Seo::ProductPath.slug(active_product.id, active_product.name)
+      payload = Mcp::Public::Executor.call(
+        name: 'get_product_details',
+        arguments: { 'slug' => canonical_slug },
+        principal: 'reader-01'
+      )
+      validated = Mcp::Public::OutputValidator.validate!(name: 'get_product_details', payload: payload)
+
+      expect(validated.dig('data', 'product', 'identity', 'id')).to eq(active_product.id)
+      expect(validated.dig('data', 'product', 'identity', 'slug')).to eq(canonical_slug)
+      expect(validated.dig('data', 'product', 'identity', 'detail_url')).to end_with("/products/#{canonical_slug}")
+    end
   end
 
   describe 'compare_products' do
