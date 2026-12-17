@@ -32,6 +32,10 @@ def main() -> None:
         "MCP_UI_REPUTATION_ENABLED",
         "MCP_UI_COMPARE_ENABLED",
         "MCP_UI_CATEGORIES_ENABLED",
+        "MCP_PUBLIC_PRODUCTS_ENABLED",
+        "MCP_UI_PRODUCTS_ENABLED",
+        "MCP_UI_PRODUCT_DETAILS_ENABLED",
+        "MCP_UI_PRODUCT_COMPARE_ENABLED",
     ]
     for key in expected_true_defaults:
         value = str(backend_env.get(key, ""))
@@ -72,6 +76,10 @@ def main() -> None:
         "MCP_UI_REPUTATION_ENABLED",
         "MCP_UI_COMPARE_ENABLED",
         "MCP_UI_CATEGORIES_ENABLED",
+        "MCP_PUBLIC_PRODUCTS_ENABLED",
+        "MCP_UI_PRODUCTS_ENABLED",
+        "MCP_UI_PRODUCT_DETAILS_ENABLED",
+        "MCP_UI_PRODUCT_COMPARE_ENABLED",
     ):
         assert str(staging_env.get(key)) == "true", f"staging {key} must be true"
     assert staging_env.get("MCP_BRAND_PROFILE_HERO_ENABLED") == "${MCP_BRAND_PROFILE_HERO_ENABLED:-false}"
@@ -100,6 +108,10 @@ def main() -> None:
         "MCP_UI_REPUTATION_ENABLED",
         "MCP_UI_COMPARE_ENABLED",
         "MCP_UI_CATEGORIES_ENABLED",
+        "MCP_PUBLIC_PRODUCTS_ENABLED",
+        "MCP_UI_PRODUCTS_ENABLED",
+        "MCP_UI_PRODUCT_DETAILS_ENABLED",
+        "MCP_UI_PRODUCT_COMPARE_ENABLED",
     ):
         assert key in ssh_env, f"cd-production.yml SSH step missing {key}"
         assert key in ssh_step["with"]["envs"], f"cd-production.yml SSH envs missing {key}"

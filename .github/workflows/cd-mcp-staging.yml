@@ -109,7 +109,7 @@ jobs:
             docker compose --project-directory "$MCP_STAGING_DIR" --env-file "${MCP_STAGING_DIR}/.env" -f "$COMPOSE_FILE" up -d --no-deps --no-build --wait --wait-timeout 180 rails
 
             docker compose --project-directory "$MCP_STAGING_DIR" --env-file "${MCP_STAGING_DIR}/.env" -f "$COMPOSE_FILE" exec -T rails bundle exec rails runner '
-              abort("MCP_STAGING_UI_DISABLED") unless Mcp::Ui::ResourceRegistry.enabled? && Mcp::Ui::ResourceRegistry.list.length == 5
+              abort("MCP_STAGING_UI_DISABLED") unless Mcp::Ui::ResourceRegistry.enabled? && Mcp::Ui::ResourceRegistry.list.length >= 5
               puts "MCP_STAGING_UI_OK uris=#{Mcp::Ui::ResourceRegistry.list.map { |r| r["uri"] }.join(",")}"
             '
             curl -fsS http://127.0.0.1:3101/health/liveness >/dev/null
