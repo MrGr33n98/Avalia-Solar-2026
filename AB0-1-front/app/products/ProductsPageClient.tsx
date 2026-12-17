@@ -10,6 +10,7 @@ import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
 import { resolveQuickProductCategories } from '@/lib/products/quick-product-categories';
 import type { InitialProducts } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
+import type { ProductCategoryFilter } from '@/hooks/useProducts';
 import { encodeTechnicalFilters, decodeTechnicalFilters } from '@/lib/products/technical-filter-query';
 import ProductCard from '@/components/ProductCard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,6 +39,12 @@ import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager
 import { readCatalogReturn, writeCatalogReturn, clearCatalogReturn, sameCatalogLocation } from '@/lib/products/catalog-return';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { useFirstDataVisible } from '@/lib/analytics/first-data-visible';
+
+function categoryTechnicalFamily(categories: ProductCategoryFilter[], categoryId: string, allFamilies: boolean, panelPilot: boolean) {
+  const category = resolveQuickProductCategories(categories).find(item => item.categoryId !== null && String(item.categoryId) === categoryId);
+  const family = category?.key === 'paineis' ? 'solar.painel' : category?.key === 'inversores' ? 'solar.inversor' : category?.key === 'baterias' ? 'solar.bateria' : null;
+  return enabledTechnicalFamily(family, allFamilies, panelPilot);
+}
 
 function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialData: InitialProducts | null; initialSearchParamsKey: string }) {
   // GTM Page Tracking
@@ -146,6 +153,20 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     totalPages
   } = useProducts(hookParams, hydratedInitial);
 
+  // A category-only deep link should use its supported technical family, but never
+  // override an explicit family or bypass rollout flags.
+  useEffect(() => {
+    if (technicalFamily || requestedFamily || filters.category === 'all') return;
+    const family = categoryTechnicalFamily(categoriesMeta, filters.category, allFamiliesEnabled, technicalPilotEnabled);
+    if (family) setTechnicalFamily(family);
+  }, [categoriesMeta, filters.category, technicalFamily, requestedFamily, allFamiliesEnabled, technicalPilotEnabled]);
+
+  // Never expose global template metadata or another family's duplicate keys.
+  // Without the family API, legacy filtering only affected the current page.
+  const contextualSpecFilters = useMemo(() => technicalFamily
+    ? filtersMeta.filter(spec => spec.product_type === technicalFamily)
+    : [], [filtersMeta, technicalFamily]);
+
   useFirstDataVisible('/products', products.length, 'products_first_card_painted');
   useEffect(() => {
     if (loading || isPending || error) return;
@@ -241,7 +262,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         Number.isFinite(min) && min >= 0 ? min : 0,
         Number.isFinite(max) && max > 0 ? max : 0,
       ];
-      const nextSpecs = nextPanelFamily ? decodeTechnicalFilters(new URLSearchParams(key)) : technicalFamily ? {} : current.specs;
+      const nextSpecs = nextPanelFamily ? decodeTechnicalFilters(new URLSearchParams(key)) : {};
       if (JSON.stringify(current.specs) === JSON.stringify(nextSpecs) && current.category === nextCategory && current.company === nextCompany &&
           current.brand === nextBrand && current.sort === nextSort && current.minRating === nextRating && current.onlyVerified === nextVerified &&
           current.priceRange[0] === nextPriceRange[0] && current.priceRange[1] === nextPriceRange[1]) {
@@ -311,9 +332,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     value: FilterValue
   ) => {
     if (key === 'category') {
-      const category = categoriesMeta.find(item => String(item.id) === String(value));
-      const isPanel = category?.seo_url === 'paineis-solares' || category?.slug === 'paineis-solares';
-      setTechnicalFamily(isPanel ? enabledTechnicalFamily('solar.painel', allFamiliesEnabled, technicalPilotEnabled) : null);
+      setTechnicalFamily(categoryTechnicalFamily(categoriesMeta, String(value), allFamiliesEnabled, technicalPilotEnabled));
       setFilters(prev => ({ ...prev, category: String(value ?? 'all'), specs: {} }));
     } else {
       setFilters(prev => ({ ...prev, [key]: value }));
@@ -448,7 +467,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         />
         {allFamiliesEnabled && <label className="mb-2 flex flex-wrap items-center gap-2 text-[13px] font-medium">{t('Família técnica')}
           <select value={technicalFamily || ''} aria-label={t('Família técnica')} className="min-h-[44px] min-w-0 flex-1 rounded-lg border bg-white px-2 text-[16px] sm:max-w-xs"
-            onChange={event => { setTechnicalFamily(enabledTechnicalFamily(event.target.value, allFamiliesEnabled, technicalPilotEnabled)); setFilters(previous => ({ ...previous, specs: {} })); setCurrentPage(1); }}>
+            onChange={event => { setTechnicalFamily(enabledTechnicalFamily(event.target.value, allFamiliesEnabled, technicalPilotEnabled)); setFilters(previous => ({ ...previous, category: 'all', specs: {} })); setCurrentPage(1); }}>
             <option value="">{t('Todas as famílias')}</option>{TECHNICAL_FAMILIES.map(([key, label]) => <option value={key} key={key}>{t(label)}</option>)}
           </select>
         </label>}
@@ -509,7 +528,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                     onFilterChange={handleFilterChange}
                     activeSpecFilters={filters.specs}
                     onSpecFilterChange={(key, value) => handleFilterChange('specs', { ...filters.specs, [key]: value })}
-                    specFiltersMeta={allFamiliesEnabled && !technicalFamily ? [] : filtersMeta}
+                    specFiltersMeta={contextualSpecFilters}
                     categories={categoriesMeta}
                     companies={companiesMeta}
                     brands={brandsMeta}
@@ -530,14 +549,14 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           </div>}
 
           {/* Desktop Sidebar Filters (264px canonical width) */}
-          {showFilters && <aside className="hidden w-[248px] flex-shrink-0 lg:block">
+          {showFilters && <aside className="hidden w-[264px] flex-shrink-0 lg:block">
             <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-none">
               <ProductsFilters 
                 filters={filters}
                 onFilterChange={handleFilterChange}
                 activeSpecFilters={filters.specs}
                 onSpecFilterChange={(key, value) => handleFilterChange('specs', { ...filters.specs, [key]: value })}
-                specFiltersMeta={allFamiliesEnabled && !technicalFamily ? [] : filtersMeta}
+                specFiltersMeta={contextualSpecFilters}
                 categories={categoriesMeta}
                 companies={companiesMeta}
                 brands={brandsMeta}
