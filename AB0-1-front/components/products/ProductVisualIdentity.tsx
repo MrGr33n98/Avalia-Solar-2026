@@ -138,7 +138,7 @@ export function ProductBrandIdentity({
         >
           <Building2 className="h-3 w-3" />
         </span>
-        <span className="truncate">{t('Fabricante não informado')}</span>
+        <span className="truncate">{t('Marca não informada')}</span>
       </span>
     );
   }
