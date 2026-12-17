@@ -101,7 +101,7 @@ RSpec.describe Mcp::Public::ProductVisualResolver do
       :product, name: 'Módulo 585W Flexível Bifacial', sku: 'MOD-FLEX',
       image_url: nil, status: 'active', company: company, brand: brand
     )
-    ProductSpecification.create!(product: mono_bifacial, spec_template: tmpl_cell, value_text: 'monocrystalline')
+    ProductSpecification.create!(product: mono_bifacial, spec_template: tmpl_cell, value_string: 'monocrystalline')
     ProductSpecification.create!(product: mono_bifacial, spec_template: tmpl_bifacial, value_boolean: true)
 
     res_flex = described_class.resolve(mono_bifacial.reload)
@@ -113,7 +113,7 @@ RSpec.describe Mcp::Public::ProductVisualResolver do
       :product, name: 'Módulo 610W N-Type', sku: 'MOD-TOP',
       image_url: 'https://blocked.example.com/p.png', status: 'active', company: company, brand: brand
     )
-    ProductSpecification.create!(product: topcon, spec_template: tmpl_tech, value_text: 'TOPCon N-Type')
+    ProductSpecification.create!(product: topcon, spec_template: tmpl_tech, value_string: 'TOPCon N-Type')
 
     res_top = described_class.resolve(topcon.reload)
     expect(res_top[:image_url]).to be_nil
@@ -126,7 +126,7 @@ RSpec.describe Mcp::Public::ProductVisualResolver do
       image_url: 'http://invalid.local/a.png', status: 'active', company: company, brand: brand
     )
     ProductSpecification.create!(
-      product: conflict, spec_template: tmpl_cell, value_text: 'monocrystalline polycrystalline'
+      product: conflict, spec_template: tmpl_cell, value_string: 'monocrystalline polycrystalline'
     )
 
     res_conflict = described_class.resolve(conflict.reload)
@@ -139,7 +139,7 @@ RSpec.describe Mcp::Public::ProductVisualResolver do
       :product, name: 'Módulo Residencial', sku: 'MOD-FB',
       image_url: nil, status: 'active', company: company, brand: brand
     )
-    ProductSpecification.create!(product: full_black, spec_template: tmpl_construction, value_text: 'full black')
+    ProductSpecification.create!(product: full_black, spec_template: tmpl_construction, value_string: 'full black')
     expect(described_class.resolve(full_black.reload).dig(:visual, :template_key)).to eq('full-black')
   end
 
@@ -150,7 +150,7 @@ RSpec.describe Mcp::Public::ProductVisualResolver do
     )
     inverter.categories << inverter_category
     ProductSpecification.create!(
-      product: inverter, spec_template: tmpl_power_inv, value_decimal: 5.0, value_unit: 'kW'
+      product: inverter, spec_template: tmpl_power_inv, value_number: 5.0, value_unit: 'kW'
     )
 
     res = described_class.resolve(inverter.reload)
