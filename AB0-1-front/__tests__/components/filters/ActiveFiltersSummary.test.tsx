@@ -65,4 +65,21 @@ describe('ActiveFiltersSummary (Compact Mobile + Desktop)', () => {
     expect(removeBtn).toHaveAttribute('aria-label', 'Remover filtro SP');
     expect(removeBtn.className).toMatch(/touch-manipulation|min-h|min-w|h-/);
   });
+
+  it('renders active GPS chip with radius and removes it cleanly', () => {
+    const filters: CompanyFilters = {
+      ...defaultFilters,
+      lat: -27.595,
+      lng: -48.548,
+      radius_km: 50,
+    };
+    const onRemove = jest.fn();
+
+    render(<ActiveFiltersSummary filters={filters} onRemove={onRemove} />);
+
+    expect(screen.getByText('Perto de mim (50 km)')).toBeInTheDocument();
+    const removeGpsBtn = screen.getByRole('button', { name: /Remover filtro Perto de mim \(50 km\)/i });
+    fireEvent.click(removeGpsBtn);
+    expect(onRemove).toHaveBeenCalledWith('lat', -27.595);
+  });
 });

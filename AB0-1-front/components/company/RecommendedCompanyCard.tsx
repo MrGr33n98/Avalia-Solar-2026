@@ -11,6 +11,7 @@ import { openQuoteWizard } from '@/lib/quote-wizard';
 import {
   trackRecommendedCompanyImpression,
   trackRecommendedPrimaryCtaClicked,
+  trackRecommendedProfileOpened,
 } from '@/lib/analytics/recommendations';
 import { useHomeCopy } from '@/components/i18n/useHomeCopy';
 
@@ -110,7 +111,12 @@ export default function RecommendedCompanyCard({ company, meta }: RecommendedCom
     >
       {/* Header: Logo + Title + Verified + Location */}
       <div className="flex items-start gap-3.5">
-        <Link href={href} className="shrink-0" aria-label={t('Ver perfil de {name}', { name: company.name })}>
+        <Link
+          href={href}
+          className="shrink-0"
+          aria-label={t('Ver perfil de {name}', { name: company.name })}
+          onClick={() => trackRecommendedProfileOpened(company, meta)}
+        >
           <CompanyLogo
             logoUrl={company.logo_url}
             name={company.name}

@@ -252,6 +252,7 @@ export default function MobileCompanyFiltersSheet({
 
   // GPS Location Trigger
   const handleGPSLocation = async () => {
+    track('location_permission_requested', { source: 'companies_filter_sheet' });
     try {
       const coords = await getCoordinates();
       const nextDraft = {
@@ -259,15 +260,19 @@ export default function MobileCompanyFiltersSheet({
         lat: coords.lat,
         lng: coords.lng,
         radius_km: draftFilters.radius_km || 50,
+        sort: 'distance',
         state: [],
         city: [], // Limpa busca manual para evitar conflitos
       };
       setDraftFilters(nextDraft);
+      track('location_permission_granted', { source: 'companies_filter_sheet' });
       track('location_filter_applied', {
         source: 'companies_filter_sheet',
         radius_km: nextDraft.radius_km,
       });
-    } catch {
+    } catch (err) {
+      const errorType = typeof err === 'string' ? err : 'error';
+      track(`location_permission_${errorType}`, { source: 'companies_filter_sheet' });
       // O hook useCompanyGeolocation já atualiza gpsError
     }
   };
@@ -397,17 +402,17 @@ export default function MobileCompanyFiltersSheet({
                 <span className="block text-[11px] font-medium text-slate-500">
                   Distância (Raio máximo)
                 </span>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {([25, 50, 100, 200] as const).map((r) => {
+                <div className="grid grid-cols-5 gap-1">
+                  {([5, 10, 25, 50, 100] as const).map((r) => {
                     const isSelected = draftFilters.radius_km === r;
                     return (
                       <button
                         key={r}
                         type="button"
                         aria-pressed={isSelected}
-                        onClick={() => updateDraft({ radius_km: r })}
+                        onClick={() => updateDraft({ radius_km: r, sort: 'distance' })}
                         className={cn(
-                          'h-8 rounded-lg border text-[11px] font-semibold transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
+                          'h-9 rounded-lg border text-[11px] font-semibold transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
                           isSelected
                             ? 'border-blue-600 bg-blue-600 text-white'
                             : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
@@ -420,16 +425,10 @@ export default function MobileCompanyFiltersSheet({
                 </div>
                 <button
                   type="button"
-                  aria-pressed={draftFilters.radius_km === null}
-                  onClick={() => updateDraft({ lat: null, lng: null, radius_km: null })}
-                  className={cn(
-                    'h-8 w-full rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
-                    draftFilters.radius_km === null
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                  )}
+                  onClick={() => updateDraft({ lat: null, lng: null, radius_km: null, sort: draftFilters.sort === 'distance' ? 'recommended' : draftFilters.sort })}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
                 >
-                  Todo Brasil
+                  Desativar GPS (Todo Brasil)
                 </button>
               </div>
             )}
