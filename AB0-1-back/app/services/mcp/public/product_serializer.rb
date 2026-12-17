@@ -82,9 +82,13 @@ module Mcp
       end
 
       def serialize_manufacturer(product)
-        rel = product.company_products.detect do |cp|
-          cp.status == 'active' && cp.relationship_type == 'manufacturer' && cp.company&.active_status?
-        end
+        rel = product.company_products
+                     .select do |cp|
+                       cp.status == 'active' &&
+                         cp.relationship_type == 'manufacturer' &&
+                         cp.company&.active_status?
+                     end
+                     .min_by { |cp| [cp.authorized? ? 0 : 1, cp.id.to_i] }
         return nil unless rel
 
         company = rel.company

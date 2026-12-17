@@ -359,7 +359,7 @@ export default function CategoriesIndexWithSidebar() {
               })}</div>}
             {totalPages>1 && <nav aria-label={base.pagination} className="flex items-center justify-between gap-2"><button type="button" disabled={page===1} onClick={()=>setPage(p=>Math.max(1,p-1))} className={control+' flex items-center gap-1 disabled:opacity-40'}><ArrowLeft className="h-4 w-4"/>{copy.previous}</button><span className="text-xs">{format(page)} / {format(totalPages)}</span><button type="button" disabled={page===totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))} className={control+' flex items-center gap-1 disabled:opacity-40'}>{base.next}<ArrowRight className="h-4 w-4"/></button></nav>}
           </section>
-          <section className="rounded-xl border border-slate-200 bg-white p-3 sm:flex sm:items-center sm:justify-between sm:gap-4"><h2 className="text-sm font-semibold text-slate-900">{base.help}</h2><Link href="/quote-wizard" className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white sm:mt-0">{base.quote}<ArrowRight aria-hidden="true" className="h-4 w-4"/></Link></section>
+          <section className="rounded-xl border border-slate-200 bg-white p-3 sm:flex sm:items-center sm:justify-between sm:gap-4"><h2 className="text-sm font-semibold text-slate-900">{base.help}</h2><Link href="/quote-wizard" rel="nofollow" className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white sm:mt-0">{base.quote}<ArrowRight aria-hidden="true" className="h-4 w-4"/></Link></section>
         </main>
       </div>
     </div>

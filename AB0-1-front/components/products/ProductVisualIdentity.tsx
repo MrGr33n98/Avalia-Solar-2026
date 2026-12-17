@@ -115,10 +115,12 @@ export function ProductBrandIdentity({
   brand,
   fallbackName,
   showFallback = false,
+  fallbackLabel = 'Fabricante não informado',
 }: {
   brand?: { name: string; logo_url?: string | null; initials?: string } | null;
   fallbackName?: string | null;
   showFallback?: boolean;
+  fallbackLabel?: string;
 }) {
   const { t } = useCompareCopy();
   const resolvedName = brand?.name?.trim() || fallbackName?.trim() || '';
@@ -138,7 +140,7 @@ export function ProductBrandIdentity({
         >
           <Building2 className="h-3 w-3" />
         </span>
-        <span className="truncate">{t('Fabricante não informado')}</span>
+        <span className="truncate">{t(fallbackLabel)}</span>
       </span>
     );
   }

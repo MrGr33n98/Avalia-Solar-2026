@@ -7,6 +7,11 @@ module Api
       before_action :set_company,
                     only: %i[show update destroy analytics_historical analytics_reviews analytics_competitors analytics_traffic categories catalog
                              catalog_showcase service_detail feature_access social_proof views_count track_view]
+      before_action :ensure_publicly_accessible_company!,
+                    only: %i[
+                      show categories catalog catalog_showcase service_detail
+                      social_proof views_count track_view
+                    ]
       before_action :authenticate_api_user,
                     only: %i[update destroy request_admin_access analytics_historical analytics_reviews analytics_competitors
                              analytics_traffic mine]
@@ -1040,6 +1045,12 @@ module Api
       def set_company
         @company = find_company_by_id_or_slug(params[:id])
         render json: { error: 'Company not found' }, status: :not_found unless @company
+      end
+
+      def ensure_publicly_accessible_company!
+        return if publicly_accessible_company?(@company)
+
+        render json: { error: 'Company not found' }, status: :not_found
       end
 
       def reviews_data
