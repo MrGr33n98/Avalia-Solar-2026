@@ -1155,7 +1155,11 @@ export default function ProductDetailClient({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <ProductBrandIdentity brand={product.brand} showFallback />
+                  <ProductBrandIdentity
+                    brand={product.brand}
+                    showFallback
+                    fallbackLabel={t('Marca não informada')}
+                  />
                   <p className={labelClass}>
                     {verifiedManufacturerName
                       ? `${labels.manufacturer}: ${verifiedManufacturerName}.`
