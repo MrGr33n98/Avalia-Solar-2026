@@ -18,6 +18,16 @@ export const FIXTURE_PRODUCT_ONE: ProductSummary = {
     slug: '7740-modulo-fotovoltaico-zn-585w-bifacial-topcon',
     detail_url: 'https://www.avaliasolar.com.br/products/7740-modulo-fotovoltaico-zn-585w-bifacial-topcon',
     image_url: null,
+    visual: {
+      kind: 'illustrative',
+      src: 'https://www.avaliasolar.com.br/product-templates/solar-panel/bifacial.webp',
+      is_illustrative: true,
+      label: 'Imagem ilustrativa',
+      template_key: 'bifacial',
+      alt: 'Módulo Fotovoltaico ZN 585W Bifacial TOPCon — Painel solar bifacial (imagem ilustrativa)',
+      reason: 'db_illustrative_template',
+      image_status: 'illustrative_template',
+    },
     product_family: {
       product_type: 'solar.painel',
       label: 'Painéis Solares',

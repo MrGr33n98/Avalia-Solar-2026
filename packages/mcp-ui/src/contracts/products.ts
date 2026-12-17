@@ -22,6 +22,7 @@ export const BrandIdentitySchema = z.object({
   logo_url: optionalUrl,
   initials: nullableString,
 });
+export type BrandIdentity = z.infer<typeof BrandIdentitySchema>;
 
 export const ManufacturerIdentitySchema = z.object({
   company_id: positiveId,
@@ -100,6 +101,24 @@ export const ProductSpecificationSchema = z.object({
   evidence: ProductEvidenceSchema.nullable(),
 });
 
+export const ProductVisualSchema = z.object({
+  kind: z.enum(['official', 'illustrative', 'none']),
+  src: optionalUrl,
+  is_illustrative: z.boolean(),
+  label: requiredString,
+  template_key: nullableString,
+  alt: requiredString,
+  reason: requiredString,
+  image_status: z.enum([
+    'official',
+    'illustrative_template',
+    'missing_in_db',
+    'blocked_origin',
+    'invalid_url',
+  ]),
+});
+export type ProductVisual = z.infer<typeof ProductVisualSchema>;
+
 export const ProductIdentitySchema = z.object({
   id: positiveId,
   name: requiredString,
@@ -107,6 +126,7 @@ export const ProductIdentitySchema = z.object({
   slug: nullableString,
   detail_url: optionalUrl,
   image_url: optionalUrl,
+  visual: ProductVisualSchema.nullable().optional(),
   product_family: ProductFamilySchema,
   brand: BrandIdentitySchema.nullable(),
   manufacturer: ManufacturerIdentitySchema.nullable(),
