@@ -10,7 +10,7 @@ RSpec.describe 'Companies public publication scope (G02)', type: :request do
   it 'bloqueia sub-recursos públicos para empresas pending e inactive e libera para ativas' do
     [
       "/api/v1/companies/#{pending_company.id}/categories",
-      "/api/v1/companies/#{pending_company.id}/catalog_showcase",
+      "/api/v1/companies/#{pending_company.id}/catalog/showcase",
       "/api/v1/companies/#{inactive_company.id}/social_proof",
       "/api/v1/companies/#{inactive_company.id}/views_count"
     ].each do |path|

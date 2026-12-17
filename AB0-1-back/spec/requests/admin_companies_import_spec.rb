@@ -113,10 +113,21 @@ RSpec.describe 'Admin Companies CSV import', type: :request do
   end
 
   it 'normaliza sinônimos de segmento em PT-BR e força pending quando segmento é desconhecido (G12)' do
+    unknown_existing = Company.create!(
+      name: 'Empresa Prévia',
+      description: 'Descrição',
+      email: 'desc@example.com',
+      cnpj: '22222222000122',
+      state: 'SP',
+      city: 'São Paulo',
+      categories: [category],
+      status: 'active'
+    )
+
     csv = <<~CSV
       Name,Description,Website,Phone,Cnpj,Email,State,City,Segment,Status
-      Integradora Alfa,Integradora solar,https://alfa.example,11999998888,11.111.111/0001-11,alfa@example.com,SP,São Paulo,integradora,active
-      Empresa Desconhecida,Descrição,https://desc.example,11999997777,22.222.222/0001-22,desc@example.com,SP,São Paulo,segmento_inexistente,active
+      Integradora Alfa,Integradora solar,https://alfa.example,11999998888,11.111.111/0001-11,alfa@example.com,SP,São Paulo,integradora,pending
+      Empresa Prévia,Descrição,https://desc.example,11999997777,22.222.222/0001-22,desc@example.com,SP,São Paulo,segmento_inexistente,active
     CSV
 
     file = Tempfile.new(['companies_segment', '.csv'])
@@ -130,12 +141,12 @@ RSpec.describe 'Admin Companies CSV import', type: :request do
     file.unlink
 
     expect(response).to have_http_status(:found)
+    follow_redirect!
     integrator = Company.find_by(cnpj: '11111111000111')
-    unknown = Company.find_by(cnpj: '22222222000122')
 
     expect(integrator.segment).to eq('integrator')
-    expect(integrator.status).to eq('active')
-    expect(unknown.status).to eq('pending')
+    expect(unknown_existing.reload.status).to eq('pending')
+    expect(response.body).to include("segmento 'segmento_inexistente' não reconhecido")
   end
 
   it 'redireciona com alerta e nao estoura erro 500 em caso de CSV com aspas quebradas' do
