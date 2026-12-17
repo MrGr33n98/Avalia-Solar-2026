@@ -136,6 +136,39 @@ RSpec.describe Mcp::Public::ProductService do
       expect(validated.dig('data', 'product', 'identity', 'slug')).to eq(canonical_slug)
       expect(validated.dig('data', 'product', 'identity', 'detail_url')).to end_with("/products/#{canonical_slug}")
     end
+
+    it 'retorna visual ilustrativo sem foto oficial fake e preserva brand.logo_url permitido' do
+      previous_domains = ENV.fetch('MCP_UI_RESOURCE_DOMAINS', nil)
+      ENV['MCP_UI_RESOURCE_DOMAINS'] = [
+        'https://www.avaliasolar.com.br',
+        'https://api.avaliasolar.com.br',
+        'https://avalia-backups.nyc3.digitaloceanspaces.com'
+      ].join(',')
+
+      active_product.update!(image_url: '/product-templates/solar-panel/bifacial.webp')
+      logo = 'https://api.avaliasolar.com.br/rails/active_storage/blobs/proxy/brand-logo.png'
+      allow_any_instance_of(Brand).to receive(:logo_url).and_return(logo)
+
+      payload = Mcp::Public::Executor.call(
+        name: 'get_product_details',
+        arguments: { 'product_id' => active_product.id },
+        principal: 'reader-01'
+      )
+      validated = Mcp::Public::OutputValidator.validate!(name: 'get_product_details', payload: payload)
+      identity = validated.dig('data', 'product', 'identity')
+
+      expect(identity['image_url']).to be_nil
+      expect(validated.dig('data', 'product', 'image_urls')).to eq([])
+      expect(identity['visual']).to include(
+        'kind' => 'illustrative',
+        'src' => 'https://www.avaliasolar.com.br/product-templates/solar-panel/bifacial.webp',
+        'is_illustrative' => true,
+        'template_key' => 'bifacial'
+      )
+      expect(identity.dig('brand', 'logo_url')).to eq(logo)
+    ensure
+      ENV['MCP_UI_RESOURCE_DOMAINS'] = previous_domains
+    end
   end
 
   describe 'compare_products' do
