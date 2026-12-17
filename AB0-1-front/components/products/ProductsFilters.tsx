@@ -5,12 +5,11 @@ import { useCatalogUi } from "@/components/i18n/useCatalogUi"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
-import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { X, Check, ChevronDown, ChevronUp, Star } from "lucide-react"
+import { X, ChevronDown, ChevronUp, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { brandIds, brandValue } from "./BrandSelector"
@@ -58,6 +57,11 @@ interface ProductsFiltersProps {
   totalProducts?: number
   companiesCount?: number
 }
+
+const facetRowClass = "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1.5 text-[13px] leading-5 text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-within:bg-blue-50/50 motion-reduce:transition-none lg:min-h-9"
+const facetCheckboxClass = "!min-h-0 !min-w-0 h-4 w-4 shrink-0 rounded-[3px] border-slate-400 bg-white transition-colors duration-150 data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white focus-visible:ring-blue-600 motion-reduce:transition-none [&_svg]:h-3 [&_svg]:w-3"
+const numericInputClass = "h-9 rounded-md border-slate-200 px-2 text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+const rangeClass = "py-2 [&_[data-orientation=horizontal].grow]:h-1 [&_[role=slider]]:h-4 [&_[role=slider]]:w-4 [&_[role=slider]]:border-blue-600 [&_[role=slider]]:bg-white"
 
 const formatCurrencyCompact = (value: number) =>
   new Intl.NumberFormat("pt-BR", {
@@ -140,18 +144,17 @@ export function ProductsFilters({
 
     if (spec.type === 'boolean') {
       const isActive = current === true
+      const id = `${instanceId}-facet-${spec.key}`
+      const count = spec.optionCounts?.true
+      if (!isActive && current !== false && Array.isArray(spec.options) && !spec.options.some(value => value === true || value === 'true')) return null
       return (
-        <div key={spec.key} className="flex items-center justify-between gap-2">
-          <Label className="text-sm text-slate-600 font-normal leading-tight">{label}</Label>
-          <Button
-            variant={isActive ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => handleSpecCheckbox(spec.key, isActive ? null : true)}
-            className="h-8 px-2 text-xs"
-          >
-            {isActive ? labels.yes : labels.activate}
-            <Check className="w-3 h-3 ml-1" />
-          </Button>
+        <div key={spec.key} className={cn(facetRowClass, isActive && "bg-blue-50/60 hover:bg-blue-50")}>
+          <Checkbox id={id} className={facetCheckboxClass} checked={isActive}
+            onCheckedChange={checked => handleSpecCheckbox(spec.key, checked === true ? true : null)} />
+          <Label htmlFor={id} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-[13px] font-normal leading-5 lg:min-h-9">
+            <span className="min-w-0 flex-1 break-words">{label}</span>
+            {count !== undefined && <span className="shrink-0 text-xs tabular-nums text-slate-500">{count}</span>}
+          </Label>
         </div>
       )
     }
@@ -164,14 +167,18 @@ export function ProductsFilters({
           <legend className="text-sm font-medium text-slate-700">{label}</legend>
           {spec.options.map(option => {
             const value = String(option)
-            return <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 text-xs">
-              <input type="checkbox" checked={selected.includes(value)} onChange={event => {
-                const next = event.target.checked ? [...selected, value] : selected.filter(item => item !== value)
+            const id = `${instanceId}-facet-${spec.key}-${encodeURIComponent(value)}`
+            const checked = selected.includes(value)
+            return <div key={value} className={cn(facetRowClass, checked && "bg-blue-50/60 hover:bg-blue-50")}>
+              <Checkbox id={id} className={facetCheckboxClass} checked={checked} onCheckedChange={nextChecked => {
+                const next = nextChecked === true ? [...selected, value] : selected.filter(item => item !== value)
                 handleSpecCheckbox(spec.key, next.length ? next : null)
               }} />
-              <span>{value}</span>
-              {spec.optionCounts?.[value] !== undefined && <span className="ml-auto text-slate-500">({spec.optionCounts[value]})</span>}
-            </label>
+              <Label htmlFor={id} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-[13px] font-normal lg:min-h-9">
+                <span className="min-w-0 flex-1 break-words">{value}</span>
+                {spec.optionCounts?.[value] !== undefined && <span className="shrink-0 text-xs tabular-nums text-slate-500">{spec.optionCounts[value]}</span>}
+              </Label>
+            </div>
           })}
         </fieldset>
       )
@@ -244,7 +251,7 @@ export function ProductsFilters({
               aria-label={`${label} mínimo`}
               value={currentRange[0]}
               onChange={(event) => updateNumericBound('min', event.target.value)}
-              className="h-9 rounded-lg border-slate-200 px-2 text-xs tabular-nums"
+              className={numericInputClass}
             />
             <Input
               type="number"
@@ -255,7 +262,7 @@ export function ProductsFilters({
               aria-label={`${label} máximo`}
               value={currentRange[1]}
               onChange={(event) => updateNumericBound('max', event.target.value)}
-              className="h-9 rounded-lg border-slate-200 px-2 text-xs tabular-nums"
+              className={numericInputClass}
             />
           </div>
           <Slider
@@ -265,7 +272,7 @@ export function ProductsFilters({
             step={step}
             minStepsBetweenThumbs={0}
             onValueChange={(val) => handleSpecCheckbox(spec.key, val as [number, number])}
-            className="py-1"
+            className={rangeClass}
           />
         </div>
       )
@@ -388,8 +395,6 @@ export function ProductsFilters({
 
       <Separator />
 
-      <Separator />
-
       <div className="space-y-2">
         <button
           type="button"
@@ -402,7 +407,7 @@ export function ProductsFilters({
         </button>
 
         {techOpen && (
-          <div className="space-y-3 border-t border-slate-100 pt-2 animate-in fade-in duration-200">
+          <div className="space-y-1.5 border-t border-slate-100 pt-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
             {specFiltersMeta.length === 0 ? (
               <div className="py-2 text-xs text-slate-400">{labels.noTechnical}</div>
             ) : (
