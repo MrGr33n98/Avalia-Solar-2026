@@ -122,6 +122,10 @@ services:
       MCP_UI_REPUTATION_ENABLED: ${MCP_UI_REPUTATION_ENABLED:-true}
       MCP_UI_COMPARE_ENABLED: ${MCP_UI_COMPARE_ENABLED:-true}
       MCP_UI_CATEGORIES_ENABLED: ${MCP_UI_CATEGORIES_ENABLED:-true}
+      MCP_PUBLIC_PRODUCTS_ENABLED: ${MCP_PUBLIC_PRODUCTS_ENABLED:-true}
+      MCP_UI_PRODUCTS_ENABLED: ${MCP_UI_PRODUCTS_ENABLED:-true}
+      MCP_UI_PRODUCT_DETAILS_ENABLED: ${MCP_UI_PRODUCT_DETAILS_ENABLED:-true}
+      MCP_UI_PRODUCT_COMPARE_ENABLED: ${MCP_UI_PRODUCT_COMPARE_ENABLED:-true}
       MCP_UI_RESOURCE_DOMAINS: ${MCP_UI_RESOURCE_DOMAINS:-https://www.avaliasolar.com.br,https://api.avaliasolar.com.br,https://nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com,https://avalia-backups.nyc3.digitaloceanspaces.com,https://avalia-backups.nyc3.cdn.digitaloceanspaces.com}
       MCP_UI_ORIGIN: ${MCP_UI_ORIGIN:-}
       # MCP Private Remote permanece estritamente desabilitado em producao

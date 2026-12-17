@@ -494,6 +494,10 @@ jobs:
           MCP_UI_REPUTATION_ENABLED: ${{ vars.MCP_UI_REPUTATION_ENABLED || 'true' }}
           MCP_UI_COMPARE_ENABLED: ${{ vars.MCP_UI_COMPARE_ENABLED || 'true' }}
           MCP_UI_CATEGORIES_ENABLED: ${{ vars.MCP_UI_CATEGORIES_ENABLED || 'true' }}
+          MCP_PUBLIC_PRODUCTS_ENABLED: ${{ vars.MCP_PUBLIC_PRODUCTS_ENABLED || 'true' }}
+          MCP_UI_PRODUCTS_ENABLED: ${{ vars.MCP_UI_PRODUCTS_ENABLED || 'true' }}
+          MCP_UI_PRODUCT_DETAILS_ENABLED: ${{ vars.MCP_UI_PRODUCT_DETAILS_ENABLED || 'true' }}
+          MCP_UI_PRODUCT_COMPARE_ENABLED: ${{ vars.MCP_UI_PRODUCT_COMPARE_ENABLED || 'true' }}
           MCP_UI_RESOURCE_DOMAINS: ${{ vars.MCP_UI_RESOURCE_DOMAINS || 'https://www.avaliasolar.com.br,https://api.avaliasolar.com.br,https://nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.digitaloceanspaces.com,https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com,https://avalia-backups.nyc3.digitaloceanspaces.com,https://avalia-backups.nyc3.cdn.digitaloceanspaces.com' }}
           MCP_UI_ORIGIN: ${{ vars.MCP_UI_ORIGIN || '' }}
         with:
@@ -503,7 +507,7 @@ jobs:
           port: ${{ secrets.SSH_PORT || '22' }}
           command_timeout: 30m
           script_stop: false
-          envs: DOCKER_USER,DOCKER_TOKEN,GIT_SHA,GH_REPOSITORY,PRODUCTION_DEPLOY_DIR,MCP_STAGING_DEPLOY_DIR,WORKER_SERVICE,CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN,GROUPS_ENABLED,NEXT_PUBLIC_GROUPS_ENABLED,MCP_REMOTE_TRANSPORT_ENABLED,MCP_REMOTE_PRODUCTION_ENABLED,MCP_REMOTE_AUTH_MODE,MCP_REMOTE_OAUTH_ENABLED,MCP_REMOTE_POLICY_ENABLED,MCP_PUBLIC_TOOLS_EXECUTION_ENABLED,MCP_OAUTH_TOKEN_FORMAT,MCP_OAUTH_ISSUER,MCP_OAUTH_RESOURCE,MCP_REMOTE_ALLOWED_HOSTS,MCP_REMOTE_ALLOWED_ORIGINS,MCP_CANARY_ENABLED,MCP_CANARY_PHASE,MCP_CANARY_ALLOWED_CLIENT_IDS,MCP_CANARY_ALLOWED_SUBJECTS,MCP_UI_ENABLED,MCP_UI_SEARCH_ENABLED,MCP_UI_PROFILE_ENABLED,MCP_BRAND_PROFILE_HERO_ENABLED,MCP_BRAND_PROFILE_PORTFOLIO_ENABLED,MCP_BRAND_PROFILE_GALLERY_ENABLED,MCP_BRAND_PROFILE_CATALOG_ENABLED,MCP_BRAND_PROFILE_TRUST_ENABLED,MCP_UI_REPUTATION_ENABLED,MCP_UI_COMPARE_ENABLED,MCP_UI_CATEGORIES_ENABLED,MCP_UI_RESOURCE_DOMAINS,MCP_UI_ORIGIN
+          envs: DOCKER_USER,DOCKER_TOKEN,GIT_SHA,GH_REPOSITORY,PRODUCTION_DEPLOY_DIR,MCP_STAGING_DEPLOY_DIR,WORKER_SERVICE,CATALOG_INGESTION_PRODUCTION_AUTHORIZED_PLAN,GROUPS_ENABLED,NEXT_PUBLIC_GROUPS_ENABLED,MCP_REMOTE_TRANSPORT_ENABLED,MCP_REMOTE_PRODUCTION_ENABLED,MCP_REMOTE_AUTH_MODE,MCP_REMOTE_OAUTH_ENABLED,MCP_REMOTE_POLICY_ENABLED,MCP_PUBLIC_TOOLS_EXECUTION_ENABLED,MCP_OAUTH_TOKEN_FORMAT,MCP_OAUTH_ISSUER,MCP_OAUTH_RESOURCE,MCP_REMOTE_ALLOWED_HOSTS,MCP_REMOTE_ALLOWED_ORIGINS,MCP_CANARY_ENABLED,MCP_CANARY_PHASE,MCP_CANARY_ALLOWED_CLIENT_IDS,MCP_CANARY_ALLOWED_SUBJECTS,MCP_UI_ENABLED,MCP_UI_SEARCH_ENABLED,MCP_UI_PROFILE_ENABLED,MCP_BRAND_PROFILE_HERO_ENABLED,MCP_BRAND_PROFILE_PORTFOLIO_ENABLED,MCP_BRAND_PROFILE_GALLERY_ENABLED,MCP_BRAND_PROFILE_CATALOG_ENABLED,MCP_BRAND_PROFILE_TRUST_ENABLED,MCP_UI_REPUTATION_ENABLED,MCP_UI_COMPARE_ENABLED,MCP_UI_CATEGORIES_ENABLED,MCP_PUBLIC_PRODUCTS_ENABLED,MCP_UI_PRODUCTS_ENABLED,MCP_UI_PRODUCT_DETAILS_ENABLED,MCP_UI_PRODUCT_COMPARE_ENABLED,MCP_UI_RESOURCE_DOMAINS,MCP_UI_ORIGIN
           script: |
             set -Eeuo pipefail
 
@@ -990,6 +994,10 @@ jobs:
             export MCP_UI_REPUTATION_ENABLED
             export MCP_UI_COMPARE_ENABLED
             export MCP_UI_CATEGORIES_ENABLED
+            export MCP_PUBLIC_PRODUCTS_ENABLED
+            export MCP_UI_PRODUCTS_ENABLED
+            export MCP_UI_PRODUCT_DETAILS_ENABLED
+            export MCP_UI_PRODUCT_COMPARE_ENABLED
             export MCP_UI_RESOURCE_DOMAINS
             # Nao sobrescrever allowlists ou origin definidos no .env da VPS caso vars do GitHub estejam vazias
             if [ -n "${MCP_CANARY_ALLOWED_CLIENT_IDS:-}" ]; then export MCP_CANARY_ALLOWED_CLIENT_IDS; else unset MCP_CANARY_ALLOWED_CLIENT_IDS; fi
@@ -1287,8 +1295,12 @@ jobs:
             if ! docker compose exec -T backend bundle exec rails runner '
               abort("MCP_UI_DISABLED") unless Mcp::Ui::ResourceRegistry.enabled?
               uris = Mcp::Ui::ResourceRegistry.list.map { |r| r["uri"] }
-              abort("MCP_UI_COUNT_MISMATCH=#{uris.length}") unless uris.length == 5
-              puts "MCP_PROD_UI_OK uris=#{uris.length} oauth_configured=#{Mcp::Oauth::Configuration.configured?} canary_configured=#{Mcp::Canary::Configuration.configured?}"
+              expected_min = ENV["MCP_PUBLIC_PRODUCTS_ENABLED"] == "true" ? 8 : 5
+              abort("MCP_UI_COUNT_MISMATCH=#{uris.length}") unless uris.length >= expected_min
+              if ENV["MCP_PUBLIC_PRODUCTS_ENABLED"] == "true" && !Mcp::PublicToolRegistry.names.include?("search_products")
+                abort("MCP_PUBLIC_PRODUCTS_MISSING")
+              end
+              puts "MCP_PROD_UI_OK uris=#{uris.length} tools=#{Mcp::PublicToolRegistry.names.length} oauth_configured=#{Mcp::Oauth::Configuration.configured?} canary_configured=#{Mcp::Canary::Configuration.configured?}"
               warn "AVISO: MCP_CANARY_ALLOWED_CLIENT_IDS ou MCP_CANARY_ALLOWED_SUBJECTS ainda vazio em producao." unless Mcp::Canary::Configuration.configured?
             '; then
               echo "!! ERRO CRITICO: MCP Interactive UI bundles/flags invalidos no backend de producao!"
@@ -1320,7 +1332,7 @@ jobs:
                 docker compose --project-directory "$MCP_STAGING_DIR" --env-file "${MCP_STAGING_DIR}/.env" -f "${DEPLOY_DIR}/infra/mcp-staging/compose.yml" run --rm --no-deps rails bundle exec rails db:migrate
                 docker compose --project-directory "$MCP_STAGING_DIR" --env-file "${MCP_STAGING_DIR}/.env" -f "${DEPLOY_DIR}/infra/mcp-staging/compose.yml" up -d --no-deps --no-build --wait --wait-timeout 180 rails
                 docker compose --project-directory "$MCP_STAGING_DIR" --env-file "${MCP_STAGING_DIR}/.env" -f "${DEPLOY_DIR}/infra/mcp-staging/compose.yml" exec -T rails bundle exec rails runner '
-                  abort("MCP_STAGING_UI_DISABLED") unless Mcp::Ui::ResourceRegistry.enabled? && Mcp::Ui::ResourceRegistry.list.length == 5
+                  abort("MCP_STAGING_UI_DISABLED") unless Mcp::Ui::ResourceRegistry.enabled? && Mcp::Ui::ResourceRegistry.list.length >= 5
                   puts "MCP_STAGING_UI_OK"
                 '
                 curl -fsS http://127.0.0.1:3101/health/liveness >/dev/null
