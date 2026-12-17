@@ -116,6 +116,7 @@ RSpec.describe 'Admin Companies CSV import', type: :request do
     unknown_existing = Company.create!(
       name: 'Empresa Prévia',
       description: 'Descrição',
+      phone: '11999997777',
       email: 'desc@example.com',
       cnpj: '22222222000122',
       state: 'SP',
@@ -141,12 +142,12 @@ RSpec.describe 'Admin Companies CSV import', type: :request do
     file.unlink
 
     expect(response).to have_http_status(:found)
+    expect(flash[:alert]).to include("segmento 'segmento_inexistente' não reconhecido")
     follow_redirect!
     integrator = Company.find_by(cnpj: '11111111000111')
 
     expect(integrator.segment).to eq('integrator')
     expect(unknown_existing.reload.status).to eq('pending')
-    expect(response.body).to include("segmento 'segmento_inexistente' não reconhecido")
   end
 
   it 'redireciona com alerta e nao estoura erro 500 em caso de CSV com aspas quebradas' do
