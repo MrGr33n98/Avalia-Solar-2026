@@ -50,14 +50,31 @@ module Companies
       new(params, relation).call
     end
 
+    def self.count_matching(params, relation = ::Company.all)
+      new(params, relation).count_matching
+    end
+
     def initialize(params, relation)
       @params = params
       @relation = relation
+      @distance_projected = false
     end
 
     def call
-      scope = @relation
-      scope = apply_includes(scope)
+      scope = apply_filters(@relation, with_includes: true)
+      scope = apply_sort(scope)
+      apply_limit(scope)
+    end
+
+    def count_matching
+      apply_filters(@relation, with_includes: false).count
+    end
+
+    private
+
+    def apply_filters(relation, with_includes:)
+      scope = relation
+      scope = apply_includes(scope) if with_includes
       scope = apply_status(scope)
       scope = apply_search(scope)
       scope = apply_featured(scope)
@@ -65,13 +82,8 @@ module Companies
       scope = apply_location(scope)
       scope = apply_rating(scope)
       scope = apply_categories(scope)
-      scope = apply_financing_and_whatsapp(scope)
-      scope = apply_sort(scope)
-      scope = apply_limit(scope)
-      scope
+      apply_financing_and_whatsapp(scope)
     end
-
-    private
 
     def apply_includes(scope)
       case effective_fields
@@ -117,7 +129,7 @@ module Companies
     end
 
     def distance_sort_requested?
-      @params[:sort].to_s == 'distance' && valid_coordinates.present?
+      valid_coordinates.present? && (@params[:sort].to_s == 'distance' || @params[:sort].blank?)
     end
 
     def apply_status(scope)
@@ -166,6 +178,7 @@ module Companies
             lng: coordinates[:lng],
             radius_km: radius
           )
+          @distance_projected = true
         end
       end
 
@@ -314,6 +327,8 @@ module Companies
         else
           scope = scope.reorder(Arel.sql('companies.featured DESC, companies.rating_avg DESC NULLS LAST, companies.rating_count DESC, companies.created_at DESC, companies.id DESC'))
         end
+      elsif valid_coordinates.present?
+        scope = apply_distance_sort(scope)
       else
         scope = scope.reorder(Arel.sql('companies.rating_avg DESC NULLS LAST, companies.rating_count DESC, companies.created_at DESC, companies.id DESC'))
       end
@@ -358,9 +373,9 @@ module Companies
       return recommended_scope(scope) unless coordinates
 
       haversine_sql = distance_sql(coordinates)
-      scope.where('latitude IS NOT NULL AND longitude IS NOT NULL')
-           .select("companies.*, (#{haversine_sql}) AS distance_km")
-           .reorder(Arel.sql("#{haversine_sql} ASC"))
+      scoped = scope.where('latitude IS NOT NULL AND longitude IS NOT NULL')
+      scoped = scoped.select("companies.*, (#{haversine_sql}) AS distance_km") unless @distance_projected
+      scoped.reorder(Arel.sql("#{haversine_sql} ASC"))
     end
 
     def distance_sql(coordinates)
@@ -371,11 +386,11 @@ module Companies
 
       <<~SQL.squish
         (6371 * acos(
-          LEAST(1.0, cos(radians(#{quoted_lat}))
+          GREATEST(-1.0, LEAST(1.0, cos(radians(#{quoted_lat}))
           * cos(radians(latitude))
           * cos(radians(longitude) - radians(#{quoted_lng}))
           + sin(radians(#{quoted_lat}))
-          * sin(radians(latitude)))
+          * sin(radians(latitude))))
         ))
       SQL
     end

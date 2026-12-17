@@ -66,4 +66,23 @@ RSpec.describe CompanyServiceArea, type: :model do
       expect(area.covers?(city: 'Florianópolis', state: 'SC')).to be false
     end
   end
+
+  describe '#local_area_covers?' do
+    it 'returns false for national and radius coverage even within matching state' do
+      national = described_class.new(company: company, coverage_type: 'national', is_active: true)
+      radius = described_class.new(company: company, coverage_type: 'radius', state_code: 'SC', radius_km: 50, is_active: true)
+
+      expect(national.local_area_covers?(city: 'Florianópolis', state: 'SC')).to be false
+      expect(radius.local_area_covers?(city: 'Florianópolis', state: 'SC')).to be false
+    end
+
+    it 'returns true for active city coverage accent-insensitively and for state coverage' do
+      city_area = described_class.new(company: company, coverage_type: 'city', state_code: 'SC', city_name: 'Florianópolis', is_active: true)
+      state_area = described_class.new(company: company, coverage_type: 'state', state_code: 'SC', is_active: true)
+
+      expect(city_area.local_area_covers?(city: 'Florianopolis', state: 'SC')).to be true
+      expect(city_area.local_area_covers?(city: 'Palhoça', state: 'SC')).to be false
+      expect(state_area.local_area_covers?(city: 'Palhoça', state: 'SC')).to be true
+    end
+  end
 end

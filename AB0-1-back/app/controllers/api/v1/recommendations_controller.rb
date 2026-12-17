@@ -36,6 +36,10 @@ module Api
         params.permit(
           :city,
           :state,
+          :lat,
+          :lng,
+          :latitude,
+          :longitude,
           :category_slug,
           :category_id,
           :segment,

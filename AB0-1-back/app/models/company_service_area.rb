@@ -17,7 +17,7 @@ class CompanyServiceArea < ApplicationRecord
     return true if national_coverage?
 
     target_state = state.to_s.strip.upcase
-    target_city = city.to_s.strip.downcase
+    target_city = normalized_city(city)
 
     return false if target_state.present? && state_code != target_state
 
@@ -25,9 +25,28 @@ class CompanyServiceArea < ApplicationRecord
     when 'state'
       state_code == target_state
     when 'city'
-      state_code == target_state && city_name.to_s.strip.downcase == target_city
+      state_code == target_state && normalized_city(city_name) == target_city
     when 'radius'
       state_code == target_state
+    else
+      false
+    end
+  end
+
+  # Cobertura local explícita (cidade ou estado atendido), sem confundir
+  # cobertura nacional ou raio genérico com atendimento local comprovado.
+  def local_area_covers?(city:, state:)
+    return false unless is_active?
+
+    target_state = state.to_s.strip.upcase
+    return false if target_state.blank? || state_code != target_state
+
+    case coverage_type
+    when 'state'
+      true
+    when 'city'
+      target_city = normalized_city(city)
+      target_city.present? && normalized_city(city_name) == target_city
     else
       false
     end
@@ -53,5 +72,9 @@ class CompanyServiceArea < ApplicationRecord
 
   def normalize_state_code
     self.state_code = state_code.to_s.strip.upcase.presence if state_code.present?
+  end
+
+  def normalized_city(value)
+    ActiveSupport::Inflector.transliterate(value.to_s.strip).downcase
   end
 end

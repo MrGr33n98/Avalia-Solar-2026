@@ -22,7 +22,7 @@ module Recommendation
 
       active_placements = RecommendationPlacement.active_now
                                                    .where(company_id: eligible_company_ids)
-                                                   .includes(:company)
+                                                   .includes(company: [:categories, :company_service_areas, :plan, { billing_company_subscriptions: :plan, logo_attachment: :blob }])
 
       if context.state.present?
         active_placements = active_placements.where('state_code IS NULL OR state_code = ?', context.state)

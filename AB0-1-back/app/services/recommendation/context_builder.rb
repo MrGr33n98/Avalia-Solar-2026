@@ -37,6 +37,26 @@ module Recommendation
         )
       end
 
+      # 1b. Geolocation coordinates resolved to nearest centroid
+      explicit_lat = params[:latitude].presence || params[:lat].presence
+      explicit_lng = params[:longitude].presence || params[:lng].presence
+      if explicit_lat.present? && explicit_lng.present?
+        resolved_geo = Geo::CityCentroidService.nearest_location(lat: explicit_lat, lng: explicit_lng)
+        if resolved_geo
+          return Context.new(
+            city: resolved_geo[:city],
+            state: resolved_geo[:state],
+            category_slug: category_slug,
+            category_id: category_id,
+            segment: segment,
+            visitor_id: visitor_id,
+            location_source: :geolocation,
+            exclude_company_id: exclude_company_id,
+            context_company_id: context_company_id
+          )
+        end
+      end
+
       # 2. Saved Lead/User Location
       if current_user.present?
         user_city = current_user.try(:city) || current_user.try(:company)&.city
@@ -75,10 +95,10 @@ module Recommendation
         end
       end
 
-      # 4. Reliable Edge/Proxy Headers (Cloudflare)
+      # 4. Reliable Edge/Proxy Headers (Cloudflare / Nginx)
       if request.present? && request.respond_to?(:headers)
-        cf_city = request.headers['CF-IPCity'].presence || request.headers['HTTP_CF_IPCITY'].presence
-        cf_region = request.headers['CF-IPCountry-Region'].presence || request.headers['HTTP_CF_REGION'].presence
+        cf_city = request.headers['X-User-City'].presence || request.headers['CF-IPCity'].presence || request.headers['HTTP_CF_IPCITY'].presence
+        cf_region = request.headers['X-User-State'].presence || request.headers['CF-IPCountry-Region'].presence || request.headers['HTTP_CF_REGION'].presence
         if cf_city.present? || cf_region.present?
           return Context.new(
             city: cf_city,

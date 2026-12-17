@@ -23,8 +23,9 @@ module Leads
 
     def eligible_companies
       scope = Company.where(status: 'active')
+      scope = scope.where(moderation_status: 'approved') if Company.column_names.include?('moderation_status')
       scope = scope.where.not(id: @lead.lead_distributions.select(:company_id)) if @lead.persisted?
-      scope.includes(:categories, :company_category_capabilities, :company_service_areas, :plan).to_a.select do |company|
+      scope.includes(:categories, :company_category_capabilities, :company_service_areas, :plan, billing_company_subscriptions: :plan).to_a.select do |company|
         (company.try(:active_admin?) || company.has_paid_plan?) &&
           category_eligible?(company) &&
           location_eligible?(company) &&
@@ -57,7 +58,7 @@ module Leads
       value += 20 if @lead.city.present? && Coverage::ConsumerAdapter.serves_city?(company, @lead.city, @lead.state, consumer: 'leads')
       value += 10 if @lead.state.present? && Coverage::ConsumerAdapter.serves_state?(company, @lead.state, consumer: 'leads')
       value += [company.rating_avg.to_f * 2, 10].min
-      value.to_i
+      [value.to_i, 100].min
     end
 
     def reasons(company)

@@ -13,7 +13,7 @@ module Recommendation
     def call
       scope = Company.active
                      .where(moderation_status: 'approved')
-                     .includes(:categories, :company_service_areas, logo_attachment: :blob)
+                     .includes(:categories, :company_service_areas, :plan, billing_company_subscriptions: :plan, logo_attachment: :blob)
 
       if context.exclude_company_id.present?
         scope = scope.where.not(id: context.exclude_company_id)
@@ -47,16 +47,27 @@ module Recommendation
 
     def fetch_matching_location_ids(city, state)
       state_upcase = state.to_s.strip.upcase
-      city_downcase = city.to_s.strip.downcase
+      city_downcase = ActiveSupport::Inflector.transliterate(city.to_s.strip).downcase
 
-      # 1. Sede location match
-      sede_ids = Company.where(state: state_upcase).where('LOWER(city) = ?', city_downcase).pluck(:id)
+      # 1. Sede location match (accent-insensitive when unaccent is available)
+      sede_ids = if unaccent_enabled?
+                   Company.where(state: state_upcase).where('unaccent(LOWER(city)) = ?', city_downcase).pluck(:id)
+                 else
+                   Company.where(state: state_upcase).where('LOWER(city) = ?', city.to_s.strip.downcase).pluck(:id)
+                 end
 
       # 2. Service area match
-      service_area_ids = CompanyServiceArea.active
-                                            .where(state_code: state_upcase)
-                                            .where('coverage_type = ? OR (coverage_type = ? AND LOWER(city_name) = ?)', 'state', 'city', city_downcase)
-                                            .pluck(:company_id)
+      service_area_ids = if unaccent_enabled?
+                           CompanyServiceArea.active
+                                             .where(state_code: state_upcase)
+                                             .where('coverage_type = ? OR (coverage_type = ? AND unaccent(LOWER(city_name)) = ?)', 'state', 'city', city_downcase)
+                                             .pluck(:company_id)
+                         else
+                           CompanyServiceArea.active
+                                             .where(state_code: state_upcase)
+                                             .where('coverage_type = ? OR (coverage_type = ? AND LOWER(city_name) = ?)', 'state', 'city', city.to_s.strip.downcase)
+                                             .pluck(:company_id)
+                         end
 
       national_ids = CompanyServiceArea.active.where(coverage_type: 'national').pluck(:company_id)
 
@@ -68,11 +79,17 @@ module Recommendation
 
       sede_ids = Company.where(state: state_upcase).pluck(:id)
       service_area_ids = CompanyServiceArea.active
-                                            .where(state_code: state_upcase, coverage_type: 'state')
+                                            .where(state_code: state_upcase, coverage_type: %w[state city])
                                             .pluck(:company_id)
       national_ids = CompanyServiceArea.active.where(coverage_type: 'national').pluck(:company_id)
 
       (sede_ids + service_area_ids + national_ids).uniq
+    end
+
+    def unaccent_enabled?
+      ::Companies::CompanySearchQuery.unaccent_enabled?
+    rescue StandardError
+      false
     end
   end
 end

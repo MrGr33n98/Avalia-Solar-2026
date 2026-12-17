@@ -44,14 +44,14 @@ def expire_local_pages_cache
     return unless has_relevant_changes
 
     %w[energia-solar].each do |vertical|
-      Rails.cache.delete("local_solar_pages/#{vertical}/#{state}/#{city}/sidebar_v1") if state.present? && city.present?
-      Rails.cache.delete("local_solar_pages/#{vertical}/#{state}/all/sidebar_v1") if state.present?
+      Rails.cache.delete("local_solar_pages/#{vertical}/#{state}/#{city}/sidebar_v2") if state.present? && city.present?
+      Rails.cache.delete("local_solar_pages/#{vertical}/#{state}/all/sidebar_v2") if state.present?
 
       if previous_changes[:state] || previous_changes[:city]
         old_state = previous_changes[:state]&.first || state
         old_city = previous_changes[:city]&.first || city
-        Rails.cache.delete("local_solar_pages/#{vertical}/#{old_state}/#{old_city}/sidebar_v1") if old_state.present? && old_city.present?
-        Rails.cache.delete("local_solar_pages/#{vertical}/#{old_state}/all/sidebar_v1") if old_state.present?
+        Rails.cache.delete("local_solar_pages/#{vertical}/#{old_state}/#{old_city}/sidebar_v2") if old_state.present? && old_city.present?
+        Rails.cache.delete("local_solar_pages/#{vertical}/#{old_state}/all/sidebar_v2") if old_state.present?
       end
     end
   rescue StandardError => e
@@ -188,8 +188,8 @@ end
 
 def expire_local_pages_cache_from_category(category)
   begin
-    Rails.cache.delete("local_solar_pages/#{category.seo_url}/#{state}/#{city}/sidebar_v1") if state.present? && city.present?
-    Rails.cache.delete("local_solar_pages/#{category.seo_url}/#{state}/all/sidebar_v1") if state.present?
+    Rails.cache.delete("local_solar_pages/#{category.seo_url}/#{state}/#{city}/sidebar_v2") if state.present? && city.present?
+    Rails.cache.delete("local_solar_pages/#{category.seo_url}/#{state}/all/sidebar_v2") if state.present?
   rescue StandardError => e
     Rails.logger.error("[Company Cache Invalidation] Failed to expire cache for category #{category.seo_url}: #{e.message}")
   end

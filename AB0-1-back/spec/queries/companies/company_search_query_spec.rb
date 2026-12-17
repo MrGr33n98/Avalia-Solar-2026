@@ -170,5 +170,19 @@ RSpec.describe Companies::CompanySearchQuery, type: :query do
 
       expect(result).to contain_exactly(active_company_sp)
     end
+
+    it 'ordena por distância automaticamente quando lat/lng estão presentes e sort é omitido' do
+      result = described_class.call(
+        { lat: -22.9068, lng: -43.1729, radius_km: 500 },
+        Company.where(id: [active_company_sp.id, active_company_rj.id])
+      ).to_a
+
+      expect(result.map(&:id)).to eq([active_company_rj.id, active_company_sp.id])
+    end
+
+    it 'conta registros sem aplicar o teto padrão de limite em count_matching' do
+      stub_const('Companies::CompanySearchQuery::DEFAULT_UNPAGINATED_LIMIT', 1)
+      expect(described_class.count_matching({ status: 'active' })).to eq(2)
+    end
   end
 end

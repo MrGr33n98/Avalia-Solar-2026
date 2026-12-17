@@ -24,7 +24,7 @@ module Geo
         a = Math.sin(delta_phi / 2)**2 +
             Math.cos(phi1) * Math.cos(phi2) * Math.sin(delta_lambda / 2)**2
 
-        2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a))
+        2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt([a, 1.0].min))
       end
 
       # Filtra um scope ActiveRecord de empresas por raio (Haversine puro em Ruby)
@@ -59,14 +59,14 @@ module Geo
       def scope_within_radius(scope, lat:, lng:, radius_km:)
         return scope if [lat, lng, radius_km].any?(&:nil?)
 
-        # Fórmula Haversine em SQL puro (PostgreSQL)
+        # Fórmula Haversine em SQL puro (PostgreSQL) com clamp [-1.0, 1.0] contra underflow IEEE-754
         haversine_sql = <<~SQL.squish
           (6371 * acos(
-            LEAST(1.0, cos(radians(#{lat.to_f}))
+            GREATEST(-1.0, LEAST(1.0, cos(radians(#{lat.to_f}))
             * cos(radians(latitude))
             * cos(radians(longitude) - radians(#{lng.to_f}))
             + sin(radians(#{lat.to_f}))
-            * sin(radians(latitude)))
+            * sin(radians(latitude))))
           ))
         SQL
 

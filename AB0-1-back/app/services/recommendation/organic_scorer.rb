@@ -39,17 +39,18 @@ module Recommendation
       return 10.0 if context.national?
 
       if context.local?
-        if company.state == context.state && company.city.to_s.strip.downcase == context.city.to_s.strip.downcase
+        if same_city_and_state?
           30.0
-        elsif company.company_service_areas.any? { |sa| sa.covers?(city: context.city, state: context.state) }
+        elsif company.company_service_areas.any? { |sa| sa.local_area_covers?(city: context.city, state: context.state) }
           25.0
-        elsif company.state == context.state
+        elsif company.state.to_s.upcase == context.state
           15.0
         else
           10.0
         end
       elsif context.state_only?
-        if company.state == context.state
+        if company.state.to_s.upcase == context.state ||
+           company.company_service_areas.any? { |sa| sa.is_active? && sa.state_coverage? && sa.state_code == context.state }
           25.0
         else
           10.0
@@ -59,12 +60,20 @@ module Recommendation
       end
     end
 
+    def same_city_and_state?
+      company.state.to_s.upcase == context.state &&
+        ActiveSupport::Inflector.transliterate(company.city.to_s.strip).downcase ==
+          ActiveSupport::Inflector.transliterate(context.city.to_s.strip).downcase
+    end
+
     def calculate_category_score
       score = 0.0
       if context.segment.present? && company.segment == context.segment
         score += 15.0
       end
       if context.category_slug.present? && company.categories.any? { |c| c.slug == context.category_slug }
+        score += 10.0
+      elsif context.category_id.present? && company.categories.any? { |c| c.id == context.category_id }
         score += 10.0
       end
       score.clamp(0.0, 25.0)
