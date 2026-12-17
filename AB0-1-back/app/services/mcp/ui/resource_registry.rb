@@ -395,6 +395,8 @@ module Mcp
           %w[
             https://avalia-backups.nyc3.digitaloceanspaces.com
             https://avalia-backups.nyc3.cdn.digitaloceanspaces.com
+            https://www.avaliasolar.com.br
+            https://api.avaliasolar.com.br
           ]
         end
 

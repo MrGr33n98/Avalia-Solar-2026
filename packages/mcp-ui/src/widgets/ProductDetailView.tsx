@@ -24,6 +24,7 @@ import {
   relationshipTypeLabel,
   verificationStatusLabel,
 } from './shared/productHelpers';
+import { BrandIdentityBadge } from './shared/BrandIdentityBadge';
 import { ProductThumb } from './shared/ProductThumb';
 
 type GetProductDetailsPayload = z.infer<typeof GetProductDetailsPayloadSchema>;
@@ -138,11 +139,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
       <div className="as-card as-stack" style={{ gap: '10px' }}>
         <div className="as-row" style={{ alignItems: 'flex-start', gap: '12px' }}>
-          <ProductThumb name={identity.name} imageUrl={identity.image_url} size={64} />
+          <ProductThumb
+            name={identity.name}
+            imageUrl={identity.image_url}
+            visual={identity.visual}
+            productType={identity.product_family.product_type}
+            categories={product.categories}
+            specs={product.specifications}
+            size={64}
+            illustrativeLabelMode="full"
+          />
           <div className="as-stack" style={{ gap: '4px', flex: 1, minWidth: 0 }}>
             <h2 className="as-title-lg as-name">{identity.name}</h2>
             <div className="as-row as-wrap" style={{ gap: '6px' }}>
-              <span className="as-chip">Marca: {identity.brand?.name ?? 'Não informada'}</span>
+              <span className="as-chip">
+                <BrandIdentityBadge brand={identity.brand} size={18} prefix="Marca:" />
+              </span>
               <span className="as-chip">SKU: {identity.sku}</span>
               {identity.product_family.label ? <CategoryChip label={identity.product_family.label} /> : null}
             </div>

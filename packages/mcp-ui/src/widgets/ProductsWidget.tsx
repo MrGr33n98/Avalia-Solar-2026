@@ -26,6 +26,7 @@ import {
 import { ProductCompareView } from './ProductCompareView';
 import { ProductDetailView } from './ProductDetailView';
 import { formatSpecValue, isStaleSnapshot } from './shared/productHelpers';
+import { BrandIdentityBadge } from './shared/BrandIdentityBadge';
 import { ProductThumb } from './shared/ProductThumb';
 
 type SearchProductsPayload = z.infer<typeof SearchProductsPayloadSchema>;
@@ -476,13 +477,19 @@ export const ProductsWidgetView: React.FC<ProductsWidgetViewProps> = ({
                   <ProductThumb
                     name={item.identity.name}
                     imageUrl={item.identity.image_url}
+                    visual={item.identity.visual}
+                    productType={item.identity.product_family.product_type}
+                    categories={item.categories}
+                    specs={item.key_specifications}
                     size={56}
+                    illustrativeLabelMode="compact"
                   />
                   <div className="as-stack" style={{ gap: '2px', flex: 1, minWidth: 0 }}>
                     <h2 className="as-title-md as-name">{item.identity.name}</h2>
-                    <span className="as-meta as-break">
-                      {item.identity.brand?.name ?? 'Marca não informada'} · SKU {item.identity.sku}
-                    </span>
+                    <div className="as-row as-wrap" style={{ gap: '6px', alignItems: 'center' }}>
+                      <BrandIdentityBadge brand={item.identity.brand} size={18} />
+                      <span className="as-meta as-break">· SKU {item.identity.sku}</span>
+                    </div>
                     {item.identity.product_family.label ? (
                       <CategoryChip label={item.identity.product_family.label} />
                     ) : null}

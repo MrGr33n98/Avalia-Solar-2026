@@ -40,7 +40,7 @@ module Mcp
           identity: identity(product),
           short_description: clean_text(product.short_description, 320),
           description: clean_text(product.description, 1600),
-          image_urls: Array(product.image_urls).filter_map { |url| MediaUrl.allowed(url) }.first(6),
+          image_urls: Array(product.image_urls).filter_map { |url| MediaUrl.official_allowed(url) }.first(6),
           categories: active_categories(product),
           specifications: serialize_specs(product),
           declared_suppliers: declared_suppliers(product),
@@ -51,13 +51,15 @@ module Mcp
 
       def identity(product)
         family_key = product.product_specifications.filter_map { |s| s.spec_template&.product_type }.first
+        resolved_visual = ProductVisualResolver.resolve(product, family_key: family_key)
         {
           id: product.id,
           name: clean_text(product.name, 160) || "Produto #{product.id}",
           sku: product.sku.to_s.first(100),
           slug: Seo::ProductPath.slug(product.id, product.name),
           detail_url: detail_url(product),
-          image_url: MediaUrl.allowed(product.image_url),
+          image_url: resolved_visual[:image_url],
+          visual: resolved_visual[:visual],
           product_family: {
             product_type: family_key,
             label: family_key ? (FAMILY_LABELS[family_key] || family_key) : nil

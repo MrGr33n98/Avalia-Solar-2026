@@ -39,7 +39,8 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
       'https://www.avaliasolar.com.br',
       'https://avalia-solar-assets.nyc3.cdn.digitaloceanspaces.com',
       'https://avalia-backups.nyc3.digitaloceanspaces.com',
-      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com'
+      'https://avalia-backups.nyc3.cdn.digitaloceanspaces.com',
+      'https://api.avaliasolar.com.br'
     ])
     expect(search.dig('_meta', 'openai/ui', 'availableDisplayModes')).to eq(%w[inline fullscreen])
   end

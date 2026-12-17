@@ -9,6 +9,25 @@ import {
 const WIDTHS = [280, 320, 360, 390, 480, 720, 960, 1120];
 const THEMES = ['light', 'dark'] as const;
 
+// SVG válido e leve para validar carregamento real de ativos remotos sem depender da rede externa
+const MOCK_IMAGE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="#155EEF"/></svg>';
+
+async function installAssetRoutes(page: import('@playwright/test').Page) {
+  await page.route('https://www.avaliasolar.com.br/product-templates/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: MOCK_IMAGE_SVG })
+  );
+  await page.route('https://api.avaliasolar.com.br/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: MOCK_IMAGE_SVG })
+  );
+  await page.route('https://avalia-backups.nyc3.digitaloceanspaces.com/**', (route) => {
+    if (route.request().url().includes('404-')) {
+      return route.fulfill({ status: 404, body: 'Not found' });
+    }
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: MOCK_IMAGE_SVG });
+  });
+}
+
 const PRODUCT_SURFACES = [
   {
     file: 'products.v1.html',
@@ -30,6 +49,7 @@ const PRODUCT_SURFACES = [
 for (const surface of PRODUCT_SURFACES) {
   for (const theme of THEMES) {
     test(`${surface.file} (${theme}) passa WCAG AA (axe) e sem overflow horizontal`, async ({ page }) => {
+      await installAssetRoutes(page);
       await page.addInitScript(
         ({ payload, mode }) => {
           window.__AVALIA_MCP_HARNESS__ = {
@@ -63,9 +83,88 @@ for (const surface of PRODUCT_SURFACES) {
   }
 }
 
+test('renderiza imagens ilustrativas, logo de marca, foto oficial e fallback HTTP 404 sem overflow', async ({
+  page,
+}) => {
+  await installAssetRoutes(page);
+  const mixedPayload = {
+    ...FIXTURE_PRODUCTS_SEARCH,
+    data: {
+      ...FIXTURE_PRODUCTS_SEARCH.data,
+      total_count: 2,
+      products: [
+        {
+          ...FIXTURE_PRODUCTS_SEARCH.data.products[0],
+          identity: {
+            ...FIXTURE_PRODUCTS_SEARCH.data.products[0].identity,
+            image_url: 'https://avalia-backups.nyc3.digitaloceanspaces.com/404-panel.png',
+            visual: null,
+            brand: {
+              ...FIXTURE_PRODUCTS_SEARCH.data.products[0].identity.brand!,
+              logo_url: 'https://api.avaliasolar.com.br/rails/active_storage/blobs/proxy/logo.png',
+            },
+          },
+        },
+        {
+          ...FIXTURE_PRODUCTS_SEARCH.data.products[1],
+          identity: {
+            ...FIXTURE_PRODUCTS_SEARCH.data.products[1].identity,
+            id: 7799,
+            name: 'Inversor ZK Official',
+            sku: 'ZK-OFICIAL',
+            image_url: 'https://avalia-backups.nyc3.digitaloceanspaces.com/zk-fd600.png',
+            visual: {
+              kind: 'official' as const,
+              src: 'https://avalia-backups.nyc3.digitaloceanspaces.com/zk-fd600.png',
+              is_illustrative: false,
+              label: 'Imagem oficial do catálogo',
+              template_key: null,
+              alt: 'Inversor ZK Official',
+              reason: 'official_sku_media',
+              image_status: 'official' as const,
+            },
+            product_family: { product_type: 'solar.inversor', label: 'Inversores Solares' },
+          },
+        },
+      ],
+    },
+  };
+
+  await page.addInitScript((payload) => {
+    window.__AVALIA_MCP_HARNESS__ = {
+      toolOutput: payload,
+      theme: 'dark',
+      displayMode: 'inline',
+    };
+  }, mixedPayload);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/products.v1.html');
+  await expect(page.getByText(/Inversor ZK Official/i)).toBeVisible();
+
+  await expect(page.locator('.as-product-thumb-wrap[data-visual-kind="illustrative"] img')).toHaveAttribute(
+    'src',
+    'https://www.avaliasolar.com.br/product-templates/solar-panel/bifacial.webp'
+  );
+  await expect(page.locator('.as-product-thumb-wrap[data-visual-kind="official"] img')).toHaveAttribute(
+    'src',
+    'https://avalia-backups.nyc3.digitaloceanspaces.com/zk-fd600.png'
+  );
+  await expect(page.locator('.as-brand-logo-box img').first()).toHaveAttribute(
+    'src',
+    'https://api.avaliasolar.com.br/rails/active_storage/blobs/proxy/logo.png'
+  );
+
+  const loadedImgs = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('img')).every((img) => img.complete && img.naturalWidth > 0)
+  );
+  expect(loadedImgs).toBe(true);
+});
+
 test('fluxo interativo products.v1.html -> ficha técnica e comparador funciona e respeita reduced-motion', async ({
   page,
 }) => {
+  await installAssetRoutes(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 768, height: 900 });
 

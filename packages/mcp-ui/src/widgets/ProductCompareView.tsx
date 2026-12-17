@@ -23,6 +23,7 @@ import {
   nonComparableReasonLabel,
   verificationStatusLabel,
 } from './shared/productHelpers';
+import { BrandIdentityBadge } from './shared/BrandIdentityBadge';
 import { ProductThumb } from './shared/ProductThumb';
 
 type CompareProductsPayload = z.infer<typeof CompareProductsPayloadSchema>;
@@ -230,8 +231,15 @@ export const ProductCompareView: React.FC<ProductCompareViewProps> = ({
                     return (
                       <th key={prod.id} scope="col">
                         <div className="as-stack" style={{ gap: '4px' }}>
-                          <div className="as-row" style={{ gap: '6px' }}>
-                            <ProductThumb name={prod.name} imageUrl={prod.image_url} size={32} />
+                          <div className="as-row" style={{ gap: '8px', alignItems: 'flex-start' }}>
+                            <ProductThumb
+                              name={prod.name}
+                              imageUrl={prod.image_url}
+                              visual={prod.visual}
+                              productType={prod.product_family.product_type}
+                              size={32}
+                              illustrativeLabelMode="compact"
+                            />
                             <div className="as-stack" style={{ gap: '2px', minWidth: 0 }}>
                               {onSelectProduct ? (
                                 <button
@@ -247,7 +255,10 @@ export const ProductCompareView: React.FC<ProductCompareViewProps> = ({
                                   {prod.name}
                                 </span>
                               )}
-                              <span className="as-meta">{prod.brand?.name ?? 'Marca não informada'} · SKU {prod.sku}</span>
+                              <div className="as-row as-wrap" style={{ gap: '4px', alignItems: 'center' }}>
+                                <BrandIdentityBadge brand={prod.brand} size={18} />
+                                <span className="as-meta">· SKU {prod.sku}</span>
+                              </div>
                             </div>
                           </div>
                           {cov ? (
