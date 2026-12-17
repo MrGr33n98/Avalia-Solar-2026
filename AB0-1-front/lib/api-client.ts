@@ -1200,7 +1200,7 @@ export const productsApiSafe = {
       if (response && Array.isArray(response.data)) {
         return response.data;
       }
-      if (response && Array.isArray(response.products)) {
+      if (response && !Array.isArray(response) && Array.isArray(response.products)) {
         return response.products;
       }
       return [];
@@ -1208,6 +1208,60 @@ export const productsApiSafe = {
       console.error(`Error fetching products for company ${companyId}:`, error);
       return [];
     }
+  },
+  getByCompanyPaginated: async (
+    companyId: number,
+    options?: { page?: number; perPage?: number; signal?: AbortSignal }
+  ): Promise<{
+    data: Product[];
+    meta: { total: number; page: number; per_page: number; total_pages: number };
+  }> => {
+    const page = options?.page && options.page > 0 ? options.page : 1;
+    const perPage = options?.perPage && options.perPage > 0 ? options.perPage : 12;
+    const url = `products${buildQueryParams({ company_id: companyId, page, per_page: perPage })}`;
+    const response = await fetchApiSafe<{
+      data?: Product[];
+      products?: Product[];
+      meta?: { total?: number; page?: number; per_page?: number; total_pages?: number };
+    } | Product[]>(url, { signal: options?.signal });
+    if (response && !Array.isArray(response) && Array.isArray(response.data)) {
+      const total = Number(response.meta?.total ?? response.data.length);
+      const totalPages = Number(
+        response.meta?.total_pages ?? Math.max(1, Math.ceil(total / perPage))
+      );
+      return {
+        data: response.data,
+        meta: {
+          total: Number.isFinite(total) ? total : response.data.length,
+          page: Number(response.meta?.page ?? page) || page,
+          per_page: Number(response.meta?.per_page ?? perPage) || perPage,
+          total_pages: Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 1,
+        },
+      };
+    }
+    if (response && !Array.isArray(response) && Array.isArray(response.products)) {
+      return {
+        data: response.products,
+        meta: {
+          total: response.products.length,
+          page: 1,
+          per_page: perPage,
+          total_pages: 1,
+        },
+      };
+    }
+    if (Array.isArray(response)) {
+      return {
+        data: response,
+        meta: {
+          total: response.length,
+          page: 1,
+          per_page: perPage,
+          total_pages: 1,
+        },
+      };
+    }
+    throw new Error(`Invalid products payload for company ${companyId}`);
   },
   getFilters: async (query?: string, signal?: AbortSignal): Promise<any> => {
     try {

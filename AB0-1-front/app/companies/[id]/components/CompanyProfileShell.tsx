@@ -43,6 +43,12 @@ interface CompanyProfileShellProps {
   products: Product[];
   reviews: Review[];
   productsLoading: boolean;
+  productsError?: boolean;
+  onRetryProducts?: () => void;
+  productsPage?: number;
+  productsTotalPages?: number;
+  productsTotal?: number;
+  onProductsPageChange?: (page: number) => void;
   reviewsLoading: boolean;
   bannerUrl: string | null;
   bannerError: boolean;
@@ -64,6 +70,12 @@ export default function CompanyProfileShell({
   products,
   reviews,
   productsLoading,
+  productsError = false,
+  onRetryProducts,
+  productsPage = 1,
+  productsTotalPages = 1,
+  productsTotal = products.length,
+  onProductsPageChange,
   reviewsLoading,
   bannerUrl,
   bannerError,
@@ -171,7 +183,18 @@ export default function CompanyProfileShell({
 
               {/* ABA 2: PRODUTOS E SERVIÇOS (Placeholder com visualização do legado) */}
               <TabsContent value="products" className="mt-0 focus-visible:outline-none">
-                {activeTab === 'products' && <CompanyProducts products={products} loading={productsLoading} />}
+                {activeTab === 'products' && (
+                  <CompanyProducts
+                    products={products}
+                    loading={productsLoading}
+                    error={productsError}
+                    onRetry={onRetryProducts}
+                    page={productsPage}
+                    totalPages={productsTotalPages}
+                    total={productsTotal}
+                    onPageChange={onProductsPageChange}
+                  />
+                )}
               </TabsContent>
 
               {/* ABA 3: AVALIAÇÕES (Placeholder com mural de reviews legadas) */}
