@@ -154,6 +154,42 @@ module Mcp
           description: 'Analisador de orçamento solar com detecção de marcas no catálogo e checklist de compatibilidade.',
           flag: 'MCP_UI_QUOTE_ANALYZER_ENABLED',
           display_modes: %w[fullscreen inline]
+        }.freeze,
+        'search_products' => {
+          key: 'products',
+          file: 'products.v1.html',
+          uri: 'ui://avalia-solar/products/v1.html',
+          name: 'Avalia Solar Products',
+          description: 'Catálogo interativo de produtos solares e EV com filtros técnicos, especificações declaradas e seleção para comparação.',
+          flag: 'MCP_UI_PRODUCTS_ENABLED',
+          display_modes: %w[inline fullscreen]
+        }.freeze,
+        'get_product_facets' => {
+          key: 'products',
+          file: 'products.v1.html',
+          uri: 'ui://avalia-solar/products/v1.html',
+          name: 'Avalia Solar Products',
+          description: 'Explorador interativo de famílias técnicas, categorias, marcas e facetas do catálogo de produtos.',
+          flag: 'MCP_UI_PRODUCTS_ENABLED',
+          display_modes: %w[inline fullscreen]
+        }.freeze,
+        'get_product_details' => {
+          key: 'product',
+          file: 'product.v1.html',
+          uri: 'ui://avalia-solar/product/v1.html',
+          name: 'Avalia Solar Product Passport',
+          description: 'Ficha técnica detalhada do produto com separação entre marca, fabricante, vínculos declarados e oferta comercial.',
+          flag: 'MCP_UI_PRODUCT_DETAILS_ENABLED',
+          display_modes: %w[inline fullscreen]
+        }.freeze,
+        'compare_products' => {
+          key: 'product-compare',
+          file: 'product-compare.v1.html',
+          uri: 'ui://avalia-solar/product-compare/v1.html',
+          name: 'Avalia Solar Product Compare',
+          description: 'Comparador técnico de 2 a 4 produtos separando evidências verificadas de valores declarados sem ranking automático.',
+          flag: 'MCP_UI_PRODUCT_COMPARE_ENABLED',
+          display_modes: %w[fullscreen inline]
         }.freeze
       }.freeze
 
@@ -175,6 +211,9 @@ module Mcp
         MCP_UI_ENTERPRISE_REVIEW_ENABLED
         MCP_UI_COMMERCE_MATCH_ENABLED
         MCP_UI_QUOTE_ANALYZER_ENABLED
+        MCP_UI_PRODUCTS_ENABLED
+        MCP_UI_PRODUCT_DETAILS_ENABLED
+        MCP_UI_PRODUCT_COMPARE_ENABLED
       ].freeze
 
       class << self
@@ -219,7 +258,7 @@ module Mcp
               'mimeType' => MIME_TYPE,
               '_meta' => resource_meta(entry)
             }
-          end
+          end.uniq { |resource| resource['uri'] }
         end
 
         # Public transport must never discover tenant-scoped resource bundles, even
