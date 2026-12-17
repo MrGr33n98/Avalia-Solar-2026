@@ -1,4 +1,12 @@
-export type TelemetrySurface = 'search' | 'profile' | 'reputation' | 'compare' | 'categories';
+export type TelemetrySurface =
+  | 'search'
+  | 'profile'
+  | 'reputation'
+  | 'compare'
+  | 'categories'
+  | 'products'
+  | 'product'
+  | 'product-compare';
 
 export type TelemetryAction =
   | 'widget_rendered'

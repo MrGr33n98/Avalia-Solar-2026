@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { policy, budgetFor, checkBudget } from './bundle-budget.mjs';
 
-test('16 public surfaces have explicit tiered limits', () => {
-  assert.equal(Object.keys(policy.surfaces).length, 16);
+test('19 public surfaces have explicit tiered limits', () => {
+  assert.equal(Object.keys(policy.surfaces).length, 19);
   assert.equal(budgetFor('categories'), 150 * 1024);
+  assert.equal(budgetFor('products'), 150 * 1024);
+  assert.equal(budgetFor('product'), 150 * 1024);
+  assert.equal(budgetFor('product-compare'), 150 * 1024);
   assert.equal(budgetFor('compare'), 180 * 1024);
   assert.equal(budgetFor('market-radar'), 200 * 1024);
   assert.equal(budgetFor('storefront'), 256 * 1024);

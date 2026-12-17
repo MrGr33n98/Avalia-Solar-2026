@@ -209,3 +209,105 @@
   line-height: 16px;
   color: var(--as-text-subtle);
 }
+
+/* W2–W4 Produtos MCP — estilos compartilhados sem inflar tokens.css */
+.as-product-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@container widget (min-width: 460px) {
+  .as-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container widget (min-width: 760px) {
+  .as-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.as-product-thumb {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: var(--as-radius-sm);
+  border: 1px solid var(--as-border-subtle);
+  background: #ffffff;
+  color: #1e40af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.as-product-thumb[data-fallback='true'] {
+  background: #e8efff;
+  color: #1e40af;
+}
+
+[data-theme="dark"] .as-product-thumb[data-fallback='true'] {
+  background: #233657;
+  color: #bfdbfe;
+}
+
+.as-product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.as-badge-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--as-brand-solar-soft);
+  color: #92400e;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .as-badge-warn {
+  color: #fde68a;
+}
+
+.as-banner-warn {
+  padding: 8px 10px;
+  border-radius: var(--as-radius-sm);
+  border: 1px solid var(--as-brand-solar);
+  background: var(--as-brand-solar-soft);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--as-text);
+}
+
+.as-banner-info {
+  padding: 8px 10px;
+  border-radius: var(--as-radius-sm);
+  border: 1px solid var(--as-border);
+  background: var(--as-bg-subtle);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--as-text-muted);
+}
+
+.as-spec-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@container widget (min-width: 520px) {
+  .as-spec-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
