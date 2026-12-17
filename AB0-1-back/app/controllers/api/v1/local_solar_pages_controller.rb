@@ -80,7 +80,10 @@ module Api
           :badges,
           :company_buttons,
           :plan,
-          :company_financing_profile
+          :company_financing_profile,
+          billing_company_subscriptions: :plan,
+          logo_attachment: :blob,
+          banner_attachment: :blob
         )
 
         ::CategoryDiscovery::LocalSolarScope.for_location(

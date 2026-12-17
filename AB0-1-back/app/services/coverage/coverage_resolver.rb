@@ -119,7 +119,9 @@ module Coverage
       return [] unless company.respond_to?(:company_service_areas)
 
       areas = company.company_service_areas
-      if areas.respond_to?(:where)
+      if areas.respond_to?(:loaded?) && areas.loaded?
+        areas.select { |a| a.respond_to?(:is_active) ? a.is_active : true }
+      elsif areas.respond_to?(:where)
         areas.where(is_active: true)
       else
         Array(areas).select { |a| a.respond_to?(:is_active) ? a.is_active : true }

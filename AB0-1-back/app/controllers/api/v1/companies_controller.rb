@@ -23,6 +23,11 @@ module Api
       def index
         Rails.logger.info('Starting companies#index')
 
+        mine_requested = ActiveModel::Type::Boolean.new.cast(params[:mine])
+        if mine_requested && authenticate_api_user == false
+          return
+        end
+
         # Generate cache key based on filters
         cache_key = generate_cache_key(params)
 
@@ -33,14 +38,18 @@ module Api
           user_id: current_user&.id
         )
 
-
         # Use Rails.cache with versioned keys
         result = Rails.cache.fetch(cache_key, expires_in: cache_ttl_for_params(params)) do
           fetch_companies_data
         end
 
-        expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
-        render json: result if stale?(etag: cache_key, public: true)
+        if mine_requested
+          response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+          render json: result
+        else
+          expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+          render json: result if stale?(etag: cache_key, public: true)
+        end
       rescue StandardError => e
         Rails.logger.error("Error in companies#index: #{e.message}")
         render json: { error: 'Internal server error' }, status: :internal_server_error
@@ -75,12 +84,18 @@ module Api
 
       # GET /api/v1/companies/count
       def count
-        cache_key = "companies:count:v1:#{Digest::MD5.hexdigest(params.permit!.to_h.sort.to_h.to_json)}"
+        count_params = sanitized_index_query_params.except(:page, :per_page, :limit, :offset, :fields)
+        cache_payload = count_params.sort.to_h.to_json
+        cache_key = "companies:count:v2:#{::Company.companies_list_cache_version}:#{Digest::MD5.hexdigest(cache_payload)}"
         count_val = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
-          ::Companies::CompanySearchQuery.call(params.except(:page, :per_page, :limit, :offset, :fields)).count
+          ::Companies::CompanySearchQuery.count_matching(count_params)
         end
 
-        expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+        if admin_requester?
+          response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+        else
+          expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+        end
         render json: { count: count_val }
       rescue StandardError => e
         Rails.logger.error("Error in companies#count: #{e.message}")
@@ -718,8 +733,6 @@ module Api
           @companies = ::Companies::CompanySearchQuery.call(sanitized_index_query_params)
 
           if ActiveModel::Type::Boolean.new.cast(params[:mine])
-            return if authenticate_api_user == false
-
             @companies = @companies.joins(:company_members).where(company_members: { user_id: current_user.id })
           end
 
@@ -727,7 +740,9 @@ module Api
           if params[:page].present?
             paginated = paginate(@companies)
             set_pagination_headers(paginated)
-            expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            unless ActiveModel::Type::Boolean.new.cast(params[:mine])
+              expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            end
 
             companies_json = paginated.map do |company|
               company_json_attributes(company)
@@ -738,7 +753,9 @@ module Api
               meta: { pagination: pagination_metadata(paginated) }
             }
           else
-            expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            unless ActiveModel::Type::Boolean.new.cast(params[:mine])
+              expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            end
             @companies.map do |company|
               company_json_attributes(company)
             end
@@ -780,7 +797,7 @@ module Api
           page: params[:page],
           per_page: params[:page].present? ? per_page_param(params) : nil,
           fields: effective_index_fields(params),
-          mine: params[:mine],
+          mine: ActiveModel::Type::Boolean.new.cast(params[:mine]) ? "user:#{current_user&.id}" : nil,
           latitude: normalized_cache_float(lat),
           longitude: normalized_cache_float(lng),
           radius_km: normalized_cache_float(params[:radius_km])

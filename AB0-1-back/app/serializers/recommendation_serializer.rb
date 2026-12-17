@@ -84,7 +84,7 @@ class RecommendationSerializer
       sponsored: res.sponsored?,
       recommendation_reason: res.recommendation_reason,
       coverage: {
-        type: company.company_service_areas.first&.coverage_type || 'local',
+        type: company.company_service_areas.select(&:is_active?).first&.coverage_type || 'local',
         label: res.recommendation_reason[:label]
       },
       rating: {

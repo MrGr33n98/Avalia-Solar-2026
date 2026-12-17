@@ -22,8 +22,7 @@ module Recommendation
       # busca concorrentes da mesma categoria/segmento a nível nacional ou estadual
       if eligible_companies.size < limit && (context.local? || context.state_only?)
         already_ids = eligible_companies.map(&:id)
-        already_ids << context.exclude_company_id if context.exclude_company_id.present?
-        expanded_companies = fetch_expanded_population(already_ids.compact.uniq)
+        expanded_companies = fetch_expanded_population(already_ids, excluded_id: context.exclude_company_id)
         eligible_companies.concat(expanded_companies)
       end
 
@@ -35,7 +34,7 @@ module Recommendation
       scored_items = eligible_companies.map do |company|
         score_data = OrganicScorer.call(company: company, context: context)
         { company: company, score_data: score_data }
-      end.sort_by { |item| -item[:score_data][:total] }
+      end.sort_by { |item| [-item[:score_data][:total], -item[:company].rating_avg.to_f, item[:company].id] }
 
       # 3. Fetch placements
       placements = PlacementResolver.call(context: context, eligible_company_ids: eligible_ids)
@@ -104,15 +103,17 @@ module Recommendation
 
     attr_reader :context, :limit
 
-    def fetch_expanded_population(already_included_ids)
+    def fetch_expanded_population(already_included_ids, excluded_id: nil)
       needed = limit - already_included_ids.size
       return [] if needed <= 0
+
+      excluded_ids = (already_included_ids + [excluded_id]).compact.uniq
 
       # Busca concorrentes ativos na mesma categoria/segmento, excluindo empresas já mapeadas
       scope = Company.active
                      .where(moderation_status: 'approved')
-                     .where.not(id: already_included_ids)
-                     .includes(:categories, :company_service_areas, logo_attachment: :blob)
+                     .where.not(id: excluded_ids)
+                     .includes(:categories, :company_service_areas, :plan, billing_company_subscriptions: :plan, logo_attachment: :blob)
 
       scope = scope.where(segment: context.segment) if context.segment.present?
 

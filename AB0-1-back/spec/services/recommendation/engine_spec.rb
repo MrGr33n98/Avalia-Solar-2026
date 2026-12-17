@@ -65,5 +65,17 @@ RSpec.describe Recommendation::Engine do
       expect(results.first.recommendation_reason[:code]).to eq('SPONSORED_PLACEMENT')
       expect(results.first.primary_cta[:type]).to eq('view_profile')
     end
+
+    it 'labels and scores national out-of-state companies as NATIONAL_COVERAGE rather than LOCAL_COVERAGE' do
+      CompanyServiceArea.create!(company: company2, coverage_type: 'national', is_active: true)
+      context = Recommendation::Context.new(city: 'Palhoça', state: 'SC')
+
+      results = described_class.call(context: context, limit: 10)
+      sp_national = results.find { |r| r.company == company2 }
+
+      expect(sp_national).to be_present
+      expect(sp_national.recommendation_reason[:code]).to eq('NATIONAL_COVERAGE')
+      expect(sp_national.score_breakdown[:geography]).to eq(10.0)
+    end
   end
 end

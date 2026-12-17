@@ -32,6 +32,14 @@ export const ActiveFiltersSummary: React.FC<ActiveFiltersSummaryProps> = ({
     activeChips.push({ key: 'search', value: filters.search, label: `Busca: "${filters.search}"` });
   }
 
+  if (filters.lat !== null && filters.lng !== null) {
+    activeChips.push({
+      key: 'lat',
+      value: filters.lat,
+      label: filters.radius_km ? `Perto de mim (${filters.radius_km} km)` : 'Perto de mim',
+    });
+  }
+
   filters.state.forEach((s) => activeChips.push({ key: 'state', value: s, label: s }));
   filters.city.forEach((c) => activeChips.push({ key: 'city', value: c, label: c }));
   filters.category_ids.forEach((id) =>

@@ -4,7 +4,7 @@ const BLOCKED_KEYS = new Set([
   'address', 'address_full', 'author_name', 'cellphone', 'client_name', 'cnpj',
   'company_name', 'contact_email', 'contact_name', 'content', 'cpf', 'description',
   'email', 'email_address', 'emailaddress', 'faq_question', 'first_name', 'full_address',
-  'full_name', 'item_name', 'last_name', 'message', 'name', 'page_name', 'page_title',
+  'full_name', 'item_name', 'last_name', 'lat', 'latitude', 'lng', 'longitude', 'message', 'name', 'page_name', 'page_title',
   'password', 'phone', 'phone_number', 'phonenumber', 'previous_term', 'product_name',
   'query', 'reviewer_name', 'search_term', 'secret', 'summary', 'tab_label', 'token',
   'whatsapp', 'zipcode',
