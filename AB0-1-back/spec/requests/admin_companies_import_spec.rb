@@ -112,6 +112,32 @@ RSpec.describe 'Admin Companies CSV import', type: :request do
     expect(imported.intent_tier).to eq('free')
   end
 
+  it 'normaliza sinônimos de segmento em PT-BR e força pending quando segmento é desconhecido (G12)' do
+    csv = <<~CSV
+      Name,Description,Website,Phone,Cnpj,Email,State,City,Segment,Status
+      Integradora Alfa,Integradora solar,https://alfa.example,11999998888,11.111.111/0001-11,alfa@example.com,SP,São Paulo,integradora,active
+      Empresa Desconhecida,Descrição,https://desc.example,11999997777,22.222.222/0001-22,desc@example.com,SP,São Paulo,segmento_inexistente,active
+    CSV
+
+    file = Tempfile.new(['companies_segment', '.csv'])
+    file.write(csv)
+    file.rewind
+
+    upload = Rack::Test::UploadedFile.new(file.path, 'text/csv')
+    post '/admin/companies/import_csv', params: { csv_file: upload }
+
+    file.close
+    file.unlink
+
+    expect(response).to have_http_status(:found)
+    integrator = Company.find_by(cnpj: '11111111000111')
+    unknown = Company.find_by(cnpj: '22222222000122')
+
+    expect(integrator.segment).to eq('integrator')
+    expect(integrator.status).to eq('active')
+    expect(unknown.status).to eq('pending')
+  end
+
   it 'redireciona com alerta e nao estoura erro 500 em caso de CSV com aspas quebradas' do
     broken_csv = "Name,Description\n\"Solplanet Quebrado,Sem fechar aspas"
 

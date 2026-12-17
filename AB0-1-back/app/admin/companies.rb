@@ -1822,9 +1822,22 @@ ActiveAdmin.register Company do
           end
           status = 'pending' if force_pending
 
-          # Parsing de segmento seguro
-          segment_raw = (row['segment'] || row['segmento']).to_s.strip.downcase
-          segment = Company::SEGMENTS.find { |s| segment_raw.include?(s) } || 'supplier'
+          # Parsing de segmento seguro com sinônimos PT-BR e fila pending quando desconhecido (G12)
+          segment_raw = ActiveSupport::Inflector.transliterate((row['segment'] || row['segmento']).to_s.strip.downcase)
+          segment_aliases = {
+            'integrador' => 'integrator', 'integradora' => 'integrator',
+            'instalador' => 'installer', 'instaladora' => 'installer',
+            'distribuidor' => 'distributor', 'distribuidora' => 'distributor',
+            'financeira' => 'finance', 'financiamento' => 'finance',
+            'mobilidade' => 'mobility', 'fornecedor' => 'supplier', 'fabricante' => 'supplier'
+          }
+          matched_segment = Company::SEGMENTS.find { |s| segment_raw.include?(s) } ||
+                            segment_aliases.find { |alias_key, _| segment_raw.include?(alias_key) }&.last
+          if segment_raw.present? && matched_segment.nil?
+            status = 'pending'
+            errors << "linha #{line_number}: segmento '#{segment_raw}' não reconhecido; mantida em pending"
+          end
+          segment = matched_segment || (company.persisted? ? company.segment.presence : nil) || 'supplier'
 
           # Normalizador flexível de tags contra as constantes válidas do modelo
           normalize_tag = lambda do |raw_items, valid_constants|
