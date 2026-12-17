@@ -15,8 +15,6 @@ import {
   ChevronDown,
   AlertCircle,
 } from 'lucide-react';
-import Link from 'next/link';
-import Image from 'next/image';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import CompanyCard from '@/components/CompanyCard';
@@ -56,7 +54,8 @@ const MobileCompanyFiltersSheet = dynamic(
 );
 import { useCompanyGeolocation } from '@/hooks/useCompanyGeolocation';
 import { CompanyCategoryQuickPicker } from '@/components/companies/filters/CompanyCategoryPicker';
-import { useCategoriesTree } from '@/hooks/useCategoriesTree';
+import { useCategoriesTree, type CategoryTreeNode } from '@/hooks/useCategoriesTree';
+import { CompanyDiscoveryShortcuts } from '@/components/companies/filters/CompanyDiscoveryShortcuts';
 import {
   buildCompaniesCategoriesPath,
   buildCategoryDescriptorMap,
@@ -83,6 +82,7 @@ interface CompaniesPageClientProps {
 
 type CompaniesContentProps = CompaniesPageClientProps;
 const EMPTY_CATEGORY_IDS: number[] = [];
+const EMPTY_SHORTCUT_CATEGORIES: CategoryTreeNode[] = [];
 const VIEW_MODE_STORAGE_KEY = 'avalia.company_view_mode.v1';
 // Build-time, default off: enable only in a verified staging build before rollout.
 const DISCOVERY_GRID_V3 = process.env.NEXT_PUBLIC_COMPANY_DISCOVERY_GRID_V3 === 'true';
@@ -114,7 +114,7 @@ export function CompaniesContent({
     [activeForcedCategoryIds, pathname]
   );
   const pathSlugById = useMemo(() => extractCategorySlugByIdFromPath(pathname), [pathname]);
-  const { categories: treeCategories } = useCategoriesTree();
+  const { categories: treeCategories, dataSource: categoryDataSource } = useCategoriesTree();
   const categoriesById = useMemo(
     () => buildCategoryDescriptorMap(treeCategories),
     [treeCategories]
@@ -825,33 +825,7 @@ export function CompaniesContent({
       ? `Empresas de ${categoryNames.join(' e ')}`
       : 'Empresas de Energia Solar';
 
-  const quickActions = [
-    {
-      label: 'Instalar',
-      href: '/companies',
-      imageSrc: '/icones/icone_instalar_avalia_solar_40x40.png',
-    },
-    {
-      label: 'Produtos',
-      href: '/products',
-      imageSrc: '/icones/icone_produtos_avalia_solar_40x40.png',
-    },
-    {
-      label: 'Categorias',
-      href: '/categories',
-      imageSrc: '/icones/avalia-solar-categorias.webp',
-    },
-    {
-      label: 'Avaliar',
-      href: '/reviews/my',
-      imageSrc: '/icones/icone_avaliacoes_avalia_solar.png',
-    },
-    {
-      label: 'Destaques',
-      href: '/companies?featured=true',
-      imageSrc: '/icones/icone_destaques_avalia_solar.png',
-    },
-  ];
+
 
   if (error) {
     return (
@@ -1099,46 +1073,18 @@ export function CompaniesContent({
                   onClose={() => setIsCategoryPickerOpen(false)} />
               )}
 
-              {/* Desktop quick filters */}
-              <section
-                className="hidden md:flex w-full snap-x snap-mandatory gap-3 overflow-x-auto pb-3 md:flex-wrap md:overflow-x-visible md:pb-0 [&::-webkit-scrollbar]:hidden"
-                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-              >
-                {quickActions.map((action) => {
-                  const isDestaques = action.label === 'Destaques';
-                  return (
-                    <Link
-                      key={action.label}
-                      href={action.href}
-                      className={cn(
-                        'flex flex-row items-center justify-center rounded-xl px-4 py-2 w-auto shrink-0 snap-start border shadow-sm transition-all group gap-2',
-                        isDestaques
-                          ? 'bg-slate-900 border-slate-900 hover:bg-slate-800'
-                          : 'bg-white border-slate-200 hover:border-blue-400 hover:bg-slate-50'
-                      )}
-                    >
-                      <div className="relative w-5 h-5 transition-transform duration-300 group-hover:scale-105">
-                        <Image
-                          src={action.imageSrc}
-                          alt={action.label}
-                          fill
-                          sizes="20px"
-                          className="object-contain"
-                          unoptimized
-                        />
-                      </div>
-                      <span
-                        className={cn(
-                          'text-[13px] font-semibold transition-colors',
-                          isDestaques ? 'text-white' : 'text-slate-700 group-hover:text-blue-700'
-                        )}
-                      >
-                        {action.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </section>
+              {/* Shared discovery shortcuts: desktop, mobile web and installed PWA. */}
+              <CompanyDiscoveryShortcuts
+                categories={categoryDataSource === 'static' || categoryDataSource === 'error' ? EMPTY_SHORTCUT_CATEGORIES : treeCategories}
+                selectedIds={filters.category_ids}
+                pending={isPending}
+                pickerOpen={isCategoryPickerOpen}
+                onChange={category_ids => handleApplyFilters({ ...filters, category_ids, page: 1 })}
+                onOpenAll={() => {
+                  categoryPickerTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  setIsCategoryPickerOpen(true);
+                }}
+              />
 
               <div
                 className={cn(
