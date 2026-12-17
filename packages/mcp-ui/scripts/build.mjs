@@ -69,6 +69,13 @@ const SURFACES = [
     entry: 'entries/public-quote-analyzer.html',
     uri: 'ui://avalia-solar/public-quote-analyzer/v2.html',
   },
+  { id: 'products', entry: 'entries/products.html', uri: 'ui://avalia-solar/products/v1.html' },
+  { id: 'product', entry: 'entries/product.html', uri: 'ui://avalia-solar/product/v1.html' },
+  {
+    id: 'product-compare',
+    entry: 'entries/product-compare.html',
+    uri: 'ui://avalia-solar/product-compare/v1.html',
+  },
 ];
 
 async function run() {

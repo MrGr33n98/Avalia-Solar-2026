@@ -46,7 +46,12 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
 
   it 'publica as superfícies v2 (spec-032) somente quando cada flag canary é ligada' do
     allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
-    v2_flags = described_class::CANARY_FLAGS - %w[MCP_UI_STOREFRONT_ENABLED]
+    v2_flags = described_class::CANARY_FLAGS - %w[
+      MCP_UI_STOREFRONT_ENABLED
+      MCP_UI_PRODUCTS_ENABLED
+      MCP_UI_PRODUCT_DETAILS_ENABLED
+      MCP_UI_PRODUCT_COMPARE_ENABLED
+    ]
     v2_flags.each { |flag| allow(ENV).to receive(:[]).with(flag).and_return('true') }
 
     uris = described_class.list.map { |r| r.fetch('uri') }
@@ -161,6 +166,32 @@ RSpec.describe Mcp::Ui::ResourceRegistry do
       'frame_domains' => []
     )
     expect(legacy.fetch('resource_domains')).to include('https://avalia-backups.nyc3.digitaloceanspaces.com')
+  end
+
+  it 'publica superfícies de produtos (W2-W4) somente quando flags canary e públicas estão ligadas' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_PRODUCTS_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_PRODUCT_DETAILS_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_PRODUCT_COMPARE_ENABLED').and_return('true')
+
+    uris = described_class.list.map { |r| r.fetch('uri') }
+    expect(uris).to include(
+      'ui://avalia-solar/products/v1.html',
+      'ui://avalia-solar/product/v1.html',
+      'ui://avalia-solar/product-compare/v1.html'
+    )
+    expect(uris.count('ui://avalia-solar/products/v1.html')).to eq(1)
+
+    expect(described_class.tool_meta('search_products').dig('ui', 'resourceUri')).to eq('ui://avalia-solar/products/v1.html')
+    expect(described_class.tool_meta('get_product_facets').dig('ui', 'resourceUri')).to eq('ui://avalia-solar/products/v1.html')
+    expect(described_class.tool_meta('get_product_details').dig('ui', 'resourceUri')).to eq('ui://avalia-solar/product/v1.html')
+    expect(described_class.tool_meta('compare_products').dig('ui', 'resourceUri')).to eq('ui://avalia-solar/product-compare/v1.html')
+
+    allow(ENV).to receive(:[]).with(Mcp::PublicToolRegistry::PRODUCTS_FLAG).and_return('false')
+    expect(described_class.public_read('ui://avalia-solar/products/v1.html')).to be_nil
+
+    allow(ENV).to receive(:[]).with(Mcp::PublicToolRegistry::PRODUCTS_FLAG).and_return('true')
+    expect(described_class.public_read('ui://avalia-solar/products/v1.html').fetch('mimeType')).to eq('text/html;profile=mcp-app')
   end
 
   it 'includes configured Spaces bucket origins in resourceDomains so company logos render in ChatGPT' do

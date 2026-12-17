@@ -18,6 +18,9 @@
     "enterprise-simulator": 256,
     "enterprise-review": 256,
     "public-commerce-match": 180,
-    "public-quote-analyzer": 200
+    "public-quote-analyzer": 200,
+    "products": 150,
+    "product": 150,
+    "product-compare": 150
   }
 }

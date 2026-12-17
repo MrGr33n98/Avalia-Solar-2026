@@ -81,4 +81,13 @@ RSpec.describe 'MCP public product tools/call', type: :request do
     expect(response).to have_http_status(:bad_request)
     expect(response.parsed_body.dig('error', 'code')).to eq(-32_602)
   end
+
+  it 'anexa resourceUri de produto em _meta.ui apenas quando a flag UI correspondente está ativa' do
+    allow(ENV).to receive(:[]).with('MCP_UI_ENABLED').and_return('true')
+    allow(ENV).to receive(:[]).with('MCP_UI_PRODUCT_DETAILS_ENABLED').and_return('true')
+
+    call_tool('get_product_details', { 'product_id' => product.id })
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig('result', '_meta', 'ui', 'resourceUri')).to eq('ui://avalia-solar/product/v1.html')
+  end
 end
