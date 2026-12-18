@@ -26,9 +26,15 @@ interface ProductCardProps {
   product: Product;
   layout?: 'vertical' | 'horizontal';
   density?: 'default' | 'compact';
+  includeStructuredData?: boolean;
 }
 
-export default function ProductCard({ product, layout = 'vertical', density = 'default' }: ProductCardProps) {
+export default function ProductCard({
+  product,
+  layout = 'vertical',
+  density = 'default',
+  includeStructuredData = true,
+}: ProductCardProps) {
   const compact = density === 'compact';
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const brandContext = resolveBrandContext(product);
@@ -287,10 +293,12 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
             </div>
           </Card>
 
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson).replace(/</g, '\\u003c') }}
-          />
+          {includeStructuredData ? (
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson).replace(/</g, '\\u003c') }}
+            />
+          ) : null}
         </article>
 
         <ProductQuickView product={product} open={quickViewOpen} onOpenChange={setQuickViewOpen} />
@@ -479,10 +487,12 @@ export default function ProductCard({ product, layout = 'vertical', density = 'd
           </CardFooter>
         </Card>
 
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson).replace(/</g, '\\u003c') }}
-        />
+        {includeStructuredData ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(ldJson).replace(/</g, '\\u003c') }}
+          />
+        ) : null}
       </article>
 
       {/* Quick View Modal */}

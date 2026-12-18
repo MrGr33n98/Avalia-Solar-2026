@@ -687,7 +687,7 @@ export async function getProductSitemapEntries(): Promise<SitemapEntry[]> {
   const pageSize = 500;
 
   for (let page = 1; page <= PAGINATED_SITEMAP_MAX_PAGES; page += 1) {
-    const pageData = await fetchRecordsPage('sitemaps/products', page, pageSize, 1800);
+    const pageData = await fetchRecordsPage('sitemaps/products?curated_only=true', page, pageSize, 1800);
     const records = pageData.records;
 
     for (const product of records) {

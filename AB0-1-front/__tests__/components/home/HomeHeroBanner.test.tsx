@@ -270,4 +270,25 @@ describe('HomeHeroBanner', () => {
     expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
     expect(addEventListenerMock).toHaveBeenCalled();
   });
+
+  it('supports rendering headingLevel="h2" so Home keeps a single page-level h1', () => {
+    render(
+      <HomeHeroBanner
+        banners={[
+          {
+            id: 12,
+            title: 'ev-charger',
+            image_url: 'https://images.example.com/banner.webp',
+            creative_mode: 'image_only',
+            active: true,
+            position: 'home_hero',
+          },
+        ]}
+        headingLevel="h2"
+      />
+    );
+
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('ev-charger');
+  });
 });

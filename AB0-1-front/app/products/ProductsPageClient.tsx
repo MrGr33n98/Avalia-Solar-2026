@@ -614,6 +614,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                         product={product}
                         layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
                         density="compact"
+                        includeStructuredData={false}
                       />
                     </div>
                   ))}
