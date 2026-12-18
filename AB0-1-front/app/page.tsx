@@ -139,6 +139,9 @@ export default async function Home() {
 
   return (
     <main className="flex-grow bg-transparent">
+      <h1 className="sr-only">
+        Compare Empresas e Produtos de Energia Solar no Brasil — Avalia Solar
+      </h1>
       <BreadcrumbSchema items={[{ name: 'Home', item: '/' }]} />
       <Suspense fallback={null}>
         <HomePageTracking />
@@ -208,7 +211,7 @@ async function HomeHeroBannerWrapper({
     console.error('[Home] HomeHeroBannerWrapper fallback triggered:', error);
   }
 
-  return <HomeHeroBanner banners={banners} />;
+  return <HomeHeroBanner banners={banners} headingLevel="h2" />;
 }
 
 async function HomeCategoryRailWrapper({

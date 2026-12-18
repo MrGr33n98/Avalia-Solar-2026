@@ -127,6 +127,7 @@ export const FOOTER_DISCOVERY_SECTIONS = {
       href: '/categories/energia-solar-comercial-industrial',
       label: 'Energia comercial e industrial',
     },
+    { href: '/categories/mercado-livre-de-energia', label: 'Mercado Livre de Energia' },
     { href: '/empresas-verificadas', label: 'Empresas verificadas' },
     { href: '/categories', label: 'Ver todas as especialidades' },
   ],
