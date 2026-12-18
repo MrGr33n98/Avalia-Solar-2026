@@ -306,15 +306,15 @@ RSpec.describe 'Sitemaps API', type: :request do
       active_company = create(:company, status: 'active')
       with_company = Product.create!(
         name: 'Inversor Com Empresa', sku: "CE-#{SecureRandom.hex(4)}",
-        status: 'active', company: active_company
+        price: 1500.0, status: 'active', company: active_company
       )
       with_image = Product.create!(
         name: 'Painel Com Imagem', sku: "CI-#{SecureRandom.hex(4)}",
-        status: 'active', image_url: 'https://cdn.avaliasolar.com.br/painel.png'
+        price: 1500.0, status: 'active', image_url: 'https://cdn.avaliasolar.com.br/painel.png'
       )
       thin_product = Product.create!(
         name: 'Produto Sem Imagem', sku: "SI-#{SecureRandom.hex(4)}",
-        status: 'active', price_mode: 'hidden'
+        price: 1500.0, status: 'active', price_mode: 'hidden'
       )
 
       get '/api/v1/sitemaps/products', params: { per_page: 50, curated_only: 'true' }

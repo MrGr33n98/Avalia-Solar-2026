@@ -8,14 +8,15 @@ import { generateMetadata as generateProductsMetadata } from '@/app/products/pag
 import { FOOTER_DISCOVERY_SECTIONS } from '@/lib/site';
 
 describe('GSC Remediation SEO Policies', () => {
-  it('marks paginated category pages (page >= 2) as noindex, follow while preserving page 1', () => {
+  it('preserves CDSI-064 pagination contract while marking facet filters noindex, follow', () => {
     const p1 = evaluateCategoryFacetsPolicy({});
     expect(p1.noindex).toBe(false);
 
     const p3 = evaluateCategoryFacetsPolicy({ page: '3' });
     expect(p3.validPage).toBe(true);
     expect(p3.pageNumber).toBe(3);
-    expect(p3.noindex).toBe(true);
+    expect(p3.selfCanonicalPageNumber).toBe(3);
+    expect(p3.noindex).toBe(false);
 
     const filtered = evaluateCategoryFacetsPolicy({ project_types: 'Residenciais' });
     expect(filtered.hasFacetFilters).toBe(true);
@@ -46,7 +47,10 @@ describe('GSC Remediation SEO Policies', () => {
       searchParams: { page: '3' },
     });
     expect(String(metadata.title).length).toBeLessThanOrEqual(60);
-    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(metadata.alternates?.canonical).toBe(
+      'https://www.avaliasolar.com.br/categories/energia-solar-residencial?page=3'
+    );
+    expect(metadata.robots).toBeUndefined();
   });
 
   it('builds dedicated metadata, canonical, and facet robots for /products', async () => {

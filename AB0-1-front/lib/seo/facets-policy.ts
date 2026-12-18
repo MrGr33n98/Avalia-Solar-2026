@@ -74,8 +74,7 @@ export function evaluateCategoryFacetsPolicy(
     }
   }
 
-  const noindex =
-    !parsedPage.valid || parsedPage.page > 1 || hasFacetFilters || hasUnknownParams;
+  const noindex = !parsedPage.valid || hasFacetFilters || hasUnknownParams;
   const selfCanonicalPageNumber =
     parsedPage.valid && parsedPage.page > 1 && !hasFacetFilters && !hasUnknownParams
       ? parsedPage.page
