@@ -1212,7 +1212,7 @@ export const productsApiSafe = {
     try {
       return await fetchApiSafe<any>(`products/filters${query ? '?' + query : ''}`, { signal, ...(query ? { noCache: true, cache: 'no-store' } : {}) });
     } catch (error) {
-      if (query || signal?.aborted) throw error;
+      if (isAbortError(error) || query || signal) throw error;
       console.error('Error fetching product filters:', error);
       return { filters: [] };
     }

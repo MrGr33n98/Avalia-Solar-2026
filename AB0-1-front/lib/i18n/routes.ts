@@ -25,6 +25,33 @@ export function localeFromPath(path: string | null): InternationalLocale | null 
   return parseInternationalPrefix(path?.split('/')[1] || '');
 }
 
+const NON_INDEXABLE_PREFERENCE_PREFIXES = [
+  '/dashboard',
+  '/company-dashboard',
+  '/review-dashboard',
+  '/profile',
+  '/favorites',
+  '/login',
+  '/register',
+  '/select-company',
+  '/creator-studio',
+  '/onboarding',
+] as const;
+
+/**
+ * Retorna true para rotas públicas canônicas brasileiras (sem prefixo internacional
+ * e fora de áreas privadas/autenticadas). Nessas URLs o idioma semântico deve ser
+ * fixado pela rota canônica (pt-BR), nunca sobrescrito por navigator.languages ou
+ * localStorage após a hidratação (GAP-03 / RCA-04).
+ */
+export function isCanonicalBrazilianPublicPath(pathname: string | null): boolean {
+  if (!pathname) return true;
+  if (localeFromPath(pathname)) return false;
+  return !NON_INDEXABLE_PREFERENCE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 export function internationalHome(locale: Locale): string {
   return locale === 'pt-BR' ? '/' : '/' + locale.toLowerCase();
 }
