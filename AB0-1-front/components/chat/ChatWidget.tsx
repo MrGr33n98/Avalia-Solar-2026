@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { X, Minimize2, RotateCcw, Star, Search, FileText, ChevronRight } from 'lucide-react';
 import { useChatSession } from '@/hooks/useChatSession';
 import { useAppExperience } from '@/hooks/useAppExperience';
+import { useVirtualKeyboard } from '@/hooks/useVirtualKeyboard';
 import { useComparison } from '@/hooks/useComparison';
 import { track } from '@/lib/analytics/lazy';
 import { OPEN_COMPARISON_DOCK_EVENT } from '@/lib/floating-widget-events';
@@ -44,6 +45,7 @@ export default function ChatWidget() {
   const router = useRouter();
   const { isPwa, isMobile } = useAppExperience();
   const { isBlocked } = useCommunicationSurface('mobivolt');
+  const { isKeyboardOpen } = useVirtualKeyboard();
   const {
     isOpen,
     setIsOpen,
@@ -1036,7 +1038,7 @@ export default function ChatWidget() {
           </div>
       )}
 
-      {!isOpen && canShowInvite && showInviteBubble && (
+      {!isOpen && !isBlocked && !isKeyboardOpen && canShowInvite && showInviteBubble && (
         <div className="pointer-events-auto w-[calc(100vw-32px)] sm:w-[360px] max-w-[360px] rounded-2xl border border-[#64748B] bg-[#172033] p-5 shadow-2xl shadow-slate-950/40 animate-in fade-in slide-in-from-bottom-3 duration-300 sm:mb-3 sm:block">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -1108,7 +1110,7 @@ export default function ChatWidget() {
         </div>
       )}
 
-      {!isOpen && !isBlocked && (
+      {!isOpen && !isBlocked && !isKeyboardOpen && (
         <button
           onClick={handleToggle}
           data-testid="floating-ai-launcher"

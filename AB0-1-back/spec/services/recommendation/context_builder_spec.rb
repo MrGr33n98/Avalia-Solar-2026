@@ -28,5 +28,14 @@ RSpec.describe Recommendation::ContextBuilder do
       expect(context.location_source).to eq(:fallback_national)
       expect(context.national?).to be true
     end
+
+    it 'resolves lat/lng coordinates to nearest centroid location' do
+      context = described_class.call(params: { latitude: -27.5954, longitude: -48.5480 })
+
+      expect(context.location_source).to eq(:geolocation)
+      expect(context.state).to eq('SC')
+      expect(context.city).to eq('Florianópolis')
+      expect(context.local?).to be true
+    end
   end
 end

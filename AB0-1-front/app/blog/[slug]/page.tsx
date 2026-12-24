@@ -30,10 +30,13 @@ import { toCrawlableImageUrl } from '@/lib/seo/crawlable-image';
 import { SITE, absoluteUrl } from '@/lib/site';
 
 export const revalidate = 3600; // ISR - 1 hora
-// force-dynamic: evita que o Next.js tente coletar dados estáticos durante o build Docker.
-// O conteúdo é gerado na primeira requisição e re-validado a cada 3600s via ISR em runtime.
-// Remove o "Failed to collect page data for /blog/[slug]" causado por dependências incompatíveis.
-export const dynamic = 'force-dynamic';
+export const dynamicParams = true;
+
+// Retorna vazio para evitar coleta de artigos durante o build Docker
+// mantendo ISR on-demand em runtime com revalidação de 3600s.
+export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
+  return [];
+}
 
 async function getArticle(slug: string): Promise<Article | null> {
   const controller = new AbortController();

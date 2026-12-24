@@ -171,12 +171,24 @@ class Product < ApplicationRecord
   end
 
   def public_company_relationships
+    if company_products.loaded?
+      return company_products.select do |relationship|
+        relationship.status == 'active' && relationship.authorized? && relationship.company&.active_status?
+      end
+    end
+
     authorized = company_products.visible.where(authorized: true)
     authorized.joins(:company).merge(Company.active_status).includes(:company, :product_offers)
   end
 
   def serialized_product_offers(relationship)
-    relationship.product_offers.visible.map do |offer|
+    offers = if relationship.product_offers.loaded?
+               relationship.product_offers.select { |offer| offer.status == 'active' }
+             else
+               relationship.product_offers.visible
+             end
+
+    offers.map do |offer|
       {
         id: offer.id,
         price: offer.price&.to_f,
@@ -255,7 +267,8 @@ class Product < ApplicationRecord
   end
 
   def serialized_specs
-    product_specifications.includes(:spec_template).map do |spec|
+    records = product_specifications.loaded? ? product_specifications : product_specifications.includes(:spec_template)
+    records.map do |spec|
       tmpl = spec.spec_template
       {
         key: tmpl.key,

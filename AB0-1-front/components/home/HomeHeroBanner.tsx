@@ -19,6 +19,7 @@ interface HomeHeroBannerProps {
   ctaText?: string;
   ctaHref?: string;
   imageSrc?: string;
+  headingLevel?: 'h1' | 'h2';
 }
 
 export function HomeHeroBanner({
@@ -29,7 +30,9 @@ export function HomeHeroBanner({
   ctaText = 'Ver empresas',
   ctaHref = '/companies',
   imageSrc = '/images/home-hero-avalia-solar-1330x230.webp',
+  headingLevel = 'h1',
 }: HomeHeroBannerProps) {
+  const HeadingTag = headingLevel;
   // Exatamente 1 slide institucional limpo como fallback seguro
   const institutionalFallback: Banner = React.useMemo(
     () => ({
@@ -295,7 +298,7 @@ export function HomeHeroBanner({
                 decoding="async"
               />
             </picture>
-            <h1 className="sr-only">{bannerHeadline}</h1>
+            <HeadingTag className="sr-only">{bannerHeadline}</HeadingTag>
           </>
         ) : (
           /* Modo photo_with_html com proporção controlada e área para tipografia/CTA */
@@ -326,7 +329,7 @@ export function HomeHeroBanner({
 
             {/* Conteúdo Tipográfico e Ação */}
             <div className="absolute inset-0 flex flex-col justify-center px-5 sm:px-8 md:px-10 max-w-xl z-15 pointer-events-none">
-              <h1
+              <HeadingTag
                 className={cn(
                   'text-xl sm:text-2xl md:text-3xl font-extrabold leading-tight tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]',
                   currentBanner.theme === 'light' ? 'text-slate-950' : 'text-white'
@@ -334,7 +337,7 @@ export function HomeHeroBanner({
                 style={{ color: currentBanner.hero_text_color || undefined }}
               >
                 {bannerHeadline}
-              </h1>
+              </HeadingTag>
               {bannerSubtitle && (
                 <p
                   className={cn(

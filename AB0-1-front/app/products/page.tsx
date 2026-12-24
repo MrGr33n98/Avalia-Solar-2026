@@ -23,7 +23,6 @@ function buildQueryString(
   }
   return params.toString();
 }
-
 export async function generateMetadata({
   searchParams,
 }: {
@@ -46,7 +45,6 @@ export async function generateMetadata({
     ? null
     : await getInitialProductsResult(buildQueryString(searchParams));
   const shouldNoIndex = hasNonTrackingParams || ssrResult?.status === 'unavailable';
-
   return {
     title: PRODUCTS_TITLE,
     description: PRODUCTS_DESCRIPTION,

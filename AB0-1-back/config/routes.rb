@@ -22,7 +22,11 @@ Rails.application.routes.draw do
   )
 
   namespace :admin do
-    resource :two_factor, only: %i[show manage] do
+    resources :catalog_ingestion_authorizations, only: %i[index create] do
+      post :claim, on: :collection
+    end
+
+    resource :two_factor, only: %i[show manage], controller: 'two_factor' do
       post :enable
       post :disable
       get :backup_codes
@@ -802,6 +806,7 @@ Rails.application.routes.draw do
 
       # Precisa vir antes de resources :products para não colidir com products/:id
       get 'products/navigation', to: 'product_navigation#show'
+      get 'products/filters/brands', to: 'products#brand_facets'
       resources :products, only: %i[index show] do
         member do
           get :reviews
@@ -904,6 +909,7 @@ Rails.application.routes.draw do
             post :resume
             post :cancel
             post :retry_failed
+            post :rollback
           end
         end
 

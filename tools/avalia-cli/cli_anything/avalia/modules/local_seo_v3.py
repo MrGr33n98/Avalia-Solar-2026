@@ -20,6 +20,14 @@ from cli_anything.avalia.modules.db_helpers import sql_literal
 
 SOLAR_DELIVERY_SEGMENTS = ("installer", "integrator")
 SOLAR_EXCLUDED_SEGMENTS = ("mobility", "finance")
+VALID_BR_UFS = frozenset({
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
+    "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+})
+
+
+def is_valid_br_uf(state: Optional[str]) -> bool:
+    return str(state or "").strip().upper() in VALID_BR_UFS
 
 
 def slugify_city(name: str) -> str:
@@ -250,14 +258,23 @@ def register_local_seo_v3_module(
             sql = """
             SELECT COALESCE(json_agg(t), '[]'::json) FROM (
               SELECT
-                UPPER(TRIM(state)) AS state,
-                TRIM(city) AS city,
-                COUNT(*) FILTER (WHERE segment IS NULL OR segment NOT IN ('mobility', 'finance')) AS solar_total,
-                COUNT(*) FILTER (WHERE verified = TRUE AND (segment IS NULL OR segment NOT IN ('mobility', 'finance'))) AS verified_count
-              FROM companies
-              WHERE status = 'active'
-                AND state IS NOT NULL AND TRIM(state) != ''
-                AND city IS NOT NULL AND TRIM(city) != ''
+                UPPER(TRIM(c.state)) AS state,
+                TRIM(c.city) AS city,
+                COUNT(*) FILTER (WHERE c.segment IS NULL OR c.segment NOT IN ('mobility', 'finance')) AS solar_total,
+                COUNT(*) FILTER (WHERE c.verified = TRUE AND (c.segment IS NULL OR c.segment NOT IN ('mobility', 'finance'))) AS verified_count
+              FROM companies c
+              WHERE c.status = 'active'
+                AND c.state IS NOT NULL AND TRIM(c.state) != ''
+                AND c.city IS NOT NULL AND TRIM(c.city) != ''
+                AND EXISTS (
+                  SELECT 1
+                  FROM categories_companies cc
+                  JOIN categories cat ON cat.id = cc.category_id
+                  LEFT JOIN categories parent ON parent.id = cat.parent_id
+                  WHERE cc.company_id = c.id
+                    AND cat.status = 'active'
+                    AND (cat.seo_url = 'energia-solar' OR parent.seo_url = 'energia-solar')
+                )
               GROUP BY 1, 2
             ) t
             """
@@ -271,11 +288,35 @@ def register_local_seo_v3_module(
                 city = str(r.get("city") or "").strip()
                 total = int(r.get("solar_total") or 0)
                 verified = int(r.get("verified_count") or 0)
-                if not uf or total <= 0:
+                if not is_valid_br_uf(uf) or total <= 0:
                     continue
                 eligible_states.add(uf)
                 if city and is_city_indexable(total, verified):
                     eligible_paths.append(f"/companies/energia-solar/{uf.lower()}/{slugify_city(city)}")
+
+            cov_sql = """
+            SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+              SELECT DISTINCT UPPER(TRIM(token)) AS uf
+              FROM companies c,
+                   LATERAL unnest(regexp_split_to_array(COALESCE(c.coverage_states, ''), '[,;|/]+')) AS token
+              WHERE c.status = 'active'
+                AND (c.segment IS NULL OR c.segment NOT IN ('mobility', 'finance'))
+                AND EXISTS (
+                  SELECT 1
+                  FROM categories_companies cc
+                  JOIN categories cat ON cat.id = cc.category_id
+                  LEFT JOIN categories parent ON parent.id = cat.parent_id
+                  WHERE cc.company_id = c.id
+                    AND cat.status = 'active'
+                    AND (cat.seo_url = 'energia-solar' OR parent.seo_url = 'energia-solar')
+                )
+            ) t
+            """
+            cov_rows = ctx.backend.run_sql_json(cov_sql)
+            for cr in (cov_rows if isinstance(cov_rows, list) else []):
+                uf = str(cr.get("uf") or "").strip().upper()
+                if is_valid_br_uf(uf):
+                    eligible_states.add(uf)
 
             for uf in sorted(eligible_states):
                 eligible_paths.append(f"/companies/energia-solar/{uf.lower()}")

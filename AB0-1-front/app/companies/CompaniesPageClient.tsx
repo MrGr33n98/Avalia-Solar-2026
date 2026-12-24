@@ -15,8 +15,6 @@ import {
   ChevronDown,
   AlertCircle,
 } from 'lucide-react';
-import Link from 'next/link';
-import Image from 'next/image';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { cleanCityName, resolveCompanyCountryCode } from '@/lib/seo/company-location';
 import CompanyCard from '@/components/CompanyCard';
@@ -56,7 +54,8 @@ const MobileCompanyFiltersSheet = dynamic(
 );
 import { useCompanyGeolocation } from '@/hooks/useCompanyGeolocation';
 import { CompanyCategoryQuickPicker } from '@/components/companies/filters/CompanyCategoryPicker';
-import { useCategoriesTree } from '@/hooks/useCategoriesTree';
+import { useCategoriesTree, type CategoryTreeNode } from '@/hooks/useCategoriesTree';
+import { CompanyDiscoveryShortcuts } from '@/components/companies/filters/CompanyDiscoveryShortcuts';
 import {
   buildCompaniesCategoriesPath,
   buildCategoryDescriptorMap,
@@ -83,6 +82,7 @@ interface CompaniesPageClientProps {
 
 type CompaniesContentProps = CompaniesPageClientProps;
 const EMPTY_CATEGORY_IDS: number[] = [];
+const EMPTY_SHORTCUT_CATEGORIES: CategoryTreeNode[] = [];
 const VIEW_MODE_STORAGE_KEY = 'avalia.company_view_mode.v1';
 // Build-time, default off: enable only in a verified staging build before rollout.
 const DISCOVERY_GRID_V3 = process.env.NEXT_PUBLIC_COMPANY_DISCOVERY_GRID_V3 === 'true';
@@ -114,7 +114,7 @@ export function CompaniesContent({
     [activeForcedCategoryIds, pathname]
   );
   const pathSlugById = useMemo(() => extractCategorySlugByIdFromPath(pathname), [pathname]);
-  const { categories: treeCategories } = useCategoriesTree();
+  const { categories: treeCategories, dataSource: categoryDataSource } = useCategoriesTree();
   const categoriesById = useMemo(
     () => buildCategoryDescriptorMap(treeCategories),
     [treeCategories]
@@ -190,8 +190,11 @@ export function CompaniesContent({
     }
   }, []);
   const [showMobileLocationGate, setShowMobileLocationGate] = useState(false);
+  const [locationGateError, setLocationGateError] = useState<string | null>(null);
+  const hasTrackedLocationGateViewRef = useRef(false);
+  const lastZeroResultsKeyRef = useRef<string | null>(null);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-  const { detectingGps: detectingLocation, gpsError, getCoordinates } = useCompanyGeolocation();
+  const { detectingGps: detectingLocation, gpsError, getCoordinates, clearError } = useCompanyGeolocation();
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const categoryPickerTrigger = useRef<HTMLElement | null>(null);
   const { comparisonList, toggleComparison, canAddMore, isInComparison } = useComparison();
@@ -482,15 +485,31 @@ export function CompaniesContent({
     if (typeof window === 'undefined') return;
     if (filters.state.length > 0 || filters.city.length > 0 || filters.lat || filters.lng) {
       setShowMobileLocationGate(false);
+      setLocationGateError(null);
       return;
     }
 
-    const dismissedAt = Number(localStorage.getItem('avalia.location_gate.dismissed_at') || 0);
-    const dismissedRecently = Date.now() - dismissedAt < 1000 * 60 * 60 * 24 * 7;
-    setShowMobileLocationGate(!dismissedRecently);
+    try {
+      const dismissedAt = Number(localStorage.getItem('avalia.location_gate.dismissed_at') || 0);
+      const dismissedRecently = Date.now() - dismissedAt < 1000 * 60 * 60 * 24 * 7;
+      setShowMobileLocationGate(!dismissedRecently);
+    } catch {
+      setShowMobileLocationGate(true);
+    }
   }, [filters.city.length, filters.lat, filters.lng, filters.state.length]);
 
+  useEffect(() => {
+    if (showMobileLocationGate && !hasTrackedLocationGateViewRef.current) {
+      hasTrackedLocationGateViewRef.current = true;
+      track('location_banner_viewed', { source: 'companies_location_gate' });
+    }
+  }, [showMobileLocationGate]);
+
   const handleAllowLocation = async () => {
+    clearError?.();
+    setLocationGateError(null);
+    track('location_permission_requested', { source: 'companies_location_gate' });
+
     try {
       const coords = await getCoordinates();
       const updated = {
@@ -498,34 +517,56 @@ export function CompaniesContent({
         lat: coords.lat,
         lng: coords.lng,
         radius_km: filters.radius_km || 50,
+        sort: 'distance',
         state: [],
         city: [],
         page: 1,
       };
-      localStorage.setItem('avalia.location_gate.dismissed_at', String(Date.now()));
+      try {
+        localStorage.setItem('avalia.location_gate.dismissed_at', String(Date.now()));
+      } catch {
+        // Ignore storage errors in privacy modes
+      }
       setShowMobileLocationGate(false);
+      track('location_permission_granted', { source: 'companies_location_gate' });
       track('location_filter_applied', {
         source: 'companies_location_gate',
         radius_km: updated.radius_km,
       });
       replaceFiltersUrl(buildTargetUrl(updated));
-    } catch {
-      localStorage.setItem('avalia.location_gate.dismissed_at', String(Date.now()));
-      setShowMobileLocationGate(false);
+    } catch (err) {
+      const errorType = typeof err === 'string' ? err : 'error';
+      const fallbackMessage =
+        errorType === 'denied'
+          ? 'Permita o acesso à localização ou escolha seu estado e cidade.'
+          : errorType === 'timeout'
+            ? 'Tempo esgotado ao buscar sua localização. Tente novamente ou selecione sua cidade.'
+            : 'Não foi possível detectar sua localização agora. Você pode escolher manualmente.';
+      setLocationGateError(fallbackMessage);
+      track(`location_permission_${errorType}`, { source: 'companies_location_gate' });
     }
   };
 
   const handleSkipLocationGate = () => {
-    localStorage.setItem('avalia.location_gate.dismissed_at', String(Date.now()));
+    clearError?.();
+    setLocationGateError(null);
+    try {
+      localStorage.setItem('avalia.location_gate.dismissed_at', String(Date.now()));
+    } catch {
+      // Ignore storage errors in privacy modes
+    }
     setShowMobileLocationGate(false);
+    track('location_banner_dismissed', { source: 'companies_location_gate' });
   };
 
   const handleNearMe = async () => {
+    track('location_permission_requested', { source: 'companies_near_me' });
     try {
       if (navigator.permissions && navigator.permissions.query) {
         try {
           const permission = await navigator.permissions.query({ name: 'geolocation' });
           if (permission.state === 'denied') {
+            track('location_permission_denied', { source: 'companies_near_me' });
             setIsFiltersOpen(true);
             return;
           }
@@ -540,16 +581,20 @@ export function CompaniesContent({
         lat: coords.lat,
         lng: coords.lng,
         radius_km: filters.radius_km || 50,
+        sort: 'distance',
         state: [],
         city: [],
         page: 1,
       };
+      track('location_permission_granted', { source: 'companies_near_me' });
       track('location_filter_applied', {
         source: 'companies_near_me',
         radius_km: updated.radius_km,
       });
       replaceFiltersUrl(buildTargetUrl(updated));
-    } catch {
+    } catch (err) {
+      const errorType = typeof err === 'string' ? err : 'error';
+      track(`location_permission_${errorType}`, { source: 'companies_near_me' });
       // Fallback: se falhar por permissão negada, timeout ou unsupported, abre o modal
       setIsFiltersOpen(true);
     }
@@ -572,7 +617,16 @@ export function CompaniesContent({
 
   const removeFilter = (key: keyof CompanyFilters, value?: unknown) => {
     let updated: CompanyFilters;
-    if (Array.isArray(filters[key])) {
+    if (key === 'lat' || key === 'lng' || key === 'radius_km') {
+      updated = {
+        ...filters,
+        lat: null,
+        lng: null,
+        radius_km: null,
+        sort: filters.sort === 'distance' ? DEFAULT_FILTERS.sort : filters.sort,
+        page: 1,
+      };
+    } else if (Array.isArray(filters[key])) {
       const currentArray = filters[key] as unknown[];
       updated = { ...filters, [key]: currentArray.filter((v) => v !== value), page: 1 };
     } else if (typeof filters[key] === 'boolean') {
@@ -631,6 +685,8 @@ export function CompaniesContent({
       activeFilters.push({ filter_key: 'featured', filter_value: requestParams.featured });
     if (requestParams.sort)
       activeFilters.push({ filter_key: 'sort', filter_value: requestParams.sort });
+    if (requestParams.radius_km)
+      activeFilters.push({ filter_key: 'radius_km', filter_value: requestParams.radius_km });
     if (requestParams.has_reviews)
       activeFilters.push({ filter_key: 'has_reviews', filter_value: requestParams.has_reviews });
 
@@ -641,6 +697,20 @@ export function CompaniesContent({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestParams]);
+
+  useEffect(() => {
+    if (loading || !companiesResponse || companies.length > 0) return;
+    const key = searchParamsKey || 'default';
+    if (lastZeroResultsKeyRef.current === key) return;
+    lastZeroResultsKeyRef.current = key;
+    track('companies_zero_results', {
+      has_geo: Boolean(filters.lat && filters.lng),
+      radius_km: filters.radius_km,
+      state: filters.state[0] || null,
+      city: filters.city[0] || null,
+      view_mode: viewMode,
+    });
+  }, [companies.length, companiesResponse, filters.city, filters.lat, filters.lng, filters.radius_km, filters.state, loading, searchParamsKey, viewMode]);
 
   const visibleCompanies = useMemo(() => companies ?? [], [companies]);
   const mapCompanies = useMemo<MapCompany[]>(
@@ -711,9 +781,12 @@ export function CompaniesContent({
       replaceFiltersUrl(
         buildTargetUrl({
           ...filters,
-          lat: Number(centerLat.toFixed(5)),
-          lng: Number(centerLng.toFixed(5)),
+          lat: Number(centerLat.toFixed(3)),
+          lng: Number(centerLng.toFixed(3)),
           radius_km: radiusKm,
+          sort: 'distance',
+          state: [],
+          city: [],
           page: 1,
         })
       );
@@ -825,33 +898,7 @@ export function CompaniesContent({
       ? `Empresas de ${categoryNames.join(' e ')}`
       : 'Empresas de Energia Solar';
 
-  const quickActions = [
-    {
-      label: 'Instalar',
-      href: '/companies',
-      imageSrc: '/icones/icone_instalar_avalia_solar_40x40.png',
-    },
-    {
-      label: 'Produtos',
-      href: '/products',
-      imageSrc: '/icones/icone_produtos_avalia_solar_40x40.png',
-    },
-    {
-      label: 'Categorias',
-      href: '/categories',
-      imageSrc: '/icones/avalia-solar-categorias.webp',
-    },
-    {
-      label: 'Avaliar',
-      href: '/reviews/my',
-      imageSrc: '/icones/icone_avaliacoes_avalia_solar.png',
-    },
-    {
-      label: 'Destaques',
-      href: '/companies?featured=true',
-      imageSrc: '/icones/icone_destaques_avalia_solar.png',
-    },
-  ];
+
 
   if (error) {
     return (
@@ -886,32 +933,52 @@ export function CompaniesContent({
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50/50">
       {/* Swiss Style: Barra de alerta de localização */}
       {showMobileLocationGate && (
-        <div className="w-full bg-blue-600 text-white px-4 py-2.5 flex items-center justify-between gap-3 z-40">
-          <div className="flex items-center gap-2 min-w-0">
-            <MapPin className="h-4 w-4 shrink-0" />
-            <span className="text-sm font-medium truncate">
-              Então, você é daqui? Defina sua localização para ver empresas próximas
-            </span>
+        <section
+          aria-label="Definir localização"
+          className="w-full bg-blue-600 darkmodern:bg-blue-950 darkmodern:border-b darkmodern:border-blue-800 text-white px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-2 z-40"
+        >
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="text-sm font-medium truncate">
+                Então, você é daqui? Defina sua localização para ver empresas próximas
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleAllowLocation}
+                disabled={detectingLocation}
+                aria-busy={detectingLocation}
+                className="min-h-[44px] sm:min-h-[36px] text-xs font-bold bg-white text-blue-700 rounded-full px-3.5 py-1.5 hover:bg-blue-50 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600 touch-manipulation"
+              >
+                {detectingLocation ? 'Detectando...' : locationGateError ? 'Tentar novamente' : 'Permitir localização'}
+              </button>
+              {locationGateError && (
+                <button
+                  type="button"
+                  onClick={() => setIsFiltersOpen(true)}
+                  className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold border border-white/50 text-white rounded-full px-3 py-1.5 hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white touch-manipulation"
+                >
+                  Escolher cidade
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSkipLocationGate}
+                aria-label="Fechar"
+                className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white touch-manipulation"
+              >
+                ×
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleAllowLocation}
-              disabled={detectingLocation}
-              className="text-xs font-bold bg-white text-blue-700 rounded-full px-3 py-1 hover:bg-blue-50 transition-colors disabled:opacity-60"
-            >
-              {detectingLocation ? 'Detectando...' : 'Permitir localização'}
-            </button>
-            <button
-              type="button"
-              onClick={handleSkipLocationGate}
-              aria-label="Fechar"
-              className="text-white/70 hover:text-white text-lg leading-none"
-            >
-              ×
-            </button>
-          </div>
-        </div>
+          {locationGateError && (
+            <p role="alert" aria-live="polite" className="mt-1.5 text-xs font-medium text-blue-50">
+              {locationGateError}
+            </p>
+          )}
+        </section>
       )}
       <div>
         {localBusinessSchema && (
@@ -1099,46 +1166,18 @@ export function CompaniesContent({
                   onClose={() => setIsCategoryPickerOpen(false)} />
               )}
 
-              {/* Desktop quick filters */}
-              <section
-                className="hidden md:flex w-full snap-x snap-mandatory gap-3 overflow-x-auto pb-3 md:flex-wrap md:overflow-x-visible md:pb-0 [&::-webkit-scrollbar]:hidden"
-                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-              >
-                {quickActions.map((action) => {
-                  const isDestaques = action.label === 'Destaques';
-                  return (
-                    <Link
-                      key={action.label}
-                      href={action.href}
-                      className={cn(
-                        'flex flex-row items-center justify-center rounded-xl px-4 py-2 w-auto shrink-0 snap-start border shadow-sm transition-all group gap-2',
-                        isDestaques
-                          ? 'bg-slate-900 border-slate-900 hover:bg-slate-800'
-                          : 'bg-white border-slate-200 hover:border-blue-400 hover:bg-slate-50'
-                      )}
-                    >
-                      <div className="relative w-5 h-5 transition-transform duration-300 group-hover:scale-105">
-                        <Image
-                          src={action.imageSrc}
-                          alt={action.label}
-                          fill
-                          sizes="20px"
-                          className="object-contain"
-                          unoptimized
-                        />
-                      </div>
-                      <span
-                        className={cn(
-                          'text-[13px] font-semibold transition-colors',
-                          isDestaques ? 'text-white' : 'text-slate-700 group-hover:text-blue-700'
-                        )}
-                      >
-                        {action.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </section>
+              {/* Shared discovery shortcuts: desktop, mobile web and installed PWA. */}
+              <CompanyDiscoveryShortcuts
+                categories={categoryDataSource === 'static' || categoryDataSource === 'error' ? EMPTY_SHORTCUT_CATEGORIES : treeCategories}
+                selectedIds={filters.category_ids}
+                pending={isPending}
+                pickerOpen={isCategoryPickerOpen}
+                onChange={category_ids => handleApplyFilters({ ...filters, category_ids, page: 1 })}
+                onOpenAll={() => {
+                  categoryPickerTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  setIsCategoryPickerOpen(true);
+                }}
+              />
 
               <div
                 className={cn(

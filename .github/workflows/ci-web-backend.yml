@@ -93,6 +93,12 @@ jobs:
           !(github.event_name == 'workflow_dispatch' && inputs.test_suite == 'docs_only') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Privilégio mínimo: o gitleaks-action lista os commits do PR (GET /pulls/{n}/commits) para delimitar o
+    # scan; em repositório privado isso exige pull-requests: read. Sem write: comentários de PR desativados.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -158,6 +164,9 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Achados continuam reprovando o job (exit code) e aparecem no resumo; só o comentário de revisão,
+          # que exigiria pull-requests: write, fica desligado.
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
   backend-tests:
     name: Backend Unit Tests (RSpec)
@@ -173,7 +182,8 @@ jobs:
       rspec-scope: ${{ steps.rspec-scope.outputs.scope }}
     services:
       postgres:
-        image: postgres:14
+        # Docker Official Image via ECR Public; avoid Docker Hub authentication failures.
+        image: public.ecr.aws/docker/library/postgres:14
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -186,7 +196,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-
@@ -278,7 +288,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:14
+        # Docker Official Image via ECR Public; avoid Docker Hub authentication failures.
+        image: public.ecr.aws/docker/library/postgres:14
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -291,7 +302,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-
@@ -475,7 +486,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:14
+        # Docker Official Image via ECR Public; avoid Docker Hub authentication failures.
+        image: public.ecr.aws/docker/library/postgres:14
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -488,7 +500,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-

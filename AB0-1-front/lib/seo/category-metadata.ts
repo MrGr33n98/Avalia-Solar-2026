@@ -51,6 +51,8 @@ export function resolveCategoryCanonicalPath(
  * CDSI-042 (J05): Normaliza o título SEO removendo repetições de "| Avalia Solar"
  * e aplicando sufixo de localização + marca exatamente uma vez.
  */
+const MAX_CATEGORY_TITLE_LENGTH = 60;
+
 export function formatCategoryTitle(rawTitle: string, locationSuffix = ''): string {
   const cleanBase = String(rawTitle || '')
     .replace(/<[^>]*>/g, ' ')
@@ -58,8 +60,17 @@ export function formatCategoryTitle(rawTitle: string, locationSuffix = ''): stri
     .replace(BRAND_TRAILING_REGEX, '')
     .trim();
 
-  const baseWithLocation = `${cleanBase}${locationSuffix}`.trim();
-  return `${baseWithLocation}${BRAND_SUFFIX}`;
+  const suffix = `${locationSuffix}${BRAND_SUFFIX}`;
+  const maxBaseLength = Math.max(12, MAX_CATEGORY_TITLE_LENGTH - suffix.length);
+
+  let boundedBase = cleanBase;
+  if (boundedBase.length > maxBaseLength) {
+    const sliced = boundedBase.slice(0, maxBaseLength);
+    const lastSpace = sliced.lastIndexOf(' ');
+    boundedBase = (lastSpace > maxBaseLength * 0.55 ? sliced.slice(0, lastSpace) : sliced).trim();
+  }
+
+  return `${boundedBase}${suffix}`;
 }
 
 /**

@@ -170,7 +170,7 @@ function RankingCompanyCard({
           asChild
           className="h-8 min-w-0 rounded-[6px] border-slate-200 px-1.5 text-[10px] font-bold text-blue-700 sm:h-9 sm:text-xs"
         >
-          <Link href={`${href}/review`}>
+          <Link href={`${href}/review`} rel="nofollow">
             <Star className="mr-1 hidden h-3.5 w-3.5 min-[360px]:block" />
             Avaliar
           </Link>

@@ -15,7 +15,11 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import re
+import secrets
+import stat
+import sys
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -23,6 +27,8 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 import click
+
+from cli_anything.avalia.modules import catalog_seo
 
 # Expected 16 columns from dataset_apenas_specs.csv
 EXPECTED_COLUMNS = [
@@ -359,19 +365,8 @@ def normalize_panel_row(
         h1 = f"{display_name} {power_str}".strip()
     else:
         h1 = display_name
-    seo_title = f"{fabricante} {modelo} {power_str} | Avalia Solar".replace("  ", " ").strip()
-    spec_summary_parts = []
-    if power_str:
-        spec_summary_parts.append(f"potência de {power_str}")
-    if eficiencia_pct:
-        spec_summary_parts.append(f"eficiência de {eficiencia_pct}%")
-    if tecnologia:
-        spec_summary_parts.append(f"tecnologia {tecnologia}")
-    spec_summary = ", ".join(spec_summary_parts) if spec_summary_parts else "especificações técnicas em curadoria"
-    seo_description = (
-        f"Ficha técnica do módulo fotovoltaico {fabricante} {modelo}: {spec_summary}. "
-        f"Consulte especificações elétricas, mecânicas e térmicas no Avalia Solar."
-    )[:160]
+    seo_title = catalog_seo.build_seo_title(fabricante, modelo, potencia_wp)
+    seo_description = catalog_seo.build_seo_description(fabricante, modelo, potencia_wp, eficiencia_pct, tecnologia)
     canonical_slug = slugify_pt(f"painel-solar-{fabricante}-{modelo}-{int(potencia_wp)}w" if potencia_wp else f"painel-solar-{fabricante}-{modelo}")
 
     # Commercial policy (W5): strictly draft, no price, hidden price_mode, not featured
@@ -392,7 +387,7 @@ def normalize_panel_row(
         "datasheet": pdf_info,
         "seo": {
             "h1": h1,
-            "seo_title": seo_title[:70],
+            "seo_title": seo_title,
             "seo_description": seo_description,
             "slug": canonical_slug,
         },
@@ -642,224 +637,558 @@ def _render_human(data: dict[str, Any], skin: Any) -> None:
     click.echo(json.dumps(data, indent=2, ensure_ascii=False))
 
 
+COMMERCIAL_POLICY = {"status": "draft", "price": None, "price_mode": "hidden", "featured": False}
+OTP_HELP = ("Código TOTP de 6 dígitos do próprio AdminUser (obrigatório em staging/produção), ou 'ask' para "
+            "a CLI pedir o código só quando o Gateway estiver pronto. Senha via AVALIA_ADMIN_PASSWORD ou prompt oculto.")
+
+
 def register_solar_panel_ingestion_module(
     *,
     root_products_group: click.Group,
     pass_ctx: Callable[..., Any],
     execute_command: Callable[..., None],
 ) -> None:
-    """Registers `avalia catalog solar-panels ...` commands (W2)."""
+    """Registra `avalia products solar-panels ...`; escrita somente via Gateway Rails e plano aprovado."""
+    from cli_anything.avalia.modules import catalog_pipeline as pipeline
+    from cli_anything.avalia.modules.catalog_gateway import (ASK_OTP, call_gateway, check_production_resources,
+                                                             production_plan_sha256)
+    from cli_anything.avalia.utils.avalia_backend import AvaliaValidationError, validate_reason
 
     @root_products_group.group("solar-panels")
     def solar_panels_group() -> None:
-        """Ingestão técnica de painéis solares (W1-W16): validate, preview, dry-run, apply, status, rollback, audit."""
+        """Ingestão técnica de painéis solares V1.1: validate, preview, dry-run, package, approve, apply, resume, status, audit, rollback."""
 
     @solar_panels_group.command("validate")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--pdfs-dir", type=click.Path(path_type=Path), default=None)
-    @click.option("--provenance-csv", type=click.Path(path_type=Path), default=None)
+    @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--provenance-csv", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None)
     @pass_ctx
-    def validate_cmd(ctx: Any, csv_path: Path, pdfs_dir: Optional[Path], provenance_csv: Optional[Path]) -> None:
-        """[R0] Valida estrutura, colunas, unicidade de IDs e regras técnicas do dataset CSV."""
+    def validate_cmd(ctx: Any, csv_path: Path, provenance_csv: Optional[Path]) -> None:
+        """[R0] Valida o CSV inteiro: colunas, IDs únicos e correspondência com a proveniência."""
         def _run() -> dict[str, Any]:
-            res = run_solar_panel_dry_run(csv_path, pdfs_dir=pdfs_dir, provenance_csv=provenance_csv)
-            return {
-                "status": "ok" if not res["dataset"]["missing_expected_columns"] else "error",
-                "dataset": res["dataset"],
-                "eligibility": res["eligibility"],
-                "visual_engine_distribution": res["visual_engine_distribution"],
-                "datasheets": res["datasheets"],
-            }
+            result = pipeline.validate_source(csv_path, provenance_csv)
+            if not result["valid"]:
+                raise AvaliaValidationError("Fonte inválida: " + json.dumps(result["errors"], ensure_ascii=False))
+            return {"status": "valid", **result}
         execute_command(ctx, "products solar-panels validate", "R0", _run, _render_human)
 
     @solar_panels_group.command("preview")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--pdfs-dir", type=click.Path(path_type=Path), default=None)
-    @click.option("--limit", type=int, default=5, show_default=True)
+    @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--limit", type=int, default=5, show_default=True, help="Entre 1 e 50.")
     @pass_ctx
-    def preview_cmd(ctx: Any, csv_path: Path, pdfs_dir: Optional[Path], limit: int) -> None:
-        """[R0] Exibe prévia normalizada dos primeiros N registros com template visual e SEO."""
+    def preview_cmd(ctx: Any, csv_path: Path, limit: int) -> None:
+        """[R0] Amostra determinística (menores IDs) com a mesma normalização do plano."""
         def _run() -> dict[str, Any]:
-            res = run_solar_panel_dry_run(csv_path, pdfs_dir=pdfs_dir)
-            return {
-                "total_rows": res["dataset"]["total_rows"],
-                "commercial_policy": res["commercial_policy"],
-                "preview": res["sample_payloads"][: max(1, min(limit, 50))],
-            }
+            try:
+                rows = pipeline.preview(csv_path, limit)
+            except ValueError as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+            return {"limit": limit, "commercial_policy": COMMERCIAL_POLICY, "preview": rows}
         execute_command(ctx, "products solar-panels preview", "R0", _run, _render_human)
 
     @solar_panels_group.command("dry-run")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--pdfs-dir", type=click.Path(path_type=Path), default=None)
-    @click.option("--provenance-csv", type=click.Path(path_type=Path), default=None)
-    @click.option("--report-dir", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1"))
-    @click.option("--reconcile-db/--no-reconcile-db", default=False, help="Consulta read-only em brands/companies do ambiente ativo.")
+    @click.option("--csv", "csv_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--provenance-csv", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--full-source", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="Dataset completo com Potencia/Eficiencia brutas; sem ele todas as linhas ficam bloqueadas.")
+    @click.option("--templates", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="spec_templates.jsonl do snapshot do ambiente-alvo ou contrato de seeds (JSON).")
+    @click.option("--snapshot-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--seed-contract", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None)
+    @click.option("--pdfs-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--decisions", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="Decisões curadas de marca/categoria (revisor + evidência). Sem elas nada é elegível.")
+    @click.option("--target-environment", default="local", show_default=True)
+    @click.option("--variant-evidence", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None,
+                  help="JSONL de variantes comprovadas por datasheet (ADR-09); famílias sem evidência seguem bloqueadas.")
+    @click.option("--report-dir", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git) para o plano e os 15 artefatos.")
     @pass_ctx
-    def dry_run_cmd(
-        ctx: Any,
-        csv_path: Path,
-        pdfs_dir: Optional[Path],
-        provenance_csv: Optional[Path],
-        report_dir: Path,
-        reconcile_db: bool,
-    ) -> None:
-        """[R0] Executa dry-run completo dos 11.902 painéis e gera relatórios auditáveis (sem escrita no banco)."""
+    def dry_run_cmd(ctx: Any, csv_path: Path, provenance_csv: Path, full_source: Optional[Path], templates: Path,
+                    snapshot_dir: Optional[Path], seed_contract: Optional[Path], pdfs_dir: Optional[Path],
+                    decisions: Optional[Path], target_environment: str, variant_evidence: Optional[Path],
+                    report_dir: Path) -> None:
+        """[R0] Gera o plano imutável (não autorizado) e os 15 artefatos, sem escrita no banco."""
         def _run() -> dict[str, Any]:
-            brands: list[dict[str, Any]] = []
-            companies: list[dict[str, Any]] = []
-            if reconcile_db:
-                sql = (
-                    "SELECT json_build_object("
-                    "'brands', COALESCE((SELECT json_agg(json_build_object('id', id, 'name', name, 'slug', slug)) FROM brands), '[]'::json),"
-                    "'companies', COALESCE((SELECT json_agg(json_build_object('id', id, 'name', name, 'slug', slug, 'status', status)) FROM companies), '[]'::json)"
-                    ");"
-                )
-                parsed = ctx.backend.run_sql_json(sql) or {}
-                if isinstance(parsed, dict):
-                    brands = parsed.get("brands") or []
-                    companies = parsed.get("companies") or []
-            res = run_solar_panel_dry_run(
-                csv_path,
-                pdfs_dir=pdfs_dir,
-                provenance_csv=provenance_csv,
-                existing_brands=brands,
-                existing_companies=companies,
-                report_dir=report_dir,
-            )
-            res["report_dir"] = str(report_dir)
-            res.pop("sample_payloads", None)
-            return res
+            try:
+                result = pipeline.build_plan(dataset=csv_path, provenance=provenance_csv, templates=templates,
+                                             output=report_dir, snapshot_dir=snapshot_dir, seed_contract=seed_contract,
+                                             pdfs_dir=pdfs_dir, decisions=decisions, full_source=full_source,
+                                             target_environment=target_environment,
+                                             variant_evidence=variant_evidence)
+            except (ValueError, FileExistsError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+            return {"status": "planned", "import_authorized": False, **result}
         execute_command(ctx, "products solar-panels dry-run", "R0", _run, _render_human)
 
-    @solar_panels_group.command("status")
-    @click.option("--checkpoint", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1/checkpoint.json"))
+    @solar_panels_group.command("package")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git) para o pacote de ingestão.")
+    @click.option("--category-id", type=int, default=None, help="Categoria canônica validada (vai para os templates).")
+    @click.option("--category-evidence", default=None)
     @pass_ctx
-    def status_cmd(ctx: Any, checkpoint: Path) -> None:
-        """[R0] Exibe estado do checkpoint de ingestão em massa."""
+    def package_cmd(ctx: Any, plan_dir: Path, output: Path, category_id: Optional[int],
+                    category_evidence: Optional[str]) -> None:
+        """[R0] Gera o pacote de ingestão: aptos/revisão/quarentena, marcas, lotes e checksums."""
+        from cli_anything.avalia.modules import catalog_package
+
         def _run() -> dict[str, Any]:
-            if not checkpoint.is_file():
-                return {"status": "not_started", "checkpoint": str(checkpoint)}
-            return json.loads(checkpoint.read_text(encoding="utf-8"))
+            try:
+                return catalog_package.build_package(plan_dir, output, category_id=category_id,
+                                                     category_evidence=category_evidence)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels package", "R0", _run, _render_human)
+
+    @solar_panels_group.command("brand-curation")
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--previous-curation", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="brand_curation.csv das ondas anteriores.")
+    @click.option("--existing-brands", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="brands.jsonl do snapshot do banco.")
+    @click.option("--provenance", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--distributor-manufacturers", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+                  default=None, help="Lista pública de fabricantes (corroboração de nome).")
+    @click.option("--wave", type=click.IntRange(1), default=5, show_default=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True,
+                  help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def brand_curation_cmd(ctx: Any, package_dir: Path, previous_curation: Path, existing_brands: Path,
+                           provenance: Path, distributor_manufacturers: Optional[Path], wave: int,
+                           output: Path) -> None:
+        """[R0] Gera a onda incremental de curadoria de marcas (payload brand.create + revisão)."""
+        from cli_anything.avalia.modules import catalog_brand_curation
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_brand_curation.build_wave(
+                    package_dir=package_dir, previous_curation=previous_curation, existing_brands=existing_brands,
+                    provenance=provenance, output=output, wave=wave,
+                    distributor_manufacturers=distributor_manufacturers)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels brand-curation", "R0", _run, _render_human)
+
+    @solar_panels_group.command("seo-preview")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--ready-items", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="ready_items.csv do pacote de ingestão.")
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def seo_preview_cmd(ctx: Any, plan_dir: Path, ready_items: Path, output: Path) -> None:
+        """[R0] Prévia de URLs canônicas, títulos/descrições SEO e colisões dos itens aptos."""
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_seo.build_url_preview(plan_dir=plan_dir, ready_items=ready_items, output=output)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels seo-preview", "R0", _run, _render_human)
+
+    @solar_panels_group.command("release-package")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @click.option("--seo-preview", "seo_preview_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--recovery", "recovery_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--brand-curation", "brand_curation_dirs", multiple=True,
+                  type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--variant-evidence", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @click.option("--pilot-plan", "pilot_package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+    @click.option("--pilot-evidence", multiple=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @click.option("--doc", "docs", multiple=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @pass_ctx
+    def release_package_cmd(ctx: Any, plan_dir: Path, package_dir: Path, output: Path, seo_preview_dir: Optional[Path],
+                            recovery_dir: Optional[Path], brand_curation_dirs: tuple[Path, ...],
+                            variant_evidence: Optional[Path], pilot_package_dir: Optional[Path],
+                            pilot_evidence: tuple[Path, ...], docs: tuple[Path, ...]) -> None:
+        """[R0] Monta o pacote de release definitivo (somente leitura dos insumos; nada é importado)."""
+        from cli_anything.avalia.modules import catalog_release
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_release.build_release(
+                    plan_dir=plan_dir, package_dir=package_dir, output=output, seo_preview_dir=seo_preview_dir,
+                    recovery_dir=recovery_dir, brand_curation_dirs=list(brand_curation_dirs),
+                    variant_evidence=variant_evidence, pilot_package_dir=pilot_package_dir,
+                    pilot_evidence=list(pilot_evidence), docs=list(docs))
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels release-package", "R0", _run, _render_human)
+
+    def _load_plan_or_fail(plan_dir: Path) -> dict[str, Any]:
+        try:
+            return pipeline.load_plan(plan_dir)
+        except (ValueError, OSError, KeyError) as exc:
+            raise AvaliaValidationError(str(exc)) from exc
+
+    def _read_wave_file(path: Path) -> dict[str, Any]:
+        path = path.expanduser()
+        try:
+            info = path.stat(follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
+                raise AvaliaValidationError("Arquivo de autorização deve ser regular e ter permissão 0600")
+            if hasattr(os, "getuid") and info.st_uid != os.getuid():
+                raise AvaliaValidationError("Arquivo de autorização pertence a outro usuário")
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise AvaliaValidationError("Arquivo de autorização de onda inválido ou inacessível") from exc
+        if not re.fullmatch(r"cgw_[0-9a-f]{64}", str(data.get("token", ""))):
+            raise AvaliaValidationError("Arquivo de autorização de onda inválido")
+        if not isinstance(data.get("source_ids"), list) or not data["source_ids"]:
+            raise AvaliaValidationError("Arquivo de autorização sem escopo de itens")
+        return data
+
+    def _write_wave_file(path: Path, data: dict[str, Any], *, create: bool = False) -> None:
+        path = path.expanduser()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if stat.S_IMODE(path.parent.stat().st_mode) & 0o077:
+            raise AvaliaValidationError("Diretório do arquivo de autorização deve ter permissão máxima 0700")
+        content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        if create:
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                existing = _read_wave_file(path)
+                if any(existing.get(key) != data.get(key) for key in ("plan_sha256", "operator_email", "source_ids")):
+                    raise AvaliaValidationError("Arquivo de autorização existente pertence a outro escopo")
+                return
+            with os.fdopen(fd, "wb") as file:
+                file.write(content)
+                file.flush()
+                os.fsync(file.fileno())
+            return
+
+        temporary = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+
+    def _prepare_wave_file(path: Path, plan_sha256: str, operator_email: str,
+                           source_ids: list[str]) -> dict[str, Any]:
+        path = path.expanduser()
+        if path.exists():
+            existing = _read_wave_file(path)
+            expected = {"plan_sha256": plan_sha256, "operator_email": operator_email, "source_ids": source_ids}
+            if any(existing.get(key) != value for key, value in expected.items()):
+                raise AvaliaValidationError("Arquivo de autorização existente pertence a outro escopo")
+            return existing
+        data = {"token": f"cgw_{secrets.token_hex(32)}", "plan_sha256": plan_sha256,
+                "operator_email": operator_email, "source_ids": source_ids, "allowed_actions": ["apply", "resume"]}
+        _write_wave_file(path, data, create=True)
+        return data
+
+    def _mfa(otp: Optional[str]) -> Optional[dict[str, str]]:
+        """ADR-0013: senha + TOTP do próprio AdminUser para approve/apply/rollback --apply.
+
+        A senha vem de AVALIA_ADMIN_PASSWORD ou de prompt oculto (TTY); nunca de argumento, log ou saída.
+        """
+        if otp is None:
+            return None
+        if otp == ASK_OTP and not sys.stdin.isatty():
+            raise AvaliaValidationError("--otp ask exige terminal interativo")
+        if otp != ASK_OTP and not re.fullmatch(r"[0-9]{6}", otp):
+            raise AvaliaValidationError("OTP inválido: informe os 6 dígitos do aplicativo autenticador")
+        password = os.environ.get("AVALIA_ADMIN_PASSWORD")
+        if not password and sys.stdin.isatty():
+            password = click.prompt("Senha do AdminUser", hide_input=True)
+        if not password:
+            raise AvaliaValidationError("Senha ausente: defina AVALIA_ADMIN_PASSWORD ou rode em terminal interativo")
+        return {"password": password, "otp": otp}
+
+    def _prompt_otp() -> str:
+        click.echo("Servidor pronto. Digite AGORA o código atual do app autenticador.", err=True)
+        return click.prompt("Código TOTP", err=True)
+
+    def _with_mfa(request: dict[str, Any], otp: Optional[str]) -> dict[str, Any]:
+        mfa = _mfa(otp)
+        return {**request, "mfa": mfa} if mfa else request
+
+    def _gateway(ctx: Any, request: dict[str, Any]) -> dict[str, Any]:
+        result = call_gateway(ctx.env, request, otp_provider=_prompt_otp)
+        if not result.get("ok"):
+            error = (result.get("errors") or [{}])[0]
+            raise AvaliaValidationError(f"{error.get('code')}: {error.get('message')}")
+        return result
+
+    @solar_panels_group.command("approve")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--actor-email", required=True, help="AdminUser que aprova (explícito; nunca automático).")
+    @click.option("--operator-email", default=None, help="AdminUser distinto que aplicará a onda autorizada.")
+    @click.option("--wave-limit", type=click.IntRange(1, 100), default=None,
+                  help="Autoriza exatamente os primeiros N itens elegíveis (1–100).")
+    @click.option("--authorization-file", type=click.Path(path_type=Path), default=None,
+                  help="Arquivo local 0600 para guardar o token da onda sem imprimi-lo.")
+    @click.option("--reason", required=True)
+    @click.option("--otp", default=None, help=OTP_HELP)
+    @pass_ctx
+    def approve_cmd(ctx: Any, plan_dir: Path, actor_email: str, operator_email: Optional[str], wave_limit: Optional[int],
+                    authorization_file: Optional[Path], reason: str, otp: Optional[str]) -> None:
+        """[R2] Registra no ledger a aprovação do digest do plano para o ambiente atual."""
+        def _run() -> dict[str, Any]:
+            plan = _load_plan_or_fail(plan_dir)
+            if ctx.env == "prod":
+                if plan["plan_sha256"] != production_plan_sha256():
+                    raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
+                raise AvaliaValidationError(
+                    "ADMIN_PREAUTH_REQUIRED: aprove e autentique a onda em /admin/catalog_ingestion_authorizations; "
+                    "a CLI de produção não coleta senha ou TOTP."
+                )
+            wave = None
+            wave_file = None
+            if any(value is not None for value in (operator_email, wave_limit, authorization_file)):
+                if not operator_email or not wave_limit or not authorization_file:
+                    raise AvaliaValidationError("Autorização por onda exige --operator-email, --wave-limit e --authorization-file")
+                source_ids = [entry["source_id"] for entry in plan["header"]["items"]
+                              if entry["state"] == "eligible"][:wave_limit]
+                if len(source_ids) != wave_limit:
+                    raise AvaliaValidationError("O plano não contém itens elegíveis suficientes para a onda")
+                wave_file = authorization_file.expanduser()
+                secret = _prepare_wave_file(wave_file, plan["plan_sha256"], operator_email.strip().lower(), source_ids)
+                wave = {"token": secret["token"], "operator_email": operator_email.strip().lower(),
+                        "source_ids": source_ids}
+            request = _with_mfa({"action": "approve", "actor_email": actor_email, "reason": validate_reason(reason),
+                                 "plan_text": plan["plan_text"], "plan_sha256": plan["plan_sha256"],
+                                 "wave_authorization": wave}, otp)
+            result = _gateway(ctx, request)
+            if wave_file:
+                authorization = result.get("wave_authorization")
+                if not authorization:
+                    raise AvaliaValidationError("Servidor não confirmou a autorização de onda")
+                secret.update({"run_id": result["run_id"], "authorization_id": authorization["id"],
+                               "expires_at": authorization["expires_at"], "claimed_at": None})
+                _write_wave_file(wave_file, secret)
+                result["authorization_file"] = str(wave_file)
+            return result
+        execute_command(ctx, "products solar-panels approve", "R2", _run, _render_human)
+
+    def _apply(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str,
+               limit: int, dry_run: bool, otp: Optional[str] = None,
+               authorization_file: Optional[Path] = None) -> dict[str, Any]:
+        if not 1 <= limit <= 100:
+            raise AvaliaValidationError("--limit deve estar entre 1 e 100")
+        plan = _load_plan_or_fail(plan_dir)
+        eligible = [e["source_id"] for e in plan["header"]["items"] if e["state"] == "eligible"]
+        if dry_run:
+            return {"mode": "dry_run", "plan_sha256": plan["plan_sha256"], "eligible": len(eligible),
+                    "batches": [eligible[i:i + limit] for i in range(0, min(len(eligible), limit * 5), limit)],
+                    "commercial_policy": COMMERCIAL_POLICY}
+        if ctx.env == "prod" and plan["plan_sha256"] != production_plan_sha256():
+            raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
+        if ctx.env == "prod" and not authorization_file:
+            raise AvaliaValidationError(
+                "WAVE_AUTHORIZATION_REQUIRED: aplique em produção somente com arquivo de onda emitido e aceito no Admin."
+            )
+        if authorization_file:
+            wave_file = authorization_file.expanduser()
+            wave = _read_wave_file(wave_file)
+            if wave.get("plan_sha256") != plan["plan_sha256"]:
+                raise AvaliaValidationError("PLAN_STALE: arquivo de autorização pertence a outro digest")
+            if not actor_email or actor_email.strip().lower() != wave.get("operator_email"):
+                raise AvaliaValidationError("Ator não corresponde ao operador autorizado")
+            run_id = run_id or wave.get("run_id")
+            if not wave.get("run_id") or run_id != wave.get("run_id"):
+                raise AvaliaValidationError("Arquivo não contém a execução aprovada")
+        if not run_id or not actor_email:
+            raise AvaliaValidationError("--apply exige --run-id de execução aprovada e --actor-email")
+        reason = validate_reason(reason)
+        status_request = {"action": "status", "run_id": run_id}
+        if authorization_file:
+            status_request.update(actor_email=actor_email, wave_authorization_token=wave["token"])
+        status = _gateway(ctx, status_request)
+        if status.get("plan_sha256") != plan["plan_sha256"]:
+            raise AvaliaValidationError("PLAN_STALE: plano local difere do aprovado na execução")
+        wave_claimed = status.get("wave_authorization", {}).get("claimed", False)
+        if authorization_file and not wave_claimed:
+            raise AvaliaValidationError(
+                "WAVE_OPERATOR_PREAUTH_REQUIRED: o operador deve aceitar a onda no Admin antes da CLI."
+            )
+        if authorization_file and otp is not None:
+            raise AvaliaValidationError("A onda pré-autenticada não aceita senha ou OTP na CLI; remova --otp")
+        mfa = None if authorization_file else _mfa(otp)
+        guard = None
+        if ctx.env == "prod":
+            if plan["plan_sha256"] != production_plan_sha256():
+                raise AvaliaValidationError("PRODUCTION_PLAN_NOT_AUTHORIZED: o plano difere do digest autorizado.")
+            guard = check_production_resources()
+        selected = status.get("processable_source_ids", [])
+        if authorization_file:
+            authorized = set(wave["source_ids"])
+            selected = [source_id for source_id in selected if source_id in authorized]
+        selected = selected[:limit]
+        if authorization_file and not selected:
+            raise AvaliaValidationError("WAVE_SCOPE_EXHAUSTED: não há itens pendentes na onda autorizada")
+        payloads = {sid: plan["payloads"][sid] for sid in selected}
+        request = {"action": "apply", "run_id": run_id, "actor_email": actor_email, "reason": reason,
+                   "limit": limit, "payloads": payloads, "plan_sha256": plan["plan_sha256"]}
+        if authorization_file:
+            request["wave_authorization_token"] = wave["token"]
+        result = _gateway(ctx, {**request, "mfa": mfa} if mfa else request)
+        if authorization_file and result.get("wave_authorization", {}).get("claimed"):
+            wave["claimed_at"] = datetime.now(timezone.utc).isoformat()
+            _write_wave_file(wave_file, wave)
+        return {"mode": "apply", **result, **({"resource_guard": guard} if guard else {})}
+
+    for command_name, help_text in (("apply", "[R2] Aplica um lote do plano aprovado via serviço Rails (default dry-run)."),
+                                    ("resume", "[R2] Retoma itens pendentes/transitórios da execução (default dry-run).")):
+        @solar_panels_group.command(command_name, help=help_text)
+        @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+        @click.option("--run-id", default=None)
+        @click.option("--actor-email", default=None, help="AdminUser que aplica (diferente de quem aprovou).")
+        @click.option("--reason", required=True)
+        @click.option("--limit", type=int, default=20, show_default=True, help="Entre 1 e 100.")
+        @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
+        @click.option("--otp", default=None, help=OTP_HELP)
+        @click.option("--authorization-file", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None)
+        @pass_ctx
+        def _cmd(ctx: Any, plan_dir: Path, run_id: Optional[str], actor_email: Optional[str], reason: str, limit: int,
+                 dry_run: bool, otp: Optional[str], authorization_file: Optional[Path],
+                 _name: str = command_name) -> None:
+            execute_command(ctx, f"products solar-panels {_name}", "R2",
+                            lambda: _apply(ctx, plan_dir, run_id, actor_email, reason, limit, dry_run, otp,
+                                           authorization_file),
+                            _render_human, dry_run=dry_run)
+
+    @solar_panels_group.command("revoke-wave")
+    @click.option("--authorization-file", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+    @click.option("--actor-email", required=True, help="Aprovador original da onda.")
+    @click.option("--reason", required=True)
+    @click.option("--otp", default=None, help=OTP_HELP)
+    @pass_ctx
+    def revoke_wave_cmd(ctx: Any, authorization_file: Path, actor_email: str, reason: str,
+                        otp: Optional[str]) -> None:
+        """[R2] Revoga a autorização no servidor; a revogação exige MFA do aprovador."""
+        def _run() -> dict[str, Any]:
+            wave_file = authorization_file.expanduser()
+            wave = _read_wave_file(wave_file)
+            request = _with_mfa({"action": "revoke_wave", "authorization_id": wave.get("authorization_id"),
+                                 "actor_email": actor_email, "reason": validate_reason(reason)}, otp)
+            result = _gateway(ctx, request)
+            wave["revoked_at"] = result.get("revoked_at")
+            _write_wave_file(wave_file, wave)
+            return result
+        execute_command(ctx, "products solar-panels revoke-wave", "R2", _run, _render_human)
+
+    @solar_panels_group.command("status")
+    @click.option("--run-id", default=None)
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @pass_ctx
+    def status_cmd(ctx: Any, run_id: Optional[str], plan_dir: Optional[Path]) -> None:
+        """[R0] Estado real do ledger (--run-id) ou contagens do plano local (--plan)."""
+        def _run() -> dict[str, Any]:
+            if run_id:
+                return _gateway(ctx, {"action": "status", "run_id": run_id})
+            if plan_dir:
+                plan = _load_plan_or_fail(plan_dir)
+                return {"source": "plan", "plan_sha256": plan["plan_sha256"], "counts": plan["header"]["counts"]}
+            raise AvaliaValidationError("Informe --run-id ou --plan")
         execute_command(ctx, "products solar-panels status", "R0", _run, _render_human)
 
     @solar_panels_group.command("audit")
-    @click.option("--report-dir", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1"))
+    @click.option("--run-id", default=None)
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
     @pass_ctx
-    def audit_cmd(ctx: Any, report_dir: Path) -> None:
-        """[R0] Lê o último relatório de dry-run e trilha de auditoria."""
+    def audit_cmd(ctx: Any, run_id: Optional[str], plan_dir: Optional[Path]) -> None:
+        """[R0] Eventos e itens do ledger (--run-id) ou relatório de qualidade do plano (--plan)."""
         def _run() -> dict[str, Any]:
-            summary_path = report_dir / "dry_run_summary.json"
-            if not summary_path.is_file():
-                return {"status": "no_report_found", "report_dir": str(report_dir)}
-            data = json.loads(summary_path.read_text(encoding="utf-8"))
-            data.pop("sample_payloads", None)
-            return data
+            if run_id:
+                return _gateway(ctx, {"action": "audit", "run_id": run_id})
+            if plan_dir:
+                _load_plan_or_fail(plan_dir)
+                return json.loads((plan_dir / "quality_report.json").read_text(encoding="utf-8"))
+            raise AvaliaValidationError("Informe --run-id ou --plan")
         execute_command(ctx, "products solar-panels audit", "R0", _run, _render_human)
 
-    @solar_panels_group.command("apply")
-    @click.option("--csv", "csv_path", type=click.Path(exists=True, path_type=Path), required=True)
-    @click.option("--reason", required=True, help="Motivo auditado da operação (obrigatório em Plan/Apply).")
-    @click.option("--limit", type=int, default=20, show_default=True, help="Limite de registros por lote piloto.")
-    @click.option("--offset", type=int, default=0, show_default=True)
-    @click.option("--checkpoint", type=click.Path(path_type=Path), default=Path("documents/reports/solar-panel-ingestion-v1/checkpoint.json"))
-    @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
-    @pass_ctx
-    def apply_cmd(
-        ctx: Any,
-        csv_path: Path,
-        reason: str,
-        limit: int,
-        offset: int,
-        checkpoint: Path,
-        dry_run: bool,
-    ) -> None:
-        """[R2] Plan/Apply controlado para inserir produtos técnicos em draft via validações Rails (nunca publica automaticamente)."""
-        def _run() -> dict[str, Any]:
-            with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
-                rows = list(csv.DictReader(f))[offset : offset + limit]
-            normalized = [normalize_panel_row(r) for r in rows]
-            eligible = [n for n in normalized if n["eligible_for_draft_import"]]
-            plan = {
-                "mode": "dry_run" if dry_run else "apply",
-                "reason": reason,
-                "offset": offset,
-                "limit": limit,
-                "eligible_in_slice": len(eligible),
-                "quarantined_in_slice": len(normalized) - len(eligible),
-                "commercial_policy": {"status": "draft", "price": None, "price_mode": "hidden", "featured": False},
-            }
-            if dry_run:
-                return plan
-
-            # Write via Rails ActiveRecord models (respects validations, Pundit/policies & callbacks)
-            payload_json = json.dumps(eligible, ensure_ascii=False)
-            ruby_script = f"""
-require 'json'
-rows = JSON.parse({json.dumps(payload_json)})
-panel_cat = Category.find_by(seo_url: 'paineis-solares') || Category.find_by('LOWER(name) LIKE ?', '%pain%')
-created_ids = []
-skipped_skus = []
-errors = []
-
-rows.each do |item|
-  if Product.exists?(sku: item['sku'])
-    skipped_skus << item['sku']
-    next
-  end
-  product = Product.new(
-    name: item['name'],
-    sku: item['sku'],
-    status: 'draft',
-    price: nil,
-    price_mode: 'hidden',
-    featured: false,
-    seo_title: item.dig('seo', 'seo_title'),
-    seo_description: item.dig('seo', 'seo_description')
-  )
-  product.categories << panel_cat if panel_cat
-  if product.save
-    created_ids << product.id
-  else
-    errors << {{ sku: item['sku'], errors: product.errors.full_messages }}
-  end
-end
-puts JSON.generate({{ created_ids: created_ids, skipped_skus: skipped_skus, errors: errors }})
-"""
-            output = ctx.backend.rails_runner(ruby_script)
-            result = json.loads(output.strip().splitlines()[-1])
-            checkpoint.parent.mkdir(parents=True, exist_ok=True)
-            ckpt_data = {
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-                "reason": reason,
-                "offset": offset,
-                "limit": limit,
-                "created_ids": result.get("created_ids", []),
-                "skipped_skus": result.get("skipped_skus", []),
-                "errors": result.get("errors", []),
-            }
-            checkpoint.write_text(json.dumps(ckpt_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            return {**plan, "result": result, "checkpoint": str(checkpoint)}
-
-        execute_command(ctx, "products solar-panels apply", "R2", _run, _render_human, dry_run=dry_run)
-
     @solar_panels_group.command("rollback")
-    @click.option("--checkpoint", type=click.Path(exists=True, path_type=Path), required=True)
+    @click.option("--run-id", required=True)
+    @click.option("--actor-email", required=True)
     @click.option("--reason", required=True)
     @click.option("--dry-run/--apply", "dry_run", default=True, show_default=True)
+    @click.option("--otp", default=None, help=OTP_HELP)
     @pass_ctx
-    def rollback_cmd(ctx: Any, checkpoint: Path, reason: str, dry_run: bool) -> None:
-        """[R2] Arquiva/remove com segurança apenas os rascunhos criados pelo checkpoint informado."""
+    def rollback_cmd(ctx: Any, run_id: str, actor_email: str, reason: str, dry_run: bool, otp: Optional[str]) -> None:
+        """[R2] Plano (default) ou arquivamento seguro dos drafts próprios e inalterados da execução."""
         def _run() -> dict[str, Any]:
-            ckpt = json.loads(checkpoint.read_text(encoding="utf-8"))
-            ids = [int(i) for i in ckpt.get("created_ids", [])]
-            if dry_run or not ids:
-                return {"mode": "dry_run", "reason": reason, "target_draft_ids": ids, "count": len(ids)}
-            ruby_script = f"""
-require 'json'
-ids = {json.dumps(ids)}
-archived = Product.where(id: ids, status: 'draft').update_all(status: 'archived')
-puts JSON.generate({{ archived_count: archived, ids: ids }})
-"""
-            output = ctx.backend.rails_runner(ruby_script)
-            return {"mode": "apply", "reason": reason, "result": json.loads(output.strip().splitlines()[-1])}
+            request = {"action": "rollback", "run_id": run_id, "actor_email": actor_email,
+                       "reason": validate_reason(reason), "apply": not dry_run}
+            return _gateway(ctx, request if dry_run else _with_mfa(request, otp))
         execute_command(ctx, "products solar-panels rollback", "R2", _run, _render_human, dry_run=dry_run)
+
+    @solar_panels_group.command("snapshot-export")
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @click.option("--page-size", type=int, default=500, show_default=True, help="Entre 1 e 1000.")
+    @click.option("--confirm-prod-read-only", is_flag=True, default=False,
+                  help="Obrigatório em --env prod: leitura autorizada, só transações READ ONLY.")
+    @pass_ctx
+    def snapshot_export_cmd(ctx: Any, output: Path, page_size: int, confirm_prod_read_only: bool) -> None:
+        """[R0] Snapshot integral e verificável do catálogo (paginação, contagem na origem, consistência)."""
+        from cli_anything.avalia.modules import catalog_snapshot
+
+        def _run() -> dict[str, Any]:
+            if ctx.env == "prod" and not confirm_prod_read_only:
+                raise AvaliaValidationError("Leitura de produção exige --confirm-prod-read-only (acesso autorizado)")
+            try:
+                return catalog_snapshot.export_snapshot(catalog_snapshot.PostgresSource(ctx.backend), output,
+                                                        page_size=page_size)
+            except (ValueError, FileExistsError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels snapshot-export", "R0", _run, _render_human)
+
+    @solar_panels_group.command("snapshot-verify")
+    @click.option("--dir", "directory", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @pass_ctx
+    def snapshot_verify_cmd(ctx: Any, directory: Path) -> None:
+        """[R0] Revalida sha256, contagens e chaves do snapshot contra o manifesto (offline)."""
+        from cli_anything.avalia.modules import catalog_snapshot
+
+        def _run() -> dict[str, Any]:
+            report = catalog_snapshot.verify_snapshot(directory)
+            if not report["valid"]:
+                raise AvaliaValidationError("; ".join(report["errors"]))
+            return report
+        execute_command(ctx, "products solar-panels snapshot-verify", "R0", _run, _render_human)
+
+    @solar_panels_group.command("brand-review-queue")
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--brand-curation", "curation_dirs", multiple=True,
+                  type=click.Path(exists=True, file_okay=False, path_type=Path), help="Diretórios das ondas de curadoria.")
+    @click.option("--recovery", "recovery_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def brand_review_queue_cmd(ctx: Any, package_dir: Path, curation_dirs: tuple[Path, ...],
+                               recovery_dir: Optional[Path], output: Path) -> None:
+        """[R0] Fila de revisão humana das marcas com produtos aptos; não decide nem cadastra nada."""
+        from cli_anything.avalia.modules import catalog_brand_review
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_brand_review.build_brand_review_queue(
+                    package_dir=package_dir, curation_dirs=list(curation_dirs), recovery_dir=recovery_dir,
+                    output=output)
+            except (ValueError, FileExistsError, KeyError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels brand-review-queue", "R0", _run, _render_human)
+
+    @solar_panels_group.command("recovery-report")
+    @click.option("--plan", "plan_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--package", "package_dir", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+    @click.option("--extraction-report", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+                  help="Relatório da extração de variantes (JSONL).")
+    @click.option("--pdfs-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None)
+    @click.option("--output", type=click.Path(path_type=Path), required=True, help="Diretório novo (fora do Git).")
+    @pass_ctx
+    def recovery_report_cmd(ctx: Any, plan_dir: Path, package_dir: Path, extraction_report: Path,
+                            pdfs_dir: Optional[Path], output: Path) -> None:
+        """[R0] Classifica conflitos, lacunas de eficiência e quarentena por evidência disponível."""
+        from cli_anything.avalia.modules import catalog_recovery
+
+        def _run() -> dict[str, Any]:
+            try:
+                return catalog_recovery.build_recovery_report(
+                    plan_dir=plan_dir, package_dir=package_dir, extraction_report=extraction_report,
+                    pdfs_dir=pdfs_dir, output=output)
+            except (ValueError, FileExistsError, KeyError, catalog_recovery.PdfExtractionError) as exc:
+                raise AvaliaValidationError(str(exc)) from exc
+        execute_command(ctx, "products solar-panels recovery-report", "R0", _run, _render_human)

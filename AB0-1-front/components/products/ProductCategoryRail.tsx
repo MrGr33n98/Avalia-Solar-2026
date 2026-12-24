@@ -67,7 +67,7 @@ export function ProductCategoryRail({
       data-testid="product-category-rail"
       className="w-full border-y border-slate-200/70 bg-white"
     >
-      <div className="mx-auto max-w-[1440px] px-3 py-2 sm:px-6">
+      <div className="mx-auto max-w-[1440px] px-[12px] py-[6px] sm:px-6">
         <Carousel
           setApi={setApi}
           opts={{
@@ -87,7 +87,7 @@ export function ProductCategoryRail({
                 {isLoading ? (
                   <div
                     aria-hidden="true"
-                    className="flex min-h-[64px] items-center gap-1 rounded-lg border border-slate-200 p-1.5 md:min-h-[72px] lg:min-h-[76px]"
+                    className="flex min-h-[56px] items-center gap-1 rounded-lg border border-slate-200 p-1.5 md:min-h-[72px] lg:min-h-[76px]"
                   >
                     <Skeleton className="h-7 w-7 shrink-0 rounded-lg md:h-10 md:w-10" />
                     <div className="min-w-0 flex-1 space-y-1">
@@ -133,7 +133,7 @@ export function ProductCategoryRail({
 
         {snapCount > 1 && (
           <div
-            className="flex min-h-6 items-center justify-center gap-0.5"
+            className="flex min-h-[24px] items-center justify-center gap-[2px]"
             role="group"
             aria-label={labels.railPages}
           >

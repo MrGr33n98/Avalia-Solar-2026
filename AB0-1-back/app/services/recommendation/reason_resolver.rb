@@ -21,12 +21,12 @@ module Recommendation
       end
 
       if context.local?
-        if company.state == context.state && company.city.to_s.strip.downcase == context.city.to_s.strip.downcase
+        if same_city_and_state?
           return {
             code: 'LOCAL_SEDE',
             label: "Sede em #{company.city}, #{company.state}"
           }
-        elsif company.company_service_areas.any? { |sa| sa.covers?(city: context.city, state: context.state) }
+        elsif company.company_service_areas.any? { |sa| sa.local_area_covers?(city: context.city, state: context.state) }
           return {
             code: 'LOCAL_COVERAGE',
             label: "Atende #{context.city} e região"
@@ -41,7 +41,7 @@ module Recommendation
             code: 'STATE_COVERAGE',
             label: "Atendimento em #{context.state} declarado"
           }
-        elsif company.state == context.state
+        elsif company.state.to_s.upcase == context.state
           return {
             code: 'STATE_SEDE',
             label: "Sede em #{company.state}"
@@ -49,7 +49,7 @@ module Recommendation
         end
       end
 
-      if company.company_service_areas.any?(&:national_coverage?)
+      if company.company_service_areas.any? { |sa| sa.is_active? && sa.national_coverage? }
         return {
           code: 'NATIONAL_COVERAGE',
           label: 'Atendimento nacional'
@@ -79,5 +79,11 @@ module Recommendation
     private
 
     attr_reader :company, :context, :is_sponsored
+
+    def same_city_and_state?
+      company.state.to_s.upcase == context.state &&
+        ActiveSupport::Inflector.transliterate(company.city.to_s.strip).downcase ==
+          ActiveSupport::Inflector.transliterate(context.city.to_s.strip).downcase
+    end
   end
 end

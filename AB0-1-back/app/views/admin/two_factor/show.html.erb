@@ -11,7 +11,7 @@
   <div class="step">
     <h4>2. Escaneie o QR Code abaixo</h4>
     <div class="qr-code-container">
-      <%= image_tag(current_admin_user.otp_provisioning_uri(current_admin_user.email), alt: 'QR Code para 2FA') %>
+      <%= RQRCode::QRCode.new(current_admin_user.otp_provisioning_uri(current_admin_user.email)).as_svg(module_size: 4, use_path: true).html_safe %>
     </div>
     <p class="or">Ou insira manualmente:</p>
     <div class="secret-key">

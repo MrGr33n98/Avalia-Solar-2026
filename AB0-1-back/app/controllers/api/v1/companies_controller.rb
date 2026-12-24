@@ -7,6 +7,11 @@ module Api
       before_action :set_company,
                     only: %i[show update destroy analytics_historical analytics_reviews analytics_competitors analytics_traffic categories catalog
                              catalog_showcase service_detail feature_access social_proof views_count track_view]
+      before_action :ensure_publicly_accessible_company!,
+                    only: %i[
+                      show categories catalog catalog_showcase service_detail
+                      social_proof views_count track_view
+                    ]
       before_action :authenticate_api_user,
                     only: %i[update destroy request_admin_access analytics_historical analytics_reviews analytics_competitors
                              analytics_traffic mine]
@@ -18,6 +23,11 @@ module Api
       def index
         Rails.logger.info('Starting companies#index')
 
+        mine_requested = ActiveModel::Type::Boolean.new.cast(params[:mine])
+        if mine_requested && authenticate_api_user == false
+          return
+        end
+
         # Generate cache key based on filters
         cache_key = generate_cache_key(params)
 
@@ -28,14 +38,18 @@ module Api
           user_id: current_user&.id
         )
 
-
         # Use Rails.cache with versioned keys
         result = Rails.cache.fetch(cache_key, expires_in: cache_ttl_for_params(params)) do
           fetch_companies_data
         end
 
-        expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
-        render json: result if stale?(etag: cache_key, public: true)
+        if mine_requested
+          response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+          render json: result
+        else
+          expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+          render json: result if stale?(etag: cache_key, public: true)
+        end
       rescue StandardError => e
         Rails.logger.error("Error in companies#index: #{e.message}")
         render json: { error: 'Internal server error' }, status: :internal_server_error
@@ -70,12 +84,18 @@ module Api
 
       # GET /api/v1/companies/count
       def count
-        cache_key = "companies:count:v1:#{Digest::MD5.hexdigest(params.permit!.to_h.sort.to_h.to_json)}"
+        count_params = sanitized_index_query_params.except(:page, :per_page, :limit, :offset, :fields)
+        cache_payload = count_params.sort.to_h.to_json
+        cache_key = "companies:count:v2:#{::Company.companies_list_cache_version}:#{Digest::MD5.hexdigest(cache_payload)}"
         count_val = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
-          ::Companies::CompanySearchQuery.call(params.except(:page, :per_page, :limit, :offset, :fields)).count
+          ::Companies::CompanySearchQuery.count_matching(count_params)
         end
 
-        expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+        if admin_requester?
+          response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+        else
+          expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+        end
         render json: { count: count_val }
       rescue StandardError => e
         Rails.logger.error("Error in companies#count: #{e.message}")
@@ -133,7 +153,7 @@ module Api
 
       # GET /api/v1/companies/:id
       def show
-        return render json: { error: 'Company not found' }, status: :not_found unless @company
+        return render json: { error: 'Company not found' }, status: :not_found unless publicly_accessible_company?(@company)
 
         render json: { company: cached_company_detail_payload(@company) }, status: :ok
       end
@@ -141,7 +161,7 @@ module Api
       # GET /api/v1/companies/by_slug/:slug
       def show_by_slug
         company = find_company_by_id_or_slug(params[:slug])
-        return render json: { error: 'Company not found' }, status: :not_found unless company
+        return render json: { error: 'Company not found' }, status: :not_found unless publicly_accessible_company?(company)
 
         render json: { company: cached_company_detail_payload(company) }, status: :ok
       end
@@ -713,8 +733,6 @@ module Api
           @companies = ::Companies::CompanySearchQuery.call(sanitized_index_query_params)
 
           if ActiveModel::Type::Boolean.new.cast(params[:mine])
-            return if authenticate_api_user == false
-
             @companies = @companies.joins(:company_members).where(company_members: { user_id: current_user.id })
           end
 
@@ -722,7 +740,9 @@ module Api
           if params[:page].present?
             paginated = paginate(@companies)
             set_pagination_headers(paginated)
-            expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            unless ActiveModel::Type::Boolean.new.cast(params[:mine])
+              expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            end
 
             companies_json = paginated.map do |company|
               company_json_attributes(company)
@@ -733,7 +753,9 @@ module Api
               meta: { pagination: pagination_metadata(paginated) }
             }
           else
-            expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            unless ActiveModel::Type::Boolean.new.cast(params[:mine])
+              expires_in 5.minutes, public: true, stale_while_revalidate: 1.day
+            end
             @companies.map do |company|
               company_json_attributes(company)
             end
@@ -775,7 +797,7 @@ module Api
           page: params[:page],
           per_page: params[:page].present? ? per_page_param(params) : nil,
           fields: effective_index_fields(params),
-          mine: params[:mine],
+          mine: ActiveModel::Type::Boolean.new.cast(params[:mine]) ? "user:#{current_user&.id}" : nil,
           latitude: normalized_cache_float(lat),
           longitude: normalized_cache_float(lng),
           radius_km: normalized_cache_float(params[:radius_km])
@@ -1042,6 +1064,12 @@ module Api
         render json: { error: 'Company not found' }, status: :not_found unless @company
       end
 
+      def ensure_publicly_accessible_company!
+        return if publicly_accessible_company?(@company)
+
+        render json: { error: 'Company not found' }, status: :not_found
+      end
+
       def reviews_data
         # Use @company if already set by before_action
         company = @company || find_company_by_id_or_slug(params[:id])
@@ -1265,30 +1293,41 @@ module Api
         company.status.to_s == 'active'
       end
 
+      def publicly_accessible_company?(company)
+        return false unless company
+        return true if company_active?(company)
+        return true if current_user&.admin?
+
+        return false unless current_user&.company_user?
+
+        current_user.company_id == company.id || current_user.active_membership_for?(company.id)
+      end
+
       def find_company_by_id_or_slug(raw_id)
-        return nil if raw_id.blank?
+        normalized_raw = raw_id.to_s.strip
+        return nil if normalized_raw.blank?
 
-        Rails.logger.info "[CompaniesController] Searching for company with raw_id: #{raw_id}"
+        Rails.logger.info "[CompaniesController] Searching for company with raw_id: #{normalized_raw}"
 
-        candidate_id = raw_id.to_s[/\A\d+/]
+        company = find_company_by_slug(normalized_raw)
+        return company if company
+
+        candidate_id = normalized_raw[/\A\d+\z/] || normalized_raw[/\A(\d+)-/, 1]
         if candidate_id.present?
           company = ::Company.includes(:badges).find_by(id: candidate_id)
           Rails.logger.info "[CompaniesController] Found by ID (#{candidate_id}): #{company&.name}" if company
         end
 
-        if company.nil? && ::Company.column_names.include?('slug')
-          company = ::Company.includes(:badges).find_by(slug: raw_id)
-          Rails.logger.info "[CompaniesController] Found by slug (#{raw_id}): #{company&.name}" if company
-        end
+        Rails.logger.warn "[CompaniesController] Company NOT FOUND for: #{normalized_raw}" if company.nil?
+        company
+      end
 
-        if company.nil?
-          # Try lowercase just in case
-          company = ::Company.includes(:badges).find_by(slug: raw_id.to_s.downcase)
-          Rails.logger.info "[CompaniesController] Found by lowercase slug: #{company&.name}" if company
-        end
+      def find_company_by_slug(raw_slug)
+        return nil unless ::Company.column_names.include?('slug')
 
-        Rails.logger.warn "[CompaniesController] Company NOT FOUND for: #{raw_id}" if company.nil?
-
+        company = ::Company.includes(:badges).find_by(slug: raw_slug)
+        company ||= ::Company.includes(:badges).find_by(slug: raw_slug.downcase) if raw_slug.downcase != raw_slug
+        Rails.logger.info "[CompaniesController] Found by slug (#{raw_slug}): #{company.name}" if company
         company
       end
 

@@ -242,10 +242,18 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith(path.replace('[id]', ''))
   );
 
+  const isCompanyFlowSubroute =
+    pathname.startsWith('/companies/') &&
+    /\/(review|quote|claim)(?:\/|$)/.test(pathname);
+
   const isPublicCacheableRoute =
+    pathname === '/' ||
+    pathname === '/founder' ||
+    pathname === '/blog' ||
+    pathname.startsWith('/blog/') ||
     pathname === '/companies' ||
     pathname.startsWith('/companies/categorias') ||
-    pathname === '/' ||
+    (pathname.startsWith('/companies/') && !isCompanyFlowSubroute) ||
     pathname === '/categories' ||
     pathname.startsWith('/categories/') ||
     pathname === '/products' ||

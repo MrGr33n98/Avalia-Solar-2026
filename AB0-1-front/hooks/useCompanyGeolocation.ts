@@ -19,9 +19,10 @@ export function useCompanyGeolocation() {
 
       const handleSuccess = (position: GeolocationPosition) => {
         setDetectingGps(false);
+        // Arredonda para 3 casas decimais (~110m) para evitar expor endereço exato em URLs/histórico
         resolve({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
+          lat: Math.round(position.coords.latitude * 1000) / 1000,
+          lng: Math.round(position.coords.longitude * 1000) / 1000,
         });
       };
 

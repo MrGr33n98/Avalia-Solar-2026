@@ -302,6 +302,29 @@ RSpec.describe 'Sitemaps API', type: :request do
       )
     end
 
+    it 'filtra produtos sem imagem e sem empresa quando curated_only=true' do
+      active_company = create(:company, status: 'active')
+      with_company = Product.create!(
+        name: 'Inversor Com Empresa', sku: "CE-#{SecureRandom.hex(4)}",
+        price: 1500.0, status: 'active', company: active_company
+      )
+      with_image = Product.create!(
+        name: 'Painel Com Imagem', sku: "CI-#{SecureRandom.hex(4)}",
+        price: 1500.0, status: 'active', image_url: 'https://cdn.avaliasolar.com.br/painel.png'
+      )
+      thin_product = Product.create!(
+        name: 'Produto Sem Imagem', sku: "SI-#{SecureRandom.hex(4)}",
+        price: 1500.0, status: 'active', price_mode: 'hidden'
+      )
+
+      get '/api/v1/sitemaps/products', params: { per_page: 50, curated_only: 'true' }
+
+      expect(response).to have_http_status(:ok)
+      ids = JSON.parse(response.body).fetch('data').map { |item| item['id'] }
+      expect(ids).to include(with_company.id, with_image.id)
+      expect(ids).not_to include(thin_product.id)
+    end
+
     it 'retorna 503 com Cache-Control no-store em caso de falha' do
       allow(Product).to receive(:left_joins).and_raise(StandardError, 'db down')
 

@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test';
 const filtersResponse = {
   filters: [],
   companies: [],
-  brands: [],
+  brands: [
+    { id: 7, name: 'Marca Ágil', products_count: 2, initials: 'MA', logo_url: null },
+    { id: 8, name: 'Outra Solar', products_count: 1, initials: 'OS', logo_url: null },
+  ],
   price_range: { min: 0, max: 0 },
   categories: [
     { id: 17, name: 'Inversores', slug: 'inversores', products_count: 1 },
@@ -29,6 +32,14 @@ test.describe('carrossel compacto de categorias de produtos', () => {
             : { data: [], meta: { total: 0, page: 1, per_page: 12, total_pages: 1 } }
         ),
       });
+    });
+    // The contextual route is registered last, so it takes precedence over the legacy filters matcher.
+    await page.route(/\/api\/v1\/products\/filters\/brands(?:\?|$)/, async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const query = (params.get('brand_q') || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const data = filtersResponse.brands.filter(brand => brand.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(query));
+      const selected = filtersResponse.brands.filter(brand => (params.get('brand_id') || '').split(',').includes(String(brand.id)));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, selected, meta: { page: 1, has_next_page: false, context_total: 0 } }) });
     });
   });
 
@@ -80,7 +91,7 @@ test.describe('carrossel compacto de categorias de produtos', () => {
     }
   });
 
-  test('grade mobile possui duas colunas e lista continua disponível', async ({ page }) => {
+  test('grade mobile adapta colunas e lista continua disponível', async ({ page }) => {
     const data = [
       { id: 901, name: 'Bateria de teste A', price: 1000, status: 'active', featured: true, company: { id: 1, name: 'Fornecedor de teste', verified: true } },
       { id: 902, name: 'Bateria de teste B com nome longo', price: 2000, status: 'active', company: { id: 2, name: 'Fornecedor de teste B' } },
@@ -99,18 +110,47 @@ test.describe('carrossel compacto de categorias de produtos', () => {
     await expect(grid.getByRole('heading', { name: data[0].name })).toBeVisible();
     for (const width of [320, 375, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
-      const rects = await grid.locator(':scope > article').evaluateAll((els) =>
+      const rects = await grid.locator(':scope > div').evaluateAll((els) =>
         els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right }; })
       );
       expect(rects).toHaveLength(2);
-      expect(Math.abs(rects[0].y - rects[1].y)).toBeLessThanOrEqual(1);
-      expect(rects[1].x).toBeGreaterThan(rects[0].right);
+      if (width < 360) {
+        expect(rects[1].y).toBeGreaterThan(rects[0].y);
+      } else {
+        expect(Math.abs(rects[0].y - rects[1].y)).toBeLessThanOrEqual(1);
+        expect(rects[1].x).toBeGreaterThanOrEqual(rects[0].right);
+      }
       expect(rects[1].right).toBeLessThanOrEqual(width);
     }
     await page.getByTestId('products-view-toggle').locator('button').nth(0).click();
     await expect(grid).toHaveAttribute('data-view', 'list');
     await page.getByTestId('products-view-toggle').locator('button').nth(1).click();
     await expect(grid).toHaveAttribute('data-view', 'grid');
+  });
+
+  test('seletor mobile: pesquisa sem acentos, seleção múltipla, aplicar e cancelar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/products');
+    const trigger = page.getByTestId('brand-selector-mobile');
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    const search = dialog.getByRole('textbox', { name: 'Buscar marca...' });
+    await search.fill('agil');
+    await expect(dialog.getByRole('checkbox', { name: /Marca Ágil/ })).toBeVisible();
+    await dialog.getByRole('checkbox', { name: /Marca Ágil/ }).check();
+    await search.fill('outra');
+    await dialog.getByRole('checkbox', { name: /Outra Solar/ }).check();
+    await dialog.getByRole('button', { name: 'Aplicar filtros' }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('brand_id')).toBe('7,8');
+    await trigger.click();
+    await dialog.getByRole('button', { name: 'Limpar filtros' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => new URL(page.url()).searchParams.get('brand_id')).toBe('7,8');
+    await trigger.click();
+    await dialog.getByRole('button', { name: 'Limpar filtros' }).click();
+    await dialog.getByRole('button', { name: 'Aplicar filtros' }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('brand_id')).toBeNull();
   });
 
   test('desktop: seis cards completos na mesma fileira', async ({ page }) => {

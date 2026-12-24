@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalizedContent } from '@/hooks/useLocalizedContent';
 import type { Company, Product, Review } from '@/lib/api';
 import { canShowCompanyQuoteCTA } from '@/lib/company-cta-visibility';
@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getCompanyProfileTabs } from './components/companyProfileTabsConfig';
 import CompanyProfileShell from './components/CompanyProfileShell';
 import { usePageTracking } from '@/hooks/usePageTracking';
-import { trackCompanyProfileViewed, trackDashboardViewed } from '@/lib/analytics/consolidated';
+import { trackCompanyProfileViewed } from '@/lib/analytics/consolidated';
 import { track } from '@/lib/analytics/lazy';
 import { useScrollPause, sendIntentSignal } from '@/lib/analytics/hooks/useIntentTracking';
 import { canShowMediaGallery } from '@/lib/feature-access';
@@ -48,6 +48,15 @@ export default function CompanyDetailClient({
 }: CompanyDetailClientProps): JSX.Element {
   const { user, isAuthenticated } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [productsMeta, setProductsMeta] = useState<{
+    total: number;
+    page: number;
+    per_page: number;
+    total_pages: number;
+  } | null>(null);
+  const [productsPage, setProductsPage] = useState(1);
+  const [productsError, setProductsError] = useState(false);
+  const [productsReloadKey, setProductsReloadKey] = useState(0);
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
   const [productsLoading, setProductsLoading] = useState(true);
   const reviewsLoaded = initialReviewsLoaded || initialReviews.length > 0;
@@ -120,16 +129,46 @@ export default function CompanyDetailClient({
   // endpoint no longer prevents the other from rendering its content.
   useEffect(() => {
     if (!companyId) return;
+    const controller = new AbortController();
     let cancelled = false;
+    setProductsLoading(true);
+    setProductsError(false);
+
     void import('@/lib/api-client')
-      .then(({ productsApiSafe }) => productsApiSafe.getByCompany(companyId))
-      .then((value) => { if (!cancelled) setProducts(value || []); })
-      .catch((error: unknown) => {
-        if (!cancelled) console.error('Produtos indisponíveis no perfil:', error);
+      .then(({ productsApiSafe }) =>
+        productsApiSafe.getByCompanyPaginated(companyId, {
+          page: productsPage,
+          perPage: 12,
+          signal: controller.signal,
+        })
+      )
+      .then((res) => {
+        if (cancelled) return;
+        setProducts(res.data);
+        setProductsMeta(res.meta);
       })
-      .finally(() => { if (!cancelled) setProductsLoading(false); });
-    return () => { cancelled = true; };
-  }, [companyId]);
+      .catch((error: unknown) => {
+        if (cancelled || controller.signal.aborted) return;
+        console.error('Produtos indisponíveis no perfil:', error);
+        setProducts([]);
+        setProductsError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setProductsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [companyId, productsPage, productsReloadKey]);
+
+  const handleRetryProducts = useCallback(() => {
+    setProductsReloadKey((prev) => prev + 1);
+  }, []);
+
+  const handleProductsPageChange = useCallback((nextPage: number) => {
+    setProductsPage((prev) => (nextPage > 0 && nextPage !== prev ? nextPage : prev));
+  }, []);
 
   useEffect(() => {
     if (reviewsLoaded || !companyId) return;
@@ -190,17 +229,16 @@ export default function CompanyDetailClient({
     return {
       rating: rating.toFixed(1),
       reviewCount,
-      productCount: products.length,
+      productCount: productsMeta?.total ?? products.length,
       yearsInBusiness: Math.max(0, new Date().getFullYear() - createdYear),
     };
-  }, [company, products.length, reviews]);
+  }, [company, products.length, productsMeta?.total, reviews]);
 
   const bannerUrl = useMemo(() => resolveMediaUrl(company.banner_url), [company.banner_url]);
   const logoUrl = useMemo(() => resolveMediaUrl(company.logo_url), [company.logo_url]);
 
   function handleTabChange(value: string) {
     const tab = tabs.find((entry) => entry.id === value);
-    trackDashboardViewed(companyId, value);
     track('company_tab_change', {
       company_id: companyId,
       company_name: company.name,
@@ -239,6 +277,12 @@ export default function CompanyDetailClient({
       products={products}
       reviews={reviews}
       productsLoading={productsLoading}
+      productsError={productsError}
+      onRetryProducts={handleRetryProducts}
+      productsPage={productsMeta?.page ?? productsPage}
+      productsTotalPages={productsMeta?.total_pages ?? 1}
+      productsTotal={productsMeta?.total ?? products.length}
+      onProductsPageChange={handleProductsPageChange}
       reviewsLoading={reviewsLoading}
       bannerUrl={bannerUrl}
       bannerError={bannerError}

@@ -6,7 +6,7 @@ import { BannerContainer } from './BannerContainer';
 import { resolveBannerAspectRatio } from '@/lib/banners/aspect-ratio';
 import { getFullImageUrl } from '@/utils/image';
 import { cn } from '@/lib/utils';
-import { type BannerLocation } from '@/lib/banners/placements';
+import { getPlacementDisplaySpec, type BannerLocation } from '@/lib/banners/placements';
 
 interface BannerByLocationProps {
   location: BannerLocation;
@@ -71,10 +71,21 @@ export function BannerByLocation({
     }
   }, [location, categoryId, companyId, banners, error, isLoading]);
 
+  const isCompaniesTop = location === 'companies_top';
+  const geometry = getPlacementDisplaySpec(location)?.aspectRatioClass;
+
   // Se estamos carregando e não temos dados iniciais, mostra esqueleto
   if (isLoading && !banners) {
     if (!showLoadingPlaceholder) return null;
 
+    if (isCompaniesTop) {
+      return (
+        <div data-testid="companies-top-banner-skeleton" aria-hidden="true" className={cn('w-full animate-pulse overflow-hidden rounded-lg bg-muted', className)}>
+          <div className="h-5" />
+          <div className={cn('w-full', geometry)} />
+        </div>
+      );
+    }
     return (
       <div
         className={cn(
@@ -95,13 +106,14 @@ export function BannerByLocation({
     const normalizedBanners = banners.map((banner) => ({
       ...banner,
       image_url: banner.image_url ? getFullImageUrl(banner.image_url) : null,
+      image_mobile_url: banner.image_mobile_url ? getFullImageUrl(banner.image_mobile_url) : null,
     }));
 
     return (
       <div
         ref={containerRef}
         className={cn(
-          'relative w-full min-w-0 overflow-hidden !rounded-none bg-slate-50',
+          isCompaniesTop ? 'relative w-full min-w-0' : 'relative w-full min-w-0 overflow-hidden !rounded-none bg-slate-50',
           className
         )}
       >

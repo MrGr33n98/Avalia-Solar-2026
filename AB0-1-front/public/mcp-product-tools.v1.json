@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "staged_feature_flagged_candidate",
+  "feature_flag": "MCP_PUBLIC_PRODUCTS_ENABLED",
+  "availability": "disabled_by_default_until_w1_gates",
+  "endpoint": "https://api.avaliasolar.com.br/mcp",
+  "transport": "streamable-http",
+  "authentication": "OAuth 2.1",
+  "scope": "mcp:public:read",
+  "tools": [
+    {
+      "name": "search_products",
+      "title": "Pesquisar produtos solares e EV",
+      "description": "Busca produtos ativos com filtros por família técnica e especificações. Especificações declaradas não comprovam oferta ou estoque."
+    },
+    {
+      "name": "get_product_details",
+      "title": "Consultar ficha técnica de produto",
+      "description": "Exibe ficha técnica de produto ativo, separando fabricante, marca, fornecedor declarado e oferta comercial."
+    },
+    {
+      "name": "compare_products",
+      "title": "Comparar produtos tecnicamente",
+      "description": "Compara de 2 a 4 produtos ativos por matriz conclusiva (evidência verificada) e descritiva (source_reported), sem vencedor automático."
+    },
+    {
+      "name": "get_product_facets",
+      "title": "Consultar facetas técnicas de produtos",
+      "description": "Lista famílias técnicas, faixas numéricas e opções categóricas disponíveis no catálogo ativo."
+    }
+  ]
+}

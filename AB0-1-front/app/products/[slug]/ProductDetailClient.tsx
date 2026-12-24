@@ -433,15 +433,20 @@ export default function ProductDetailClient({
 
   const priceValue = normalizePrice(product.price);
   const priceAvailable = priceValue > 0 && product.price_mode !== 'hidden' && product.price_mode !== 'on_request';
-  const companyPath = buildCompanyPath(
-    company?.slug || product.company?.slug,
-    company?.name || product.company?.name,
-    company?.id || product.company?.id
-  );
+  const resolvedCompany =
+    company?.id || company?.slug
+      ? company
+      : product.company?.id || product.company?.slug
+        ? product.company
+        : null;
+  const companyPath = resolvedCompany
+    ? buildCompanyPath(resolvedCompany.slug, resolvedCompany.name, resolvedCompany.id)
+    : null;
+  const brandPortfolioPath = product.brand?.id ? `/products?brand_id=${product.brand.id}` : null;
   const categoryPath = category ? buildCategoryPath(category.seo_url, category.id) : '/products';
   const categoryName = category?.name || product.categories?.[0]?.name || product.category?.name || 'Produtos';
   const categoryId = category?.id || product.categories?.[0]?.id || product.category?.id || product.category_id;
-  const quoteCompany = company || product.company;
+  const quoteCompany = resolvedCompany;
   const canRequestQuote = quoteCompany ? canUsePaidConversion(quoteCompany, 'quote') : false;
   const summary = reviewsData?.summary || getCompanyAggregate(company, categoryId);
   const criteriaEntries = Object.entries(summary?.criteria_breakdown || {}).slice(0, 6);
@@ -449,15 +454,30 @@ export default function ProductDetailClient({
     () => getAuthorizedProductSuppliers(product.company_relationships),
     [product.company_relationships]
   );
+  const verifiedManufacturerName = useMemo(() => {
+    const manufacturerRel = authorizedSuppliers.find(
+      (relationship) => relationship.relationship_type === 'manufacturer'
+    );
+    if (manufacturerRel?.company_name) return manufacturerRel.company_name;
+    if (
+      resolvedCompany &&
+      'segment' in resolvedCompany &&
+      resolvedCompany.segment === 'manufacturer' &&
+      resolvedCompany.name
+    ) {
+      return resolvedCompany.name;
+    }
+    return null;
+  }, [authorizedSuppliers, resolvedCompany]);
 
   const compatibilityCompanies = useMemo(() => {
     const items = new Map<string, { label: string; path?: string; verified: boolean }>();
 
-    if (company?.name) {
-      items.set(company.name.toLowerCase(), {
-        label: company.name,
-        path: companyPath,
-        verified: !!company.verified,
+    if (resolvedCompany?.name) {
+      items.set(resolvedCompany.name.toLowerCase(), {
+        label: resolvedCompany.name,
+        path: companyPath || undefined,
+        verified: !!resolvedCompany.verified,
       });
     }
 
@@ -475,7 +495,7 @@ export default function ProductDetailClient({
     });
 
     return Array.from(items.values()).slice(0, 6);
-  }, [company?.name, company?.verified, companyPath, projects]);
+  }, [resolvedCompany?.name, resolvedCompany?.verified, companyPath, projects]);
 
   const distinctIntegrators = useMemo(() => {
     const names = new Set(
@@ -690,7 +710,7 @@ export default function ProductDetailClient({
                     </div>
                     <ProductComparisonToggle product={product} />
                     {authorizedSuppliers.length > 0 && <a href="#product-suppliers" className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white">{t('Encontrar fornecedores')}</a>}
-                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => { const discoveryHref = technicalAttributeHref(spec, process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true', process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true'); return <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd>{discoveryHref && <Link className="inline-flex min-h-[44px] items-center text-xs text-blue-700 underline" href={discoveryHref}>{t('Explorar este atributo')}</Link>}</div>; })}</dl>}
+                    {primarySpecs.length > 0 && <dl className="grid grid-cols-2 gap-2" aria-label={t('Características principais')}>{primarySpecs.map(spec => { const discoveryHref = technicalAttributeHref(spec, process.env.NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 === 'true', process.env.NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 === 'true'); return <div key={spec.key} className="min-w-0 rounded-lg border p-2"><dt className={MARKETPLACE_UI.caption}>{spec.label}</dt><dd className="break-words text-sm font-semibold tabular-nums">{formatProductSpecificationValue(spec.value, locale, spec.type)}{spec.value_unit ? ' ' + spec.value_unit : ''}</dd>{discoveryHref && <Link className="inline-flex min-h-[44px] items-center text-xs text-blue-700 underline" href={discoveryHref}>{t('Explorar este atributo')}</Link>}</div>; })}</dl>}
                     {shortDescription ? <p className={labelClass}>{shortDescription}</p> : null}
                   </div>
 
@@ -702,10 +722,21 @@ export default function ProductDetailClient({
                       </p>
                     </div>
                     <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
-                      <p className={hintClass}>{labels.manufacturer}</p>
+                      <p className={hintClass}>{labels.brand}</p>
                       <p className="mt-2 text-[15px] font-medium leading-[1.4] text-[var(--color-text-primary)]">
-                        {product.brand?.name || labels.unknown}
+                        {product.brand?.name && brandPortfolioPath ? (
+                          <Link href={brandPortfolioPath} className="hover:underline">
+                            {product.brand.name}
+                          </Link>
+                        ) : (
+                          product.brand?.name || labels.unknown
+                        )}
                       </p>
+                      {verifiedManufacturerName ? (
+                        <p className={cn(hintClass, 'mt-1')}>
+                          {labels.manufacturer}: {verifiedManufacturerName}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -877,13 +908,22 @@ export default function ProductDetailClient({
                             Ainda não existem avaliações públicas vinculadas a este item.
                           </p>
                           <div className="mt-4 flex flex-wrap gap-3">
-                            <Link
-                              href={companyPath}
-                              onClick={trackCompanyProfile}
-                              className="inline-flex items-center gap-2 rounded-[var(--border-radius-md)] border-[0.5px] border-[var(--color-border-secondary)] px-4 py-[11px] text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-secondary)]"
-                            >
-                              Ver perfil da empresa
-                            </Link>
+                            {companyPath ? (
+                              <Link
+                                href={companyPath}
+                                onClick={trackCompanyProfile}
+                                className="inline-flex items-center gap-2 rounded-[var(--border-radius-md)] border-[0.5px] border-[var(--color-border-secondary)] px-4 py-[11px] text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-secondary)]"
+                              >
+                                Ver perfil da empresa
+                              </Link>
+                            ) : brandPortfolioPath ? (
+                              <Link
+                                href={brandPortfolioPath}
+                                className="inline-flex items-center gap-2 rounded-[var(--border-radius-md)] border-[0.5px] border-[var(--color-border-secondary)] px-4 py-[11px] text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-secondary)]"
+                              >
+                                Ver catálogo da marca
+                              </Link>
+                            ) : null}
                             <button
                               type="button"
                               onClick={() => setIsReviewModalOpen(true)}
@@ -935,19 +975,19 @@ export default function ProductDetailClient({
                         {labels.specifications}
                       </h3>
                       <dl
-                        className="grid gap-3 sm:grid-cols-2"
+                        className="grid grid-cols-2 gap-2 lg:grid-cols-3"
                         onMouseEnter={onSpecsEnter}
                         onMouseLeave={onSpecsLeave}
                       >
                         {product.specs.map((specification) => (
                           <div
                             key={specification.key}
-                            className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3"
+                            className="min-w-0 rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-2.5"
                           >
                             <dt className={hintClass}>{specification.label}</dt>
-                            <dd className="mt-2 text-[13px] font-medium text-[var(--color-text-primary)]">
-                              {formatProductSpecificationValue(specification.value, locale)}
-                              {specification.unit ? ` ${specification.unit}` : ''}
+                            <dd className="mt-1 break-words text-[16px] font-semibold tabular-nums text-[var(--color-text-primary)]">
+                              {formatProductSpecificationValue(specification.value, locale, specification.type)}
+                              {(specification.value_unit || specification.unit) ? ` ${specification.value_unit || specification.unit}` : ''}
                             </dd>
                           </div>
                         ))}
@@ -1051,67 +1091,91 @@ export default function ProductDetailClient({
               </div>
             </SidebarCard>
 
-            <SidebarCard title={t('Empresa associada ao produto')}>
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <AvatarBadge name={company?.name || product.company?.name} logoUrl={company?.logo_url} />
-                  <div className="min-w-0 space-y-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-[14px] font-medium leading-[1.5] text-[var(--color-text-primary)]">
-                        {company?.name || product.company?.name || labels.manufacturerUnknown}
+            <SidebarCard title={resolvedCompany && companyPath ? t('Empresa associada ao produto') : t('Marca e catálogo')}>
+              {resolvedCompany && companyPath ? (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <AvatarBadge name={resolvedCompany.name} logoUrl={resolvedCompany.logo_url} />
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-[14px] font-medium leading-[1.5] text-[var(--color-text-primary)]">
+                          {resolvedCompany.name}
+                        </p>
+                        {resolvedCompany.verified ? (
+                          <VerificationBadge verified={resolvedCompany.verified} size="sm" />
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {resolvedCompany.badges?.map((badge, idx) => (
+                          <span
+                            key={badge.id || idx}
+                            className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60"
+                          >
+                            {badge.image_url ? (
+                              <img src={badge.image_url} alt={badge.name} className="h-3.5 w-3.5 object-contain" />
+                            ) : null}
+                            {badge.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
+                      <p className={hintClass}>Avaliação</p>
+                      <p className="mt-2 text-[15px] font-medium text-[var(--color-text-primary)]">
+                        {resolvedCompany.rating_avg ? Number(resolvedCompany.rating_avg).toFixed(1) : '-'}
                       </p>
-                      {company?.verified ? (
-                        <VerificationBadge verified={company.verified} size="sm" />
-                      ) : null}
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {(company?.badges || product.company?.badges)?.map((badge, idx) => (
-                        <span
-                          key={badge.id || idx}
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60"
-                        >
-                          {badge.image_url ? (
-                            <img src={badge.image_url} alt={badge.name} className="h-3.5 w-3.5 object-contain" />
-                          ) : null}
-                          {badge.name}
-                        </span>
-                      ))}
+                    <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
+                      <p className={hintClass}>{labels.projects}</p>
+                      <p className="mt-2 text-[15px] font-medium text-[var(--color-text-primary)]">
+                        {formatNumber(projects.length)}
+                      </p>
                     </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
-                    <p className={hintClass}>Avaliação</p>
-                    <p className="mt-2 text-[15px] font-medium text-[var(--color-text-primary)]">
-                      {company?.rating_avg ? Number(company.rating_avg).toFixed(1) : '-'}
+                  {resolvedCompany.description ? (
+                    <p className={labelClass}>
+                      {resolvedCompany.description.length > 180
+                        ? `${resolvedCompany.description.slice(0, 177)}...`
+                        : resolvedCompany.description}
                     </p>
-                  </div>
-                  <div className="rounded-[var(--border-radius-md)] bg-[var(--color-background-secondary)] p-3">
-                    <p className={hintClass}>{labels.projects}</p>
-                    <p className="mt-2 text-[15px] font-medium text-[var(--color-text-primary)]">
-                      {formatNumber(projects.length)}
-                    </p>
-                  </div>
-                </div>
+                  ) : null}
 
-                {company?.description ? (
+                  <Link
+                    href={companyPath}
+                    onClick={trackCompanyProfile}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--border-radius-md)] border-[0.5px] border-[var(--color-border-secondary)] px-4 py-[11px] text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-secondary)]"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Ver perfil da empresa
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <ProductBrandIdentity
+                    brand={product.brand}
+                    showFallback
+                    fallbackLabel={t('Marca não informada')}
+                  />
                   <p className={labelClass}>
-                    {company.description.length > 180
-                      ? `${company.description.slice(0, 177)}...`
-                      : company.description}
+                    {verifiedManufacturerName
+                      ? `${labels.manufacturer}: ${verifiedManufacturerName}.`
+                      : 'Empresa institucional ainda não vinculada publicamente a este produto.'}
                   </p>
-                ) : null}
-
-                <Link
-                  href={companyPath}
-                  onClick={trackCompanyProfile}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--border-radius-md)] border-[0.5px] border-[var(--color-border-secondary)] px-4 py-[11px] text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-secondary)]"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Ver perfil da empresa
-                </Link>
-              </div>
+                  {brandPortfolioPath ? (
+                    <Link
+                      href={brandPortfolioPath}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--border-radius-md)] border-[0.5px] border-[var(--color-border-secondary)] px-4 py-[11px] text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-secondary)]"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      {`Ver catálogo da marca ${product.brand?.name || ''}`.trim()}
+                    </Link>
+                  ) : null}
+                </div>
+              )}
             </SidebarCard>
 
             <div id="product-suppliers" className="scroll-mt-24">

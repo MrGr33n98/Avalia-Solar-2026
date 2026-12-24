@@ -71,11 +71,15 @@ const buildReviews = (reviews: ReviewJsonLdSource[] = []) => {
       const reviewBody = cleanString(review.comment) || cleanString(review.body);
       if (!reviewBody) return null;
 
+      // G14: Omitir marcacao individual quando nao houver autoria publicavel.
+      const authorName = cleanString(review.user?.name);
+      if (!authorName) return null;
+
       return compactRecord({
         '@type': 'Review',
         author: {
           '@type': 'Person',
-          name: cleanString(review.user?.name) || 'Cliente verificado',
+          name: authorName,
         },
         datePublished: cleanString(review.created_at),
         reviewBody,
@@ -154,45 +158,85 @@ export function buildCompanyLocalBusinessJsonLd({
     normalizeUrl(company.youtube_url),
   ].filter((url): url is string => Boolean(url && url !== canonicalUrl));
 
-  const areaServed = Array.isArray(company.coverage_cities) && company.coverage_cities.length > 0
-    ? company.coverage_cities.map((cityName) => ({
-        '@type': 'City',
-        name: cityName,
-      }))
-    : company.city
-    ? [{ '@type': 'City', name: company.city }]
-    : undefined;
+  const normalizedSegment = cleanString(company.segment)?.toLowerCase();
+  const isOrganizationOnlySegment =
+    normalizedSegment === 'supplier' ||
+    normalizedSegment === 'manufacturer' ||
+    normalizedSegment === 'distributor' ||
+    normalizedSegment === 'finance' ||
+    (isInternational && normalizedSegment !== 'installer');
 
-  const contactPoint = company.phone || company.email
-    ? compactRecord({
-        '@type': 'ContactPoint',
-        telephone: cleanString(company.phone),
-        email: cleanString(company.email),
-        contactType: 'customer service',
-        availableLanguage: ['Portuguese'],
-      })
-    : undefined;
+  const schemaType = isOrganizationOnlySegment ? 'Organization' : 'LocalBusiness';
+  const schemaIdSuffix = isOrganizationOnlySegment ? '#organization' : '#localbusiness';
 
-  const knowsAbout = [
-    'Energia Solar Fotovoltaica',
-    'Inversores Solares',
-    'Painéis Solares',
-    'Mobilidade Elétrica e Carregadores EV',
-    company.category_name,
-  ].filter(Boolean);
+  const coverageCities = Array.isArray(company.coverage_cities)
+    ? company.coverage_cities.map((cityName) => cleanString(cityName)).filter((c): c is string => Boolean(c))
+    : typeof company.coverage_cities === 'string'
+    ? company.coverage_cities
+        .split(/[,;]+/)
+        .map((cityName) => cleanString(cityName))
+        .filter((c): c is string => Boolean(c))
+    : [];
+
+  const areaServed =
+    coverageCities.length > 0
+      ? coverageCities.map((cityName) => ({
+          '@type': 'City',
+          name: cityName,
+        }))
+      : !isOrganizationOnlySegment && cleanLocality
+      ? [{ '@type': 'City', name: cleanLocality }]
+      : undefined;
+
+  const parsedLanguages = cleanString(company.languages)
+    ?.split(/[,;]+/)
+    .map((lang) => cleanString(lang))
+    .filter((lang): lang is string => Boolean(lang));
+
+  const availableLanguage =
+    parsedLanguages && parsedLanguages.length > 0
+      ? parsedLanguages
+      : !isInternational
+      ? ['Portuguese']
+      : undefined;
+
+  const publicEmail = cleanString(company.email_public) || cleanString(company.email);
+  const contactPoint =
+    company.phone || publicEmail
+      ? compactRecord({
+          '@type': 'ContactPoint',
+          telephone: cleanString(company.phone),
+          email: publicEmail,
+          contactType: 'customer service',
+          availableLanguage,
+        })
+      : undefined;
+
+  const rawCategories = Array.isArray(company.categories)
+    ? company.categories.map((cat) => cleanString(cat?.name))
+    : [];
+  const knowsAbout = Array.from(
+    new Set(
+      [
+        ...rawCategories,
+        cleanString(company.category_name),
+        cleanString(company.primary_category),
+        cleanString(company.category),
+      ].filter((item): item is string => Boolean(item))
+    )
+  );
 
   return compactRecord({
     '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    '@id': `${canonicalUrl}#localbusiness`,
+    '@type': schemaType,
+    '@id': `${canonicalUrl}${schemaIdSuffix}`,
     name: company.name,
     description: cleanString(company.description),
     url: canonicalUrl,
     telephone: cleanString(company.phone),
-    email: cleanString(company.email),
+    email: publicEmail,
     logo: toCrawlableImageUrl(company.logo_url),
     image: toCrawlableImageUrl(company.banner_url) || toCrawlableImageUrl(company.logo_url),
-    priceRange: '$$',
     address,
     geo,
     areaServed,
@@ -222,22 +266,44 @@ export function buildCompanyFaqJsonLd({
   const rawRating = Number(company.rating_avg ?? company.average_rating ?? company.rating ?? 0);
   const hasReviews = ratingCount > 0 && rawRating > 0;
   const ratingAvg = hasReviews ? rawRating.toFixed(1) : null;
-  const locationLabel = [company.city, company.state].filter(Boolean).join(' - ');
+  const locationLabel = [cleanCityName(company.city), cleanString(company.state)].filter(Boolean).join(' - ');
+  const isVerified = Boolean(
+    company.verified ||
+      company.identity?.verification?.verified ||
+      company.business_verification_status === 'verified'
+  );
+
+  const categoryLabels = Array.isArray(company.categories)
+    ? company.categories.map((cat) => cleanString(cat?.name)).filter((c): c is string => Boolean(c))
+    : [];
+  const fallbackScope =
+    cleanString(company.description) ||
+    (categoryLabels.length > 0 ? categoryLabels.join(', ') : cleanString(company.category_name)) ||
+    'soluções apresentadas no seu perfil do Avalia Solar';
+
+  // G01: Nunca afirmar selo de verificacao ou promessas operacionais nao comprovadas.
+  const trustAnswer = isVerified
+    ? hasReviews && ratingAvg
+      ? `Sim. A empresa ${company.name} possui perfil verificado no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}, com nota média de ${ratingAvg}/5.0 baseada em ${ratingCount} ${ratingCount === 1 ? 'avaliação publicada' : 'avaliações publicadas'}.`
+      : `Sim. A empresa ${company.name} possui perfil verificado no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}.`
+    : hasReviews && ratingAvg
+    ? `A empresa ${company.name} possui perfil público no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}, com nota média de ${ratingAvg}/5.0 baseada em ${ratingCount} ${ratingCount === 1 ? 'avaliação publicada' : 'avaliações publicadas'}. A verificação cadastral é um processo independente e ainda não consta como concluída.`
+    : `A empresa ${company.name} possui perfil público no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}. O selo de verificação cadastral é concedido separadamente após validação documental.`;
 
   const mainQuestions = [
     {
-      question: `A empresa ${company.name} é confiável e verificada no Avalia Solar?`,
-      answer: hasReviews && ratingAvg
-        ? `Sim. A empresa ${company.name} possui perfil no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}, contando com uma nota média de ${ratingAvg}/5.0 baseada em ${ratingCount} avaliações reais de clientes auditados.`
-        : `Sim. A empresa ${company.name} possui perfil no Avalia Solar${locationLabel ? ` em ${locationLabel}` : ''}, com dados cadastrais e operacionais verificados no portal.`,
+      question: isVerified
+        ? `A empresa ${company.name} é verificada no Avalia Solar?`
+        : `A empresa ${company.name} possui perfil no Avalia Solar?`,
+      answer: trustAnswer,
     },
     {
       question: `Quais serviços e produtos a ${company.name} oferece?`,
-      answer: `${company.name} atua com ${company.description || 'soluções em energia solar fotovoltaica, mobilidade elétrica, inversores e instalação de projetos solares'}.`,
+      answer: `${company.name} atua com ${fallbackScope}.`,
     },
     {
       question: `Como solicitar orçamento com a ${company.name}?`,
-      answer: `Você pode solicitar um orçamento diretamente através do perfil da ${company.name} no portal Avalia Solar (${canonicalUrl}), garantindo atendimento rápido e comparativo de preços sem compromisso.`,
+      answer: `Você pode consultar os canais disponíveis e solicitar contato ou orçamento diretamente pelo perfil de ${company.name} no portal Avalia Solar (${canonicalUrl}).`,
     },
   ];
 

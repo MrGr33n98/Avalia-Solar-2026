@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'ipaddr'
+
 # Configuração do Rack::Attack para rate limiting
 # Implementado em: TASK-001
 # Documentação: https://github.com/rack/rack-attack
@@ -337,6 +339,29 @@ class Rack::Attack
   # Safelist: Sempre permitir localhost (desenvolvimento)
   safelist('allow-localhost') do |req|
     Rails.env.development? && ('127.0.0.1' == req.ip || '::1' == req.ip)
+  end
+
+  # Safelist: Permitir leituras GET/HEAD internas container-a-container (SSR Next.js -> ab0-backend)
+  # Exige rede privada RFC1918, ausencia de headers de proxy externo e ambiente nao-teste.
+  INTERNAL_DOCKER_SUBNETS = [
+    IPAddr.new('10.0.0.0/8'),
+    IPAddr.new('172.16.0.0/12'),
+    IPAddr.new('192.168.0.0/16')
+  ].freeze
+
+  safelist('allow-internal-docker-ssr') do |req|
+    next false if Rails.env.test?
+    next false unless req.get? || req.head?
+    next false if req.env['HTTP_X_FORWARDED_FOR'].present? || req.env['HTTP_X_REAL_IP'].present?
+
+    ip_addr = begin
+      IPAddr.new(req.ip.to_s)
+    rescue IPAddr::InvalidAddressError
+      nil
+    end
+    next false unless ip_addr
+
+    INTERNAL_DOCKER_SUBNETS.any? { |subnet| subnet.include?(ip_addr) }
   end
 
   # Blocklist: Bloquear IPs conhecidos como maliciosos

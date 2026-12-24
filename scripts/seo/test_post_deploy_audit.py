@@ -82,3 +82,30 @@ class TestSitemapCanonicalLocations(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestProductsSitemapCheck(unittest.TestCase):
+    URLS = ["https://www.avaliasolar.com.br/sitemaps/static/sitemap.xml"]
+
+    def test_passes_when_products_section_is_listed(self) -> None:
+        urls = self.URLS + ["https://www.avaliasolar.com.br/sitemaps/products/sitemap.xml"]
+        self.assertEqual(post_deploy_audit.products_sitemap_check(urls, 12)["status"], "pass")
+
+    def test_passes_when_api_confirms_no_public_products(self) -> None:
+        result = post_deploy_audit.products_sitemap_check(self.URLS, 0)
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["public_product_count"], 0)
+
+    def test_fails_when_public_products_exist_but_section_is_missing(self) -> None:
+        self.assertEqual(post_deploy_audit.products_sitemap_check(self.URLS, 3)["status"], "fail")
+
+    def test_fails_closed_when_count_is_unknown(self) -> None:
+        self.assertEqual(post_deploy_audit.products_sitemap_check(self.URLS, None)["status"], "fail")
+
+    def test_reads_public_count_from_sitemap_feed(self) -> None:
+        with patch.object(post_deploy_audit, "request_with_retry", return_value={
+            "status": 200, "body": json.dumps({"data": [], "meta": {"count": 0}})}) as fake:
+            self.assertEqual(post_deploy_audit.public_product_count("https://www.avaliasolar.com.br"), 0)
+        self.assertIn("/api/v1/sitemaps/products", fake.call_args[0][0])
+        with patch.object(post_deploy_audit, "request_with_retry", return_value={"status": 503, "body": ""}):
+            self.assertIsNone(post_deploy_audit.public_product_count("https://www.avaliasolar.com.br"))

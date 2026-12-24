@@ -53,23 +53,40 @@ module Api
       def products
         page = [params[:page].to_i, 1].max
         per_page = [[params[:per_page].to_i, 1].max, 1000].min
+        curated_only = ActiveModel::Type::Boolean.new.cast(
+          params[:curated_only].presence || ENV.fetch('SITEMAP_PRODUCTS_CURATED_ONLY', 'false')
+        )
 
-        payload = Rails.cache.fetch("sitemap_products_p#{page}_#{per_page}", expires_in: 30.minutes) do
+        cache_key = [
+          'sitemap_products/v2',
+          ::Product.maximum(:updated_at)&.to_i,
+          page,
+          per_page,
+          curated_only
+        ]
+        payload = Rails.cache.fetch(cache_key, expires_in: 30.minutes) do
           scope = ::Product.left_joins(:company)
                            .where(products: { status: 'active' })
                            .where('products.company_id IS NULL OR companies.status = ?', 'active')
-                           .order('products.id ASC')
 
-          records = scope.limit(per_page).offset((page - 1) * per_page)
+          if curated_only
+            scope = scope.where("COALESCE(products.image_url, '') <> '' OR products.company_id IS NOT NULL")
+          end
+
+          priority_order = Arel.sql(
+            "CASE WHEN products.company_id IS NOT NULL THEN 0 WHEN COALESCE(products.image_url, '') <> '' THEN 1 ELSE 2 END, products.id ASC"
+          )
+          records = scope.order(priority_order)
+                         .limit(per_page)
+                         .offset((page - 1) * per_page)
                          .pluck('products.id', 'products.name', 'products.updated_at', 'products.image_url')
           last_modified = records.filter_map { |row| row[2] }.max&.iso8601
 
           {
             data: records.map do |id, name, updated_at, image_url|
-              slug_part = name.to_s.parameterize.presence || 'produto'
               {
                 id: id,
-                slug: "#{id}-#{slug_part}",
+                slug: ::Seo::ProductPath.slug(id, name),
                 name: name,
                 updated_at: updated_at,
                 image_url: safe_https_url(image_url)

@@ -26,6 +26,7 @@ import { ProductBrandIdentity } from './ProductVisualIdentity';
 import { ProductComparisonCard } from '@/components/compare/modal/ProductComparisonCard';
 import { technicalAttributeHref } from '@/lib/products/technical-discovery';
 import { comparisonGrid } from '@/lib/products/decision-specs';
+import { formatProductSpecificationValue } from '@/lib/product-specifications';
 import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 
 const reasons: Record<ProductComparisonReason, string> = {
@@ -151,10 +152,11 @@ export function ProductComparisonPanel({
   shellMode?: boolean;
   topBanner?: ReactNode;
 }) {
-  const { t } = useCompareCopy();
+  const { t, locale } = useCompareCopy();
   const [data, setData] = useState<ProductComparisonResponse | null>(null);
   const [error, setError] = useState(false);
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<string[] | null>(null);
+  const [showMissing, setShowMissing] = useState(false);
   const [differences, setDifferences] = useState(false);
   const [priority, setPriority] = useState('neutral');
   const [shareFeedback, setShareFeedback] = useState('');
@@ -169,7 +171,9 @@ export function ProductComparisonPanel({
     let current = true;
     setData(null);
     setError(false);
-    setOpenGroup(null);
+    setOpenGroups(null);
+    setShowMissing(false);
+    setDifferences(false);
     setShowSuppliers(false);
     setShareFeedback('');
     setDocumentUrl(null);
@@ -206,8 +210,12 @@ export function ProductComparisonPanel({
     ...(data?.comparisons || []),
     ...(data?.non_comparable || []),
   ];
+  const hasReportedValue = (row: ProductComparisonResponse['comparisons'][number]) =>
+    row.values.some(v => v.status !== 'not_applicable' && v.value !== null && v.value !== undefined && v.value !== '');
+  const hasMissingRows = rawRows.some(row => !hasReportedValue(row));
   const groups = new Map<string, ProductComparisonResponse['comparisons']>();
   for (const row of rawRows) {
+    if (!showMissing && !hasReportedValue(row)) continue;
     // Unknown or unvalidated values must not be interpreted as differences.
     if (
       differences &&
@@ -232,10 +240,13 @@ export function ProductComparisonPanel({
     ? priority
     : 'neutral';
   const priorityGroup = availablePriorities.find(item => item[0] === activePriority)?.[2];
-  const orderedGroups = Array.from(groups.entries()).sort(
-    ([a], [b]) =>
-      Number(b.split(' · ')[0] === priorityGroup) - Number(a.split(' · ')[0] === priorityGroup)
-  );
+  const groupOrder = ['Potência e eficiência', 'Capacidade e armazenamento', 'Tecnologia', 'Características elétricas', 'Dimensões e construção', 'Garantias e durabilidade', 'Desempenho térmico', 'Conectividade e proteção', 'Outras especificações'];
+  const rank = (name: string) => { const index = groupOrder.indexOf(name.split(' · ')[0]); return index < 0 ? groupOrder.length : index; };
+  const orderedGroups = Array.from(groups.entries()).sort(([a, ar], [b, br]) =>
+    Number(br.some(hasReportedValue)) - Number(ar.some(hasReportedValue)) ||
+    Number(b.split(' · ')[0] === priorityGroup) - Number(a.split(' · ')[0] === priorityGroup) ||
+    rank(a) - rank(b));
+  const effectiveOpenGroups = openGroups ?? (orderedGroups.length ? [orderedGroups[0][0]] : []);
   const hasCriteria = orderedGroups.length > 0;
   const grid = comparisonGrid(data?.products.length || ids.length, hasCriteria);
 
@@ -383,6 +394,12 @@ export function ProductComparisonPanel({
             )}
           </div>
 
+          {hasMissingRows && !differences && (
+            <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-600">
+              <input type="checkbox" checked={showMissing} onChange={event => setShowMissing(event.target.checked)} />
+              {t('Mostrar critérios sem valores')}
+            </label>
+          )}
           {activePriority !== 'neutral' && (
             <p className="text-[11px] leading-4 text-slate-500">
               {t('Os critérios relevantes aparecem primeiro. Os dados e a comparabilidade não mudam.')}
@@ -465,10 +482,10 @@ export function ProductComparisonPanel({
                   <button
                     type="button"
                     className="sticky left-0 flex min-h-[44px] w-full max-w-[min(100%,360px)] items-center justify-between gap-2 bg-slate-50/70 px-3 text-left text-[14px] font-semibold leading-[20px] text-slate-900 hover:bg-slate-100/80"
-                    aria-expanded={openGroup === group}
+                    aria-expanded={effectiveOpenGroups.includes(group)}
                     onClick={() => {
-                      const next = openGroup === group ? null : group;
-                      setOpenGroup(next);
+                      const next = !effectiveOpenGroups.includes(group);
+                       setOpenGroups(next ? [...effectiveOpenGroups, group] : effectiveOpenGroups.filter(item => item !== group));
                       setExpandedAttribute(null);
                       if (next) {
                         trackProductComparison('comparison_group_expanded', ids, {
@@ -484,13 +501,13 @@ export function ProductComparisonPanel({
                         .join(' · ')}{' '}
                       <span className="font-normal text-slate-500">({rows.length})</span>
                     </span>
-                    {openGroup === group ? (
+                    {effectiveOpenGroups.includes(group) ? (
                       <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                     ) : (
                       <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                     )}
                   </button>
-                  {openGroup === group && (
+                  {effectiveOpenGroups.includes(group) && (
                     <div>
                       <table
                         className="w-full table-fixed border-collapse text-[13px] leading-[18px] sm:text-[14px] sm:leading-[20px]"
@@ -542,6 +559,7 @@ export function ProductComparisonPanel({
                                       });
                                   }}
                                 >
+                                  {row.reason && <AlertTriangle className="mr-1 inline h-3 w-3 text-amber-700" aria-hidden="true" />}
                                   {row.label}
                                   {row.unit && ' (' + row.unit + ')'}
                                 </button>
@@ -550,11 +568,7 @@ export function ProductComparisonPanel({
                                     {row.reason ? t(reasons[row.reason]) : t('Fonte verificada')}
                                   </span>
                                 )}
-                                {row.reason && (
-                                  <span className="mt-0.5 block text-[11px] font-normal text-slate-500">
-                                    {t(reasons[row.reason])}
-                                  </span>
-                                )}
+                                
                               </th>
                               {data.products.map(p => {
                                 const value = row.values.find(v => v.product_id === p.id);
@@ -588,7 +602,9 @@ export function ProductComparisonPanel({
                                       ? t('Não se aplica')
                                       : value?.value === null || value?.value === undefined
                                         ? t('Não informado')
-                                        : specificationText(value.value)}
+                                        : ['integer', 'decimal'].includes(row.type)
+                                           ? formatProductSpecificationValue(value.value, locale, row.type)
+                                           : t(specificationText(value.value))}
                                     {blockedEvidence && (
                                       <p className="mt-1 text-[11px] font-medium text-amber-800">
                                         {t(
@@ -649,7 +665,7 @@ export function ProductComparisonPanel({
                       </table>
                     </div>
                   )}
-                  {openGroup === group &&
+                  {effectiveOpenGroups.includes(group) &&
                     rows
                       .filter(row => row.key === 'power_warranty_milestones')
                       .flatMap(row => row.values)
@@ -873,10 +889,10 @@ export function ProductComparisonPanel({
     <footer
       data-testid="comparison-footer"
       className={
-        'flex min-h-[56px] shrink-0 flex-nowrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white/95 backdrop-blur-md ' +
+        'flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white/95 backdrop-blur-md ' +
         (shellMode
           ? 'px-3 pt-2 pb-[max(8px,var(--sab))] sm:px-6'
-          : 'sticky bottom-0 z-10 mt-3 py-2')
+          : 'mt-3 flex-wrap py-2')
       }
     >
       <div className="flex shrink-0 items-center gap-1">
@@ -915,7 +931,7 @@ export function ProductComparisonPanel({
         }}
         aria-expanded={showSuppliers}
         className={
-          'inline-flex h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
+          'inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-normal rounded-xl px-2 text-[12px] sm:flex-none sm:px-3.5 sm:text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ' +
           (showSuppliers
             ? 'bg-slate-900 text-white hover:bg-slate-800'
             : 'bg-blue-600 text-white shadow-[0_6px_16px_-4px_rgba(37,99,235,0.4)] hover:bg-blue-700')

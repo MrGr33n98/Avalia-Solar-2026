@@ -79,35 +79,13 @@ jobs:
             exit 1
           }
 
-      - name: Validate Global MVP staging configuration
-        if: inputs.i18n_mode != 'configured'
+      - name: Validate staging configuration (fail-closed, no production fallback)
         env:
-          MODE: ${{ inputs.i18n_mode }}
           ISOLATION_CONFIRMED: ${{ inputs.confirm_staging_isolation }}
           STAGING_API_URL: ${{ vars.STAGING_API_URL }}
           STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
-          STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
-        run: |
-          node <<'NODE'
-          const { MODE, ISOLATION_CONFIRMED, STAGING_API_URL, STAGING_API_BASE_URL, STAGING_SITE_URL } = process.env;
-          if (!['mvp', 'disabled'].includes(MODE) || ISOLATION_CONFIRMED !== 'true') {
-            throw new Error('Confirm isolated staging and recoverable backup before changing preview flags.');
-          }
-          function stageUrl(value, name) {
-            let url;
-            try { url = new URL(value); } catch { throw new Error(name + ' must be explicitly configured.'); }
-            if (url.protocol !== 'https:' || url.username || url.password ||
-                !/(^|[.-])(staging|stage|stg)([.-]|$)/i.test(url.hostname) || url.search || url.hash) {
-              throw new Error(name + ' must be a dedicated HTTPS staging endpoint.');
-            }
-            return url;
-          }
-          const api = stageUrl(STAGING_API_URL, 'STAGING_API_URL');
-          const base = stageUrl(STAGING_API_BASE_URL, 'STAGING_API_BASE_URL');
-          stageUrl(STAGING_SITE_URL, 'STAGING_SITE_URL');
-          if (api.origin !== base.origin) throw new Error('Staging API URL/base must share the same origin.');
-          console.log('Explicit staging endpoint configuration validated; no production fallback in preview modes.');
-          NODE
+          STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL }}
+        run: node ../scripts/staging/validate-staging-endpoints.mjs
 
       - name: Install dependencies
         run: npm ci
@@ -136,9 +114,9 @@ jobs:
 
       - name: Build check
         env:
-          NEXT_PUBLIC_API_URL: ${{ vars.STAGING_API_URL || vars.NEXT_PUBLIC_API_URL || 'https://api.avaliasolar.com.br/api/v1' }}
-          NEXT_PUBLIC_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL || vars.NEXT_PUBLIC_API_BASE_URL || 'https://api.avaliasolar.com.br' }}
-          NEXT_PUBLIC_SITE_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.STAGING_API_URL }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.STAGING_SITE_URL }}
           NEXT_PUBLIC_I18N_NAV_PREVIEW: ${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_NAV_PREVIEW || 'false' }}
           NEXT_PUBLIC_I18N_CONTENT_PREVIEW: ${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_CONTENT_PREVIEW || 'false' }}
           NEXT_PUBLIC_I18N_ROUTES_PREVIEW: ${{ inputs.i18n_mode == 'mvp' && 'true' || inputs.i18n_mode == 'disabled' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_ROUTES_PREVIEW || 'false' }}
@@ -147,7 +125,7 @@ jobs:
           NEXT_PUBLIC_ENABLE_ANALYTICS: "false"
           NEXT_PUBLIC_ENABLE_REALTIME: "false"
           NEXT_PUBLIC_GTM_ID: ""
-          NEXT_PUBLIC_BETTER_AUTH_URL: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+          NEXT_PUBLIC_BETTER_AUTH_URL: ${{ vars.STAGING_SITE_URL }}
           NEXT_PUBLIC_GROUPS_ENABLED: ${{ vars.NEXT_PUBLIC_GROUPS_ENABLED || 'false' }}
           NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1: ${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 || 'true' }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET || 'staging-placeholder-secret' }}
@@ -248,14 +226,15 @@ jobs:
             ghcr.io/${{ steps.repo_name.outputs.repository }}-frontend:staging-${{ github.sha }}
           build-args: |
             GIT_SHA=${{ github.sha }}
-            NEXT_PUBLIC_API_URL=${{ vars.STAGING_API_URL || vars.NEXT_PUBLIC_API_URL || 'https://api.avaliasolar.com.br/api/v1' }}
-            NEXT_PUBLIC_API_BASE_URL=${{ vars.STAGING_API_BASE_URL || vars.NEXT_PUBLIC_API_BASE_URL || 'https://api.avaliasolar.com.br' }}
-            NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+            NEXT_PUBLIC_API_URL=${{ vars.STAGING_API_URL }}
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.STAGING_API_BASE_URL }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_SITE_URL }}
             NEXT_PUBLIC_ENABLE_ANALYTICS=false
             NEXT_PUBLIC_GROUPS_ENABLED=${{ vars.NEXT_PUBLIC_GROUPS_ENABLED || 'false' }}
             NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_MODAL_V1 || 'true' }}
             NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2=${{ vars.STAGING_NEXT_PUBLIC_SOLAR_PANEL_FILTER_V2 || 'false' }}
             NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_TECHNICAL_FILTERS_V3 || 'false' }}
+            NEXT_PUBLIC_PRODUCT_BRAND_FACETS_V2=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_BRAND_FACETS_V2 || 'false' }}
             NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_SAVES_V1 || 'false' }}
             NEXT_PUBLIC_PRODUCT_COMPARISON_RFQ_V1=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_RFQ_V1 || 'false' }}
             NEXT_PUBLIC_PRODUCT_COMPARISON_INTENT_V1=${{ vars.STAGING_NEXT_PUBLIC_PRODUCT_COMPARISON_INTENT_V1 || 'false' }}
@@ -267,9 +246,9 @@ jobs:
             NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED=${{ inputs.i18n_mode != 'configured' && 'false' || vars.STAGING_NEXT_PUBLIC_I18N_EMAIL_PREFERENCE_ENABLED || 'false' }}
             NEXT_PUBLIC_ENABLE_REALTIME=${{ vars.STAGING_ENABLE_REALTIME || 'false' }}
             NEXT_PUBLIC_GTM_ID=
-            NEXT_PUBLIC_BETTER_AUTH_URL=${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+            NEXT_PUBLIC_BETTER_AUTH_URL=${{ vars.STAGING_SITE_URL }}
             NEXT_PUBLIC_POSTHOG_KEY=${{ vars.NEXT_PUBLIC_POSTHOG_KEY || '' }}
-            NEXT_PUBLIC_POSTHOG_HOST=${{ vars.NEXT_PUBLIC_POSTHOG_HOST || 'https://f.avaliasolar.com.br' }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ vars.STAGING_NEXT_PUBLIC_POSTHOG_HOST }}
             NEXT_PUBLIC_NEW_RELIC_BROWSER_ENABLED=true
             NEXT_PUBLIC_NEW_RELIC_ACCOUNT_ID=${{ vars.STAGING_NEW_RELIC_ACCOUNT_ID }}
             NEXT_PUBLIC_NEW_RELIC_APPLICATION_ID=${{ vars.STAGING_NEW_RELIC_APPLICATION_ID }}
@@ -300,9 +279,16 @@ jobs:
 
     environment:
       name: staging
-      url: ${{ vars.STAGING_SITE_URL || 'https://staging.avaliasolar.com.br' }}
+      url: ${{ vars.STAGING_SITE_URL }}
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/staging
+
+      - name: Package staging doctor
+        run: echo "STAGING_DOCTOR_B64=$(base64 -w0 scripts/staging/staging_doctor.py)" >> "$GITHUB_ENV"
+
       - name: Validate Secrets
         run: |
           MISSING=()
@@ -323,6 +309,7 @@ jobs:
           GIT_SHA: ${{ github.sha }}
           GH_REPOSITORY: ${{ github.repository }}
           I18N_MODE: ${{ inputs.i18n_mode }}
+          STAGING_DOCTOR_B64: ${{ env.STAGING_DOCTOR_B64 }}
         with:
           host: ${{ secrets.STAGING_SSH_HOST }}
           username: ${{ secrets.STAGING_SSH_USER }}
@@ -330,7 +317,7 @@ jobs:
           port: ${{ secrets.STAGING_SSH_PORT || '22' }}
           command_timeout: 15m
           script_stop: false
-          envs: DOCKER_USER,DOCKER_TOKEN,GIT_SHA,GH_REPOSITORY,I18N_MODE
+          envs: DOCKER_USER,DOCKER_TOKEN,GIT_SHA,GH_REPOSITORY,I18N_MODE,STAGING_DOCTOR_B64
           script: |
             set -Eeuo pipefail
             STAGING_DIR="${STAGING_DIR:-${HOME:-}/avaliasolar-staging}"
@@ -392,40 +379,17 @@ jobs:
                 environment:
                   I18N_PUBLIC_ROUTES_PREVIEW_ENABLED: "$PREVIEW"
             EOF
-              # No secrets or resolved Compose configuration printed to logs.
-              compose config --format json | python3 -c '
-            import json, sys
-            from urllib.parse import urlsplit
-            cfg = json.load(sys.stdin)
-            services = cfg.get("services", {})
-            required = {"db", "redis", "backend", "worker", "frontend"}
-            if not required <= services.keys():
-                sys.exit("Staging services missing.")
-            if cfg.get("name", "").lower() in {"ab0", "avalia-solar-2026", "avaliasolar"}:
-                sys.exit("Refusing a production-like Compose project.")
-            for key in required:
-                name = services[key].get("container_name", "")
-                if name in {"ab0-backend", "ab0-worker", "ab0-frontend", "ab0-postgres", "ab0-redis"}:
-                    sys.exit("Refusing production container names in staging.")
-            for key in ("db", "redis"):
-                for mount in services[key].get("volumes", []):
-                    if mount.get("type") == "bind":
-                        sys.exit("Verify isolated staging data volumes; bind mounts are not accepted by this gate.")
-                    source = mount.get("source")
-                    vol = cfg.get("volumes", {}).get(source, {})
-                    if vol.get("external") or (source and not vol.get("name", "").startswith(cfg["name"] + "_")):
-                        sys.exit("Refusing non-project-scoped data volumes.")
-            for key in ("backend", "worker"):
-                env = services[key].get("environment", {})
-                for var, target in (("DATABASE_URL", "db"), ("REDIS_URL", "redis")):
-                    raw = env.get(var) or ""
-                    host = urlsplit(raw).hostname
-                    allowed = {target, services[target].get("container_name")}
-                    if not host or host not in allowed:
-                        sys.exit("Staging DB/Redis must target isolated Compose services.")
-            print("Staging Compose isolation checks passed.")
-            '
             fi
+
+            # Staging doctor (host): fail-closed em qualquer modo. Só nomes de chaves vão ao log.
+            DOCTOR=$(mktemp)
+            printf '%s' "$STAGING_DOCTOR_B64" | base64 -d > "$DOCTOR"
+            PROD_ENV_ARGS=()
+            if [ -n "${PRODUCTION_ENV_FILE:-}" ] && [ -r "$PRODUCTION_ENV_FILE" ]; then
+              PROD_ENV_ARGS=(--production-env "$PRODUCTION_ENV_FILE")
+            fi
+            compose config --format json | python3 -I "$DOCTOR" --compose-json - "${PROD_ENV_ARGS[@]}"
+            rm -f "$DOCTOR"
 
             docker pull -q "$BACKEND_IMAGE"
             docker pull -q "$FRONTEND_IMAGE"
@@ -435,6 +399,7 @@ jobs:
 
             compose up -d --no-build --wait --wait-timeout 120 db redis
             compose stop -t 60 worker || true
+            compose run --rm --no-deps --entrypoint bundle backend exec rails runner script/staging_doctor.rb
             if ! compose run --rm --no-deps --entrypoint bundle backend exec rails db:migrate; then
               compose start worker || true
               exit 1

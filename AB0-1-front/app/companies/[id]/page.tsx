@@ -72,8 +72,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-// Enable ISR with 900s revalidation
+// Enable ISR with 900s revalidation and on-demand static caching for dynamic slugs
 export const revalidate = 900;
+export const dynamicParams = true;
+
+export async function generateStaticParams(): Promise<Array<{ id: string }>> {
+  return [];
+}
 
 export default async function CompanyDetailPage({ params }: Props) {
   const company = await getCompanyForInitialRender(params.id);

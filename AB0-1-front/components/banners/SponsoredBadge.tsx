@@ -1,9 +1,12 @@
 import React from 'react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { cn } from '@/lib/utils';
 
 export interface SponsoredBadgeProps {
   className?: string;
   label?: string;
+  inline?: boolean;
 }
 
 /**
@@ -21,26 +24,27 @@ export interface SponsoredBadgeProps {
  * Desktop (>= 768px):
  * - Preserva estilo anterior: md:right-4 md:top-4 md:h-auto md:rounded-full md:px-3 md:py-2 md:text-xs md:leading-normal
  */
-export function SponsoredBadge({ className, label = 'Patrocinado' }: SponsoredBadgeProps) {
+export function SponsoredBadge({ className, label, inline = false }: SponsoredBadgeProps) {
+  const { locale } = useLocale();
   return (
     <span
       className={cn(
-        'absolute right-1 top-1 z-20 pointer-events-none',
+        inline ? 'static pointer-events-none' : 'absolute right-1 top-1 z-20 pointer-events-none',
         'inline-flex h-[16px] min-h-0 w-auto shrink-0',
         'items-center justify-center whitespace-nowrap',
         'rounded-[3px] bg-slate-950/95 text-white',
         'px-[5px] py-0',
         'text-[9px] font-semibold leading-none',
-        'shadow-sm',
+        !inline && 'shadow-sm',
         // Desktop inalterado
-        'md:right-4 md:top-4 md:h-auto',
-        'md:rounded-full md:px-3 md:py-2',
-        'md:text-xs md:leading-normal',
+        !inline && 'md:right-4 md:top-4 md:h-auto',
+        !inline && 'md:rounded-full md:px-3 md:py-2',
+        !inline && 'md:text-xs md:leading-normal',
         className
       )}
       data-testid="sponsored-badge"
     >
-      {label}
+      {label ?? discoveryCopy(locale).sponsored}
     </span>
   );
 }

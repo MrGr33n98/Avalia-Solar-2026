@@ -5,13 +5,16 @@ import { useCompareCopy } from '@/components/i18n/useCompareCopy';
 import { TECHNICAL_FAMILIES, enabledTechnicalFamily } from '@/lib/products/technical-discovery';
 import { useCatalogUi } from '@/components/i18n/useCatalogUi';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { PREVIEW_MESSAGES } from '@/lib/i18n/content-preview';
+import { discoveryCopy } from '@/lib/i18n/discovery-copy';
+import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
+import { resolveQuickProductCategories } from '@/lib/products/quick-product-categories';
 import type {
   InitialProducts,
   InitialProductsResult,
   SsrCatalogErrorKind,
 } from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
+import type { ProductCategoryFilter } from '@/hooks/useProducts';
 import { encodeTechnicalFilters, decodeTechnicalFilters } from '@/lib/products/technical-filter-query';
 import ProductCard from '@/components/ProductCard';
 import { ProductGridErrorBoundary } from '@/components/products/ProductGridErrorBoundary';
@@ -24,6 +27,7 @@ import {
   toggleStructuredQuickFilter,
 } from '@/components/products/ProductQuickFilters';
 import { CompactPagination } from '@/components/products/CompactPagination';
+import { BrandSelector, brandIds } from '@/components/products/BrandSelector';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { Button } from '@/components/ui/button';
@@ -31,7 +35,7 @@ import { Filter, Building2, ChevronRight, RefreshCw, AlertTriangle } from 'lucid
 import { cn } from '@/lib/utils';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { usePageTracking } from '@/hooks/usePageTracking';
 import { useDebounce } from '@/hooks/useDebounce';
 import Link from 'next/link';
@@ -40,6 +44,12 @@ import { CommunicationSurfaceManager } from '@/lib/communication-surface-manager
 import { readCatalogReturn, writeCatalogReturn, clearCatalogReturn, sameCatalogLocation } from '@/lib/products/catalog-return';
 import { MARKETPLACE_UI } from '@/lib/products/marketplace-ui';
 import { useFirstDataVisible } from '@/lib/analytics/first-data-visible';
+
+function categoryTechnicalFamily(categories: ProductCategoryFilter[], categoryId: string, allFamilies: boolean, panelPilot: boolean) {
+  const category = resolveQuickProductCategories(categories).find(item => item.categoryId !== null && String(item.categoryId) === categoryId);
+  const family = category?.key === 'paineis' ? 'solar.painel' : category?.key === 'inversores' ? 'solar.inversor' : category?.key === 'baterias' ? 'solar.bateria' : null;
+  return enabledTechnicalFamily(family, allFamilies, panelPilot);
+}
 
 interface ProductsPageClientProps {
   initialData: InitialProducts | null;
@@ -62,7 +72,11 @@ function ProductsPageContent({
 
   const { locale } = useLocale();
   const labels = useCatalogUi();
-  const { t } = useCompareCopy();
+  const { t } = useCompareCopy(true);
+  const copy = discoveryCopy(locale);
+  const pathname = usePathname();
+  const routeLocale = localeFromPath(pathname);
+  const catalogPath = publicNavigationPath('/products', routeLocale);
   const catalogLocale = process.env.NEXT_PUBLIC_I18N_CONTENT_PREVIEW === 'true' && locale !== 'pt-BR' ? locale : undefined;
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -86,6 +100,7 @@ function ProductsPageContent({
   const unsupportedTechnicalLink = Boolean((requestedFamily || hasRequestedSpecs) && !enabledTechnicalFamily(requestedFamily, allFamiliesEnabled, technicalPilotEnabled));
   // Filter States — initialised from URL for shareability / back-navigation
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
+  const [searchSubmitted, setSearchSubmitted] = useState(() => Boolean(searchParams.get('search')?.trim()));
   const [filters, setFilters] = useState({
     category: searchParams.get('category_id') || searchParams.get('category') || 'all',
     company: searchParams.get('company_id') || searchParams.get('company') || 'all',
@@ -119,7 +134,7 @@ function ProductsPageContent({
     ...(catalogLocale ? { locale: catalogLocale } : {}),
     category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
     company_id: filters.company !== 'all' ? Number(filters.company) : undefined,
-    brand_id: filters.brand !== 'all' ? Number(filters.brand) : undefined,
+    brand_id: filters.brand !== 'all' ? (filters.brand.includes(',') ? filters.brand : Number(filters.brand)) : undefined,
     supplier_verified: filters.onlyVerified || undefined,
     supplier_min_rating: filters.minRating !== 'all' ? Number(filters.minRating) : undefined,
     price_min: debouncedPriceRange[0] > 0 ? debouncedPriceRange[0] : undefined,
@@ -127,10 +142,20 @@ function ProductsPageContent({
     sort: filters.sort !== 'relevance' ? filters.sort : undefined,
     page: currentPage,
     per_page: itemsPerPage,
-    include_specs: !technicalFamily && hasActiveSpecFilters || undefined,
+    include_specs: true,
     product_type: technicalFamily || undefined,
     technicalQuery: technicalFamily ? technicalQuery : undefined,
-  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, hasActiveSpecFilters, technicalFamily, technicalQuery]);
+  }), [catalogLocale, debouncedSearchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, currentPage, itemsPerPage, technicalFamily, technicalQuery]);
+
+  const brandFacetContext = useMemo(() => {
+    if (process.env.NEXT_PUBLIC_PRODUCT_BRAND_FACETS_V2 !== 'true') return undefined;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(hookParams)) {
+      if (value !== undefined && value !== null && !['page', 'per_page', 'sort', 'include_specs', 'technicalQuery'].includes(key)) params.set(key, String(value));
+    }
+    new URLSearchParams(hookParams.technicalQuery || '').forEach((value, key) => { if (key.startsWith('specs[')) params.append(key, value); });
+    return params.toString();
+  }, [hookParams]);
 
   const {
     products,
@@ -151,6 +176,20 @@ function ProductsPageContent({
     total,
     totalPages
   } = useProducts(hookParams, hydratedInitial);
+
+  // A category-only deep link should use its supported technical family, but never
+  // override an explicit family or bypass rollout flags.
+  useEffect(() => {
+    if (technicalFamily || requestedFamily || filters.category === 'all') return;
+    const family = categoryTechnicalFamily(categoriesMeta, filters.category, allFamiliesEnabled, technicalPilotEnabled);
+    if (family) setTechnicalFamily(family);
+  }, [categoriesMeta, filters.category, technicalFamily, requestedFamily, allFamiliesEnabled, technicalPilotEnabled]);
+
+  // Never expose global template metadata or another family's duplicate keys.
+  // Without the family API, legacy filtering only affected the current page.
+  const contextualSpecFilters = useMemo(() => technicalFamily
+    ? filtersMeta.filter(spec => spec.product_type === technicalFamily)
+    : [], [filtersMeta, technicalFamily]);
 
   useFirstDataVisible('/products', products.length, 'products_first_card_painted');
   useEffect(() => {
@@ -227,17 +266,26 @@ function ProductsPageContent({
   }, [filtersLoading, filtersError, products.length]);
 
   const maxPrice = Math.max(Math.ceil((priceRangeMeta.max || 0) / 100) * 100, 0);
-  const selectedCategoryName =
-    filters.category === 'all'
-      ? 'Todas as categorias'
-      : categoriesMeta.find((category) => String(category.id) === filters.category)?.name || 'Categoria selecionada';
+  const quickCategory = resolveQuickProductCategories(categoriesMeta).find(category => category.categoryId !== null && String(category.categoryId) === filters.category);
+  const quickCategoryLabels = {
+    paineis: labels.railPanels, inversores: labels.railInverters, baterias: labels.railBatteries,
+    estruturas: labels.railMountingFull, carregadores: labels.railChargersFull, cabos: labels.railCablesFull,
+    microinversores: labels.railMicroinverters, kits: labels.railKits,
+  };
+  const selectedCategoryName = filters.category === 'all' ? undefined :
+    quickCategory ? quickCategoryLabels[quickCategory.key] :
+    categoriesMeta.find(category => String(category.id) === filters.category)?.name || copy.selectedCategory;
 
   // Sync filters to URL for shareability / back-navigation
   useEffect(() => {
     // On browser back/forward, the URL is authoritative. Never rewrite a
     // just-arrived navigation with stale pagination state.
     if (unsupportedTechnicalLink || previousUrlKey.current !== searchParams.toString()) return;
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams.toString());
+    // Preserve unrelated navigation/attribution params, rewrite only owned filters.
+    for (const key of ['search', 'category_id', 'category', 'company_id', 'company', 'brand_id', 'sort',
+      'supplier_verified', 'supplier_min_rating', 'page', 'price_min', 'price_max', 'product_type']) params.delete(key);
+    for (const key of Array.from(params.keys())) if (key.startsWith('specs[')) params.delete(key);
     if (searchQuery) params.set('search', searchQuery);
     if (technicalFamily) {
       params.set('product_type', technicalFamily);
@@ -252,11 +300,11 @@ function ProductsPageContent({
     if (currentPage > 1) params.set('page', String(currentPage));
     if (debouncedPriceRange[0] > 0) params.set('price_min', String(debouncedPriceRange[0]));
     if (debouncedPriceRange[1] > 0) params.set('price_max', String(debouncedPriceRange[1]));
-    const nextUrl = `/products${params.toString() ? `?${params.toString()}` : ''}`;
-    if (nextUrl !== `/products${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
+    const nextUrl = `${catalogPath}${params.toString() ? `?${params.toString()}` : ''}`;
+    if (nextUrl !== `${catalogPath}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`) {
       startTransition(() => router.replace(nextUrl, { scroll: false }));
     }
-  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage, technicalFamily, technicalQuery, unsupportedTechnicalLink]);
+  }, [searchQuery, filters.category, filters.company, filters.brand, filters.sort, filters.onlyVerified, filters.minRating, debouncedPriceRange, router, maxPrice, searchParams, startTransition, currentPage, technicalFamily, technicalQuery, unsupportedTechnicalLink, catalogPath]);
 
   // React to history navigation without clobbering an in-progress local filter edit.
   const previousUrlKey = useRef(searchParams.toString());
@@ -270,6 +318,7 @@ function ProductsPageContent({
     const normalizedPage = Number.isSafeInteger(pageFromUrl) && pageFromUrl > 0 ? pageFromUrl : 1;
     setCurrentPage((current) => current === normalizedPage ? current : normalizedPage);
     const nextSearch = searchParams.get('search') || '';
+    if (!nextSearch.trim()) setSearchSubmitted(false);
     setSearchQuery((current) => current === nextSearch ? current : nextSearch);
     // URL is authoritative on history/back navigation. Do not reset
     // client-only spec/rating selectors that were never encoded in URL.
@@ -287,7 +336,7 @@ function ProductsPageContent({
         Number.isFinite(min) && min >= 0 ? min : 0,
         Number.isFinite(max) && max > 0 ? max : 0,
       ];
-      const nextSpecs = nextPanelFamily ? decodeTechnicalFilters(new URLSearchParams(key)) : technicalFamily ? {} : current.specs;
+      const nextSpecs = nextPanelFamily ? decodeTechnicalFilters(new URLSearchParams(key)) : {};
       if (JSON.stringify(current.specs) === JSON.stringify(nextSpecs) && current.category === nextCategory && current.company === nextCompany &&
           current.brand === nextBrand && current.sort === nextSort && current.minRating === nextRating && current.onlyVerified === nextVerified &&
           current.priceRange[0] === nextPriceRange[0] && current.priceRange[1] === nextPriceRange[1]) {
@@ -357,16 +406,14 @@ function ProductsPageContent({
     value: FilterValue
   ) => {
     if (key === 'category') {
-      const category = categoriesMeta.find(item => String(item.id) === String(value));
-      const isPanel = category?.seo_url === 'paineis-solares' || category?.slug === 'paineis-solares';
-      setTechnicalFamily(isPanel ? enabledTechnicalFamily('solar.painel', allFamiliesEnabled, technicalPilotEnabled) : null);
+      setTechnicalFamily(categoryTechnicalFamily(categoriesMeta, String(value), allFamiliesEnabled, technicalPilotEnabled));
       setFilters(prev => ({ ...prev, category: String(value ?? 'all'), specs: {} }));
     } else {
       setFilters(prev => ({ ...prev, [key]: value }));
     }
     setCurrentPage(1); // Reset page on filter change
     
-    track('filter_applied', { filter_key: key, ...(technicalFamily ? { product_family: technicalFamily } : {}) });
+    track('filter_applied', { filter_key: key, ...(key === 'brand' ? { filter_value: String(value), brand_ids: brandIds(String(value)).map(Number), source: 'product_catalog' } : {}), ...(technicalFamily ? { product_family: technicalFamily } : {}) });
   };
 
   const clearFilters = () => {
@@ -382,16 +429,20 @@ function ProductsPageContent({
       onlyVerified: false,
     });
     setSearchQuery('');
+    setSearchSubmitted(false);
     setCurrentPage(1);
   };
 
-  const formattedTotal = total.toLocaleString('pt-BR');
-
+  const formattedTotal = new Intl.NumberFormat(locale).format(total);
+  const hasCatalogFilters = filters.category !== 'all' || filters.company !== 'all' || filters.brand !== 'all' || filters.onlyVerified || filters.minRating !== 'all' || filters.priceRange.some(value => value > 0) || hasActiveSpecFilters || Boolean(technicalFamily);
+  const compactHero = hasCatalogFilters || currentPage > 1 || (searchSubmitted && Boolean(searchQuery.trim()));
+  const showFilters = loading || total > 0 || hasCatalogFilters || categoriesMeta.length > 0 || brandsMeta.length > 0 || companiesMeta.length > 0 || Boolean(filtersError);
+  const showQuickTechnologies = (technicalPilotEnabled || allFamiliesEnabled) && (technicalFamily === 'solar.painel' || filters.category === 'all' || quickCategory?.key === 'paineis');
   const showStaleNotice = Boolean((error || isStale) && paginatedProducts.length > 0);
   const showEmptyErrorState = Boolean(error && paginatedProducts.length === 0);
 
   if (unsupportedTechnicalLink) {
-    return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href="/products">{t('Explorar produtos')}</Link></section>;
+    return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href={catalogPath}>{t('Explorar produtos')}</Link></section>;
   }
 
   return (
@@ -404,10 +455,12 @@ function ProductsPageContent({
       <ProductsHeader
         searchQuery={searchQuery}
         onSearchChange={(value) => {
+          if (!value.trim()) setSearchSubmitted(false);
           setSearchQuery(value);
           setCurrentPage(1);
         }}
         onSearchSubmit={(value) => {
+          setSearchSubmitted(Boolean(value.trim()));
           setSearchQuery(value);
           setCurrentPage(1);
           track('product_search_submitted', {
@@ -417,11 +470,12 @@ function ProductsPageContent({
         }}
         activeCategoryName={selectedCategoryName}
         totalCount={total}
+        compact={compactHero}
         categoryId={filters.category !== 'all' ? Number(filters.category) : undefined}
       />
-      {catalogLocale ? (
-        <p lang={catalogLocale} className="mx-auto max-w-[1440px] px-3 py-1.5 text-xs leading-4 text-slate-600 sm:px-6">
-          {PREVIEW_MESSAGES[catalogLocale].partial}
+      {locale !== 'pt-BR' && products.length > 0 ? (
+        <p lang={locale} className="mx-auto max-w-[1440px] px-[12px] py-[4px] text-[11px] leading-[14px] text-slate-600 sm:px-6">
+          {copy.partialContent}
         </p>
       ) : null}
       {/* Categorias compactas em carrossel horizontal: mobile, PWA e desktop. */}
@@ -445,7 +499,7 @@ function ProductsPageContent({
         }}
       />
 
-      <ProductQuickFilters
+      {showQuickTechnologies && <ProductQuickFilters
         activeSpecs={filters.specs}
         onToggleSpecFilter={(quickFilter) => {
           const nextSpecs = toggleStructuredQuickFilter(filters.specs, quickFilter);
@@ -462,7 +516,7 @@ function ProductsPageContent({
             source: 'technology_quick_structured',
           });
         }}
-      />
+      />}
 
       <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-4">
         <BannerSlot
@@ -477,12 +531,12 @@ function ProductsPageContent({
         />
         {allFamiliesEnabled && <label className="mb-2 flex flex-wrap items-center gap-2 text-[13px] font-medium">{t('Família técnica')}
           <select value={technicalFamily || ''} aria-label={t('Família técnica')} className="min-h-[44px] min-w-0 flex-1 rounded-lg border bg-white px-2 text-[16px] sm:max-w-xs"
-            onChange={event => { setTechnicalFamily(enabledTechnicalFamily(event.target.value, allFamiliesEnabled, technicalPilotEnabled)); setFilters(previous => ({ ...previous, specs: {} })); setCurrentPage(1); }}>
+            onChange={event => { setTechnicalFamily(enabledTechnicalFamily(event.target.value, allFamiliesEnabled, technicalPilotEnabled)); setFilters(previous => ({ ...previous, category: 'all', specs: {} })); setCurrentPage(1); }}>
             <option value="">{t('Todas as famílias')}</option>{TECHNICAL_FAMILIES.map(([key, label]) => <option value={key} key={key}>{t(label)}</option>)}
           </select>
         </label>}
-        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-[390px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] sm:flex sm:justify-between sm:gap-3">
-          <div className="col-span-2 min-w-0 text-left min-[390px]:col-span-1 sm:mr-auto" role="status" aria-live="polite">
+        <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-2">
+          <div className="order-last col-span-3 min-w-0 text-left sm:order-first sm:mr-auto" role="status" aria-live="polite">
             {!showEmptyErrorState && (
               <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
                 {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
@@ -490,7 +544,8 @@ function ProductsPageContent({
             )}
           </div>
 
-          <div className="contents sm:flex sm:items-center sm:gap-2">
+          {showFilters && <div className="min-w-0 sm:w-44"><BrandSelector brands={brandsMeta} context={brandFacetContext} value={filters.brand} onChange={value => handleFilterChange('brand', value)} /></div>}
+          {(loading || total > 0) && <div className="contents sm:flex sm:items-center sm:gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="hidden text-xs font-bold uppercase tracking-wider text-slate-400 sm:inline">{labels.sort}</span>
               <Select value={filters.sort} onValueChange={(val) => handleFilterChange('sort', val)}>
@@ -508,17 +563,24 @@ function ProductsPageContent({
 
             {/* Alternador de layout compacto, com alvos acessíveis e sem overflow no PWA. */}
             <ProductViewToggle viewMode={viewMode} onViewModeChange={setViewMode} />
-          </div>
+          </div>}
         </div>
 
+        <div className="mb-2 flex min-w-0 flex-wrap gap-1 empty:hidden">
+{brandIds(filters.brand).length > 0 && <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+            {brandIds(filters.brand).map(id => <button type="button" key={id} aria-label={`${labels.removeBrand}: ${brandsMeta.find(brand => String(brand.id) === id)?.name || id}`} onClick={() => handleFilterChange('brand', brandIds(filters.brand).filter(item => item !== id).join(',') || 'all')} className="min-h-11 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus-visible:ring-2 focus-visible:ring-blue-600">
+              {brandsMeta.find(brand => String(brand.id) === id)?.name || labels.brand} ×
+            </button>)}
+          </div>}
+        </div>
         <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:gap-4">
           {/* Mobile Filter Button & Sheet */}
-          <div className="lg:hidden">
+          {showFilters && <div className="lg:hidden">
             <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
               <SheetTrigger asChild>
                 <Button variant="outline" className="w-full flex items-center justify-center gap-2 h-11 !min-h-11 rounded-lg border-slate-200 bg-white text-xs font-semibold shadow-none">
                   <Filter className="w-4 h-4" />
-                  {labels.orderFilter}
+                  {labels.filters}
                 </Button>
               </SheetTrigger>
               <SheetContent side="bottom" className="flex h-[88dvh] max-h-[92dvh] w-full flex-col gap-0 overflow-hidden rounded-t-[20px] bg-white p-0" aria-describedby={undefined}>
@@ -552,10 +614,11 @@ function ProductsPageContent({
                     onFilterChange={handleFilterChange}
                     activeSpecFilters={filters.specs}
                     onSpecFilterChange={(key, value) => handleFilterChange('specs', { ...filters.specs, [key]: value })}
-                    specFiltersMeta={allFamiliesEnabled && !technicalFamily ? [] : filtersMeta}
+                    specFiltersMeta={contextualSpecFilters}
                     categories={categoriesMeta}
                     companies={companiesMeta}
                     brands={brandsMeta}
+                    hideBrand={brandFacetContext !== undefined}
                     maxPrice={maxPrice}
                     onClearFilters={clearFilters}
                     showSort={false}
@@ -563,16 +626,16 @@ function ProductsPageContent({
                     companiesCount={0}
                   />
                 </div>
-                <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                  <Button variant="outline" className="min-h-[48px] flex-1" onClick={clearFilters}>{labels.clear}</Button>
-                  <SheetClose asChild><Button className="min-h-[48px] flex-1 bg-blue-600 text-white hover:bg-blue-700">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</Button></SheetClose>
+                <footer className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-stretch gap-2 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <Button variant="outline" className="min-h-[48px] min-w-0 whitespace-normal px-2 text-xs" onClick={clearFilters}>{labels.clear}</Button>
+                  <SheetClose asChild><Button className="min-h-[48px] min-w-0 whitespace-normal bg-blue-600 px-2 py-1 text-xs leading-tight text-white hover:bg-blue-700"><span className="block">{labels.applyFilters}<span className="block text-[11px] font-normal">{formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}</span></span></Button></SheetClose>
                 </footer>
               </SheetContent>
             </Sheet>
-          </div>
+          </div>}
 
           {/* Desktop Sidebar Filters (264px canonical width) */}
-          <aside className="hidden w-[264px] flex-shrink-0 lg:block">
+          {showFilters && <aside className="hidden w-[264px] flex-shrink-0 lg:block">
             <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-none">
               {filtersError && (
                 <div
@@ -599,10 +662,11 @@ function ProductsPageContent({
                 onFilterChange={handleFilterChange}
                 activeSpecFilters={filters.specs}
                 onSpecFilterChange={(key, value) => handleFilterChange('specs', { ...filters.specs, [key]: value })}
-                specFiltersMeta={allFamiliesEnabled && !technicalFamily ? [] : filtersMeta}
+                specFiltersMeta={contextualSpecFilters}
                 categories={categoriesMeta}
                 companies={companiesMeta}
                 brands={brandsMeta}
+                hideBrand={brandFacetContext !== undefined}
                 maxPrice={maxPrice}
                 onClearFilters={clearFilters}
                 showSort={false}
@@ -610,7 +674,7 @@ function ProductsPageContent({
                 companiesCount={0}
               />
             </div>
-          </aside>
+          </aside>}
 
           {/* Product Grid / Main content */}
           <main className="min-w-0 flex-1">
@@ -651,7 +715,7 @@ function ProductsPageContent({
               <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
                 "gap-2 sm:gap-3",
                 viewMode === 'grid'
-                  ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+                  ? "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
                   : "flex flex-col w-full"
               )}>
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -690,10 +754,10 @@ function ProductsPageContent({
                     {labels.retry}
                   </Button>
                   <Button variant="outline" asChild className="h-11 gap-2">
-                    <Link href="/categories">{labels.exploreCategories}</Link>
+                    <Link href={publicNavigationPath('/categories', routeLocale)}>{labels.exploreCategories}</Link>
                   </Button>
                   <Button variant="outline" asChild className="h-11 gap-2">
-                    <Link href="/companies">
+                    <Link href={publicNavigationPath('/companies', routeLocale)}>
                       <Building2 className="h-4 w-4" aria-hidden="true" />
                       {labels.companies}
                     </Link>
@@ -703,11 +767,11 @@ function ProductsPageContent({
                 <div className="mt-8 w-full border-t border-slate-100 pt-6 text-left">
                   <h3 className="mb-3 text-sm font-bold text-slate-800">{labels.seeAlso}</h3>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Link href="/blog" className="flex items-center justify-between rounded-lg border bg-slate-50 p-3 text-xs font-semibold text-slate-700 transition-all hover:border-slate-200">
+                    <Link href={publicNavigationPath('/blog', routeLocale)} className="flex items-center justify-between rounded-lg border bg-slate-50 p-3 text-xs font-semibold text-slate-700 transition-all hover:border-slate-200">
                       <span className="truncate">{labels.guides}</span>
                       <ChevronRight className="h-4 w-4 text-slate-400" />
                     </Link>
-                    <Link href="/companies" className="flex items-center justify-between rounded-lg border bg-slate-50 p-3 text-xs font-semibold text-slate-700 transition-all hover:border-slate-200">
+                    <Link href={publicNavigationPath('/companies', routeLocale)} className="flex items-center justify-between rounded-lg border bg-slate-50 p-3 text-xs font-semibold text-slate-700 transition-all hover:border-slate-200">
                       <span className="truncate">{labels.qualified}</span>
                       <ChevronRight className="h-4 w-4 text-slate-400" />
                     </Link>
@@ -719,7 +783,7 @@ function ProductsPageContent({
                 <div data-testid="products-results-grid" data-view={viewMode} className={cn(
                   MARKETPLACE_UI.gridGap,
                   viewMode === 'grid'
-                    ? "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+                    ? "grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
                     : "flex flex-col w-full"
                 )}>
                   {paginatedProducts.map((product) => (
@@ -735,6 +799,7 @@ function ProductsPageContent({
                         product={product}
                         layout={viewMode === 'list' ? 'horizontal' : 'vertical'}
                         density="compact"
+                        includeStructuredData={false}
                       />
                     </div>
                   ))}
@@ -749,40 +814,38 @@ function ProductsPageContent({
               </div>
             ) : (
               /* Enhanced Empty State */
-              <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-white rounded-2xl border border-slate-200 shadow-sm max-w-3xl mx-auto">
-                <div className="bg-blue-50 p-4 rounded-full mb-4 text-blue-500 shadow-inner">
-                  <Filter className="w-10 h-10" />
+              <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-8 text-center sm:px-6 sm:py-10">
+                <div className="mb-3 rounded-full bg-blue-50 p-3 text-blue-600">
+                  <Filter className="h-6 w-6" />
                 </div>
-                <h3 className="text-xl font-black text-slate-900">{labels.emptyTitle}</h3>
+                <h3 className="text-lg font-semibold text-slate-900">{!hasCatalogFilters && !searchQuery.trim() ? copy.catalogEmptyTitle : copy.noMatchesTitle}</h3>
                 <p className="text-slate-500 max-w-md mt-2 text-sm">
-                  {labels.emptyBody}
+                  {!hasCatalogFilters && !searchQuery.trim() ? copy.catalogEmptyBody : labels.emptyBody}
                 </p>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-xl mt-6">
-                  <Button variant="outline" onClick={clearFilters} className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
+                <div className="grid grid-cols-1 sm:grid-flow-col sm:auto-cols-fr gap-2 w-full max-w-xl mt-5">
+                  {(hasCatalogFilters || searchQuery.trim()) && <Button variant="outline" onClick={clearFilters} className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
                     <RefreshCw className="w-3.5 h-3.5" />
                     {labels.clear}
-                  </Button>
+                  </Button>}
                   <Button variant="outline" asChild className="h-12 border-slate-200 text-slate-700 text-xs font-bold gap-2">
-                    <Link href="/companies">
+                    <Link href={publicNavigationPath("/companies", routeLocale)}>
                       <Building2 className="w-3.5 h-3.5" />
                       {labels.companies}
                     </Link>
                   </Button>
-                  <Button className="h-12 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold gap-2 shadow-sm shadow-blue-100">
-                    {labels.recommend}
-                  </Button>
+                  <Button asChild className="h-12 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold gap-2"><Link href={publicNavigationPath("/blog", routeLocale)}>{labels.guides}</Link></Button>
                 </div>
 
                 {/* Related links block in empty state */}
-                <div className="w-full border-t border-slate-100 mt-10 pt-8 text-left">
+                <div className="w-full max-w-2xl border-t border-slate-100 mt-5 pt-4 text-left">
                   <h4 className="font-bold text-slate-800 text-sm mb-4">{labels.seeAlso}</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Link href="/blog" className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
+                    <Link href={publicNavigationPath("/blog", routeLocale)} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
                       <span className="truncate">{labels.guides}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>
-                    <Link href="/companies" className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
+                    <Link href={publicNavigationPath("/companies", routeLocale)} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border hover:border-slate-200 transition-all text-xs font-semibold text-slate-700">
                       <span className="truncate">{labels.qualified}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </Link>

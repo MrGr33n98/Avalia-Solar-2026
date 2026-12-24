@@ -3,34 +3,37 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   def index
     include_specs = ActiveModel::Type::Boolean.new.cast(params[:include_specs])
-    scope = ::Product
-            .preload(:company, :categories, brand: { logo_attachment: :blob }, company_products: :product_offers, images_attachments: :blob)
-            .where(status: ::Product.statuses[:active])
-
-    scope = apply_catalog_filters(scope)
+    filtered_scope = ::Product.where(status: ::Product.statuses[:active])
+    filtered_scope = apply_catalog_filters(filtered_scope)
 
     if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
       return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
     end
     if technical_filters_enabled?
-      scope = ProductSpecifications::FilterQuery.call(scope, family: params[:product_type], filters: params[:specs])
+      filtered_scope = ProductSpecifications::FilterQuery.call(filtered_scope, family: params[:product_type], filters: params[:specs])
     end
-
-    scope = case params[:sort]
-            when 'price_asc'   then scope.order(price: :asc)
-            when 'price_desc'  then scope.order(price: :desc)
-            when 'name_asc'    then scope.order(name: :asc)
-            when 'rating_desc' then scope.order(created_at: :desc)
-            else scope.order(featured: :desc, created_at: :desc)
-            end
 
     page = [params[:page].to_i, 1].max
     requested_per_page = params[:per_page].to_i
     per_page = requested_per_page.positive? ? [requested_per_page, 100].min : 12
 
-    total       = scope.except(:order).count
+    total       = filtered_scope.count
     total_pages = (total.to_f / per_page).ceil
-    paginated   = scope.limit(per_page).offset((page - 1) * per_page)
+
+    # Outer relation removes JOIN/DISTINCT constraints so PostgreSQL accepts logo-priority ORDER BY cleanly.
+    ordered_scope = ::Product
+                    .preload(
+                      { company: { logo_attachment: :blob } },
+                      :categories,
+                      { brand: { logo_attachment: :blob } },
+                      { company_products: [:product_offers, { company: { logo_attachment: :blob } }] },
+                      { images_attachments: :blob }
+                    )
+                    .where(id: filtered_scope.select(:id))
+    ordered_scope = ordered_scope.preload(product_specifications: :spec_template) if include_specs
+    ordered_scope = apply_catalog_sort(ordered_scope)
+
+    paginated = ordered_scope.limit(per_page).offset((page - 1) * per_page)
 
     prevent_localized_product_cache
     render json: {
@@ -94,6 +97,67 @@ class Api::V1::ProductsController < Api::V1::BaseController
     render json: { error: 'Erro ao carregar avaliacoes do produto' }, status: :internal_server_error
   end
 
+  # Independent read-only contextual brand facets; legacy filters remain global.
+  def brand_facets
+    response.headers['Cache-Control'] = 'no-store'
+    ids = parsed_brand_ids
+    page = params.fetch(:page, '1').to_s
+    size = params.fetch(:per_page, '30').to_s
+    brand_query = params.fetch(:brand_q, '').to_s.strip
+    allowed = %w[controller action format page per_page brand_q q category_id company_id brand_id supplier_verified supplier_min_rating price_min price_max featured locale product_type specs]
+    invalid = (params.keys - allowed).any? || !ids || !page.match?(/\A[1-9]\d{0,5}\z/) ||
+              !size.match?(/\A[1-9]\d{0,2}\z/) || size.to_i > 100 || brand_query.length > 160 ||
+              params[:q].to_s.length > 160 ||
+              %i[category_id company_id].any? { |key| params.key?(key) && !params[key].to_s.match?(/\A[1-9]\d{0,14}\z/) } ||
+              %i[price_min price_max].any? { |key| params.key?(key) && !params[key].to_s.match?(/\A\d{1,12}(\.\d{1,4})?\z/) } ||
+              (params.key?(:supplier_verified) && !%w[true false].include?(params[:supplier_verified].to_s)) ||
+              (params.key?(:supplier_min_rating) && !%w[2 3 4 5].include?(params[:supplier_min_rating].to_s)) ||
+              (params.key?(:featured) && !%w[true false].include?(params[:featured].to_s))
+    return render json: { error: { code: 'INVALID_BRAND_FACET_QUERY' } }, status: :unprocessable_entity if invalid
+    if (params.key?(:product_type) || params.key?(:specs)) && !technical_filters_enabled?
+      return render json: { error: { code: 'TECHNICAL_FILTERS_DISABLED' } }, status: :service_unavailable
+    end
+
+    public_products = Product.where(status: Product.statuses[:active])
+    context = apply_catalog_filters(public_products, exclude_brand: true)
+    if technical_filters_enabled?
+      context = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
+    end
+    matching = Product.where(id: context.except(:order).reselect('products.id'))
+    count_query = matching.where.not(brand_id: nil).group(:brand_id)
+                          .select(:brand_id, 'COUNT(*) AS products_count')
+    options = Brand.joins("INNER JOIN (#{count_query.to_sql}) brand_counts ON brand_counts.brand_id = brands.id")
+    if brand_query.present?
+      term = "%#{ActiveRecord::Base.sanitize_sql_like(brand_query)}%"
+      options = options.where(<<~SQL.squish, term: term)
+        unaccent(lower(brands.name)) LIKE unaccent(lower(:term))
+        OR unaccent(lower(brands.slug)) LIKE unaccent(lower(:term))
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(brands.aliases, '[]'::jsonb)) AS a
+                   WHERE unaccent(lower(a)) LIKE unaccent(lower(:term)))
+      SQL
+    end
+    total_brands = options.count
+    page_records = options.select('brands.*, brand_counts.products_count AS contextual_count')
+                          .order(Arel.sql('brand_counts.products_count DESC, LOWER(brands.name) ASC, brands.id ASC'))
+                          .offset((page.to_i - 1) * size.to_i).limit(size.to_i).preload(logo_attachment: :blob).to_a
+    selected_context = ids.empty? ? matching : matching.where(brand_id: ids)
+    selected_counts = ids.empty? ? {} : selected_context.group(:brand_id).count
+    public_brand_ids = public_products.where(brand_id: ids).distinct.pluck(:brand_id)
+    selected_records = Brand.where(id: public_brand_ids).preload(logo_attachment: :blob)
+    serialize = ->(brand, count) do
+      { id: brand.id, name: brand.name, slug: brand.slug, initials: brand.initials,
+        logo_url: brand.logo_url, products_count: count.to_i }
+    end
+    render json: {
+      data: page_records.map { |brand| serialize.call(brand, brand.read_attribute(:contextual_count)) },
+      selected: selected_records.map { |brand| serialize.call(brand, selected_counts.fetch(brand.id, 0)) },
+      meta: { page: page.to_i, per_page: size.to_i, total_brands: total_brands,
+              has_next_page: page.to_i * size.to_i < total_brands, context_total: selected_context.count }
+    }
+  rescue ProductSpecifications::FilterQuery::InvalidFilter => e
+    render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
+  end
+
   # GET /api/v1/products/filters
   def filters
     active_products = Product.where(status: Product.statuses[:active])
@@ -105,6 +169,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
       context = apply_catalog_filters(active_products)
       selected = ProductSpecifications::FilterQuery.call(context, family: params[:product_type], filters: params[:specs])
       facets = ProductSpecifications::FacetQuery.call(context, family: params[:product_type], filters: params[:specs])
+      min_price, max_price = selected.pick(Arel.sql('MIN(products.price), MAX(products.price)'))
       response.headers['Cache-Control'] = 'no-store'
       return render json: {
         technical_filters_enabled: true,
@@ -112,48 +177,17 @@ class Api::V1::ProductsController < Api::V1::BaseController
         categories: product_categories_payload(active_products),
         companies: product_companies_payload(active_products),
         brands: product_brands_payload(active_products),
-        price_range: { min: selected.minimum(:price), max: selected.maximum(:price) },
+        price_range: { min: min_price, max: max_price },
         total: selected.distinct.count(:id)
       }
     end
-    payload = templates.map do |tmpl|
-      specs_scope = ProductSpecification
-                    .joins(:product)
-                    .where(spec_template_id: tmpl.id, products: { status: Product.statuses[:active] })
-      values =
-        case tmpl.value_type
-        when 'enum', 'string'
-          specs_scope.where.not(value_string: [nil, '']).distinct.limit(50).pluck(:value_string)
-        when 'boolean'
-          [true, false].select { |v| specs_scope.where(value_boolean: v).exists? }
-        when 'decimal', 'integer'
-          { min: specs_scope.minimum(:value_number), max: specs_scope.maximum(:value_number) }
-        when 'range', 'json'
-          nil
-        end
 
-      {
-        key: tmpl.key,
-        label: tmpl.label,
-        type: tmpl.value_type,
-        unit: tmpl.unit,
-        product_type: tmpl.product_type,
-        seo_weight: tmpl.seo_weight,
-        options: values
-      }
+    cache_key = unfiltered_filters_cache_key(active_products)
+    cached_body = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+      build_unfiltered_filters_payload(active_products, templates)
     end
-
-    render json: {
-      technical_filters_enabled: technical_filters_enabled?,
-      filters: payload,
-      categories: product_categories_payload(active_products),
-      companies: product_companies_payload(active_products),
-      brands: product_brands_payload(active_products),
-      price_range: {
-        min: active_products.minimum(:price)&.to_f || 0,
-        max: active_products.maximum(:price)&.to_f || 0
-      }
-    }
+    expires_in 2.minutes, public: true
+    render json: cached_body
   rescue ProductSpecifications::FilterQuery::InvalidFilter => e
     render json: { error: { code: 'INVALID_FILTER_VALUE', message: e.message } }, status: :unprocessable_entity
   rescue StandardError => e
@@ -214,11 +248,39 @@ class Api::V1::ProductsController < Api::V1::BaseController
 
   private
 
+  def parsed_brand_ids
+    return [] if params[:brand_id].blank?
+
+    ids = params[:brand_id].to_s.split(',', -1)
+    return nil unless ids.length <= 50 && ids.all? { |id| id.match?(/\A[1-9]\d{0,14}\z/) }
+
+    ids.map(&:to_i).uniq
+  end
+
   def technical_filters_enabled?
     ENV['PRODUCT_FILTER_ENGINE_V2_ENABLED'] == 'true'
   end
 
-  def apply_catalog_filters(scope)
+  def apply_catalog_sort(scope)
+    case params[:sort]
+    when 'price_asc'   then scope.order(price: :asc)
+    when 'price_desc'  then scope.order(price: :desc)
+    when 'name_asc'    then scope.order(name: :asc)
+    when 'rating_desc' then scope.order(created_at: :desc)
+    else
+      scope.order(
+        Arel.sql(
+          'products.featured DESC, ' \
+          "CASE WHEN EXISTS (SELECT 1 FROM active_storage_attachments asa " \
+          "WHERE asa.record_type = 'Brand' AND asa.record_id = products.brand_id AND asa.name = 'logo') " \
+          'THEN 0 ELSE 1 END ASC, ' \
+          'products.created_at DESC, products.id DESC'
+        )
+      )
+    end
+  end
+
+  def apply_catalog_filters(scope, exclude_brand: false)
     if params[:company_id].present?
       company_id = params[:company_id].to_i
       scope = scope.left_joins(:company_products)
@@ -226,7 +288,12 @@ class Api::V1::ProductsController < Api::V1::BaseController
                           company_id: company_id, cp_active: 'active')
                    .distinct
     end
-    scope = scope.where(brand_id: params[:brand_id]) if params[:brand_id].present?
+    if !exclude_brand && params[:brand_id].present?
+      ids = parsed_brand_ids
+      return scope.none unless ids
+
+      scope = scope.where(brand_id: ids)
+    end
     if params[:supplier_verified] == 'true'
       scope = scope.where(company_id: Company.where(verified: true).select(:id))
     end
@@ -256,7 +323,92 @@ class Api::V1::ProductsController < Api::V1::BaseController
   end
 
   def set_product
-    @product = Product.active_status.find(params[:id])
+    @product = Product.active_status
+                      .preload(
+                        { company: { logo_attachment: :blob } },
+                        :categories,
+                        { brand: { logo_attachment: :blob } },
+                        { company_products: [:product_offers, { company: { logo_attachment: :blob } }] },
+                        { images_attachments: :blob },
+                        { product_specifications: :spec_template }
+                      )
+                      .find(params[:id])
+  end
+
+  def unfiltered_filters_cache_key(active_products)
+    prod_max = active_products.maximum(:updated_at)&.to_i || 0
+    prod_cnt = active_products.count
+    tmpl_max = SpecTemplate.filterable.maximum(:updated_at)&.to_i || 0
+    "products_filters_v2:t=#{technical_filters_enabled?}:pm=#{prod_max}:pc=#{prod_cnt}:tm=#{tmpl_max}"
+  end
+
+  def build_unfiltered_filters_payload(active_products, templates)
+    template_list = templates.to_a
+    options_map = batched_unfiltered_spec_options(template_list)
+    payload = template_list.map do |tmpl|
+      {
+        key: tmpl.key, label: tmpl.label, type: tmpl.value_type, unit: tmpl.unit,
+        product_type: tmpl.product_type, seo_weight: tmpl.seo_weight,
+        options: options_map[tmpl.id]
+      }
+    end
+    min_price, max_price = active_products.pick(Arel.sql('MIN(products.price), MAX(products.price)'))
+    {
+      technical_filters_enabled: technical_filters_enabled?,
+      filters: payload,
+      categories: product_categories_payload(active_products),
+      companies: product_companies_payload(active_products),
+      brands: product_brands_payload(active_products),
+      price_range: { min: min_price&.to_f || 0, max: max_price&.to_f || 0 }
+    }
+  end
+
+  def batched_unfiltered_spec_options(templates)
+    active_status = Product.statuses[:active]
+    base_specs = ProductSpecification.joins(:product).where(products: { status: active_status })
+
+    string_map = batched_string_spec_options(base_specs, templates.select { |t| %w[enum string].include?(t.value_type) }.map(&:id))
+    bool_map = batched_boolean_spec_options(base_specs, templates.select { |t| t.value_type == 'boolean' }.map(&:id))
+    num_map = batched_numeric_spec_options(base_specs, templates.select(&:numeric?).map(&:id))
+
+    templates.each_with_object({}) do |tmpl, acc|
+      acc[tmpl.id] = case tmpl.value_type
+                     when 'enum', 'string' then string_map.fetch(tmpl.id, [])
+                     when 'boolean' then bool_map.fetch(tmpl.id, [])
+                     when 'decimal', 'integer' then num_map.fetch(tmpl.id, { min: nil, max: nil })
+                     end
+    end
+  end
+
+  def batched_string_spec_options(base_specs, template_ids)
+    return {} if template_ids.empty?
+
+    rows = base_specs.where(spec_template_id: template_ids).where.not(value_string: [nil, ''])
+                     .distinct.pluck(:spec_template_id, :value_string)
+    rows.each_with_object({}) do |(tid, val), acc|
+      list = (acc[tid] ||= [])
+      list << val if list.length < 50
+    end
+  end
+
+  def batched_boolean_spec_options(base_specs, template_ids)
+    return {} if template_ids.empty?
+
+    rows = base_specs.where(spec_template_id: template_ids).where.not(value_boolean: nil)
+                     .distinct.pluck(:spec_template_id, :value_boolean)
+    rows.each_with_object({}) do |(tid, val), acc|
+      (acc[tid] ||= []) << val
+    end.transform_values { |vals| [true, false].select { |v| vals.include?(v) } }
+  end
+
+  def batched_numeric_spec_options(base_specs, template_ids)
+    return {} if template_ids.empty?
+
+    base_specs.where(spec_template_id: template_ids).group(:spec_template_id)
+              .pluck(:spec_template_id, Arel.sql('MIN(value_number)'), Arel.sql('MAX(value_number)'))
+              .each_with_object({}) do |(tid, min_v, max_v), acc|
+                acc[tid] = { min: min_v, max: max_v }
+              end
   end
 
   def product_params
@@ -308,6 +460,7 @@ class Api::V1::ProductsController < Api::V1::BaseController
       .select('companies.id, companies.name, companies.slug, companies.city, companies.state, companies.verified, companies.rating_avg, companies.reviews_count, companies.rating_count, COUNT(products.id) AS products_count')
       .group('companies.id, companies.name, companies.slug, companies.city, companies.state, companies.verified, companies.rating_avg, companies.reviews_count, companies.rating_count')
       .order('companies.name ASC')
+      .preload(logo_attachment: :blob)
       .map do |company|
         {
           id: company.id,
@@ -331,11 +484,14 @@ class Api::V1::ProductsController < Api::V1::BaseController
       .select('brands.id, brands.name, brands.slug, COUNT(products.id) AS products_count')
       .group('brands.id, brands.name, brands.slug')
       .order('brands.name ASC')
+      .preload(logo_attachment: :blob)
       .map do |brand|
         {
           id: brand.id,
           name: brand.name,
           slug: brand.slug,
+          logo_url: brand.logo_url,
+          initials: brand.initials,
           products_count: brand.read_attribute(:products_count).to_i
         }
       end

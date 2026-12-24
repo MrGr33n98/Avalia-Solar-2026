@@ -10,6 +10,7 @@ import {
 type Listener = (event: Record<string, unknown>) => void;
 
 const serviceWorkerSource = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
+const SW_VERSION = serviceWorkerSource.match(/const SW_VERSION = '([^']+)'/)?.[1] || '2026-12-01-perf-v7';
 const CACHE_TIMESTAMP_HEADER = 'x-avalia-geo-cache-stored-at';
 const ORIGIN = 'https://avaliasolar.test';
 
@@ -215,7 +216,7 @@ describe('geographic Service Worker cache boundary', () => {
 
   it('reuses a fresh catalog without another network request', async () => {
     const harness = createServiceWorkerHarness();
-    const cacheName = 'avalia-geography-2026-11-25-spec019-v6';
+    const cacheName = `avalia-geography-${SW_VERSION}`;
     const url = `${ORIGIN}/api/v1/companies/cities?state=SC`;
     const cache = await harness.caches.open(cacheName);
     await cache.put(

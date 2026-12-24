@@ -34,23 +34,28 @@ class AdminUser < ApplicationRecord
   end
 
   # Two-Factor Authentication
-  serialize :otp_backup_codes, type: Array, coder: YAML
+  # Os digests dos códigos de recuperação ficam na coluna existente `two_factor_recovery_codes`.
+  serialize :two_factor_recovery_codes, type: Array, coder: YAML
+
+  def otp_backup_codes
+    two_factor_recovery_codes.to_a
+  end
 
   # Generate backup codes when enabling 2FA
   def generate_otp_backup_codes!
     codes = Array.new(10) { SecureRandom.hex(4) }
-    self.otp_backup_codes = codes.map { |code| Devise.bcrypt(AdminUser, code) }
+    self.two_factor_recovery_codes = codes.map { |code| BCrypt::Password.create(code).to_s }
     codes # Return plain codes to show to user
   end
 
   # Validate backup code
   def validate_and_consume_otp_backup_code!(code)
     otp_backup_codes.to_a.each_with_index do |backup_code_digest, index|
-      next unless Devise.secure_compare(Devise.bcrypt(AdminUser, code), backup_code_digest)
+      next unless BCrypt::Password.new(backup_code_digest).is_password?(code.to_s)
 
       codes = otp_backup_codes.to_a.dup
       codes.delete_at(index)
-      self.otp_backup_codes = codes
+      self.two_factor_recovery_codes = codes
       save!
       return true
     end

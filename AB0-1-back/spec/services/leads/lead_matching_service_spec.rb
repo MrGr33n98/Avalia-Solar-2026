@@ -47,4 +47,18 @@ RSpec.describe Leads::LeadMatchingService, type: :service do
 
     expect(described_class.call(lead).map { |match| match[:company] }).not_to include(eligible)
   end
+
+  it 'limita match_score em no máximo 100 pontos e ignora empresas não aprovadas' do
+    eligible.update!(rating_avg: 5.0)
+    unapproved = create(:company, status: :active, moderation_status: 'pending_review', active_admin: true, verified: true, state: 'SP', city: 'São Paulo')
+    unapproved.categories << category
+    allow(unapproved).to receive(:quote_feature_enabled?).and_return(true)
+
+    matches = described_class.call(lead, preferred_company_id: eligible.id)
+    preferred_match = matches.find { |m| m[:company] == eligible }
+
+    expect(preferred_match).to be_present
+    expect(preferred_match[:match_score]).to be <= 100
+    expect(matches.map { |m| m[:company] }).not_to include(unapproved)
+  end
 end

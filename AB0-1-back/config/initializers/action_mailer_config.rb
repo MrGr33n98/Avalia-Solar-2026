@@ -89,18 +89,39 @@ Rails.application.configure do
   end
 end
 
-# 6. Interceptor for Non-Production (Prevent Leakage)
-if !Rails.env.production? && ENV['ENABLE_EMAIL_INTERCEPTOR'] == 'true'
-  require 'mail'
-  class EmailInterceptor
-    def self.delivering_email(message)
-      safe_domains = ENV.fetch('SAFE_EMAIL_DOMAINS', 'example.com,test.com').split(',')
-      unless message.to.any? { |email| safe_domains.any? { |d| email.ends_with?(d) } }
-        Rails.logger.warn "[EmailInterceptor] Blocked email outside safe domains"
-        message.perform_deliveries = false
-      end
-    end
+# 6. Interceptor for Non-Production and Staging (Prevent Leakage)
+# Staging roda com RAILS_ENV=production; DEPLOY_ENVIRONMENT=staging (ou MCP_STAGING_MODE) força o
+# interceptor, que não pode ser desligado nesse ambiente.
+staging_deploy = ENV['DEPLOY_ENVIRONMENT'] == 'staging' || ENV['MCP_STAGING_MODE'] == 'true'
+require 'mail'
+class EmailInterceptor
+  def self.safe_domains
+    ENV.fetch('SAFE_EMAIL_DOMAINS', 'example.com,test.com').split(',').map { |d| d.strip.downcase.delete_prefix('@') }
+       .reject(&:empty?)
   end
+
+  def self.safe_address?(address, domains = safe_domains)
+    domain = address.to_s.split('@', 2).last.to_s.downcase
+    domains.any? { |safe| domain == safe || domain.end_with?(".#{safe}") }
+  end
+
+  # Remove cada destinatário fora dos domínios seguros; sem destinatário seguro, não entrega.
+  def self.delivering_email(message)
+    domains = safe_domains
+    blocked = 0
+    %i[to cc bcc].each do |field|
+      recipients = Array(message.public_send(field))
+      next if recipients.empty?
+
+      allowed = recipients.select { |address| safe_address?(address, domains) }
+      blocked += recipients.size - allowed.size
+      message.public_send("#{field}=", allowed.presence)
+    end
+    Rails.logger.warn("[EmailInterceptor] #{blocked} destinatário(s) fora dos domínios seguros removido(s)") if blocked.positive?
+    message.perform_deliveries = false if Array(message.to).empty? && Array(message.cc).empty? && Array(message.bcc).empty?
+  end
+end
+if staging_deploy || (!Rails.env.production? && ENV['ENABLE_EMAIL_INTERCEPTOR'] == 'true')
   ActionMailer::Base.register_interceptor(EmailInterceptor)
 end
 
