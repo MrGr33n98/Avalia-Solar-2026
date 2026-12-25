@@ -8,11 +8,16 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { discoveryCopy } from '@/lib/i18n/discovery-copy';
 import { localeFromPath, publicNavigationPath } from '@/lib/i18n/routes';
 import { resolveQuickProductCategories } from '@/lib/products/quick-product-categories';
-import type { InitialProducts } from '@/lib/server/performance/products';
+import type {
+  InitialProducts,
+  InitialProductsResult,
+  SsrCatalogErrorKind,
+} from '@/lib/server/performance/products';
 import { ProductSpecFilterValue, useProducts } from '@/hooks/useProducts';
 import type { ProductCategoryFilter } from '@/hooks/useProducts';
 import { encodeTechnicalFilters, decodeTechnicalFilters } from '@/lib/products/technical-filter-query';
 import ProductCard from '@/components/ProductCard';
+import { ProductGridErrorBoundary } from '@/components/products/ProductGridErrorBoundary';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductsHeader } from '@/components/products/ProductsHeader';
 import { ProductsFilters, type FilterState, type FilterValue } from '@/components/products/ProductsFilters';
@@ -26,7 +31,7 @@ import { BrandSelector, brandIds } from '@/components/products/BrandSelector';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { BannerSlot } from '@/components/banners/BannerSlot';
 import { Button } from '@/components/ui/button';
-import { Filter, Building2, ChevronRight, RefreshCw } from 'lucide-react';
+import { Filter, Building2, ChevronRight, RefreshCw, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -46,7 +51,19 @@ function categoryTechnicalFamily(categories: ProductCategoryFilter[], categoryId
   return enabledTechnicalFamily(family, allFamilies, panelPilot);
 }
 
-function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialData: InitialProducts | null; initialSearchParamsKey: string }) {
+interface ProductsPageClientProps {
+  initialData: InitialProducts | null;
+  initialSearchParamsKey: string;
+  initialSsrStatus?: InitialProductsResult['status'];
+  initialSsrErrorKind?: SsrCatalogErrorKind | null;
+}
+
+function ProductsPageContent({
+  initialData,
+  initialSearchParamsKey,
+  initialSsrStatus,
+  initialSsrErrorKind,
+}: ProductsPageClientProps) {
   // GTM Page Tracking
   usePageTracking({
     type: 'other',
@@ -149,6 +166,13 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
     priceRangeMeta,
     loading,
     error,
+    errorKind,
+    filtersLoading,
+    filtersError,
+    isStale,
+    hasLoadedOnce,
+    retry,
+    retryFilters,
     total,
     totalPages
   } = useProducts(hookParams, hydratedInitial);
@@ -181,15 +205,65 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   }, [loading, isPending, error, searchParams]);
   const restoreFrame = useRef<number | null>(null);
 
-  // Telemetria: busca/resultados carregados
+  // GAP-11: telemetria de sucesso só dispara quando não há erro e houve carga válida.
   useEffect(() => {
-    if (!loading) {
+    if (!loading && !error && hasLoadedOnce) {
       track('search_results_loaded', {
         has_search: Boolean(debouncedSearchQuery),
         results_count: total,
+        stale_fallback: isStale,
       });
     }
-  }, [loading, debouncedSearchQuery, total]);
+  }, [loading, error, hasLoadedOnce, debouncedSearchQuery, total, isStale]);
+
+  // Telemetria dedicada de falha do catálogo (não contamina métricas de sucesso).
+  const lastTrackedErrorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    if (!error) {
+      lastTrackedErrorRef.current = null;
+      return;
+    }
+    const fingerprint = `${errorKind || 'unknown'}:${hookParams.page}:${hookParams.category_id || ''}:${debouncedSearchQuery}`;
+    if (lastTrackedErrorRef.current === fingerprint) return;
+    lastTrackedErrorRef.current = fingerprint;
+    track('product_catalog_api_error', {
+      surface: 'products_catalog',
+      error_kind: errorKind || 'unknown',
+      ssr_status: initialSsrStatus || 'unknown',
+      ssr_error_kind: initialSsrErrorKind || undefined,
+      has_stale_fallback: isStale && products.length > 0,
+      has_search: Boolean(debouncedSearchQuery),
+      category_id: filters.category !== 'all' ? Number(filters.category) : undefined,
+    });
+  }, [
+    loading,
+    error,
+    errorKind,
+    initialSsrStatus,
+    initialSsrErrorKind,
+    isStale,
+    products.length,
+    debouncedSearchQuery,
+    filters.category,
+    hookParams.page,
+    hookParams.category_id,
+  ]);
+
+  const lastTrackedFiltersErrorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (filtersLoading) return;
+    if (!filtersError) {
+      lastTrackedFiltersErrorRef.current = null;
+      return;
+    }
+    if (lastTrackedFiltersErrorRef.current === filtersError) return;
+    lastTrackedFiltersErrorRef.current = filtersError;
+    track('product_catalog_filters_error', {
+      surface: 'products_catalog',
+      has_products: products.length > 0,
+    });
+  }, [filtersLoading, filtersError, products.length]);
 
   const maxPrice = Math.max(Math.ceil((priceRangeMeta.max || 0) / 100) * 100, 0);
   const quickCategory = resolveQuickProductCategories(categoriesMeta).find(category => category.categoryId !== null && String(category.categoryId) === filters.category);
@@ -362,23 +436,13 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   const formattedTotal = new Intl.NumberFormat(locale).format(total);
   const hasCatalogFilters = filters.category !== 'all' || filters.company !== 'all' || filters.brand !== 'all' || filters.onlyVerified || filters.minRating !== 'all' || filters.priceRange.some(value => value > 0) || hasActiveSpecFilters || Boolean(technicalFamily);
   const compactHero = hasCatalogFilters || currentPage > 1 || (searchSubmitted && Boolean(searchQuery.trim()));
-  const showFilters = loading || total > 0 || hasCatalogFilters || categoriesMeta.length > 0 || brandsMeta.length > 0 || companiesMeta.length > 0;
+  const showFilters = loading || total > 0 || hasCatalogFilters || categoriesMeta.length > 0 || brandsMeta.length > 0 || companiesMeta.length > 0 || Boolean(filtersError);
   const showQuickTechnologies = (technicalPilotEnabled || allFamiliesEnabled) && (technicalFamily === 'solar.painel' || filters.category === 'all' || quickCategory?.key === 'paineis');
+  const showStaleNotice = Boolean((error || isStale) && paginatedProducts.length > 0);
+  const showEmptyErrorState = Boolean(error && paginatedProducts.length === 0);
 
   if (unsupportedTechnicalLink) {
     return <section className="mx-auto max-w-lg space-y-3 p-4" role="status"><h1 className={MARKETPLACE_UI.pageTitle}>{t('Filtro técnico indisponível')}</h1><p className={MARKETPLACE_UI.body}>{t('Esta família técnica não está habilitada neste ambiente. A consulta não foi aplicada.')}</p><Link className="inline-flex min-h-[44px] items-center text-blue-700 underline" href={catalogPath}>{t('Explorar produtos')}</Link></section>;
-  }
-
-  if (error) {
-    return (
-        <div className="container mx-auto p-8 text-center bg-white rounded-xl border border-red-100 shadow-sm mt-10 max-w-xl">
-            <h2 className="text-2xl font-bold text-red-600 mb-2">{labels.loadError}</h2>
-            <p className="text-slate-500">{error}</p>
-            <Button onClick={() => window.location.reload()} className="mt-4 bg-red-600 hover:bg-red-700 text-white">
-              {labels.retry}
-            </Button>
-        </div>
-    );
   }
 
   return (
@@ -473,9 +537,11 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
         </label>}
         <div data-testid="products-results-toolbar" className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-2">
           <div className="order-last col-span-3 min-w-0 text-left sm:order-first sm:mr-auto" role="status" aria-live="polite">
-            <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
-              {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
-            </span>
+            {!showEmptyErrorState && (
+              <span className="text-xs font-semibold leading-4 text-slate-700 sm:text-sm">
+                {formattedTotal} {total === 1 ? labels.foundOne : labels.foundMany}
+              </span>
+            )}
           </div>
 
           {showFilters && <div className="min-w-0 sm:w-44"><BrandSelector brands={brandsMeta} context={brandFacetContext} value={filters.brand} onChange={value => handleFilterChange('brand', value)} /></div>}
@@ -523,6 +589,26 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                   <SheetTitle className="text-base font-semibold text-slate-950">{labels.filters}</SheetTitle>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+                  {filtersError && (
+                    <div
+                      role="status"
+                      data-testid="products-filters-error-mobile"
+                      className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                    >
+                      <p>{labels.filtersErrorNotice}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={filtersLoading}
+                        onClick={retryFilters}
+                        className="mt-2 h-8 gap-1.5 border-amber-300 bg-white text-xs text-amber-950 hover:bg-amber-100"
+                      >
+                        <RefreshCw className={cn('h-3.5 w-3.5', filtersLoading && 'animate-spin')} aria-hidden="true" />
+                        {labels.retryFilters}
+                      </Button>
+                    </div>
+                  )}
                   <ProductsFilters hideHeading 
                     filters={filters}
                     onFilterChange={handleFilterChange}
@@ -551,6 +637,26 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
           {/* Desktop Sidebar Filters (264px canonical width) */}
           {showFilters && <aside className="hidden w-[264px] flex-shrink-0 lg:block">
             <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-none">
+              {filtersError && (
+                <div
+                  role="status"
+                  data-testid="products-filters-error-desktop"
+                  className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                >
+                  <p>{labels.filtersErrorNotice}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={filtersLoading}
+                    onClick={retryFilters}
+                    className="mt-2 h-8 w-full gap-1.5 border-amber-300 bg-white text-xs text-amber-950 hover:bg-amber-100"
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', filtersLoading && 'animate-spin')} aria-hidden="true" />
+                    {labels.retryFilters}
+                  </Button>
+                </div>
+              )}
               <ProductsFilters 
                 filters={filters}
                 onFilterChange={handleFilterChange}
@@ -572,7 +678,40 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
 
           {/* Product Grid / Main content */}
           <main className="min-w-0 flex-1">
-            {loading ? (
+            {showStaleNotice && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="products-stale-fallback-notice"
+                className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 sm:text-sm"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                  <span>{labels.staleCatalogNotice}</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loading}
+                  onClick={retry}
+                  className="h-8 gap-1.5 border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                >
+                  <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+                  {labels.retry}
+                </Button>
+              </div>
+            )}
+
+            <ProductGridErrorBoundary
+              title={labels.gridCrashTitle}
+              description={labels.gridCrashBody}
+              retryLabel={labels.retry}
+              companiesLabel={labels.companies}
+              resetKey={`${searchParams.toString()}:${currentPage}:${viewMode}`}
+              onRetry={retry}
+            >
+            {loading && paginatedProducts.length === 0 ? (
               <div data-testid="products-loading-grid" data-view={viewMode} className={cn(
                 "gap-2 sm:gap-3",
                 viewMode === 'grid'
@@ -593,6 +732,52 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                   </div>
                 ))}
               </div>
+            ) : showEmptyErrorState ? (
+              /* GAP-01, GAP-02, GAP-08, GAP-09: Erro localizado dentro de <main>, preservando H1, busca, categorias e navegação */
+              <section
+                role="alert"
+                data-testid="products-catalog-error"
+                className="mx-auto flex max-w-3xl flex-col items-center justify-center rounded-2xl border border-amber-200 bg-white px-6 py-12 text-center shadow-sm"
+              >
+                <div className="mb-4 rounded-full bg-amber-50 p-4 text-amber-600">
+                  <AlertTriangle className="h-9 w-9" aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-900">{labels.loadError}</h2>
+                <p className="mt-2 max-w-md text-sm text-slate-600">{labels.loadErrorBody}</p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Button
+                    type="button"
+                    onClick={retry}
+                    className="h-11 gap-2 bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700"
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    {labels.retry}
+                  </Button>
+                  <Button variant="outline" asChild className="h-11 gap-2">
+                    <Link href={publicNavigationPath('/categories', routeLocale)}>{labels.exploreCategories}</Link>
+                  </Button>
+                  <Button variant="outline" asChild className="h-11 gap-2">
+                    <Link href={publicNavigationPath('/companies', routeLocale)}>
+                      <Building2 className="h-4 w-4" aria-hidden="true" />
+                      {labels.companies}
+                    </Link>
+                  </Button>
+                </div>
+
+                <div className="mt-8 w-full border-t border-slate-100 pt-6 text-left">
+                  <h3 className="mb-3 text-sm font-bold text-slate-800">{labels.seeAlso}</h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Link href={publicNavigationPath('/blog', routeLocale)} className="flex items-center justify-between rounded-lg border bg-slate-50 p-3 text-xs font-semibold text-slate-700 transition-all hover:border-slate-200">
+                      <span className="truncate">{labels.guides}</span>
+                      <ChevronRight className="h-4 w-4 text-slate-400" />
+                    </Link>
+                    <Link href={publicNavigationPath('/companies', routeLocale)} className="flex items-center justify-between rounded-lg border bg-slate-50 p-3 text-xs font-semibold text-slate-700 transition-all hover:border-slate-200">
+                      <span className="truncate">{labels.qualified}</span>
+                      <ChevronRight className="h-4 w-4 text-slate-400" />
+                    </Link>
+                  </div>
+                </div>
+              </section>
             ) : paginatedProducts.length > 0 ? (
               <div className="space-y-3">
                 <div data-testid="products-results-grid" data-view={viewMode} className={cn(
@@ -668,6 +853,7 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
                 </div>
               </div>
             )}
+            </ProductGridErrorBoundary>
           </main>
         </div>
       </div>
@@ -675,14 +861,24 @@ function ProductsPageContent({ initialData, initialSearchParamsKey }: { initialD
   );
 }
 
-export default function ProductsPageClient({ initialData, initialSearchParamsKey }: { initialData: InitialProducts | null; initialSearchParamsKey: string }) {
+export default function ProductsPageClient({
+  initialData,
+  initialSearchParamsKey,
+  initialSsrStatus,
+  initialSsrErrorKind,
+}: ProductsPageClientProps) {
   return (
     <Suspense fallback={
       <div className="flex h-screen items-center justify-center">
         <Skeleton className="h-[400px] w-full max-w-4xl bg-slate-100" />
       </div>
     }>
-      <ProductsPageContent initialData={initialData} initialSearchParamsKey={initialSearchParamsKey} />
+      <ProductsPageContent
+        initialData={initialData}
+        initialSearchParamsKey={initialSearchParamsKey}
+        initialSsrStatus={initialSsrStatus}
+        initialSsrErrorKind={initialSsrErrorKind}
+      />
     </Suspense>
   );
 }

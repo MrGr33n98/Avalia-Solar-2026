@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { getInitialProducts } from '@/lib/server/performance/products';
+import { unstable_noStore as noStore } from 'next/cache';
+import { getInitialProductsResult } from '@/lib/server/performance/products';
 import { absoluteUrl, SITE } from '@/lib/site';
 import { buildProductPath } from '@/lib/slug';
 import { BreadcrumbSchema } from '@/components/seo/BreadcrumbSchema';
@@ -12,6 +13,16 @@ const PRODUCTS_TITLE = 'Equipamentos e Produtos Solares | Avalia Solar';
 const PRODUCTS_DESCRIPTION =
   'Explore e compare painéis solares, inversores, baterias e carregadores elétricos com especificações técnicas e fabricantes verificados no Avalia Solar.';
 
+function buildQueryString(
+  searchParams?: Record<string, string | string[] | undefined>
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams || {})) {
+    if (Array.isArray(value)) value.forEach((item) => params.append(key, item));
+    else if (value !== undefined) params.set(key, value);
+  }
+  return params.toString();
+}
 export async function generateMetadata({
   searchParams,
 }: {
@@ -29,13 +40,18 @@ export async function generateMetadata({
     (key) => !key.startsWith('utm_') && !['gclid', 'fbclid', 'msclkid'].includes(key)
   );
 
+  // Evita que uma indisponibilidade total sem fallback válido seja indexada como soft-404 (GAP-06).
+  const ssrResult = hasNonTrackingParams
+    ? null
+    : await getInitialProductsResult(buildQueryString(searchParams));
+  const shouldNoIndex = hasNonTrackingParams || ssrResult?.status === 'unavailable';
   return {
     title: PRODUCTS_TITLE,
     description: PRODUCTS_DESCRIPTION,
     alternates: {
       canonical: canonicalUrl,
     },
-    robots: hasNonTrackingParams ? { index: false, follow: true } : { index: true, follow: true },
+    robots: shouldNoIndex ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: {
       title: PRODUCTS_TITLE,
       description: PRODUCTS_DESCRIPTION,
@@ -58,13 +74,13 @@ export default async function ProductsPage({
 }: {
   searchParams?: Record<string, string | string[] | undefined>;
 }) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(searchParams || {})) {
-    if (Array.isArray(value)) value.forEach((item) => params.append(key, item));
-    else if (value !== undefined) params.set(key, value);
+  const queryString = buildQueryString(searchParams);
+  const ssrResult = await getInitialProductsResult(queryString);
+  if (ssrResult.status === 'unavailable') {
+    // Impede que uma indisponibilidade transitória envenene o cache ISR de /products (GAP-06).
+    noStore();
   }
-  const queryString = params.toString();
-  const initialData = await getInitialProducts(queryString);
+  const initialData = ssrResult.data;
   const collectionUrl = absoluteUrl('/products');
   const listItems = (initialData?.data || []).slice(0, 12).map((product, index) => ({
     name: product.name,
@@ -101,7 +117,16 @@ export default async function ProductsPage({
         }}
       />
       {listItems.length > 0 ? <ItemListJsonLd items={listItems} /> : null}
-      <ProductsPageClient initialData={initialData} initialSearchParamsKey={queryString} />
+      <ProductsPageClient
+        initialData={initialData}
+        initialSearchParamsKey={queryString}
+        initialSsrStatus={ssrResult.status}
+        initialSsrErrorKind={
+          ssrResult.status === 'unavailable' || ssrResult.status === 'stale_fallback'
+            ? ssrResult.error.kind
+            : null
+        }
+      />
     </>
   );
 }
